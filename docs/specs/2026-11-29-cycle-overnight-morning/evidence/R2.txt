@@ -1,0 +1,13 @@
+- commit: 81fa7d0ef5eb05a3d1f85b7123582005f21923fd
+$ grep -n overnight plugins/spec-autopilot/scripts/autopilot.py
+52:import morning  # noqa: E402（overnight.py から出した朝の報告と通知。deploy・ladder・transcript・stages・state だけを import する下�
+53:import review_rules  # noqa: E402（overnight.py から出した review の前提の判定。stages・deploy だけを import する下の層）
+591:                      "spec.md を承認の時点に戻す。1 つの要件だけを変える必要があるなら `overnight.py park` でその要件を積
+1084:            lines.append(f"機械の待ち: {d / deploy.AWAIT_FILE} がある。待ちのプロセスが死んでいれば、overnight.py await を起動�
+1188:            f"{rid}: 一番上の段（{before}）でも通らない。その要件を park に積む（overnight.py park <dir> --kind other --req {rid} ..
+$ grep -n 'morning\.' plugins/spec-autopilot/scripts/autopilot.py
+1003:    print("\n".join(morning.report(d)))
+1004:    morning.notify(d)
+1028:    morning.notify(d)
+$ python3 -m pytest plugins/spec-autopilot/tests/test_import_layers.py::test_autopilot_does_not_import_overnight_even_inside_functions_or_by_name -q
+1 passed in 0.08s

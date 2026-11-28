@@ -1,0 +1,25 @@
+- commit: af14f58fc7bf5e519a52c2b2a46a6dd003ea8128
+$ python3 .autopilot-qa/check.py
+R1 pass（cycles=[] improved=['overnight.py report（目安を超えていた関数）が無くなった', '循環の組が 1 → 0']）
+R2 pass（overnight in imports=False const=[] calls_ok=True）
+R3 pass（upper=set() lcom4=1 ccn>10=[('notify', 11)]）
+R4 pass（same_output_rc=0 worsened=[] moved_only=False autopilot.py fan_out/lcom4 after=20/8）
+$ uv run -q --with lizard python <refactor-metrics の skill>/scripts/measure.py <着手の commit 17cac65 の scripts の写し> --json  # autopilot.py の前
+autopilot.py {'lang': 'py', 'fan_out': 20, 'fan_in': 4, 'lcom4': 8}
+$ uv run -q --with lizard python <refactor-metrics の skill>/scripts/measure.py plugins/spec-autopilot/scripts --base 17cac65 --json  # autopilot.py の後
+autopilot.py {'lang': 'py', 'fan_out': 20, 'fan_in': 4, 'lcom4': 8}
+moved_only False
+$ uv run -q --with lizard python <refactor-metrics の skill>/scripts/measure.py plugins/spec-autopilot/scripts --base 17cac65
+前: 関数 332・CC の平均 7.45・目安を超えた関数 ccn 71・nloc 4・nesting 1・params 5・循環の組 1・重複の塊 2（0.89%）
+後: 関数 342・CC の平均 7.26・目安を超えた関数 ccn 70・nloc 4・nesting 1・params 5・循環の組 0・重複の塊 2（0.88%）
+
+## 悪化（0）
+- なし
+
+## 改善（2）
+- overnight.py report（目安を超えていた関数）が無くなった
+- 循環の組が 1 → 0
+$ python3 -m pytest plugins/spec-autopilot/tests/test_autopilot.py plugins/spec-autopilot/tests/test_deploy_failure.py plugins/spec-autopilot/tests/test_import_layers.py plugins/spec-autopilot/tests/test_ladder.py plugins/spec-autopilot/tests/test_lineup.py plugins/spec-autopilot/tests/test_merge_qa.py plugins/spec-autopilot/tests/test_overnight.py plugins/spec-autopilot/tests/test_rollback.py plugins/spec-autopilot/tests/test_qa_evidence.py plugins/spec-autopilot/tests/test_goal_command.py plugins/spec-autopilot/tests/test_stop_bounds.py -q -n auto
+1016 passed in 171.77s (0:02:51)
+$ uvx -q pyflakes plugins/spec-autopilot/scripts/morning.py
+（出力なし、終了コード 0）

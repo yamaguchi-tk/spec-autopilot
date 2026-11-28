@@ -49,6 +49,7 @@ from stages import (  # noqa: E402（deploy.py・stages.py が autopilot に依�
     BUDGET, COMMENT, COMMENT_BLOCK, MAX_REWORKS, NOT_CODE, QA_ROW, REQ, SESSION_ID, SPEC_FILES, TASK, TEST_PATH, classify, git_lines, repo_root, requirement_lines, requirements, section, stated_size,
 )
 from light_rules import errors as light_errors  # noqa: E402（light.py の判定を下の層に出した。light.py は autopilot.py の上に立つ入口）
+import morning  # noqa: E402（overnight.py から出した朝の報告と通知。deploy・ladder・transcript・stages・state だけを import する下の層。`from morning import report` は out.report とぶつかるので使わない）
 import review_rules  # noqa: E402（overnight.py から出した review の前提の判定。stages・deploy だけを import する下の層）
 from out import AFTER_DONE, refuse, report  # noqa: E402（goal.py が autopilot に依らないよう下の層に移した名前。ほかのモジュールは autopilot.<名前> で使い続ける）
 from session import recorded_specs, release, session_file  # noqa: E402
@@ -999,9 +1000,8 @@ def cmd_done(a):
     print(f"done: 承認から {minutes(s['approved_at'] + s.get('paused_sec', 0))} 分（確認待ちを除く）、着手から {minutes(s['created_at'])} 分。異常: {anomaly_line(s.get('anomalies') or {})}。{commit_note(s)}")
     for line in size_notes(d, s):
         print(f"NOTE: {line}")
-    overnight = __import__("overnight")
-    print("\n".join(overnight.report(d)))
-    overnight.notify(d)
+    print("\n".join(morning.report(d)))
+    morning.notify(d)
     return 0
 
 
@@ -1025,7 +1025,7 @@ def cmd_block(a):
     release(d)
     __import__("runlog").record(d, s, "block", s["blocked"]["at"], top_end=wait_at or s["blocked"]["at"])
     print(f"blocked: {a.req}。" + ("人に示す前に、spec を直し、fable-advisor → advice-checker を起動して `approve --by-advisor` で承認し直すのを試す（数えられるのは spec を直した後に起動した相談役だけ）。通らなければ `lineup.py next` で次に進み、人に 1 通で示す" if not __import__("advisor_approval").human_errors(s, __import__("advisor_approval").scope_sha(section((d / "spec.md").read_text(encoding="utf-8"), "自走の範囲"))) else "人に 1 通で示して返事を待つ（この spec は相談役で承認し直せない）"))
-    __import__("overnight").notify(d)
+    morning.notify(d)
     return 0
 
 
