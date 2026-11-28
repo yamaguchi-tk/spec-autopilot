@@ -4,7 +4,7 @@
   "created_at": 1795879133.764996,
   "existing": true,
   "start": "c4c4b96dbd1b6f1b5073e3de80b0ef5eab992e2a",
-  "last_active_at": 1795879934.8065238,
+  "last_active_at": 1795880501.970888,
   "consent": {
     "sha256": "220591470f0502f1de88a9b73ae322c94f602543adb6c7eebf18aadcf134e2cf",
     "full": "220591470f0502f1de88a9b73ae322c94f602543adb6c7eebf18aadcf134e2cf",
@@ -22,9 +22,27 @@
   "history": [],
   "blocked": null,
   "paused_sec": 0,
-  "reviews": [],
-  "fails": {},
-  "streak": {},
+  "reviews": [
+    {
+      "high": [
+        "R4"
+      ],
+      "at": 1795880501.970871,
+      "sha": "81fa7d0ef5eb05a3d1f85b7123582005f21923fd"
+    }
+  ],
+  "fails": {
+    "R4": [
+      {
+        "from": "review",
+        "evidence": "最後のレビューの high",
+        "at": 1795880501.970869
+      }
+    ]
+  },
+  "streak": {
+    "R4": 1
+  },
   "reworks": {},
   "dispatches": [
     {
@@ -51,6 +69,17 @@
       ],
       "dispatch": 0,
       "at": 1795879934.80652
+    },
+    {
+      "tip": "81fa7d0ef5eb05a3d1f85b7123582005f21923fd",
+      "tasks": [
+        "T1"
+      ],
+      "dispatch": 0,
+      "at": 1795879972.7792718
     }
+  ],
+  "review_launches": [
+    1795879977.611688
   ]
 }
