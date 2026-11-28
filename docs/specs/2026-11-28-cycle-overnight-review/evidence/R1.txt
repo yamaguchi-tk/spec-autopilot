@@ -1,0 +1,26 @@
+- commit: 92fe57e
+
+$ uv run -q --with lizard python <refactor-metrics の skill>/scripts/measure.py plugins/spec-autopilot/scripts --base 9d54afa
+前: 関数 332・CC の平均 7.45・目安を超えた関数 ccn 71・nloc 4・nesting 1・params 5・循環の組 3・重複の塊 2（0.89%）
+後: 関数 332・CC の平均 7.45・目安を超えた関数 ccn 71・nloc 4・nesting 1・params 5・循環の組 1・重複の塊 2（0.89%）
+
+## 悪化（1）
+- autopilot.py の fan_out が 19 → 20（高）
+
+## 改善（2）
+- autopilot.py:580 check の nloc が 68 → 67
+- 循環の組が 3 → 1
+
+$ uv run -q --with lizard python <refactor-metrics の skill>/scripts/measure.py plugins/spec-autopilot/scripts --base 9d54afa --json  （report.cycles を読む）
+後: [['autopilot.py', 'overnight.py']]
+$ uv run -q --with lizard python <refactor-metrics の skill>/scripts/measure.py .autopilot-qa/base/plugins/spec-autopilot/scripts --json  （git archive 9d54afa の写し。report.cycles を読む）
+前: [['autopilot.py', 'lineup.py', 'overnight.py']]
+
+$ python3 .autopilot-qa/check.py
+R1 pass
+R2 pass
+R3 pass
+  autopilot.py: fan_out 19 -> 20・lcom4 8 -> 8
+  悪化 ['autopilot.py の fan_out が 19 → 20（高）']・moved_only False
+  突き合わせ: 33 件（dispatch・handoff・agent・review・check・agent_gate）、違い []
+R4 pass

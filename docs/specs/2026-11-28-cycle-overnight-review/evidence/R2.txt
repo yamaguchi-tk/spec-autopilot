@@ -1,0 +1,20 @@
+- commit: 92fe57e
+
+$ grep -nE "overnight\.review" plugins/spec-autopilot/scripts/autopilot.py plugins/spec-autopilot/hooks/agent_gate.py
+(当たり無し。exit 1)
+$ grep -nE "review_rules\.review_(errors|gate)" plugins/spec-autopilot/scripts/autopilot.py plugins/spec-autopilot/hooks/agent_gate.py
+plugins/spec-autopilot/hooks/agent_gate.py:6:評価役（autopilot-reviewer で始まる）の起動は、prompt に書かれた building の spec のうち、review を記録できる（review_rules.review_gate が通る）ものが 1 つでもあれば、
+plugins/spec-autopilot/hooks/agent_gate.py:126:        return (review_rules.review_gate(d, s)[0],)
+plugins/spec-autopilot/scripts/autopilot.py:645:    errors += ladder_errors(s) + review_rules.review_errors(d, s)
+plugins/spec-autopilot/scripts/autopilot.py:1200:    gate, tip = review_rules.review_gate(d, s)
+$ grep -nw lineup plugins/spec-autopilot/scripts/overnight.py
+(当たり無し。exit 1)
+
+$ python3 .autopilot-qa/check.py
+R1 pass
+R2 pass
+R3 pass
+  autopilot.py: fan_out 19 -> 20・lcom4 8 -> 8
+  悪化 ['autopilot.py の fan_out が 19 → 20（高）']・moved_only False
+  突き合わせ: 33 件（dispatch・handoff・agent・review・check・agent_gate）、違い []
+R4 pass

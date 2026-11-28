@@ -1,0 +1,23 @@
+- commit: 92fe57e
+
+$ grep -nE "^(import|from) " plugins/spec-autopilot/scripts/review_rules.py
+3:import re
+4:from pathlib import Path
+6:from deploy import head, only_tests_and_docs
+7:from stages import SPEC_FILES, git_lines, repo_root
+
+$ uv run -q --with lizard python <refactor-metrics の skill>/scripts/measure.py plugins/spec-autopilot/scripts --base 9d54afa --json  （report.modules を読む）
+autopilot.py {'lang': 'py', 'fan_out': 20, 'fan_in': 4, 'lcom4': 8}
+lineup.py {'lang': 'py', 'fan_out': 6, 'fan_in': 1, 'lcom4': 1}
+overnight.py {'lang': 'py', 'fan_out': 7, 'fan_in': 2, 'lcom4': 3}
+review_rules.py {'lang': 'py', 'fan_out': 2, 'fan_in': 2, 'lcom4': 2}
+stages.py {'lang': 'py', 'fan_out': 1, 'fan_in': 11, 'lcom4': 2}
+
+$ python3 .autopilot-qa/check.py
+R1 pass
+R2 pass
+R3 pass
+  autopilot.py: fan_out 19 -> 20・lcom4 8 -> 8
+  悪化 ['autopilot.py の fan_out が 19 → 20（高）']・moved_only False
+  突き合わせ: 33 件（dispatch・handoff・agent・review・check・agent_gate）、違い []
+R4 pass
