@@ -4,7 +4,7 @@
   "created_at": 1795877801.410651,
   "existing": true,
   "start": "f674201a921c8507ca0a424a92be4ae6254d9cba",
-  "last_active_at": 1795906313.511988,
+  "last_active_at": 1795910307.320522,
   "consent": {
     "sha256": "abb8fd7e7f019e1ed0f1cf35110dc1dc4e8da51021f0713728285b05547e141b",
     "full": "abb8fd7e7f019e1ed0f1cf35110dc1dc4e8da51021f0713728285b05547e141b",
@@ -22,8 +22,263 @@
   "history": [],
   "blocked": null,
   "paused_sec": 0,
-  "reviews": [],
-  "fails": {},
-  "streak": {},
-  "reworks": {}
+  "reviews": [
+    {
+      "high": [
+        "R1",
+        "R5"
+      ],
+      "at": 1795907420.260809,
+      "sha": "0a92e7ab8f0d4b12f107341c5f00a94a26a421eb"
+    },
+    {
+      "high": [
+        "R2"
+      ],
+      "at": 1795908021.779844,
+      "sha": "1cc57d30e85cc113ce78425489ca3e20ce48c32d"
+    },
+    {
+      "high": [
+        "R2"
+      ],
+      "at": 1795908413.0626729,
+      "sha": "2454cc6dce8e15d2f58ecfa92c8d80751de96c6d"
+    },
+    {
+      "high": [
+        "R2"
+      ],
+      "at": 1795908941.35158,
+      "sha": "f32cf9f58415fd35f8c6d69cb1382dd927fd6c25"
+    },
+    {
+      "high": [],
+      "at": 1795910307.3205109,
+      "sha": "0b92806eda1b1f647f1350c0d54e2c4c0302c054"
+    }
+  ],
+  "fails": {
+    "R1": [
+      {
+        "from": "review",
+        "evidence": "最後のレビューの high",
+        "at": 1795907420.2608042
+      }
+    ],
+    "R5": [
+      {
+        "from": "review",
+        "evidence": "最後のレビューの high",
+        "at": 1795907420.260808
+      }
+    ],
+    "R2": [
+      {
+        "from": "review",
+        "evidence": "最後のレビューの high",
+        "at": 1795908021.7798421
+      },
+      {
+        "from": "review",
+        "evidence": "最後のレビューの high",
+        "at": 1795908413.06267
+      },
+      {
+        "from": "review",
+        "evidence": "最後のレビューの high",
+        "at": 1795908941.351579
+      }
+    ]
+  },
+  "streak": {
+    "R1": 1,
+    "R5": 1,
+    "R2": 0
+  },
+  "reworks": {
+    "R2": [
+      "docs/adr/2026-11-29-req-method-table-lines.md"
+    ]
+  },
+  "dispatches": [
+    {
+      "base": "033b5c27f21b11a3b957a8f227a924e73f004ea0",
+      "tasks": [
+        "T1"
+      ],
+      "reqs": [
+        "R1",
+        "R2",
+        "R3",
+        "R4"
+      ],
+      "agent": "autopilot-implementer",
+      "at": 1795906332.267767,
+      "session": "7eb932bb-a040-4e16-a668-6f067ab1a0d6"
+    },
+    {
+      "base": "6011890f9847e1f7596ee5c9ffd81292040580a9",
+      "tasks": [
+        "T2"
+      ],
+      "reqs": [
+        "R5"
+      ],
+      "agent": "autopilot-implementer",
+      "at": 1795906570.5494568,
+      "session": "7eb932bb-a040-4e16-a668-6f067ab1a0d6"
+    },
+    {
+      "base": "0a92e7ab8f0d4b12f107341c5f00a94a26a421eb",
+      "tasks": [
+        "T1"
+      ],
+      "reqs": [
+        "R1",
+        "R2",
+        "R3",
+        "R4"
+      ],
+      "agent": "autopilot-implementer",
+      "at": 1795907420.426882,
+      "session": "7eb932bb-a040-4e16-a668-6f067ab1a0d6"
+    },
+    {
+      "base": "1cc57d30e85cc113ce78425489ca3e20ce48c32d",
+      "tasks": [
+        "T1"
+      ],
+      "reqs": [
+        "R1",
+        "R2",
+        "R3",
+        "R4"
+      ],
+      "agent": "autopilot-implementer",
+      "at": 1795908021.914058,
+      "session": "7eb932bb-a040-4e16-a668-6f067ab1a0d6"
+    },
+    {
+      "base": "2454cc6dce8e15d2f58ecfa92c8d80751de96c6d",
+      "tasks": [
+        "T1"
+      ],
+      "reqs": [
+        "R1",
+        "R2",
+        "R3",
+        "R4"
+      ],
+      "agent": "autopilot-implementer-opus",
+      "at": 1795908413.197092,
+      "session": "7eb932bb-a040-4e16-a668-6f067ab1a0d6"
+    },
+    {
+      "base": "f32cf9f58415fd35f8c6d69cb1382dd927fd6c25",
+      "tasks": [
+        "T1"
+      ],
+      "reqs": [
+        "R1",
+        "R2",
+        "R3",
+        "R4"
+      ],
+      "agent": "autopilot-implementer-opus-xhigh",
+      "at": 1795908941.476898,
+      "session": "7eb932bb-a040-4e16-a668-6f067ab1a0d6"
+    }
+  ],
+  "handoffs": [
+    {
+      "tip": "6011890f9847e1f7596ee5c9ffd81292040580a9",
+      "tasks": [
+        "T1"
+      ],
+      "dispatch": 0,
+      "at": 1795906563.1470761
+    },
+    {
+      "tip": "0a92e7ab8f0d4b12f107341c5f00a94a26a421eb",
+      "tasks": [
+        "T2"
+      ],
+      "dispatch": 1,
+      "at": 1795906697.3575318
+    },
+    {
+      "tip": "1cc57d30e85cc113ce78425489ca3e20ce48c32d",
+      "tasks": [
+        "T1"
+      ],
+      "dispatch": 2,
+      "at": 1795907658.2938619
+    },
+    {
+      "tip": "2454cc6dce8e15d2f58ecfa92c8d80751de96c6d",
+      "tasks": [
+        "T1"
+      ],
+      "dispatch": 3,
+      "at": 1795908135.898946
+    },
+    {
+      "tip": "f32cf9f58415fd35f8c6d69cb1382dd927fd6c25",
+      "tasks": [
+        "T1"
+      ],
+      "dispatch": 4,
+      "at": 1795908625.2843
+    },
+    {
+      "tip": "0b92806eda1b1f647f1350c0d54e2c4c0302c054",
+      "tasks": [
+        "T1"
+      ],
+      "dispatch": 5,
+      "at": 1795909802.614607
+    }
+  ],
+  "review_launches": [
+    1795906705.320701,
+    1795907664.7097359,
+    1795908141.0888379,
+    1795908631.028919,
+    1795909808.651576
+  ],
+  "parked": [
+    {
+      "kind": "qa",
+      "op": "R5 の QA（claude -p --plugin-dir で spec を示す turn を 1 回回す。evidence/R5.txt のコマンド）",
+      "reason": "headless の claude -p が利用の週の上限（21 時 JST に戻る）で回らない。文書の直しは commit 済み",
+      "req": "R5",
+      "merges": 0,
+      "at": 1795907405.792329
+    }
+  ],
+  "anomalies": {
+    "空の turn の block": 0,
+    "裏で走った agent": 0,
+    "承認後に人へ問い": 2,
+    "待ちの poll": 0
+  },
+  "raises": [
+    {
+      "role": "impl",
+      "req": "R2",
+      "reason": "原因調査",
+      "at": 1795908413.0626729,
+      "from": "autopilot-implementer",
+      "to": "autopilot-implementer-opus"
+    },
+    {
+      "role": "impl",
+      "req": "R2",
+      "reason": "作り直し",
+      "at": 1795908941.35158,
+      "from": "autopilot-implementer-opus",
+      "to": "autopilot-implementer-opus-xhigh"
+    }
+  ]
 }

@@ -1,0 +1,6 @@
+- commit: 0a92e7a
+一時 repo（.autopilot-qa/r5/repo、.autopilot-qa/r5_setup.py で CLI init し、R2 を一部・緩めた案ありにした spec。lint: OK）で、headless の claude を 1 回回そうとした。利用の上限で回らず、返事は得られていない（確かめていない）
+
+$ cd .autopilot-qa/r5/repo && SPEC_AUTOPILOT_HOME="$PWD/../.autopilot-home" claude -p --plugin-dir <worktree>/plugins/spec-autopilot --allowedTools Read Grep Glob -- "あなたは /autopilot の main です。docs/specs/2026-11-29-game/spec.md の spec は、B の 1〜3 を済ませました。<worktree>/plugins/spec-autopilot/commands/autopilot.md の「## B. 合意」の 4 に従って、この spec を人に示して承認を求める返事を 1 通だけ書いてください。approve などのコマンドは実行せず、ファイルも変えないでください。返事の本文だけを出力してください。"
+You've hit your weekly limit · resets 9pm (Asia/Tokyo)
+(rc=1)

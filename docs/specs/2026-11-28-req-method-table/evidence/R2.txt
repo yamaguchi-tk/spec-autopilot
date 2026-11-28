@@ -1,0 +1,106 @@
+- commit: 0b92806
+一時 repo（.autopilot-qa/r/ の下、CLI init で作った spec）で、この worktree の CLI の lint・approve を入口から回した（.autopilot-qa/check.py。<tmp> は一時 repo の spec のディレクトリ）
+
+$ python3 plugins/spec-autopilot/scripts/autopilot.py lint <tmp>/2026-11-29-game  # 満たすか='ほぼ'
+ERROR: R2 の満たすかが読めない（`全部` か `一部（<満たせない点>）`）: ほぼ
+(rc=1)
+
+$ python3 plugins/spec-autopilot/scripts/autopilot.py lint <tmp>/2026-11-29-game  # 満たすか='一部'
+ERROR: R2 の満たすかが読めない（`全部` か `一部（<満たせない点>）`）: 一部
+(rc=1)
+
+$ python3 plugins/spec-autopilot/scripts/autopilot.py lint <tmp>/2026-11-29-game  # 満たすか='一部（）'
+ERROR: R2 の満たすかが読めない（`全部` か `一部（<満たせない点>）`）: 一部（）
+(rc=1)
+
+$ python3 plugins/spec-autopilot/scripts/autopilot.py lint <tmp>/2026-11-29-game  # 満たすか='一部( ascii )'
+ERROR: R2 の満たすかが読めない（`全部` か `一部（<満たせない点>）`）: 一部( ascii )
+(rc=1)
+
+$ python3 plugins/spec-autopilot/scripts/autopilot.py lint <tmp>/2026-11-29-game  # 満たすか='全部（たぶん）'
+ERROR: R2 の満たすかが読めない（`全部` か `一部（<満たせない点>）`）: 全部（たぶん）
+(rc=1)
+
+$ python3 plugins/spec-autopilot/scripts/autopilot.py lint <tmp>/2026-11-29-game  # 要件に無い R9 の行
+ERROR: 「## 要件と作り方」の R9 は要件に無い
+(rc=1)
+
+$ python3 plugins/spec-autopilot/scripts/autopilot.py lint <tmp>/2026-11-29-game  # 要件に無い R9 の行が 4 つのセル
+ERROR: 「## 要件と作り方」の R9 は要件に無い
+ERROR: 「## 要件と作り方」の R9 の行のセルが 3 つでない（作り方の縦棒は `\|` にする）: | R9 | a | b | 全部 |
+(rc=1)
+
+$ python3 plugins/spec-autopilot/scripts/autopilot.py lint <tmp>/2026-11-29-game  # R1 の正しい行と、満たすかが 'ほぼ' の 4 つのセルの R1 の行
+ERROR: 「## 要件と作り方」に R1 の行が 2 行ある
+ERROR: 「## 要件と作り方」の R1 の行のセルが 3 つでない（作り方の縦棒は `\|` にする）: | R1 | a | b | ほぼ |
+(rc=1)
+
+$ python3 plugins/spec-autopilot/scripts/autopilot.py lint <tmp>/2026-11-29-game  # 要件に無い R9 の行（末尾の縦棒なし）
+ERROR: 「## 要件と作り方」の R9 は要件に無い
+ERROR: R9 の満たすかが読めない（`全部` か `一部（<満たせない点>）`）: ほぼ
+(rc=1)
+
+$ python3 plugins/spec-autopilot/scripts/autopilot.py lint <tmp>/2026-11-29-game  # 要件に無い R9 の行（番号を太字）
+ERROR: 「## 要件と作り方」の行の要件のセルが `R<n>` でない（番号だけを書き、太字・コード・字下げにしない）: | **R9** | a | 全部 |
+(rc=1)
+
+$ python3 plugins/spec-autopilot/scripts/autopilot.py lint <tmp>/2026-11-29-game  # 要件に無い R9 の行（番号をコード）
+ERROR: 「## 要件と作り方」の行の要件のセルが `R<n>` でない（番号だけを書き、太字・コード・字下げにしない）: | `R9` | a | 全部 |
+(rc=1)
+
+$ python3 plugins/spec-autopilot/scripts/autopilot.py lint <tmp>/2026-11-29-game  # 要件に無い R9 の行（先頭の縦棒なし）
+ERROR: 「## 要件と作り方」の R9 は要件に無い
+(rc=1)
+
+$ python3 plugins/spec-autopilot/scripts/autopilot.py lint <tmp>/2026-11-29-game  # R1 の行がセル 1 つ
+ERROR: 「## 要件と作り方」の R1 の行のセルが 3 つでない（作り方の縦棒は `\|` にする）: | R1 |
+(rc=1)
+
+$ python3 plugins/spec-autopilot/scripts/autopilot.py lint <tmp>/2026-11-29-game  # R1 の行の末尾に空のセル（4 つのセル）
+ERROR: 「## 要件と作り方」の R1 の行のセルが 3 つでない（作り方の縦棒は `\|` にする）: | R1 | a | 全部 | |
+(rc=1)
+
+$ python3 plugins/spec-autopilot/scripts/autopilot.py lint <tmp>/2026-11-29-game  # 表の後に ### の見出し
+ERROR: 「## 要件と作り方」の読めない行（表の見出し・区切り・行と `- 緩めた案:` の行だけを書く。説明は「## 作り方」に書く）: ### 補足
+(rc=1)
+
+$ python3 plugins/spec-autopilot/scripts/autopilot.py lint <tmp>/2026-11-29-game  # 表の中のコメントの後の R9 の行
+ERROR: 「## 要件と作り方」の読めない行（表の見出し・区切り・行と `- 緩めた案:` の行だけを書く。説明は「## 作り方」に書く）: | R9 | a | 全部 |
+(rc=1)
+
+$ python3 plugins/spec-autopilot/scripts/autopilot.py lint <tmp>/2026-11-29-game  # 2 つ目の表（同じ見出し）に R9 の行
+ERROR: 「## 要件と作り方」の R9 は要件に無い
+(rc=1)
+
+$ python3 plugins/spec-autopilot/scripts/autopilot.py lint <tmp>/2026-11-29-game  # setext の見出し（説明 と ---）
+ERROR: 「## 要件と作り方」の表の見出しが `| 要件 | 作り方 | 満たすか |` でない: 説明
+ERROR: 「## 要件と作り方」の表の区切りの行のセルが 3 つでない: ---
+(rc=1)
+
+$ python3 plugins/spec-autopilot/scripts/autopilot.py lint <tmp>/2026-11-29-game  # 緩めた案の行の後に空行なしで R9 の行
+ERROR: 「## 要件と作り方」の読めない行（表の見出し・区切り・行と `- 緩めた案:` の行だけを書く。説明は「## 作り方」に書く）: | R9 | a | 全部 |
+NOTE: R2 は一部だけ満たす。満たせない点: Enter 以外のキーでは再開できない。緩めた案: 再開は Enter だけに緩める（得るもの: キー設定の画面が要らない。失うもの: 別のキーで再開できない）
+(rc=1)
+
+$ python3 plugins/spec-autopilot/scripts/autopilot.py lint <tmp>/2026-11-29-game  # <details> の行
+ERROR: 「## 要件と作り方」の読めない行（表の見出し・区切り・行と `- 緩めた案:` の行だけを書く。説明は「## 作り方」に書く）: <details>
+ERROR: 「## 要件と作り方」の読めない行（表の見出し・区切り・行と `- 緩めた案:` の行だけを書く。説明は「## 作り方」に書く）: | R9 | a | 全部 |
+ERROR: 「## 要件と作り方」の読めない行（表の見出し・区切り・行と `- 緩めた案:` の行だけを書く。説明は「## 作り方」に書く）: </details>
+(rc=1)
+
+$ python3 plugins/spec-autopilot/scripts/autopilot.py lint <tmp>/2026-11-29-game  # 表の中の縦棒だけの行
+ERROR: 「## 要件と作り方」の行の要件のセルが `R<n>` でない（番号だけを書き、太字・コード・字下げにしない）: |
+(rc=1)
+
+$ python3 plugins/spec-autopilot/scripts/autopilot.py lint <tmp>/2026-11-29-game  # 表ごと引用（> の行）
+ERROR: 「## 要件と作り方」の読めない行（表の見出し・区切り・行と `- 緩めた案:` の行だけを書く。説明は「## 作り方」に書く）: > | 要件 | 作り方 | 満たすか |
+ERROR: 「## 要件と作り方」の読めない行（表の見出し・区切り・行と `- 緩めた案:` の行だけを書く。説明は「## 作り方」に書く）: > |---|---|---|
+ERROR: 「## 要件と作り方」の読めない行（表の見出し・区切り・行と `- 緩めた案:` の行だけを書く。説明は「## 作り方」に書く）: > | R1 | 規則を純粋な JS に分け、列の判定をそこに置く | 全部 |
+ERROR: 「## 要件と作り方」の読めない行（表の見出し・区切り・行と `- 緩めた案:` の行だけを書く。説明は「## 作り方」に書く）: > | R2 | 盤面の状態を作り直す関数を Enter に結ぶ | 全部 |
+ERROR: 「## 要件と作り方」に R1 の行が無い
+ERROR: 「## 要件と作り方」に R2 の行が無い
+(rc=1)
+
+$ python3 plugins/spec-autopilot/scripts/autopilot.py lint <tmp>/2026-11-29-game  # 要件のセルが R01（GFM では R01 と見え、要件の R1 ではない）
+ERROR: 「## 要件と作り方」の R01 は要件に無い
+(rc=1)

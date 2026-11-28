@@ -1,0 +1,19 @@
+- commit: 0b92806
+一時 repo（.autopilot-qa/r/ の下、CLI init で作った spec）で、この worktree の CLI の lint・approve を入口から回した（.autopilot-qa/check.py。<tmp> は一時 repo の spec のディレクトリ）
+
+$ python3 plugins/spec-autopilot/scripts/autopilot.py lint <tmp>/2026-11-29-game  # 一部で緩めた案なし
+ERROR: R2 は一部だけ満たすので、「## 要件と作り方」に `- 緩めた案: R2（<緩めた要件>。得るもの: <…>。失うもの: <…>）` を書く
+(rc=1)
+
+$ python3 plugins/spec-autopilot/scripts/autopilot.py lint <tmp>/2026-11-29-game  # 一部で R1 の緩めた案だけ
+ERROR: R2 は一部だけ満たすので、「## 要件と作り方」に `- 緩めた案: R2（<緩めた要件>。得るもの: <…>。失うもの: <…>）` を書く
+(rc=1)
+
+$ python3 plugins/spec-autopilot/scripts/autopilot.py lint <tmp>/2026-11-29-game  # 一部で緩めた案あり
+NOTE: R2 は一部だけ満たす。満たせない点: Enter 以外のキーでは再開できない。緩めた案: 再開は Enter だけに緩める（得るもの: キー設定の画面が要らない。失うもの: 別のキーで再開できない）
+lint: OK
+(rc=0)
+
+$ python3 plugins/spec-autopilot/scripts/autopilot.py lint <tmp>/2026-11-29-game  # 末尾の縦棒が無い一部の行で緩めた案なし
+ERROR: R2 は一部だけ満たすので、「## 要件と作り方」に `- 緩めた案: R2（<緩めた要件>。得るもの: <…>。失うもの: <…>）` を書く
+(rc=1)
