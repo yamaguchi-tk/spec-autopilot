@@ -5,7 +5,7 @@
 ## 目的
 人の発言:「結合度　凝集度　複雑さ 等々の必要なソフトウェアメトリクスを指標にして欲しい」「リファクタの spec」「承認する」「次の子へ進む」「次の子へ進む」「親の基準を緩める」「承認する」「入り口として扱うとどうなる？」「入口として扱う」「承認する」「人として承認する」。親の spec（2026-11-28-metrics-refactor-goal）の R4・R5 のうち、8 本目を受け持つ。overnight の分を 2 本に分けたうちの 2 本目（朝の報告と通知）。
 
-観測: 7 本目（2026-11-28-cycle-overnight-review、PR 140）の後、輪は autopilot・overnight の 2 つで残る。autopilot.py が overnight.py の report（1003）と notify（1004・1028）を `__import__("overnight")` で呼ぶため。report・notify・task_rows は、autopilot.py の名前のうち load_state（state.py）・QA_ROW・requirements・TASK（stages.py）だけを使い、ほかは deploy・ladder・transcript を使う。
+観測: 7 本目（2026-11-28-cycle-overnight-review、PR 140）の後、輪は autopilot・overnight の 2 つで残る。autopilot.py が overnight.py の report（1003）と notify（1004・1028）を `__import__("overnight")` で呼ぶため。report・notify・task_rows は、autopilot.py の名前のうち load_state（state.py）・QA_ROW・requirements（stages.py）だけと stages.TASK を使い、ほかは deploy・ladder・transcript を使う。
 
 できあがったら、scripts の import の輪は 0 になり、autopilot.py は overnight.py を import しない。
 
