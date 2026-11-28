@@ -1,0 +1,28 @@
+- commit: af14f58fc7bf5e519a52c2b2a46a6dd003ea8128
+$ grep -nE '^\s*(import|from) ' plugins/spec-autopilot/scripts/morning.py
+3:import json
+4:import subprocess
+6:import ladder
+7:import transcript
+8:from deploy import (
+12:from stages import QA_ROW, TASK, requirements
+13:from state import load_state
+$ uv run -q --with lizard python <refactor-metrics の skill>/scripts/measure.py plugins/spec-autopilot/scripts --base 17cac65 --json  # morning.py の LCOM4 と関数の ccn
+morning.py {'lang': 'py', 'fan_out': 5, 'fan_in': 2, 'lcom4': 1}
+_unreadable_awaits ccn 2 params 1
+_rollbacks ccn 6 params 1
+_waiting ccn 7 params 4
+_head_lines ccn 6 params 5
+_qa_rows ccn 3 params 1
+_stage_parks ccn 3 params 4
+_req_state ccn 6 params 4
+_merged ccn 4 params 1
+_req_lines ccn 7 params 5
+_tail_lines ccn 10 params 4
+report ccn 1 params 1
+task_rows ccn 6 params 1
+notify ccn 11 params 1
+$ python3 -m pytest plugins/spec-autopilot/tests/test_import_layers.py -q
+38 passed in 1.07s
+$ python3 .autopilot-qa/check.py
+R3 pass（upper=set() lcom4=1 ccn>10=[('notify', 11)]）

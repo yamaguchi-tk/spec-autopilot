@@ -1,0 +1,15 @@
+- commit: af14f58fc7bf5e519a52c2b2a46a6dd003ea8128
+$ uv run -q --with lizard python <refactor-metrics の skill>/scripts/measure.py plugins/spec-autopilot/scripts --base 17cac65
+前: 関数 332・CC の平均 7.45・目安を超えた関数 ccn 71・nloc 4・nesting 1・params 5・循環の組 1・重複の塊 2（0.89%）
+後: 関数 342・CC の平均 7.26・目安を超えた関数 ccn 70・nloc 4・nesting 1・params 5・循環の組 0・重複の塊 2（0.88%）
+
+## 悪化（0）
+- なし
+
+## 改善（2）
+- overnight.py report（目安を超えていた関数）が無くなった
+- 循環の組が 1 → 0
+$ uv run -q --with lizard python <refactor-metrics の skill>/scripts/measure.py plugins/spec-autopilot/scripts --base 17cac65 --json  # cycles を読む
+cycles []
+$ python3 -m pytest plugins/spec-autopilot/tests/test_import_layers.py -q
+38 passed in 1.07s
