@@ -1,14 +1,20 @@
 {
-  "phase": "discovery",
+  "phase": "queued",
   "slug": "r4-watch",
   "created_at": 1795884397.325876,
   "existing": true,
   "start": "d164721da2cc84d327c84f3cad7313a4600b0810",
-  "last_active_at": 1795884397.3556511,
+  "last_active_at": 1795884848.4460318,
   "consent": {
     "sha256": "9fe748443e4a58cdbd7b0917c7625f10f53829212bbcdf8b1c707500c54e2f38",
     "full": "9fe748443e4a58cdbd7b0917c7625f10f53829212bbcdf8b1c707500c54e2f38",
     "at": 1795884658.740915,
     "mtime": 1795884658.0075455
-  }
+  },
+  "scope_sha256": "1a9c028a687024056a498af0a42e9744633c44fbccccd24a2a9929cd4d7d3d1e",
+  "queued_from": "discovery",
+  "queued_at": 1795884848.445337,
+  "approved_by": "相談役（fable-advisor・advice-checker 反証なし）: 相談役は承認可、検証役は反証なし（確かめられない 0 / 14）。親の承認の経路（親 spec:115）で承認",
+  "spec_sha256": "a8e60706c1c20f38296ab9cf0d0394201c3f12a5bd8fa7d905bad40397fb19f2",
+  "after": null
 }
