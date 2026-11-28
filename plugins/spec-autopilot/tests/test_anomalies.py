@@ -2,8 +2,11 @@
 import json
 import subprocess
 import sys
+import time
 
-from test_autopilot import PROMPT, approved, iso, make_done, repo, run, state, stop_hook, transcript  # noqa: F401（repo は fixture）
+import pytest
+
+from test_autopilot import PLUGIN, PROMPT, approved, iso, make_done, repo, run, state, stop_hook, transcript  # noqa: F401（repo は fixture）
 
 
 def say(text, ago=30):
@@ -240,3 +243,58 @@ def test_done_counts_the_transcript_up_to_done_even_without_a_stop_in_between(re
     make_done(repo, d)
     r = run(repo, "done", str(d))
     assert r.returncode == 0 and "異常: 待ちの poll 1" in r.stdout
+
+
+# --- transcript.anomalies を直接呼ぶ（行の種類ごとの処理を抜き出しても、戻り値と例外が変わらないことの確かめ） ---
+
+sys.path.insert(0, str(PLUGIN / "scripts"))
+import transcript as tr  # noqa: E402（tests のヘルパ関数 transcript と名前が重なるので別名）
+
+ZERO = dict.fromkeys(tr.ANOMALY_KINDS, 0)
+
+
+def test_anomalies_returns_none_without_approve_and_without_since(tmp_path):
+    path = transcript(tmp_path, tool("AskUserQuestion", {"questions": []}, tid="q1"), reply(), say("A で"))
+    assert tr.anomalies(path) is None
+
+
+def test_anomalies_counts_from_since_without_an_approve_output(tmp_path):
+    rows = [tool("AskUserQuestion", {"questions": []}, ago=300, tid="q0"),
+            tool("AskUserQuestion", {"questions": []}, ago=10, tid="q1"),
+            tool("Bash", {"command": "sleep 60"}, ago=5, tid="p1")]
+    path = transcript(tmp_path, *rows)
+    counts = tr.anomalies(path, since=time.time() - 60)
+    assert counts == {**ZERO, "承認後に人へ問い": 1, "待ちの poll": 1}
+
+
+def test_anomalies_returns_none_when_every_line_is_before_since(tmp_path):
+    path = transcript(tmp_path, tool("AskUserQuestion", {"questions": []}, ago=300, tid="q0"))
+    assert tr.anomalies(path, since=time.time() - 60) is None
+
+
+def test_anomalies_skips_broken_lines_non_objects_and_rows_without_a_timestamp_under_since(tmp_path):
+    path = transcript(tmp_path)
+    good = tool("AskUserQuestion", {"questions": []}, ago=5, tid="q1")
+    no_ts = {k: v for k, v in tool("AskUserQuestion", {"questions": []}, tid="q2").items() if k != "timestamp"}
+    with path.open("a", encoding="utf-8") as f:
+        f.write("{壊れた行\n[1, 2]\n" + json.dumps(no_ts) + "\n" + json.dumps(good) + "\n")
+    assert tr.anomalies(path, since=time.time() - 60) == {**ZERO, "承認後に人へ問い": 1}
+
+
+def test_anomalies_stops_at_done_and_returns_the_counts_so_far(tmp_path):
+    rows = [*approve_rows(), tool("AskUserQuestion", {"questions": []}, tid="q1"),
+            tool("Bash", {"command": "python3 autopilot.py done docs/specs/x"}, tid="dn"),
+            result("dn", "done: 承認から 5.0 分（確認待ちを除く）"), tool("AskUserQuestion", {"questions": []}, tid="q2")]
+    assert tr.anomalies(transcript(tmp_path, *rows)) == {**ZERO, "承認後に人へ問い": 1}
+
+
+def test_anomalies_counts_the_human_turn_after_an_end_turn_and_resets_the_tool_count(tmp_path):
+    rows = [*approve_rows(), tool("Read", {"file_path": "/a"}, tid="t1"), result("t1"), reply(), feedback(),
+            reply(), feedback(), reply(), feedback(), reply(), say("A で")]
+    assert tr.anomalies(transcript(tmp_path, *rows)) == {**ZERO, "承認後に人へ問い": 1}
+
+
+def test_anomalies_raises_overdue_once_the_deadline_has_passed(tmp_path):
+    path = transcript(tmp_path, *approve_rows())
+    with pytest.raises(tr.Overdue):
+        tr.anomalies(path, deadline=time.monotonic() - 1.0)
