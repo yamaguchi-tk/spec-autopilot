@@ -28,25 +28,29 @@
 - 変える: plugins/spec-autopilot/scripts/autopilot.py:541（lint）
   - メモ: stages の検査の NOTE を warnings に足す。autopilot.py は 1335 行なので、検査の本体は stages.py に置く
 - 変える: plugins/spec-autopilot/templates/spec.md（全体）
-  - メモ: 「## 作り方」の前に「## 要件と作り方」の節の雛形を足す
+  - メモ: 「## 作り方」の後ろ（「## QA の方向性」の前）に「## 要件と作り方」の節の雛形を足す。テストの NEW_PREMISES が「## 前提」から「## 作り方」までを切り出して差し替えるので、その間には置かない
 - 変える: plugins/spec-autopilot/commands/autopilot.md（全体）
   - メモ: B の 1（表を書く）と B の 4（一部だけの要件と緩めた案を先頭に示す）
-- 変える: plugins/spec-autopilot/commands/spec.md（全体）
-  - メモ: 5 の 2（表を書く）と 5 の 6（示す中身は B の 4）
-- 変える: plugins/spec-autopilot/tests/test_autopilot.py:19-60（GOOD_SPEC）
+- 呼び出し元: plugins/spec-autopilot/commands/spec.md:45
+  - メモ: 5 の 2 は spec を B の 1・2 で書き、5 の 6 は示す中身を B の 4 に任せる。B の 1・4 を直せば届くので、このファイルは変えない
+- 呼び出し元: plugins/spec-autopilot/tests/test_autopilot.py:19-67
   - メモ: GOOD_SPEC に表の節が無いと、これを使うテストの lint・approve が全部落ちる。表の節を足す
 - 呼び出し元: plugins/spec-autopilot/scripts/autopilot.py:933
-- 呼び出し元: plugins/spec-autopilot/scripts/light.py:160
-- 呼び出し元: plugins/spec-autopilot/scripts/lineup.py:58
+- 呼び出し元: plugins/spec-autopilot/scripts/light.py:37
+- 呼び出し元: plugins/spec-autopilot/scripts/lineup.py:118
   - メモ: 承認と着手のときに既存の spec を lint し直す。表の無い既存の spec は、承認し直しと着手で止まる（ADR の Consequences）
 - 呼び出し元: plugins/spec-autopilot/tests/test_light.py:485
 - 呼び出し元: plugins/spec-autopilot/tests/test_ladder.py:333
 - 呼び出し元: plugins/spec-autopilot/tests/test_init_models.py:10
   - メモ: 3 本とも templates/spec.md を読む。雛形の表の節が、これらのテストの検査を通る形にする
+- 呼び出し元: plugins/spec-autopilot/tests/test_autopilot.py:2992
+  - メモ: NEW_PREMISES は GOOD_SPEC の「## 前提」から「## 作り方」までを切り出す。表の節を「## 作り方」の後ろに置けば、前提を差し替えるテストで表の節が消えない
+- 変える: plugins/spec-autopilot/README.md（全体）
+  - メモ: 29 行目の lint の検査の一覧に、要件と作り方の表の検査を書き足す
 - 同じ入力: なし
 - 手本: plugins/spec-autopilot/scripts/stages.py:119-127（purpose_errors）
   - メモ: 節の中の行を正規表現で読み、要件の番号と突き合わせる形を借りる
-- 回帰テスト: python3 -m pytest plugins/spec-autopilot/tests/test_stages.py plugins/spec-autopilot/tests/test_autopilot.py plugins/spec-autopilot/tests/test_light.py plugins/spec-autopilot/tests/test_ladder.py plugins/spec-autopilot/tests/test_init_models.py plugins/spec-autopilot/tests/test_lineup.py plugins/spec-autopilot/tests/test_consent_adr.py -q -n auto
+- 回帰テスト: python3 -m pytest plugins/spec-autopilot/tests/test_stages.py plugins/spec-autopilot/tests/test_autopilot.py plugins/spec-autopilot/tests/test_light.py plugins/spec-autopilot/tests/test_ladder.py plugins/spec-autopilot/tests/test_init_models.py plugins/spec-autopilot/tests/test_lineup.py plugins/spec-autopilot/tests/test_consent_adr.py plugins/spec-autopilot/tests/test_spec_command.py plugins/spec-autopilot/tests/test_goal_command.py plugins/spec-autopilot/tests/test_advisor_approval.py plugins/spec-autopilot/tests/test_spec_autopilot_wiring.py -q -n auto
 
 ## 変えない挙動
 - 目的の確かめの行の検査: plugins/spec-autopilot/tests/test_stages.py::test_lint_rejects_a_missing_doubled_unknown_or_unreadable_purpose_check
@@ -54,7 +58,7 @@
 - 要件の無い理由の行の検査: plugins/spec-autopilot/tests/test_stages.py::test_lint_rejects_a_reason_for_an_unknown_requirement
 
 ## 前提
-- 目的に届く: 表は main が書くので、main が「全部」と書いた要件が実は一部しか満たさないとき、lint は止められない。そこは照合役（項目 8 の目的と要件の照合）と人の承認に頼る。目的に届いたかは、マージの後の 5 本の run で、承認の後に人が作り方を差し戻した回数で測るまで言えない
+- 目的に届く: 表は main が書くので、main が「全部」と書いた要件が実は一部しか満たさないとき、lint は止められない。そこは照合役（項目 8 の目的と要件の照合）と人の承認に頼る。また、緩めた案を求めるのは一部だけの要件に限るので、人の言う「要件を緩めればもっとシンプルになる…可能性があるならそれを提示して欲しい」のうち、全部満たす要件をさらに緩めて単純にできる場合は、main が任意で書かない限り人に届かない。目的に届いたかは、マージの後の 5 本の run で、承認の後に人が作り方を差し戻した回数で測るまで言えない
 - 運用: main が spec を書くとき（`/autopilot` の B の 1、`/spec` の 5 の 2）に表を書き、lint が欠けを止める。人は承認のときに、先頭に出た一部だけの要件と緩めた案を見て、緩めるか作り方を変えるかを返す。保つのは repo の持ち主で、表の形を変えるときは stages.py・templates/spec.md・GOOD_SPEC を一緒に直す
 - 普通のやり方: 要件ごとに設計の対応と充足を表にする要件トレーサビリティ表（requirements traceability matrix）。出典: https://en.wikipedia.org/wiki/Traceability_matrix
 - 過去: 2026-11-28-spec-command が、QA の方向性に `- 目的の確かめ:` の行を求める lint を stages.py に足してマージ済み（PR #135）。同じ形（節の中の行を読み、要件の番号と突き合わせる）で足す
@@ -64,6 +68,9 @@
 - 前提: 要件の番号と本文は stages.py の requirements が「## 要件」から読む
   - path: plugins/spec-autopilot/scripts/stages.py:84
 
+## 作り方
+stages.py に「## 要件と作り方」の節を読む検査を足す。表の行を `| R<n> | <作り方> | <満たすか> |` で読み、要件の番号と突き合わせ、「満たすか」を `全部` か `一部（<満たせない点>）` の形で読む。一部の要件ごとに同じ節の `- 緩めた案: R<n>（…）` の行を探す。検査は ERROR と NOTE の 2 つの一覧を返し、autopilot.py の lint が ERROR を errors に、NOTE を warnings に足す（autopilot.py の行の予算のため、本体は stages.py に置く）。雛形と `/autopilot` の B の 1 と 4（`/spec` の 5 の 2 と 6 はここを指す）に、表を書くことと、一部だけの要件と緩めた案を先頭に示すことを書く。退けた案と理由はこの spec の ADR。
+
 ## 要件と作り方
 | 要件 | 作り方 | 満たすか |
 |---|---|---|
@@ -71,12 +78,9 @@
 | R2 | 同じ検査で「満たすか」の列を `全部` か `一部（…）` の形で読み、要件に無い番号を ERROR にする | 全部 |
 | R3 | 同じ検査で、一部の要件ごとに `- 緩めた案: R<n>（…）` の行を探す | 全部 |
 | R4 | 検査が NOTE の一覧も返し、autopilot.py の lint が warnings に足す | 全部 |
-| R5 | commands/autopilot.md の B の 4 と commands/spec.md の 5 の 6 に、一部だけの要件と緩めた案を先頭に示すと書く | 一部（main が文書に従うかは、headless の claude の 1 回の run でしか確かめられず、毎回従うとは言い切れない） |
+| R5 | commands/autopilot.md の B の 4 に、一部だけの要件と緩めた案を先頭に示すと書く（`/spec` の 5 の 6 は B の 4 を指す） | 一部（main が文書に従うかは、headless の claude の 1 回の run でしか確かめられず、毎回従うとは言い切れない） |
 
 - 緩めた案: R5（「先頭に置く」を「lint と approve の NOTE に出る」に緩め、R4 に含める。得るもの: 文書の直しと実物の run の QA が要らない。失うもの: NOTE は夜通しの前提などほかの NOTE と並んで出るので、人が見落としうる）
-
-## 作り方
-stages.py に「## 要件と作り方」の節を読む検査を足す。表の行を `| R<n> | <作り方> | <満たすか> |` で読み、要件の番号と突き合わせ、「満たすか」を `全部` か `一部（<満たせない点>）` の形で読む。一部の要件ごとに同じ節の `- 緩めた案: R<n>（…）` の行を探す。検査は ERROR と NOTE の 2 つの一覧を返し、autopilot.py の lint が ERROR を errors に、NOTE を warnings に足す（autopilot.py の行の予算のため、本体は stages.py に置く）。雛形・`/autopilot` の B の 1 と 4・`/spec` の 5 の 2 と 6 に、表を書くことと、一部だけの要件と緩めた案を先頭に示すことを書く。退けた案と理由はこの spec の ADR。
 
 ## QA の方向性
 | 要件 | 段 | 確かめ方 | 合格基準 |
