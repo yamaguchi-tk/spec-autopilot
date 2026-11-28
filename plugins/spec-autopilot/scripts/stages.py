@@ -25,6 +25,10 @@ READ_CAP = 256 * 1024  # Stop hook の時間の上限に収めるため、証拠
 REASON_ANY = re.compile(r"^- (手元でできない理由|代役の理由|unverified の承認):.*$", re.M)
 PURPOSE_ANY = re.compile(r"^- 目的の確かめ:.*$", re.M)
 PURPOSE = re.compile(r"^- 目的の確かめ:[ \t]*(?:(R\d+)|マージ後（[^）\s][^）]*）)[ \t]*$")
+METHOD_ROW = re.compile(r"^\|\s*(R\d+)\s*\|[^|]*\|([^|]*)\|\s*$", re.M)  # | 要件 | 作り方 | 満たすか |
+FULFIL = re.compile(r"^\s*(?:(全部)|一部（([^）\s][^）]*)）)\s*$")
+RELAX_ANY = re.compile(r"^- 緩めた案:.*$", re.M)
+RELAX = re.compile(r"^- 緩めた案:[ \t]*(R\d+)（([^。）]+)。得るもの:[ \t]*([^。）\s][^。）]*)。失うもの:[ \t]*([^）\s][^）]*)）[ \t]*$")
 NEEDS = {DEPLOYED: "手元でできない理由", STAND_IN: "代役の理由"}
 
 # autopilot.py と deploy.py が借りる spec の文の読み取りと repo の場所（下の層に置き、autopilot.py に依らない）
@@ -125,6 +129,43 @@ def purpose_errors(text, reqs):
     if not m:
         return [f"目的の確かめの行の形が読めない（`- 目的の確かめ: R<n>` か `- 目的の確かめ: マージ後（<確かめ方>）`）: {rows[0]}"]
     return [f"目的の確かめの {m.group(1)} は要件に無い"] if m.group(1) and m.group(1) not in reqs else []
+
+
+def method_table(text, reqs):
+    """「## 要件と作り方」の表と緩めた案を読み、(ERROR の一覧, NOTE の一覧) を返す。一部だけの要件は、満たせない点と緩めた案を NOTE に出す。"""
+    body = section(text, "要件と作り方")
+    if body is None:
+        return ["「## 要件と作り方」の節が無い（`| 要件 | 作り方 | 満たすか |` の表に、要件ごとに 1 行書く）"], []
+    body = COMMENT_BLOCK.sub("", body)
+    errors, notes, partial, seen = [], [], {}, set()
+    for rid, cell in METHOD_ROW.findall(body):
+        if rid not in reqs:
+            errors.append(f"「## 要件と作り方」の {rid} は要件に無い")
+        elif rid in seen:
+            errors.append(f"「## 要件と作り方」に {rid} の行が 2 行ある")
+        seen.add(rid)
+        m = FULFIL.match(cell)
+        if not m:
+            errors.append(f"{rid} の満たすかが読めない（`全部` か `一部（<満たせない点>）`）: {cell.strip()}")
+        elif m.group(2):
+            partial[rid] = m.group(2)
+    errors += [f"「## 要件と作り方」に {rid} の行が無い" for rid in reqs if rid not in seen]
+    relaxed = {}
+    for line in RELAX_ANY.findall(body):
+        m = RELAX.match(line)
+        if not m:
+            errors.append(f"緩めた案の行の形が読めない（`- 緩めた案: R<n>（<緩めた要件>。得るもの: <…>。失うもの: <…>）`）: {line}")
+        elif m.group(1) not in reqs:
+            errors.append(f"緩めた案の {m.group(1)} は要件に無い")
+        else:
+            relaxed[m.group(1)] = m.groups()[1:]
+    for rid, point in partial.items():
+        if rid not in relaxed:
+            errors.append(f"{rid} は一部だけ満たすので、「## 要件と作り方」に `- 緩めた案: {rid}（<緩めた要件>。得るもの: <…>。失うもの: <…>）` を書く")
+        else:
+            what, gain, loss = relaxed[rid]
+            notes.append(f"{rid} は一部だけ満たす。満たせない点: {point}。緩めた案: {what}（得るもの: {gain}。失うもの: {loss}）")
+    return errors, notes
 
 
 def lint(text, reqs):

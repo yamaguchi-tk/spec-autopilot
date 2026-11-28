@@ -81,6 +81,85 @@ def test_lint_rejects_a_reason_for_an_unknown_requirement(repo):
     assert r.returncode == 1 and "R9" in r.stdout
 
 
+# --- 要件と作り方の表 ---
+
+TABLE = GOOD_SPEC[GOOD_SPEC.index("## 要件と作り方"):GOOD_SPEC.index("## QA の方向性")]
+R2_FULL = "| R2 | 盤面の状態を作り直す関数を Enter に結ぶ | 全部 |"
+PARTIAL = "一部（Enter 以外のキーでは再開できない）"
+RELAXED = "- 緩めた案: R2（再開は Enter だけに緩める。得るもの: キー設定の画面が要らない。失うもの: 別のキーで再開できない）"
+
+
+def with_table(*rows, tail=""):
+    """GOOD_SPEC の表の節を、渡した行（R2 の行を差し替えるなら R2_FULL を置き換えた行）と tail に差し替える。"""
+    head = TABLE.split("| R1 |")[0]
+    return GOOD_SPEC.replace(TABLE, head + "\n".join(rows) + "\n\n" + tail + ("\n\n" if tail else ""))
+
+
+R1_ROW = "| R1 | 規則を純粋な JS に分け、列の判定をそこに置く | 全部 |"
+
+
+def partial_row(fulfil=PARTIAL):
+    return R2_FULL.replace("全部", fulfil)
+
+
+def test_lint_requires_the_method_table_section_for_every_requirement(repo):
+    r = lint(repo, GOOD_SPEC.replace(TABLE, ""))
+    assert r.returncode == 1 and "## 要件と作り方" in r.stdout, r.stdout
+    r = lint(repo, with_table(R1_ROW))
+    assert r.returncode == 1 and "R2" in r.stdout and "要件と作り方" in r.stdout, r.stdout
+    assert lint(repo, with_table(R1_ROW, R2_FULL)).returncode == 0
+
+
+@pytest.mark.parametrize("fulfil", ["ほぼ", "一部", "一部（）", "一部（ ）", "", "全部（たぶん）"])
+def test_lint_rejects_a_fulfil_cell_that_is_neither_all_nor_partial_with_a_reason(repo, fulfil):
+    r = lint(repo, with_table(R1_ROW, partial_row(fulfil), tail=RELAXED))
+    assert r.returncode == 1 and "R2" in r.stdout and "満たすか" in r.stdout, r.stdout
+
+
+def test_lint_rejects_a_table_row_for_a_requirement_that_does_not_exist_or_is_doubled(repo):
+    r = lint(repo, with_table(R1_ROW, R2_FULL, "| R9 | どこにも無い | 全部 |"))
+    assert r.returncode == 1 and "R9" in r.stdout, r.stdout
+    r = lint(repo, with_table(R1_ROW, R2_FULL, R2_FULL))
+    assert r.returncode == 1 and "R2" in r.stdout and "2 行" in r.stdout, r.stdout
+
+
+def test_lint_requires_a_relaxed_proposal_for_a_partial_requirement(repo):
+    r = lint(repo, with_table(R1_ROW, partial_row()))
+    assert r.returncode == 1 and "緩めた案" in r.stdout and "R2" in r.stdout, r.stdout
+    r = lint(repo, with_table(R1_ROW, partial_row(), tail="- 緩めた案: R2（再開は Enter だけに緩める。得るもの: 画面が減る）"))
+    assert r.returncode == 1 and "緩めた案" in r.stdout, r.stdout  # 失うものが無い
+    r = lint(repo, with_table(R1_ROW, partial_row(), tail=RELAXED.replace("R2（", "R9（")))
+    assert r.returncode == 1 and "R9" in r.stdout, r.stdout
+    assert lint(repo, with_table(R1_ROW, partial_row(), tail=RELAXED)).returncode == 0
+
+
+def test_lint_does_not_require_a_relaxed_proposal_when_every_requirement_is_fully_met(repo):
+    assert lint(repo, with_table(R1_ROW, R2_FULL, tail=RELAXED)).returncode == 0
+    r = lint(repo, with_table(R1_ROW, R2_FULL))
+    assert r.returncode == 0 and "緩めた案" not in r.stdout, r.stdout
+
+
+def test_lint_and_approve_print_a_note_with_the_unmet_point_and_the_relaxed_proposal(repo):
+    spec = with_table(R1_ROW, partial_row(), tail=RELAXED)
+    r = lint(repo, spec)
+    assert r.returncode == 0, r.stdout
+    note = next(line for line in r.stdout.splitlines() if "NOTE" in line and "R2" in line and "一部" in line)
+    assert "Enter 以外のキーでは再開できない" in note and "再開は Enter だけに緩める" in note, r.stdout
+    assert "キー設定の画面が要らない" in note and "別のキーで再開できない" in note, r.stdout
+    d = init_spec(repo)
+    (d / "spec.md").write_text(spec, encoding="utf-8")
+    user_says(repo)
+    r = run(repo, "approve", str(d), "--by", "OK")
+    assert r.returncode == 0, r.stdout + r.stderr
+    assert any("NOTE" in line and "R2" in line and "Enter 以外のキーでは再開できない" in line and "再開は Enter だけに緩める" in line
+               for line in r.stdout.splitlines()), r.stdout
+
+
+def test_lint_prints_no_method_note_when_every_requirement_is_fully_met(repo):
+    r = lint(repo, with_table(R1_ROW, R2_FULL))
+    assert "一部" not in r.stdout, r.stdout
+
+
 def test_a_full_scope_without_deploy_stages_may_leave_the_qa_and_rollback_rows_empty(repo):
     rows = {"QA の環境": "", "ロールバック": ""}
     assert lint(repo, scoped(FULL, **rows)).returncode == 0
