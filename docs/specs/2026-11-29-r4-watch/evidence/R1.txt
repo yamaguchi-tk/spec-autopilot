@@ -1,0 +1,15 @@
+- commit: ae52d51
+
+$ python3 -m pytest "plugins/spec-autopilot/tests/test_import_layers.py::test_watch_uses_no_name_autopilot_imported_from_the_lower_modules_and_imports_them_from_their_owners" -q -p no:cacheprovider
+.                                                                        [100%]
+1 passed in 0.08s
+
+$ python3 -m pytest plugins/spec-autopilot/tests/test_import_layers.py -q -p no:cacheprovider
+42 passed in 1.24s
+
+$ grep -n "ap\.\|autopilot\.\|^from " plugins/spec-autopilot/scripts/watch.py
+33:from session import recorded_specs, session_file  # noqa: E402（sys.path に置き場を足した後。関数の引数・局所変数の session と重なるので名前で import する）
+34:from stages import repo_root  # noqa: E402
+35:from state import load_state  # noqa: E402
+44:          "autopilot.py status で状態を読み、/autopilot の C の手順で人に聞かずに続ける。"
+（`ap.<名前>`・`autopilot.<名前>` の属性の参照は 0 件。ap は stop.judge・stop.lineup_demand に渡す引数としてだけ残る）

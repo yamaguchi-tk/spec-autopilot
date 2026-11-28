@@ -1,0 +1,17 @@
+- commit: ae52d51
+
+$ uv run -q --with lizard python <refactor-metrics の skill>/scripts/measure.py plugins/spec-autopilot/scripts --base 64fbcb6 --json
+before: 関数 342・CC の平均 7.26・目安を超えた関数 ccn 70・nloc 4・nesting 1・params 5・循環の組 0・重複の塊 2（0.88%）
+after: 関数 342・CC の平均 7.26・目安を超えた関数 ccn 70・nloc 4・nesting 1・params 5・循環の組 0・重複の塊 2（0.88%）
+diff: {"worsened": [], "improved": [], "moved_only": false}
+report.cycles: []
+report.modules["watch.py"]: {"lang": "py", "fan_out": 5, "fan_in": 0, "lcom4": 1}
+report.modules["autopilot.py"]: {"lang": "py", "fan_out": 20, "fan_in": 4, "lcom4": 8}
+
+（着手の commit 64fbcb6 の plugins/spec-autopilot を git archive で .autopilot-qa/base に出し、同じ道具で測った前の値）
+$ uv run -q --with lizard python <refactor-metrics の skill>/scripts/measure.py .autopilot-qa/base/plugins/spec-autopilot/scripts --json
+report.cycles: []
+report.modules["watch.py"]: {"lang": "py", "fan_out": 2, "fan_in": 0, "lcom4": 1}
+report.modules["autopilot.py"]: {"lang": "py", "fan_out": 20, "fan_in": 4, "lcom4": 8}
+
+まとめた値: 輪 0 → 0、watch.py の fan-out 2 → 5（10 以下）、LCOM4 1 → 1、autopilot.py の fan-out 20 → 20・LCOM4 8 → 8、悪化 0、moved_only=false

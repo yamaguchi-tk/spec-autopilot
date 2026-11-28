@@ -30,6 +30,10 @@ HERE = Path(__file__).resolve()
 sys.path.insert(0, str(HERE.parent))
 sys.path.insert(0, str(HERE.parents[1] / "hooks"))
 
+from session import recorded_specs, session_file  # noqa: E402（sys.path に置き場を足した後。関数の引数・局所変数の session と重なるので名前で import する）
+from stages import repo_root  # noqa: E402
+from state import load_state  # noqa: E402
+
 MODES = ("auto", "acceptEdits")
 QUIET_SEC = 10 * 60
 SILENT_SEC = 30 * 60  # host が生きたまま、これより長く書かれていない run は報告する（Bash の前景の上限 10 分より長く）
@@ -47,10 +51,8 @@ def home():
 
 
 def host_file(session):
-    """host の記録の場所。session id が受理集合（autopilot.SESSION_ID）に合わなければ None。"""
-    import autopilot
-
-    f = autopilot.session_file(session)
+    """host の記録の場所。session id が受理集合（stages.SESSION_ID）に合わなければ None。"""
+    f = session_file(session)
     return f.with_name(f"{session}.host.json") if f else None
 
 
@@ -156,9 +158,9 @@ def reasons(ap, session):
     import stop
 
     found = []
-    for d in ap.recorded_specs(session):
+    for d in recorded_specs(session):
         try:
-            if ap.load_state(d).get("phase") == "building":
+            if load_state(d).get("phase") == "building":
                 why, _ = stop.judge(ap, d, record=False)
                 if why:
                     found.append(why)
@@ -182,7 +184,7 @@ def others_alive(ap, session, specs):
         if other == session or host_file(other) is None:  # .host.json と受理集合の外の id を飛ばす
             continue
         try:
-            theirs = {str(d.resolve()) for d in ap.recorded_specs(other)}
+            theirs = {str(d.resolve()) for d in recorded_specs(other)}
         except Exception:
             continue
         if mine & theirs:
@@ -196,9 +198,9 @@ def signature(ap, specs):
     sig = []
     for d in specs:
         try:
-            head = subprocess.run(["git", "rev-parse", "HEAD"], cwd=ap.repo_root(d), capture_output=True, text=True,
+            head = subprocess.run(["git", "rev-parse", "HEAD"], cwd=repo_root(d), capture_output=True, text=True,
                                   timeout=30).stdout.strip()
-            sig.append([str(d), ap.load_state(d).get("phase"), head])
+            sig.append([str(d), load_state(d).get("phase"), head])
         except Exception:
             sig.append([str(d), None, None])
     return sig
@@ -221,7 +223,7 @@ def report(ap, session, specs, why, w):
     stamp = time.strftime("%Y-%m-%d %H:%M")
     for d in specs:
         try:
-            if ap.load_state(d).get("phase") in ("done",):
+            if load_state(d).get("phase") in ("done",):
                 continue
             with open(d / REPORT, "a", encoding="utf-8") as f:
                 f.write(f"- {stamp}（セッション {session}）: {why}\n")
@@ -249,7 +251,7 @@ def wake(session, rec, w):
 
 def tick_one(ap, deploy, session):
     rec = load(host_file(session))
-    specs = ap.recorded_specs(session)
+    specs = recorded_specs(session)
     if not specs:
         return
     if not rec:  # host の記録が無い（この版より前に始まった・SessionStart で取り損ねた）。起こせないので報告だけする

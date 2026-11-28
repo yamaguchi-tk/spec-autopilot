@@ -1,0 +1,37 @@
+- commit: ae52d51
+
+$ python3 -m pytest plugins/spec-autopilot/tests/test_watch.py plugins/spec-autopilot/tests/test_overnight.py plugins/spec-autopilot/tests/test_import_layers.py plugins/spec-autopilot/tests/test_stop_bounds.py -q -n auto
+218 passed in 16.65s
+
+（.autopilot-qa/check.py: 着手の commit 64fbcb6 の plugins/spec-autopilot を git archive で .autopilot-qa/base に出し、base と tip の watch.py を、筋書きごとに作り直した一時の SPEC_AUTOPILOT_HOME・repo と、PATH の先頭に置いた偽の claude・osascript で回し、終了コード・stdout・stderr・偽の claude と osascript の引数と cwd・watch-report.md・watch/ と host の記録を、時刻・パス・sha・pid を伏せて突き合わせる。実物の claude と通知は起動しない）
+$ python3 .autopilot-qa/check.py
+R1 pass plugins/spec-autopilot/tests/test_import_layers.py::test_watch_uses_no_name_autopilot_imported_from_the_lower_modules_and_imports_them_from_their_owners -> rc=0
+R2 pass cycles before=[] after=[]; watch.py fan_out 2->5 lcom4 1->1; autopilot.py fan_out 20->20 lcom4 8->8; diff={"worsened": [], "improved": [], "moved_only": false}
+  sc_wake_building: same=True rc=0 claude=1 osascript=0 reports=0 stderr=''
+  sc_wake_queued: same=True rc=0 claude=1 osascript=0 reports=0 stderr=''
+  sc_report_living: same=True rc=0 claude=0 osascript=1 reports=1 stderr=''
+  sc_report_no_host: same=True rc=0 claude=0 osascript=1 reports=1 stderr=''
+  sc_no_wake_fresh: same=True rc=0 claude=0 osascript=0 reports=0 stderr=''
+  sc_mode_default: same=True rc=0 claude=0 osascript=1 reports=1 stderr=''
+  sc_bad_session_id: same=True rc=0 claude=0 osascript=0 reports=0 stderr="'-x': session id の形が受理集合の外なので見回らない"
+  sc_broken_record: same=True rc=0 claude=0 osascript=0 reports=0 stderr='s1: JSONDecodeError: Expecting property name enclosed in double quotes: line 1 column 2 (char 1)'
+  plist: same=True bytes=1616
+R3 pass base と tip の tick 8 筋書きと plist の出力が一致、悪化 0、移しただけ=false
+（exit 0）
+
+autopilot.py の LCOM4 と fan-out（親の R5 のただし書きで数えない値。前と後）: fan-out 20 → 20、LCOM4 8 → 8（evidence/R2.txt）
+
+（実装役が報告した test_watch.py::test_wakes_a_session_with_queued_specs_and_nothing_building の 1 回の落ちを、base の写しと tip で、同じテストを 80 回ずつ並列（-n auto / -n 16）に回して比べた。.autopilot-qa/test_flaky_wake.py は tests の置き場を QA_PLUGIN_TESTS で受け、test_watch の関数をそのまま呼ぶ）
+$ QA_PLUGIN_TESTS=<base の写し>/tests QA_N=80 python3 -m pytest .autopilot-qa/test_flaky_wake.py -q -n auto
+base 1: 9 failed, 71 passed in 7.47s
+base 2: 80 passed in 7.45s
+$ QA_PLUGIN_TESTS=<tip>/tests QA_N=80 python3 -m pytest .autopilot-qa/test_flaky_wake.py -q -n auto
+tip 1: 80 passed in 7.36s
+tip 2: 3 failed, 77 passed in 7.92s
+$ QA_PLUGIN_TESTS=<tip>/tests QA_N=80 python3 -m pytest .autopilot-qa/test_flaky_wake.py -q -n 16
+6 failed, 74 passed in 9.26s
+E        +    where [] = calls(PosixPath('<pytest の tmp>/popen-gw1/test_repeat_3_0/bin'), 'claude')
+（落ちは base でも tip でも出る。calls() が 0.3 秒待った時点で、新しい process group で起こした偽の claude がまだ記録を書いていない。この変更が起こした落ちではない）
+
+$ git status --short
+ M docs/specs/2026-11-29-r4-watch/state.json

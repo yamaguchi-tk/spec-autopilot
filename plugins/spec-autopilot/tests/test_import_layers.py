@@ -423,3 +423,11 @@ def test_entries_import_the_owner_modules_they_use_and_the_owners_do_not_import_
     for owner in OWNERS:
         assert not {"light", "lineup", "overnight", "autopilot"} & imported(tree(f"{owner}.py")), owner
     assert not {"light", "lineup", "overnight"} & in_cycle()
+
+
+def test_watch_uses_no_name_autopilot_imported_from_the_lower_modules_and_imports_them_from_their_owners():
+    reexported = autopilot_imported() - autopilot_defined()
+    for attr, line in autopilot_attrs("watch.py"):
+        assert attr not in reexported, f"watch.py:{line} {attr}"
+    owned = {(n.module, a.name) for n in tree("watch.py").body if isinstance(n, ast.ImportFrom) for a in n.names}
+    assert {("session", "recorded_specs"), ("session", "session_file"), ("state", "load_state"), ("stages", "repo_root")} <= owned
