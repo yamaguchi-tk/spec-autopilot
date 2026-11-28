@@ -1,0 +1,14 @@
+{
+  "phase": "discovery",
+  "slug": "reexports-entries",
+  "created_at": 1795882508.8930502,
+  "existing": true,
+  "start": "ccb840a90d2079d128acefdcf8de7bbb1436196f",
+  "last_active_at": 1795882508.925727,
+  "consent": {
+    "sha256": "e9637bcd5304e0401202627f1908343efafc92fb85af1037cdbab00a7b395925",
+    "full": "e9637bcd5304e0401202627f1908343efafc92fb85af1037cdbab00a7b395925",
+    "at": 1795882561.786397,
+    "mtime": 1795882544.6669571
+  }
+}
