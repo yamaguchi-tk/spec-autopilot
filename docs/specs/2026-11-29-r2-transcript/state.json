@@ -1,10 +1,10 @@
 {
-  "phase": "queued",
+  "phase": "building",
   "slug": "r2-transcript",
   "created_at": 1795887144.86323,
   "existing": true,
   "start": "d79009a10589d35fc8d2c9f14f6221cb56045c16",
-  "last_active_at": 1795907498.132426,
+  "last_active_at": 1795907520.219912,
   "consent": {
     "sha256": "0c20d6c59fe27e35cf841763b6e7ce848f3d82a429573cb800bbc0c6816e888d",
     "full": "0c20d6c59fe27e35cf841763b6e7ce848f3d82a429573cb800bbc0c6816e888d",
@@ -12,9 +12,18 @@
     "mtime": 1795906248.6205385
   },
   "scope_sha256": "1a9c028a687024056a498af0a42e9744633c44fbccccd24a2a9929cd4d7d3d1e",
-  "queued_from": "discovery",
   "queued_at": 1795907498.131576,
   "approved_by": "人が「2 本とも承認する」と返した（r2-transcript → r2-deploy の順、R2 を R4 の残りより先に回す）",
   "spec_sha256": "d3892af6a12963ed513aabc44ca5241dd91165d1cdde00b8e752c4bc8d89a225",
-  "after": null
+  "after": null,
+  "approved_at": 1795907520.219607,
+  "budget_min": 45,
+  "post_budget_min": 45,
+  "history": [],
+  "blocked": null,
+  "paused_sec": 0,
+  "reviews": [],
+  "fails": {},
+  "streak": {},
+  "reworks": {}
 }
