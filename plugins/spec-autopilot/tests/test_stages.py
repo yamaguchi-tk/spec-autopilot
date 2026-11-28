@@ -163,6 +163,82 @@ def test_lint_rejects_a_row_without_a_trailing_pipe_for_a_requirement_that_does_
     assert r.returncode == 1 and "R9 は要件に無い" in r.stdout, r.stdout
 
 
+NOT_A_NUMBER = "要件のセルが `R<n>` でない"
+
+
+def test_lint_rejects_a_row_whose_requirement_cell_is_a_bold_number_that_does_not_exist(repo):
+    r = lint(repo, with_table(R1_ROW, R2_FULL, "| **R9** | a | 全部 |"))
+    assert r.returncode == 1 and NOT_A_NUMBER in r.stdout and "**R9**" in r.stdout, r.stdout
+
+
+def test_lint_rejects_a_row_whose_requirement_cell_is_a_code_number_that_does_not_exist(repo):
+    r = lint(repo, with_table(R1_ROW, R2_FULL, "| `R9` | a | 全部 |"))
+    assert r.returncode == 1 and NOT_A_NUMBER in r.stdout and "`R9`" in r.stdout, r.stdout
+
+
+@pytest.mark.parametrize("cell", ["*R9*", "~~R9~~", "<b>R9</b>", "[R9](#r9)", "R9.", "R 9", "r9", "　R9", "", "**R1**"])
+def test_lint_rejects_any_requirement_cell_that_is_not_a_bare_requirement_number(repo, cell):
+    r = lint(repo, with_table(R1_ROW, R2_FULL, f"| {cell} | a | 全部 |"))
+    assert r.returncode == 1 and NOT_A_NUMBER in r.stdout, r.stdout
+
+
+def test_lint_rejects_a_row_without_a_leading_pipe_for_a_requirement_that_does_not_exist(repo):
+    r = lint(repo, with_table(R1_ROW, R2_FULL, "R9 | a | 全部 |"))
+    assert r.returncode == 1 and "R9 は要件に無い" in r.stdout, r.stdout
+
+
+def test_lint_rejects_a_row_with_only_the_requirement_cell(repo):
+    r = lint(repo, with_table("| R1 |", R2_FULL))
+    assert r.returncode == 1 and "R1 の行のセルが 3 つでない" in r.stdout, r.stdout
+
+
+OTHER_TABLE = "| 要件 | 作り方 | 満たすか |\n|---|---|---|\n| R9 | a | 全部 |"
+SECTION_LINES = {
+    "prose": (with_table(R1_ROW, R2_FULL, tail="表の外の説明の行"), "読めない行"),
+    "row-after-a-blank-line": (with_table(R1_ROW, R2_FULL, tail="| R9 | a | 全部 |"), "読めない行"),
+    "fenced-table": (with_table(R1_ROW, R2_FULL, tail="```\n" + OTHER_TABLE + "\n```"), "読めない行"),
+    "star-bullet-proposal": (with_table(R1_ROW, R2_FULL, tail=RELAXED.replace("- ", "* ", 1)), "読めない行"),
+    "indented-proposal": (with_table(R1_ROW, R2_FULL, tail="  " + RELAXED), "読めない行"),
+    "text-after-a-comment": (with_table(R1_ROW, R2_FULL, tail="<!-- x --> | R9 | a | 全部 |"), "読めない行"),
+    "no-delimiter": (with_table(R1_ROW, R2_FULL).replace("|---|---|---|\n| R1 | 規則", "| R1 | 規則"), "読めない行"),
+    "unclosed-comment": (with_table(R1_ROW, R2_FULL, tail="<!--\n| R9 | a | 全部 |"), "コメントが節の中で閉じていない"),
+    "heading-in-a-comment": (with_table(R1_ROW, R2_FULL, tail="<!--\n## x\n-->\n" + OTHER_TABLE), "コメントが節の中で閉じていない"),
+    "other-header": (with_table(R1_ROW, R2_FULL, tail="| 要件 | 備考 |\n|---|---|\n| R9 | a |"), "表の見出しが"),
+    "two-cell-delimiter": (with_table(R1_ROW, R2_FULL).replace("|---|---|---|\n| R1 | 規則", "|---|---|\n| R1 | 規則"), "区切りの行のセルが 3 つでない"),
+    "indented-row": (with_table("    " + R1_ROW, R2_FULL), NOT_A_NUMBER),
+    "quoted-row": (with_table(R1_ROW, R2_FULL, "> | R9 | a | 全部 |"), NOT_A_NUMBER),
+    "second-section": (with_table(R1_ROW, R2_FULL).replace("## QA の方向性", "## 要件と作り方\n" + OTHER_TABLE + "\n\n## QA の方向性", 1),
+                       "「## 要件と作り方」の節が 2 つある"),
+}
+
+
+@pytest.mark.parametrize("how", SECTION_LINES)
+def test_lint_rejects_a_line_in_the_method_section_that_is_not_the_table_or_a_relaxed_proposal(repo, how):
+    spec, word = SECTION_LINES[how]
+    r = lint(repo, spec)
+    assert r.returncode == 1 and word in r.stdout, r.stdout
+
+
+def test_lint_reads_a_method_table_in_the_other_forms_gfm_reads_as_the_same_table(repo):
+    section = "\n".join([
+        "## 要件と作り方",
+        "<!-- 1 行のコメント -->",
+        "<!--",
+        "| R9 | 複数行のコメントの中の行は読まない | 全部 |",
+        "-->",
+        "|要件|作り方|満たすか|",
+        "|:---|:---:|---:|",
+        "R1 | 先頭と末尾の縦棒の無い行で、`a \\\\| b` の縦棒は前の `\\` で区切らない | 全部",
+        "| R2 | `x \\| y` の判定 | " + PARTIAL + " |",
+        "",
+        RELAXED,
+        "",
+        "",
+    ])
+    r = lint(repo, GOOD_SPEC.replace(TABLE, section))
+    assert r.returncode == 0 and any("NOTE" in x and "Enter 以外のキーでは再開できない" in x for x in r.stdout.splitlines()), r.stdout
+
+
 def test_lint_requires_a_relaxed_proposal_for_a_partial_requirement(repo):
     r = lint(repo, with_table(R1_ROW, partial_row()))
     assert r.returncode == 1 and "緩めた案" in r.stdout and "R2" in r.stdout, r.stdout
