@@ -1,10 +1,10 @@
 {
-  "phase": "building",
+  "phase": "done",
   "slug": "cycle-lineup",
   "created_at": 1795870280.143713,
   "existing": true,
   "start": "e364ad8add4411cfce7d2b3efb492216b6755742",
-  "last_active_at": 1795875229.282594,
+  "last_active_at": 1795875912.045268,
   "consent": {
     "sha256": "f07b2896ca5f255c2f76d34626ffb320eca608485379b7682e72600204f23ddb",
     "full": "f07b2896ca5f255c2f76d34626ffb320eca608485379b7682e72600204f23ddb",
@@ -61,5 +61,22 @@
   ],
   "review_launches": [
     1795874541.6605718
-  ]
+  ],
+  "merges": [
+    {
+      "pr": 139,
+      "at": 1795875910.976305,
+      "sha": "f674201a921c8507ca0a424a92be4ae6254d9cba",
+      "head": "4302518d08cb2c2ba86edbe0a32619df1d467982"
+    }
+  ],
+  "merged_at": 1795875910.97631,
+  "paused_at_merge": 0.0,
+  "done_at": 1795875911.833316,
+  "anomalies": {
+    "空の turn の block": 0,
+    "裏で走った agent": 0,
+    "承認後に人へ問い": 0,
+    "待ちの poll": 0
+  }
 }
