@@ -1,0 +1,21 @@
+- commit: b2f3c872cceb07722bcc2f25d542d8f2fe22e3cb
+
+$ uv run -q --with lizard python <refactor-metrics の skill>/scripts/measure.py plugins/spec-autopilot/scripts --base d03861a --json
+before: 関数 342・CC の平均 7.26・目安を超えた関数 ccn 70・nloc 4・nesting 1・params 5・循環の組 0・重複の塊 2（0.88%）
+after:  関数 342・CC の平均 7.26・目安を超えた関数 ccn 70・nloc 4・nesting 1・params 5・循環の組 0・重複の塊 2（0.88%）
+diff: {"worsened": [], "improved": [], "moved_only": false}
+report.cycles: []
+report.modules（後）: light.py fan_out 6 lcom4 1 / lineup.py fan_out 10 lcom4 1 / overnight.py fan_out 10 lcom4 3 / autopilot.py fan_out 20 lcom4 8
+
+$ git archive d03861a plugins/spec-autopilot | tar -x -C .autopilot-qa/base
+$ uv run -q --with lizard python <refactor-metrics の skill>/scripts/measure.py .autopilot-qa/base/plugins/spec-autopilot/scripts --json
+report.cycles: []
+report.modules（前）: light.py fan_out 3 lcom4 1 / lineup.py fan_out 6 lcom4 1 / overnight.py fan_out 7 lcom4 3 / autopilot.py fan_out 20 lcom4 8
+
+$ python3 .autopilot-qa/check.py   # R2 の行
+R2 info: light.py fan_out 3→6 lcom4 1→1
+R2 info: lineup.py fan_out 6→10 lcom4 1→1
+R2 info: overnight.py fan_out 7→10 lcom4 3→3
+R2 info: autopilot.py fan_out 20→20 lcom4 8→8
+R2 info: cycles before=[] after=[] diff={"worsened": [], "improved": [], "moved_only": false}
+R2 pass

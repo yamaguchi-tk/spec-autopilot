@@ -43,6 +43,9 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import after  # noqa: E402
 import autopilot  # noqa: E402
+import building  # noqa: E402
+import out  # noqa: E402
+import state  # noqa: E402
 import ladder  # noqa: E402
 import stages  # noqa: E402
 from deploy import (  # noqa: E402
@@ -142,9 +145,9 @@ def cmd_await(a):
     if not Path(a.dir).is_absolute():
         sys.exit("<dir> は絶対パスで渡す（Stop hook は待ちのプロセスの引数に spec の絶対パスがあるかで確かめる）")
     d = Path(a.dir)
-    s = autopilot.load_state(d)
+    s = state.load_state(d)
     if s.get("phase") != "building":
-        autopilot.refuse(s, "await は自走中（building）だけ受ける")
+        out.refuse(s, "await は自走中（building）だけ受ける")
     if a.kind in ("ci", "review") and a.pr is None:
         sys.exit(f"--kind {a.kind} には --pr が要る")
     sha = None
@@ -157,7 +160,7 @@ def cmd_await(a):
             sys.exit("マージの記録が無い。先に overnight.py merged <dir> --pr <n>")
         if a.workflow:
             sys.exit("--kind deploy は --workflow を受けない。spec の `- デプロイの確かめ:` に並べた workflow を全部待つ")
-        if autopilot.sha(d) != s.get("spec_sha256"):
+        if building.sha(d) != s.get("spec_sha256"):
             sys.exit("spec.md が承認の後に変わっている。デプロイは承認した `- デプロイの確かめ:` でだけ待つ")
         workflows = deploy_workflows((d / "spec.md").read_text(encoding="utf-8"))
         if not workflows:
@@ -215,7 +218,7 @@ def first_attempt(run_id):
 def prototype_ok(d, s):
     """承認の前の試作を許すか。(真偽, 読めなかったときの理由か None)。大きさ S か、新しく作る repo（state.json の existing が false）で依る spec の無い M だけ真。読めない・形が違う・無いなら偽。"""
     try:
-        size = autopilot.stated_size(autopilot.COMMENT_BLOCK.sub("", autopilot.section((Path(d) / "spec.md").read_text(encoding="utf-8"), "制約") or ""))[0]
+        size = stages.stated_size(stages.COMMENT_BLOCK.sub("", stages.section((Path(d) / "spec.md").read_text(encoding="utf-8"), "制約") or ""))[0]
         return size == "S" or (size == "M" and autopilot.is_new_repo(s) and not after.after_name(Path(d))), None
     except Exception as e:
         return False, f"spec.md が読めない（{type(e).__name__}）"
@@ -224,10 +227,10 @@ def prototype_ok(d, s):
 def cmd_dispatch(a):
     """実装役に渡す時点の HEAD を記録する（handoff はここから commit が増えたかを見る）。"""
     d = Path(a.dir)
-    s = autopilot.load_state(d)
+    s = state.load_state(d)
     small, why = prototype_ok(d, s) if s.get("phase") == "discovery" else (False, None)
     if not (s.get("phase") == "building" or small):
-        autopilot.refuse(s, "dispatch は自走中（building）か、承認の前の試作（大きさ S、または新しく作る repo の M）だけ受ける" + (f"。{why}" if why else ""))
+        out.refuse(s, "dispatch は自走中（building）か、承認の前の試作（大きさ S、または新しく作る repo の M）だけ受ける" + (f"。{why}" if why else ""))
     name, reqs, stop = impl_name(d, s, a.task)
     stop = stop or ladder.unrecorded_review(d, s)  # 評価役の結果を記録しないまま直しへ進まない（開いた dispatch の後では review を記録できない）
     if stop:
@@ -237,11 +240,11 @@ def cmd_dispatch(a):
     if bad:
         print("dispatch: 最後のレビューの high の要件に、入力の種類の表が足りない。記録しない\n" + "\n".join(f"- {x}" for x in bad))
         return 1
-    base = head(autopilot.repo_root(d))
+    base = head(stages.repo_root(d))
     s.setdefault("dispatches", []).append({"base": base, "tasks": a.task, "reqs": reqs, "agent": name, "at": time.time(),
                                            "session": os.environ.get("CLAUDE_CODE_SESSION_ID"),
                                            **({"prototype": True} if s.get("phase") == "discovery" else {})})
-    autopilot.save_state(d, s)
+    state.save_state(d, s)
     for q in high_reqs(s, reqs):
         if input_kinds(d, q)[2]:
             continue
@@ -257,7 +260,7 @@ def new_commits(root, base, now):
     if base is None:
         return 1
     try:
-        return int(autopilot.git_lines(root, "rev-list", "--count", f"{base}..{now}")[0])
+        return int(stages.git_lines(root, "rev-list", "--count", f"{base}..{now}")[0])
     except (RuntimeError, IndexError, ValueError):
         return 0
 
@@ -332,7 +335,7 @@ def launch_errors(dispatch):
     name, session = dispatch.get("agent"), dispatch.get("session") or os.environ.get("CLAUDE_CODE_SESSION_ID")
     if not name:
         return ["dispatch の記録に実装役の名前が無い（前の版の記録か、手で直した記録）。dispatch から打ち直す"]
-    if not isinstance(session, str) or not autopilot.SESSION_ID.fullmatch(session):
+    if not isinstance(session, str) or not stages.SESSION_ID.fullmatch(session):
         return ["dispatch したセッションが分からない（CLAUDE_CODE_SESSION_ID が無い）ので、実装役の起動の記録を確かめられない"]
     runs = [r for r in launches(session, float(dispatch.get("at") or 0)) if r[0].startswith("autopilot-implementer")]
     errors = [f"{name} の起動の記録 {bad} が読めない（照合できない）" for t, _, _, bad in runs if bad and t == name]
@@ -405,14 +408,14 @@ def cmd_handoff(a):
     閉じていて HEAD が違う（マージの前の rebase を通すため。rebase に限らず受ける）: 増分も起動も見ず、commit していない
     コードと [x] だけを確かめる。"""
     d = Path(a.dir)
-    s = autopilot.load_state(d)
+    s = state.load_state(d)
     if s.get("phase") != "building":
-        autopilot.refuse(s, "handoff は自走中（building）だけ受ける")
-    root = autopilot.repo_root(d)
+        out.refuse(s, "handoff は自走中（building）だけ受ける")
+    root = stages.repo_root(d)
     now, errors = head(root), []
     dispatches = s.get("dispatches") or []
     if not dispatches:
-        return autopilot.report(["dispatch の記録が無い。実装役に渡す前に overnight.py dispatch <dir> --task T<n>"], [], "")
+        return out.report(["dispatch の記録が無い。実装役に渡す前に overnight.py dispatch <dir> --task T<n>"], [], "")
     n, base = len(dispatches) - 1, dispatches[-1].get("base")
     closed = [h for h in s.get("handoffs") or [] if h.get("dispatch") == n]
     missing = [t for t in a.task if t not in (dispatches[-1].get("tasks") or [])]
@@ -437,13 +440,13 @@ def cmd_handoff(a):
     errors += [f"{t} が tasks.md で [x] になっていない" for t in a.task if t not in done]
     if not errors:
         s.setdefault("handoffs", []).append({"tip": now, "tasks": a.task, "dispatch": n, "at": time.time()})
-        autopilot.save_state(d, s)
-    return autopilot.report(errors, [], ok_message(d))
+        state.save_state(d, s)
+    return out.report(errors, [], ok_message(d))
 
 
 def cmd_ready(a):
     d = Path(a.dir)
-    s = autopilot.load_state(d)
+    s = state.load_state(d)
     if a.rollback:
         return ready_rollback(d, s, a.pr)
     broken = production_errors(d, s, done=False)
@@ -457,7 +460,7 @@ def cmd_ready(a):
     reviews = s.get("reviews") or []
     reviewed = reviews[-1].get("sha") if reviews else None
     pr_head = gh_json("pr", "view", str(a.pr), "--json", "state,headRefOid").get("headRefOid")
-    if not reviewed or (pr_head != reviewed and not only_tests_and_docs(autopilot.repo_root(d), reviewed, pr_head)):
+    if not reviewed or (pr_head != reviewed and not only_tests_and_docs(stages.repo_root(d), reviewed, pr_head)):
         print(f"ERROR: 評価役が見た HEAD（{reviewed}）と PR の head（{pr_head}）が違い、テスト・文書の外も変わっている。"
               "評価役を 1 本だけ回し直して review を記録してからマージする")
         return 1
@@ -476,7 +479,7 @@ def ready_rollback(d, s, pr):
     """戻す PR: 評価役の巡は要らない。PR の head が spec のマージを戻していて、その head で CI が通っている。"""
     v = gh_json("pr", "view", str(pr), "--json", "state,headRefOid,baseRefOid")
     pr_head = v.get("headRefOid")
-    err = rollback_error(autopilot.repo_root(d), s, pr_head, v.get("baseRefOid"))
+    err = rollback_error(stages.repo_root(d), s, pr_head, v.get("baseRefOid"))
     if err:
         print(f"ERROR: PR {pr} は spec のマージを戻していない: {err}")
         return 1
@@ -490,9 +493,9 @@ def ready_rollback(d, s, pr):
 
 def cmd_merged(a):
     d = Path(a.dir)
-    s = autopilot.load_state(d)
+    s = state.load_state(d)
     if s.get("phase") != "building":
-        autopilot.refuse(s, "merged は自走中（building）だけ受ける")
+        out.refuse(s, "merged は自走中（building）だけ受ける")
     merges = s.setdefault("merges", [])
     if any(m.get("pr") == a.pr for m in merges):
         print(f"merged: PR {a.pr} は記録済み")
@@ -506,7 +509,7 @@ def cmd_merged(a):
     if a.rollback:
         if not (a.reason or "").strip():
             sys.exit("--rollback には --reason が要る")
-        err = rollback_error(autopilot.repo_root(d), s, v.get("headRefOid"), f"{sha}^1" if sha else None)
+        err = rollback_error(stages.repo_root(d), s, v.get("headRefOid"), f"{sha}^1" if sha else None)
         if err:
             print(f"ERROR: PR {a.pr} のマージは spec のマージを戻していない: {err}")
             return 1
@@ -514,16 +517,16 @@ def cmd_merged(a):
     merges.append(entry)
     if s.get("merged_at") is None:  # マージ後の予算は承認のときに固めた値（spec を読み直さない）
         s.update(merged_at=time.time(), paused_at_merge=float(s.get("paused_sec", 0)))
-    autopilot.save_state(d, s)
+    state.save_state(d, s)
     print(f"merged: PR {a.pr}。マージ後の予算 {s.get('post_budget_min') or s['budget_min']} 分")
     return 0
 
 
 def cmd_qa(a):
     d = Path(a.dir)
-    s = autopilot.load_state(d)
+    s = state.load_state(d)
     if s.get("phase") != "building":
-        autopilot.refuse(s, "qa は自走中（building）だけ受ける")
+        out.refuse(s, "qa は自走中（building）だけ受ける")
     f = Path(a.evidence)
     if not f.is_file() or f.stat().st_size == 0:
         sys.exit(f"証拠のファイルが無いか空: {f}")
@@ -539,7 +542,7 @@ def cmd_qa(a):
         print("qa: 記録済み")
         return 0
     s.setdefault("qa_runs", []).append({"evidence": str(f), "mtime": mtime, "smoke": a.smoke, "at": time.time()})
-    autopilot.save_state(d, s)
+    state.save_state(d, s)
     try:
         label = production_label(d, s) or "確かめていない"
     except UnreadableAwaits:  # 記録は済んだ。本番の状態だけが読めない
@@ -552,12 +555,12 @@ def cmd_rolled_back(a):
     """spec の `- ロールバック:` がコマンドの宣言のとき、そのコマンドを打った出力つきで戻したことを記録する。
     宣言と違うコマンド・壊れる前の出力・承認の後に変えた spec は受けない。"""
     d = Path(a.dir)
-    s = autopilot.load_state(d)
+    s = state.load_state(d)
     if s.get("phase") != "building":
-        autopilot.refuse(s, "rolled-back は自走中（building）だけ受ける")
+        out.refuse(s, "rolled-back は自走中（building）だけ受ける")
     if not a.reason.strip():
         sys.exit("--reason は空にできない")
-    if autopilot.sha(d) != s.get("spec_sha256"):
+    if building.sha(d) != s.get("spec_sha256"):
         sys.exit("spec.md が承認の後に変わっている。rolled-back は承認した宣言でだけ受ける")
     cmd = rollback_cmd((d / "spec.md").read_text(encoding="utf-8"))
     if cmd is None:
@@ -576,19 +579,19 @@ def cmd_rolled_back(a):
                                              for r in s.get("rolled_back") or []):
         sys.exit("証拠のファイルが、最後のマージ・デプロイ・smoke の fail より後に書かれていないか、記録済み。戻した後の出力で記録する")
     s.setdefault("rolled_back", []).append({"reason": a.reason, "evidence": str(f), "mtime": mtime, "at": time.time()})
-    autopilot.save_state(d, s)
+    state.save_state(d, s)
     print("rolled-back: 記録した。smoke を確かめ直して overnight.py qa --smoke で記録する")
     return 0
 
 
 def cmd_park(a):
     d = Path(a.dir)
-    s = autopilot.load_state(d)
+    s = state.load_state(d)
     if s.get("phase") != "building":
-        autopilot.refuse(s, "park は自走中（building）だけ受ける")
+        out.refuse(s, "park は自走中（building）だけ受ける")
     if not a.op.strip() or not a.reason.strip():
         sys.exit("--op と --reason は空にできない")
-    if a.req and a.req not in autopilot.requirements((d / "spec.md").read_text(encoding="utf-8")):
+    if a.req and a.req not in stages.requirements((d / "spec.md").read_text(encoding="utf-8")):
         sys.exit(f"{a.req} は spec.md の要件に無い")
     n = len(s.get("merges") or [])
     if any((p.get("kind"), p.get("op"), p.get("req"), p.get("merges", 0)) == (a.kind, a.op, a.req, n)
@@ -597,13 +600,13 @@ def cmd_park(a):
         return 0
     s.setdefault("parked", []).append({"kind": a.kind, "op": a.op, "reason": a.reason, "req": a.req, "merges": n,
                                        "at": time.time()})
-    autopilot.save_state(d, s)
+    state.save_state(d, s)
     print(f"parked: {a.op}。止めずに残りを進める（この操作に頼る要件は qa.md で unverified（park: ...）にする）")
     return 0
 
 
 def model_section(d):
-    return autopilot.section((d / "spec.md").read_text(encoding="utf-8"), "モデル")
+    return stages.section((d / "spec.md").read_text(encoding="utf-8"), "モデル")
 
 
 def impl_name(d, s, tasks):
@@ -636,7 +639,7 @@ def park_line(reqs):
 def cmd_agent(a):
     """その役（とタスク）に今起動する agent の名前を出す。一番上を超えた要件なら park を言って 1 で終える。"""
     d = Path(a.dir)
-    s = autopilot.load_state(d)
+    s = state.load_state(d)
     if a.role == "review":
         print(ladder.review_agent(model_section(d), s.get("raises") or [], s.get("reviews") or []))
         return 0
@@ -655,7 +658,7 @@ def cmd_raise(a):
     d = Path(a.dir)
     if a.reason != ladder.REVIEW_REASON:
         sys.exit(f"--reason は「{ladder.REVIEW_REASON}」だけ（実装役の段は review の巡で自動で上がる）")
-    s = autopilot.load_state(d)
+    s = state.load_state(d)
     raises = s.get("raises") or []
     sec = model_section(d)
     before = ladder.review_agent(sec, raises, s.get("reviews") or [])
@@ -663,7 +666,7 @@ def cmd_raise(a):
     after = ladder.review_agent(sec, raises, s.get("reviews") or [])
     raises[-1].update({"from": before, "to": after})
     s["raises"] = raises
-    autopilot.save_state(d, s)
+    state.save_state(d, s)
     print(f"raise: {before}→{after}\n{after}")
     return 0
 
@@ -671,14 +674,14 @@ def cmd_raise(a):
 def cmd_lens(a):
     """評価役に差し込んだ観点ごとに、拾った指摘・実行で再現した数・直した数を残す（効かない観点を外すため）。"""
     d = Path(a.dir)
-    s = autopilot.load_state(d)
+    s = state.load_state(d)
     if s.get("phase") != "building":
-        autopilot.refuse(s, "lens は自走中（building）だけ受ける")
+        out.refuse(s, "lens は自走中（building）だけ受ける")
     if not a.name.strip() or not 0 <= a.fixed <= a.reproduced <= a.found:
         sys.exit("--name は空にできず、0 ≤ fixed ≤ reproduced ≤ found にする")
     s.setdefault("lenses", []).append({"name": a.name, "found": a.found, "reproduced": a.reproduced, "fixed": a.fixed,
                                        "at": time.time()})
-    autopilot.save_state(d, s)
+    state.save_state(d, s)
     print(f"lens: {a.name} を記録した")
     return 0
 

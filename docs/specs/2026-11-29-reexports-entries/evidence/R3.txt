@@ -1,0 +1,58 @@
+- commit: b2f3c872cceb07722bcc2f25d542d8f2fe22e3cb
+
+$ python3 -m pytest plugins/spec-autopilot/tests/test_light.py plugins/spec-autopilot/tests/test_lineup.py plugins/spec-autopilot/tests/test_overnight.py plugins/spec-autopilot/tests/test_rollback.py plugins/spec-autopilot/tests/test_merge_qa.py plugins/spec-autopilot/tests/test_deploy_failure.py plugins/spec-autopilot/tests/test_ladder.py plugins/spec-autopilot/tests/test_input_kinds.py plugins/spec-autopilot/tests/test_import_layers.py plugins/spec-autopilot/tests/test_agent_gate.py plugins/spec-autopilot/tests/test_prototype_gate.py plugins/spec-autopilot/tests/test_carry.py -q -n auto
+650 passed in 68.32s (0:01:08)
+
+$ git diff d03861a..b2f3c87 -- plugins/spec-autopilot/tests | grep -c '^-[^-]'
+0
+
+$ python3 .autopilot-qa/check.py   # R3 の行。着手の commit（d03861a の写し）と tip の light.py・lineup.py・overnight.py を、同じ筋書きで別々の一時の SPEC_AUTOPILOT_HOME・repo・偽の gh に回し、40 本の出力（stdout・stderr・終了コード）と 5 本の spec の state.json を、パス・時刻・commit の sha を伏せて突き合わせる
+R3 info: 呼び出し 40 本。コマンドごとの終了コード [('light.py approve', [0, 1]), ('lineup.py hold', [0, 1]), ('lineup.py next', [0]), ('overnight.py agent', [0, 1]), ('overnight.py dispatch', [0, 1]), ('overnight.py handoff', [0, 1]), ('overnight.py merged', [0, 1]), ('overnight.py park', [0, 1]), ('overnight.py ready', [1]), ('overnight.py report', [0])]
+R3 info: 指標の diff {"worsened": [], "improved": [], "moved_only": false}
+R3 pass
+（40 本のうち base と tip で同じもの 40 本。state.json の違い 0 本）
+
+tip の出力（1 行目。<W> は一時の作業場所、<SHORT> は commit の短い sha）:
+lineup.py next -> rc=0 | started: <W>/repo/docs/specs/2026-11-29-a。予算 30 分。/autopilot の C の手順で進める
+lineup.py hold 2026-11-29-b --pr 7 -> rc=1 | hold は自走中（building）だけ受ける（phase=queued）
+overnight.py agent 2026-11-29-a --role impl --task T1 -> rc=0 | autopilot-implementer
+overnight.py agent 2026-11-29-a --role review -> rc=0 | autopilot-reviewer
+overnight.py handoff 2026-11-29-a --task T1 -> rc=1 | ERROR: dispatch の記録が無い。実装役に渡す前に overnight.py dispatch <dir> --task T<n>
+overnight.py dispatch 2026-11-29-a --task T1 -> rc=0 | dispatch: T1 を <SHORT> から実装役に渡す。起動する agent:
+overnight.py handoff 2026-11-29-a --task T1 -> rc=1 | ERROR: <SHORT> の後に commit が無い。実装役の「commit した」は事実と違う
+overnight.py handoff 2026-11-29-a --task T2 -> rc=1 | ERROR: T2 は最後の dispatch で渡していない（渡すたびに dispatch する）
+overnight.py handoff 2026-11-29-a --task T1 -> rc=0 | handoff: OK。評価役に進む
+overnight.py handoff 2026-11-29-a --task T1 -> rc=0 | handoff: 最後の dispatch は今の HEAD で記録済み。評価役に進む
+overnight.py park 2026-11-29-a --kind other --op x --reason y --req R9 -> rc=1 | R9 は spec.md の要件に無い
+overnight.py park 2026-11-29-a --kind other --op   --reason y -> rc=1 | --op と --reason は空にできない
+overnight.py park 2026-11-29-a --kind deploy --op deploy の起動 --reason 権限が無い --req R1 -> rc=0 | parked: deploy の起動。止めずに残りを進める（この操作に頼る要件は qa.md で unverified（park: ...）にする）
+overnight.py park 2026-11-29-a --kind deploy --op deploy の起動 --reason 権限が無い --req R1 -> rc=0 | parked: deploy の起動 は記録済み
+overnight.py report 2026-11-29-a -> rc=0 | ## 朝の報告: 2026-11-29-a
+overnight.py ready 2026-11-29-a --pr 7 -> rc=1 | ERROR: 評価役が見た HEAD（None）と PR の head（h1）が違い、テスト・文書の外も変わっている。評価役を 1 本だけ回し直して review を記録してからマージする
+overnight.py ready 2026-11-29-a --pr 7 --rollback -> rc=1 | ERROR: PR 7 は spec のマージを戻していない: 戻す相手の spec のマージ、または戻す PR の head・base の記録が無い
+overnight.py merged 2026-11-29-a --pr 7 -> rc=1 | ERROR: PR 7 はマージされていない（state=OPEN）。branch protection に断られたら回避せず park する
+overnight.py merged 2026-11-29-a --pr 7 --rollback -> rc=1 | ERROR: PR 7 はマージされていない（state=OPEN）。branch protection に断られたら回避せず park する
+overnight.py merged 2026-11-29-a --pr 7 -> rc=0 | merged: PR 7。マージ後の予算 30 分
+overnight.py merged 2026-11-29-a --pr 7 -> rc=0 | merged: PR 7 は記録済み
+lineup.py hold 2026-11-29-a --pr 7 -> rc=0 | hold: PR 7 のレビューの承認を待つ間、lineup.py next で次の spec に着手する
+lineup.py next -> rc=0 | started: <W>/repo/docs/specs/2026-11-29-b。予算 30 分。/autopilot の C の手順で進める
+overnight.py report 2026-11-29-a -> rc=0 | ## 朝の報告: 2026-11-29-a
+overnight.py report 2026-11-29-b -> rc=0 | ## 朝の報告: 2026-11-29-b
+light.py approve 2026-11-29-light --source Issue #1 -> rc=1 | ERROR: 軽量フローは `- 大きさ: S` の spec だけで始める（予算も人が見ないので、小さい修正に限る）
+light.py approve 2026-11-29-light --source    -> rc=1 | --source（Issue の URL か依頼文の要約）は空にできない
+light.py approve 2026-11-29-light --source Issue #1 の受入条件 -> rc=0 | approved（軽量フロー）: 予算 30 分
+light.py approve 2026-11-29-light --source Issue #1 の受入条件 -> rc=1 | 軽量フローの approve は壁打ち中（discovery）だけ受ける（phase=building）
+overnight.py agent 2026-11-29-light --role review -> rc=0 | autopilot-reviewer
+overnight.py dispatch 2026-11-29-c --task T1 -> rc=1 | dispatch は自走中（building）か、承認の前の試作（大きさ S、または新しく作る repo の M）だけ受ける（phase=discovery）
+overnight.py handoff 2026-11-29-c --task T1 -> rc=1 | handoff は自走中（building）だけ受ける（phase=discovery）
+overnight.py merged 2026-11-29-c --pr 1 -> rc=1 | merged は自走中（building）だけ受ける（phase=discovery）
+overnight.py ready 2026-11-29-c --pr 1 -> rc=1 | ERROR: 評価役が見た HEAD（None）と PR の head（h1）が違い、テスト・文書の外も変わっている。評価役を 1 本だけ回し直して review を記録してからマージする
+overnight.py park 2026-11-29-c --kind other --op x --reason y -> rc=1 | park は自走中（building）だけ受ける（phase=discovery）
+overnight.py agent 2026-11-29-c --role impl --task T1 -> rc=1 | T1 は tasks.md に無い（読めない行も無いものとして扱う）
+lineup.py hold 2026-11-29-c --pr 1 -> rc=1 | hold は自走中（building）だけ受ける（phase=discovery）
+overnight.py dispatch 2026-11-29-light --task T1 -> rc=1 | T1 は tasks.md に無い（読めない行も無いものとして扱う）
+overnight.py report 2026-11-29-light -> rc=0 | ## 朝の報告: 2026-11-29-light
+overnight.py dispatch 2026-11-29-d --task T1 -> rc=1 | dispatch は自走中（building）か、承認の前の試作（大きさ S、または新しく作る repo の M）だけ受ける。spec.md が読めない（UnicodeDecodeError）（phase=discovery）
+
+autopilot.py の指標（親の R5 のただし書きで、R4 の子では悪化を数えない）: fan_out 20→20、LCOM4 8→8（evidence/R2.txt の measure.py の前と後）
+全量のテストは PR の CI で回す（この巡では回していない）

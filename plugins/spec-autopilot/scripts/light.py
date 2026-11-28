@@ -23,13 +23,16 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 import autopilot as ap  # noqa: E402
+import out  # noqa: E402
+import stages  # noqa: E402
+import state  # noqa: E402
 from light_rules import EMPTY_TREE, command_errors, hits  # noqa: E402
 
 
 def cmd_approve(a):
     d = Path(a.dir)
     import lineup
-    s = ap.load_state(d)
+    s = state.load_state(d)
     if s.get("phase") != "discovery":
         sys.exit(f"軽量フローの approve は壁打ち中（discovery）だけ受ける（phase={s.get('phase')}）")
     if not a.source.strip():
@@ -41,11 +44,11 @@ def cmd_approve(a):
     if lineup.after_name(d):
         errs.append("依る spec のある spec は軽量フローで始めない（合意ありで --queue で承認する）")
     text = (d / "spec.md").read_text(encoding="utf-8")
-    if ap.stated_size(ap.COMMENT_BLOCK.sub("", ap.section(text, "制約") or ""))[0] != "S":
+    if stages.stated_size(stages.COMMENT_BLOCK.sub("", stages.section(text, "制約") or ""))[0] != "S":
         errs.append("軽量フローは `- 大きさ: S` の spec だけで始める（予算も人が見ないので、小さい修正に限る）")
     errs += command_errors(text)
     if errs:
-        ap.report(errs, warnings, "")
+        out.report(errs, warnings, "")
         return 1
     base = s.get("start") or EMPTY_TREE  # init の時点（S の試作の commit も判定に入れる）。新しく作る repo は空の木から
     try:
@@ -57,8 +60,8 @@ def cmd_approve(a):
     budget = lineup.begin(d, s, f"軽量フロー（人の承認なし）: {a.source.strip()}", "discovery")
     s.update(light=True, light_base=base)
     ap.take_over(d, os.environ.get("CLAUDE_CODE_SESSION_ID"), "軽量フローの承認")
-    ap.save_state(d, s)
-    ap.report([], warnings, f"approved（軽量フロー）: 予算 {budget} 分")
+    state.save_state(d, s)
+    out.report([], warnings, f"approved（軽量フロー）: 予算 {budget} 分")
     return 0
 
 

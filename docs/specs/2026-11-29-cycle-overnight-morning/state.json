@@ -1,10 +1,10 @@
 {
-  "phase": "building",
+  "phase": "done",
   "slug": "cycle-overnight-morning",
   "created_at": 1795879133.764996,
   "existing": true,
   "start": "c4c4b96dbd1b6f1b5073e3de80b0ef5eab992e2a",
-  "last_active_at": 1795881009.427121,
+  "last_active_at": 1795881753.693252,
   "consent": {
     "sha256": "220591470f0502f1de88a9b73ae322c94f602543adb6c7eebf18aadcf134e2cf",
     "full": "220591470f0502f1de88a9b73ae322c94f602543adb6c7eebf18aadcf134e2cf",
@@ -108,5 +108,22 @@
   "review_launches": [
     1795879977.611688,
     1795880684.496066
-  ]
+  ],
+  "merges": [
+    {
+      "pr": 141,
+      "at": 1795881753.236286,
+      "sha": "45edc7fff72062c135d0eb22c07e78e346850710",
+      "head": "51c679208e98a93fc08544c97724aab34bae7086"
+    }
+  ],
+  "merged_at": 1795881753.236288,
+  "paused_at_merge": 0.0,
+  "done_at": 1795881753.5417778,
+  "anomalies": {
+    "空の turn の block": 0,
+    "裏で走った agent": 0,
+    "承認後に人へ問い": 0,
+    "待ちの poll": 0
+  }
 }
