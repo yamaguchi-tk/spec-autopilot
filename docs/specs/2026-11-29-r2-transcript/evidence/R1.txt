@@ -1,0 +1,14 @@
+- commit: d1052bb
+
+$ uv run -q --with lizard python <refactor-metrics の skill>/scripts/measure.py plugins/spec-autopilot/scripts --base 419e6a7 --json > .autopilot-qa/metrics.json
+exit=0
+before: 関数 342・CC の平均 7.26・目安を超えた関数 ccn 70・nloc 4・nesting 1・params 5・循環の組 0・重複の塊 2（0.88%）
+after:  関数 350・CC の平均 7.11・目安を超えた関数 ccn 70・nloc 3・nesting 1・params 5・循環の組 0・重複の塊 2（0.88%）
+improved: transcript.py:155 anomalies の ccn が 53 → 11 / transcript.py:155 anomalies の nloc が 67 → 19
+tip の transcript.py の関数（ccn・params）:
+_iso_epoch 2・1 / _text 6・1 / _results 6・1 / transcript_lines 4・2 / _polls 7・1 / _record 4・1 / _started 5・3
+_tool_use 9・2 / _assistant 5・3 / _ran_in_background 5・4 / _own_output 6・3 / _tool_results 6・4 / _human 10・3
+anomalies 11・3 / anomaly_line 4・1
+
+$ python3 .autopilot-qa/check.py
+R1 pass (anomalies ccn 11, 20 を超える関数 0, 最大 11)

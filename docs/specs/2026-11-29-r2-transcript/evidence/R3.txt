@@ -1,0 +1,17 @@
+- commit: d1052bb
+
+$ python3 -m pytest plugins/spec-autopilot/tests/test_anomalies.py plugins/spec-autopilot/tests/test_stop_bounds.py plugins/spec-autopilot/tests/test_stages.py plugins/spec-autopilot/tests/test_import_layers.py -q -n auto
+155 passed in 8.46s
+
+$ git diff 419e6a7..d1052bb -- plugins/spec-autopilot/tests | grep -E '^-[^-]'
+-from test_autopilot import PROMPT, approved, iso, make_done, repo, run, state, stop_hook, transcript  # noqa: F401（repo は fixture）
+（消えた行は import の 1 行だけで、PLUGIN を足した行に置き換わる。assert の削除・緩和と skip の追加は無い）
+
+$ python3 .autopilot-qa/check.py
+R3 pass (筋書き 30 件・乱数 4000 件 {'ok': 2446, 'counts': 1554}・手元の transcript 300 本 x2（数えた結果 134 件）が一致。所要 前 52.50s 後 50.28s)
+（419e6a7 の transcript.py を git show で .autopilot-qa/base/transcript_base.py に写し、tip の transcript.py と並べて import した。
+ 筋書き: 4 つの型、wait と resume、subagent の行、Desktop の前景の agent（bool と文字列）、承認の出力が無いもの、done で終わるもの、
+ since があるもの（承認・done を含む形も）、壊れた行・dict でない行・timestamp の無い行、同じ行の複数の tool_result、
+ deadline を過ぎるもの（両方 Overdue）、ディレクトリ・無いパス（両方同じ例外）。乱数 4000 件は筋書きの部品を seed 20261129 で並べた。
+ 手元の transcript は 手元の Claude Code の transcript の大きい順に 300 本を、since 無しと since あり（mtime-3600）で回した。
+ 所要時間は 600 回の合計で、前 52.50 秒・後 50.28 秒）

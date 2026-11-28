@@ -67,77 +67,113 @@ def _polls(inp):
     return bool(loop and _LOOP_SLEEP.search(cmd, loop.end())) or any(int(m.group(1)) >= POLL_SEC for m in _SLEEP_SEC.finditer(cmd))
 
 
+def _record(line):
+    """transcript の 1 行を record（dict）にする。壊れた行・dict でない行・subagent の行は None。"""
+    try:
+        r = json.loads(line)
+    except ValueError:
+        return None
+    return r if isinstance(r, dict) and not r.get("isSidechain") else None
+
+
+def _started(st, r, since):
+    """since があれば、その時刻の行から数え始める。まだ数え始めていなければ False。"""
+    if since is None or st["on"]:
+        return True
+    at = _iso_epoch(r.get("timestamp"))
+    if at is None or at < since:
+        return False
+    st["on"] = True
+    return True
+
+
+def _tool_use(st, b):
+    inp = b.get("input") if isinstance(b.get("input"), dict) else {}
+    if b.get("name") == "Bash" and "autopilot.py" in str(inp.get("command", "")):
+        st["own"][b.get("id")] = True
+    if not st["on"]:
+        return
+    st["tools"] += 1
+    if b.get("name") in ("Agent", "Task"):  # 手順の C は前景で起動して結果を読むと約束する
+        st["agents"][b.get("id")] = inp.get("run_in_background") in (False, "false")  # 前景を明示したか（Desktop は文字列で残す）
+    if b.get("name") == "AskUserQuestion":
+        st["counts"]["承認後に人へ問い"] += 1
+    elif b.get("name") == "Bash" and _polls(inp):
+        st["counts"]["待ちの poll"] += 1
+
+
+def _assistant(st, m, content):
+    for b in content if isinstance(content, list) else []:
+        if isinstance(b, dict) and b.get("type") == "tool_use":
+            _tool_use(st, b)
+    st["ended"] = m.get("stop_reason") == "end_turn"
+
+
+def _ran_in_background(st, r, status, tid):
+    """前景のはずの agent が裏で走ったか。Desktop は前景を明示しても必ず裏で走らせるので、明示したものは数えない。"""
+    return bool(st["on"] and tid in st["agents"] and status == "async_launched"
+                and not (st["agents"][tid] and r.get("entrypoint") == "claude-desktop"))
+
+
+def _own_output(st, body, since):
+    """autopilot.py の出力 1 件を読む。done の出力なら True。"""
+    if not st["on"]:
+        st["on"] = since is None and bool(APPROVED_OUT.search(body))
+    elif DONE_OUT.search(body):
+        return True
+    elif WAIT_OUT.search(body):
+        st["waiting"] = True
+    elif RESUME_OUT.search(body):
+        st["waiting"] = False
+    return False
+
+
+def _tool_results(st, r, content, since):
+    """tool の結果の行を読む。done の出力を見たら True。"""
+    res = r.get("toolUseResult") if isinstance(r.get("toolUseResult"), dict) else {}
+    for tid, body in _results(content):
+        if _ran_in_background(st, r, res.get("status"), tid):
+            st["counts"]["裏で走った agent"] += 1
+        if st["own"].get(tid) and _own_output(st, body, since):
+            return True
+    return False
+
+
+def _human(st, r, content):
+    """tool の結果を含まない user の行（人の発言・Stop hook の押し返し）を読む。"""
+    text = _text(content).strip()
+    if text.startswith("Stop hook feedback"):
+        st["streak"] = st["streak"] + 1 if st["tools"] == 0 else 0
+        if st["streak"] == EMPTY_BLOCKS:
+            st["counts"]["空の turn の block"] += 1
+    elif text and not r.get("isMeta") and not text.startswith(_NOT_HUMAN) and st["ended"] and not st["waiting"]:
+        st["counts"]["承認後に人へ問い"] += 1
+    if text:
+        st["tools"], st["ended"] = 0, False
+
+
 def anomalies(path, since=None, deadline=None):
     """型ごとの件数を返す。since（epoch）があればその時刻から、無ければ transcript の中の approve の出力から、
     done の出力までを数える。approve が見つからなければ None。subagent の行は数えない。読めなければ例外を投げる。
     deadline を過ぎたら Overdue を投げる（途中までの件数は返さない）。"""
-    counts = dict.fromkeys(ANOMALY_KINDS, 0)
-    on, own, agents = False, {}, {}
-    tools = streak = 0
-    waiting = False  # wait（1 操作ごとの確認）から resume までの人の返事は、問いに数えない
-    ended = False  # 直前の assistant が turn を終えたか
+    st = {"counts": dict.fromkeys(ANOMALY_KINDS, 0), "on": False, "own": {}, "agents": {},
+          "tools": 0, "streak": 0,
+          "waiting": False,  # wait（1 操作ごとの確認）から resume までの人の返事は、問いに数えない
+          "ended": False}  # 直前の assistant が turn を終えたか
     for line in transcript_lines(path, deadline):
-        try:
-            r = json.loads(line)
-        except ValueError:
-            continue
-        if not isinstance(r, dict) or r.get("isSidechain"):
+        r = _record(line)
+        if r is None or not _started(st, r, since):
             continue
         m = r.get("message") if isinstance(r.get("message"), dict) else {}
         content = m.get("content")
-        if since is not None and not on:
-            at = _iso_epoch(r.get("timestamp"))
-            if at is None or at < since:
-                continue
-            on = True
         if r.get("type") == "assistant":
-            for b in content if isinstance(content, list) else []:
-                if not (isinstance(b, dict) and b.get("type") == "tool_use"):
-                    continue
-                inp = b.get("input") if isinstance(b.get("input"), dict) else {}
-                if b.get("name") == "Bash" and "autopilot.py" in str(inp.get("command", "")):
-                    own[b.get("id")] = True
-                if not on:
-                    continue
-                tools += 1
-                if b.get("name") in ("Agent", "Task"):  # 手順の C は前景で起動して結果を読むと約束する
-                    agents[b.get("id")] = inp.get("run_in_background") in (False, "false")  # 前景を明示したか（Desktop は文字列で残す）
-                if b.get("name") == "AskUserQuestion":
-                    counts["承認後に人へ問い"] += 1
-                elif b.get("name") == "Bash" and _polls(inp):
-                    counts["待ちの poll"] += 1
-            ended = m.get("stop_reason") == "end_turn"
-            continue
-        if r.get("type") != "user":  # Stop hook の押し返しは isMeta の行で届くので、ここでは落とさない
-            continue
-        res = r.get("toolUseResult") if isinstance(r.get("toolUseResult"), dict) else {}
-        for tid, body in _results(content):
-            # Desktop は前景を明示しても必ず裏で走らせるので、明示したものは数えない
-            if on and tid in agents and res.get("status") == "async_launched" and not (
-                    agents[tid] and r.get("entrypoint") == "claude-desktop"):
-                counts["裏で走った agent"] += 1
-            if not own.get(tid):
-                continue
-            if not on and since is None and APPROVED_OUT.search(body):
-                on = True
-            elif on and DONE_OUT.search(body):
-                return counts
-            elif on and WAIT_OUT.search(body):
-                waiting = True
-            elif on and RESUME_OUT.search(body):
-                waiting = False
-        if not on or _results(content):
-            continue
-        text = _text(content).strip()
-        if text.startswith("Stop hook feedback"):
-            streak = streak + 1 if tools == 0 else 0
-            if streak == EMPTY_BLOCKS:
-                counts["空の turn の block"] += 1
-        elif text and not r.get("isMeta") and not text.startswith(_NOT_HUMAN) and ended and not waiting:
-            counts["承認後に人へ問い"] += 1
-        if text:
-            tools, ended = 0, False
-    return counts if on else None
+            _assistant(st, m, content)
+        elif r.get("type") == "user":  # Stop hook の押し返しは isMeta の行で届くので、ここでは落とさない
+            if _tool_results(st, r, content, since):
+                return st["counts"]
+            if st["on"] and not _results(content):
+                _human(st, r, content)
+    return st["counts"] if st["on"] else None
 
 
 def anomaly_line(counts):
