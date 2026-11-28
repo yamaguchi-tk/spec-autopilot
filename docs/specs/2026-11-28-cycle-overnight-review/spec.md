@@ -40,7 +40,7 @@
 - 変える: plugins/spec-autopilot/tests/test_import_layers.py（全体）
   - メモ: 輪の期待（110・260）を autopilot・overnight に、import 先の数の期待（153）を 20 に直し、R1〜R3 のテストを足す
 - 呼び出し元: plugins/spec-autopilot/tests/test_qa_evidence.py:220
-  - メモ: getattr で autopilot.TASK を読む（327-332 も）。autopilot.py が TASK を stages から import するので、テストは変えない
+  - メモ: 220 は autopilot.TASK を直接読み、335 の getattr(autopilot, name) が "TASK" を読む。autopilot.py が TASK を stages から import するので、テストは変えない
 - 手本: plugins/spec-autopilot/scripts/light_rules.py:1-20（入口から出した、stages と deploy だけを import する下の層のモジュール）
 - 同じ入力: なし
 - 回帰テスト: python3 -m pytest plugins/spec-autopilot/tests/test_advisor_approval.py plugins/spec-autopilot/tests/test_agent_gate.py plugins/spec-autopilot/tests/test_autopilot.py plugins/spec-autopilot/tests/test_carry.py plugins/spec-autopilot/tests/test_consent_adr.py plugins/spec-autopilot/tests/test_goal.py plugins/spec-autopilot/tests/test_goal_command.py plugins/spec-autopilot/tests/test_import_layers.py plugins/spec-autopilot/tests/test_input_kinds.py plugins/spec-autopilot/tests/test_light.py plugins/spec-autopilot/tests/test_lineup.py plugins/spec-autopilot/tests/test_merge_qa.py plugins/spec-autopilot/tests/test_overnight.py plugins/spec-autopilot/tests/test_prototype_gate.py plugins/spec-autopilot/tests/test_qa_evidence.py plugins/spec-autopilot/tests/test_rollback.py plugins/spec-autopilot/tests/test_rootcause.py plugins/spec-autopilot/tests/test_size.py plugins/spec-autopilot/tests/test_spec_command.py plugins/spec-autopilot/tests/test_stages.py plugins/spec-autopilot/tests/test_stop_bounds.py plugins/spec-autopilot/tests/test_watch.py -q -n auto
@@ -71,6 +71,8 @@
 - 前提: テストは overnight.input_fail_errors を読む（test_input_kinds.py:140-141）。overnight.notify（test_rollback.py）と agent_gate の overnight.prototype_ok・overnight.ladder は動かさない
   - path: plugins/spec-autopilot/tests/test_input_kinds.py:140（input_fail_errors を呼ぶ）
   - path: plugins/spec-autopilot/hooks/agent_gate.py:100（prototype_ok。ladder は 111）
+- 前提: overnight.py の fan-out は、lineup が抜けて review_rules・after が入り 6 から 7 に上がる。325 を autopilot.after_name にすれば増えないが、autopilot.py 経由の出し直しを足すことになり、親の R4 の最終の状態と逆向きなので取らない。指標の道具は、後の値が警告の目安（fan-out 10）を超え、かつ前より大きいときだけ悪化に数えるので、7 は悪化にならない
+  - コマンド: `grep -n THRESHOLDS <refactor-metrics の skill>/scripts/measure.py` → fan_out の目安は (10, 15)
 - 前提: review_rules.py の LCOM4 は 2（review_errors・input_fail_errors・input_kinds・sha_errors の塊と、review_gate・closed_handoff・dirty_code の塊）、overnight.py の LCOM4 は 3 のまま、stages.py の LCOM4 は 2 のまま、autopilot.py の fan-out は 20、LCOM4 は 8 のまま
   - 未確認: scripts の写しで移して道具で測った値で、着手の前の repo の中では確かめられない
 
