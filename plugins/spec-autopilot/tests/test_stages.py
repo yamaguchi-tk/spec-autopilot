@@ -119,6 +119,22 @@ def test_lint_reads_a_method_table_row_whose_method_cell_has_an_escaped_pipe(rep
     assert r.returncode == 1 and "R2 の行が無い" in r.stdout and "R1 の行が無い" not in r.stdout, r.stdout
 
 
+def test_lint_rejects_a_method_table_row_with_an_unescaped_pipe_in_the_method_cell(repo):
+    unescaped = "| R1 | `a | b` で分ける | 全部 |"  # Markdown では 4 つのセル。満たすかは「b` で分ける」で、4 つ目は捨てられる
+    r = lint(repo, with_table(unescaped, R2_FULL))
+    assert r.returncode == 1 and "R1" in r.stdout, r.stdout
+
+
+def test_lint_rejects_a_method_table_row_with_four_cells(repo):
+    r = lint(repo, with_table("| R1 | a | b | 全部 |", R2_FULL))
+    assert r.returncode == 1 and "R1" in r.stdout, r.stdout
+
+
+def test_lint_rejects_an_escaped_pipe_method_row_whose_fulfil_cell_is_not_all_or_partial(repo):
+    r = lint(repo, with_table(R1_ROW, "| R2 | x \\| y を結ぶ | ほぼ |"))
+    assert r.returncode == 1 and "R2 の満たすかが読めない" in r.stdout, r.stdout
+
+
 @pytest.mark.parametrize("fulfil", ["ほぼ", "一部", "一部（）", "一部（ ）", "", "全部（たぶん）"])
 def test_lint_rejects_a_fulfil_cell_that_is_neither_all_nor_partial_with_a_reason(repo, fulfil):
     r = lint(repo, with_table(R1_ROW, partial_row(fulfil), tail=RELAXED))
