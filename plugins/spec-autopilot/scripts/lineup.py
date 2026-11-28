@@ -22,8 +22,12 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 import autopilot as ap  # noqa: E402
+import out  # noqa: E402
+import stages  # noqa: E402
+import state  # noqa: E402
 from after import NEXT, after_name, pairs  # noqa: E402, F401（autopilot.py から使えるよう下の層に出した。light.py・テストが lineup.<名前> で読む）
-from building import begin  # noqa: E402, F401
+from building import begin, sha  # noqa: E402, F401
+from session import recorded_specs, release  # noqa: E402（引数・局所変数の session と重なるので名前で import する）
 
 WAITING = ("queued", "building", "wait")  # 依る spec がこの phase なら、まだ着手しない
 
@@ -36,8 +40,8 @@ def block(d, s, reason):
         s["history"] = list(s.get("history") or []) + [{k: s.get(k) for k in ("approved_at", "blocked", "done_at", "paused_sec", "merges")}]
         s.update(approved_at=None, paused_sec=0, done_at=None)
     s.update(phase="blocked", blocked={"req": "着手", "reason": reason, "evidence": NEXT, "at": time.time()})
-    ap.save_state(d, s)
-    ap.release(d)
+    state.save_state(d, s)
+    release(d)
     __import__("runlog").record(d, s, "block", s["blocked"]["at"], top_end=None)
     print(f"blocked: {d.name}（{reason}）")
     overnight.notify(d)
@@ -54,13 +58,13 @@ def base_of(dep, ds):
     merges = ds.get("merges") or []
     if merges and merges[-1].get("sha"):
         return merges[-1]["sha"]
-    out = git(ap.repo_root(dep), "rev-parse", "HEAD")
+    out = git(stages.repo_root(dep), "rev-parse", "HEAD")
     return out.stdout.strip() if out.returncode == 0 else None
 
 
 def put_on(d, base):
     """spec の repo の HEAD を base の上に載せる。誤りの文か None。"""
-    root = ap.repo_root(d)
+    root = stages.repo_root(d)
     if git(root, "cat-file", "-e", f"{base}^{{commit}}").returncode != 0:
         git(root, "fetch", "--quiet")
     if git(root, "merge-base", "--is-ancestor", base, "HEAD").returncode == 0:
@@ -81,7 +85,7 @@ def released(d, name):
         return []
     dep = Path(dep)
     try:
-        ds = ap.load_state(dep)
+        ds = state.load_state(dep)
         if not isinstance(ds, dict):
             raise ValueError("dict でない")
     except FileNotFoundError:
@@ -104,7 +108,7 @@ def dependency(d, s, rows):
 
 def start(d, s, dep, ds):
     """queued の spec に着手する（dep・ds は dependency の答え。引けないときは呼ばない）。着手できたら True。着手できないなら blocked にして False。"""
-    if ap.sha(d) != s.get("spec_sha256"):
+    if sha(d) != s.get("spec_sha256"):
         block(d, s, "承認の後に spec.md か ADR の先頭が変わった。示し直して承認を受ける")
         return False
     if dep is not None:
@@ -114,19 +118,19 @@ def start(d, s, dep, ds):
             block(d, s, err)
             return False
         s["start"] = base
-        ap.save_state(d, s)
+        state.save_state(d, s)
     errors, _ = ap.lint(d, at_approve=True, base=True)
     if errors:
         block(d, s, "着手の時点で lint が通らない: " + " / ".join(errors))
         return False
     budget = begin(d, s, s.get("approved_by"), s.get("queued_from", "discovery"))
-    ap.save_state(d, s)
+    state.save_state(d, s)
     print(f"started: {d}。予算 {budget} 分。/autopilot の C の手順で進める")
     return True
 
 
 def specs(session):
-    return [(d, ap.load_state(d)) for d in ap.recorded_specs(session)]
+    return [(d, state.load_state(d)) for d in recorded_specs(session)]
 
 
 def startable(d, s, rows):
@@ -158,7 +162,7 @@ def resume(d, s, why):
     w = s["wait"]
     s.setdefault("history", []).append({"phase": "wait", **w})
     s.update(phase="building", wait=None, paused_sec=s.get("paused_sec", 0) + time.time() - float(w["at"]))
-    ap.save_state(d, s)
+    state.save_state(d, s)
     print(f"resumed: {d}。{why}")
 
 
@@ -184,7 +188,7 @@ def cmd_next(a):
             resume(d, s, "レビューの承認が付いた。マージから続ける（references/after-pr.md）")
             return 0
     for d, _ in rows:
-        s = ap.load_state(d)  # 前の spec の block で、依る spec の phase が変わっている
+        s = state.load_state(d)  # 前の spec の block で、依る spec の phase が変わっている
         if s.get("phase") != "queued":
             continue
         cur = specs(session)
@@ -216,16 +220,16 @@ def cmd_hold(a):
     import overnight
 
     d = Path(a.dir)
-    s = ap.load_state(d)
+    s = state.load_state(d)
     if s.get("phase") != "building":
-        ap.refuse(s, "hold は自走中（building）だけ受ける")
+        out.refuse(s, "hold は自走中（building）だけ受ける")
     gate = deploy.production_errors(d, s, done=False)
     if gate:
         sys.exit(f"本番が良くないまま脇に置かない: {gate[0]}")
     v = overnight.gh_json("pr", "view", str(a.pr), "--json", "reviewDecision,headRefOid")
     s.update(phase="wait", wait={"reason": f"PR {a.pr} のレビューの承認待ち", "kind": "review", "pr": a.pr,
                                  "head": v.get("headRefOid"), "at": time.time()})
-    ap.save_state(d, s)
+    state.save_state(d, s)
     print(f"hold: PR {a.pr} のレビューの承認を待つ間、{NEXT} で次の spec に着手する")
     return 0
 

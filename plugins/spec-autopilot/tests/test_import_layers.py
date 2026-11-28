@@ -370,3 +370,56 @@ def test_morning_functions_stay_within_the_complexity_target_except_the_moved_no
             + sum(len(n.values) - 1 for n in ast.walk(f) if isinstance(n, ast.BoolOp))
     over = {n.name for n in tree("morning.py").body if isinstance(n, ast.FunctionDef) and ccn(n) > 10}
     assert over <= {"notify"}
+
+
+ENTRIES = ("light.py", "lineup.py", "overnight.py")
+OWNERS = {"state": {"load_state", "save_state"}, "out": {"refuse", "report"}, "session": {"release", "recorded_specs"}, "building": {"sha"},
+          "stages": {"stated_size", "COMMENT_BLOCK", "section", "repo_root", "git_lines", "SESSION_ID", "requirements"}}
+
+
+def owner_uses(root):
+    """`<持ち主のモジュール>.<名前>` で使っている持ち主のモジュールの名前（局所変数 out の `out.stdout` などは数えない）。"""
+    return {n.value.id for n in ast.walk(root) if isinstance(n, ast.Attribute) and isinstance(n.value, ast.Name) and n.attr in OWNERS.get(n.value.id, ())}
+
+
+def autopilot_attrs(name):
+    """入口のモジュールが `ap.<名前>`・`autopilot.<名前>` で使う名前と行。"""
+    return [(n.attr, n.lineno) for n in ast.walk(tree(name)) if isinstance(n, ast.Attribute) and isinstance(n.value, ast.Name) and n.value.id in ("ap", "autopilot")]
+
+
+def autopilot_defined():
+    body = tree("autopilot.py").body
+    return {n.name for n in body if isinstance(n, (ast.FunctionDef, ast.ClassDef))} | {t.id for n in body if isinstance(n, ast.Assign) for t in n.targets if isinstance(t, ast.Name)}
+
+
+def autopilot_imported():
+    return {a.asname or a.name for n in tree("autopilot.py").body if isinstance(n, ast.ImportFrom) and n.module in MODULES for a in n.names}
+
+
+def test_entries_use_only_names_defined_in_autopilot_and_none_re_exported_from_lower_modules():
+    defined, reexported = autopilot_defined(), autopilot_imported() - autopilot_defined()
+    for name in ENTRIES:
+        for attr, line in autopilot_attrs(name):
+            assert attr in defined, f"{name}:{line} {attr}"
+            assert attr not in reexported, f"{name}:{line} {attr}"
+
+
+def test_entries_use_the_owner_module_only_where_the_module_name_is_not_rebound():
+    for name in ENTRIES:
+        for f in ast.walk(tree(name)):
+            if not isinstance(f, ast.FunctionDef):
+                continue
+            bound = {a.arg for a in f.args.args + f.args.kwonlyargs} | {n.id for n in ast.walk(f) if isinstance(n, ast.Name) and isinstance(n.ctx, ast.Store)}
+            used = owner_uses(f)
+            assert not used & bound, f"{name}:{f.name} {used & bound}"
+
+
+def test_entries_import_the_owner_modules_they_use_and_the_owners_do_not_import_the_entries():
+    for name in ENTRIES:
+        t = tree(name)
+        used = owner_uses(t)
+        top = {a.name for n in t.body if isinstance(n, ast.Import) for a in n.names}
+        assert used <= top, f"{name} {used - top}"
+    for owner in OWNERS:
+        assert not {"light", "lineup", "overnight", "autopilot"} & imported(tree(f"{owner}.py")), owner
+    assert not {"light", "lineup", "overnight"} & in_cycle()
