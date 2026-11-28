@@ -1,14 +1,20 @@
 {
-  "phase": "discovery",
+  "phase": "queued",
   "slug": "reexports-entries",
   "created_at": 1795882508.8930502,
   "existing": true,
   "start": "ccb840a90d2079d128acefdcf8de7bbb1436196f",
-  "last_active_at": 1795882508.925727,
+  "last_active_at": 1795883014.428813,
   "consent": {
     "sha256": "1071322fc9ebaf4d074c073f7ebda8098c507a003da4e9d5e283677c4c73d2d7",
     "full": "1071322fc9ebaf4d074c073f7ebda8098c507a003da4e9d5e283677c4c73d2d7",
     "at": 1795882677.6113548,
     "mtime": 1795882676.896821
-  }
+  },
+  "scope_sha256": "1a9c028a687024056a498af0a42e9744633c44fbccccd24a2a9929cd4d7d3d1e",
+  "queued_from": "discovery",
+  "queued_at": 1795883014.4280288,
+  "approved_by": "相談役（fable-advisor・advice-checker 反証なし）: 相談役は承認可、検証役は反証なし（確かめられない 0 / 12）。親の承認の経路（親 spec:115）で承認",
+  "spec_sha256": "7d108691c7a8400ac5d0cc30ff4965ce6a4fcd518a83a7af4ecff157cb4d62a8",
+  "after": null
 }
