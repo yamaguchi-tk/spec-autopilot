@@ -28,11 +28,14 @@
   - メモ: 53 の session_file、159・185・252 の recorded_specs を session、161・201・224 の load_state を state、199 の repo_root を stages から使う
 - 変える: plugins/spec-autopilot/tests/test_import_layers.py（全体）
   - メモ: R1 のテストを足す
-- 呼び出し元: なし
-- 手本: plugins/spec-autopilot/scripts/lineup.py:26（モジュールの名前が引数と重なるので、名前で import する。前の子の形）
+- 呼び出し元: plugins/spec-autopilot/hooks/session_start.py:123
+  - メモ: `__import__("watch").record_host(payload)`。record_host が host_file を呼ぶ
+- 呼び出し元: plugins/spec-autopilot/hooks/stop.py:477
+  - メモ: `__import__("watch").note_stop(payload, deadline)`。Stop hook の時間の上限の中で動く。watch.py のトップレベルの import が増えるので、test_stop_bounds.py を回帰テストに入れる
+- 手本: plugins/spec-autopilot/scripts/lineup.py:30（モジュールの名前が引数と重なるので、名前で import する。前の子の形）
 - 同じ入力: なし
 - 回帰テスト: python3 -m pytest plugins/spec-autopilot/tests/test_watch.py plugins/spec-autopilot/tests/test_overnight.py plugins/spec-autopilot/tests/test_import_layers.py plugins/spec-autopilot/tests/test_stop_bounds.py -q -n auto
-  - メモ: watch を回すテストと import の層のテストと Stop hook のテスト。全量は PR の CI が回す（CLAUDE.md:5）
+  - メモ: watch を回すテストと import の層のテストと Stop hook の時間の上限のテスト。全量は PR の CI が回す（CLAUDE.md:5）
 
 ## 変えない挙動
 - テストの全量: plugins/spec-autopilot/tests/
@@ -54,7 +57,9 @@
   - path: plugins/spec-autopilot/scripts/watch.py:154（reasons の引数 session。177・217・239・250 も）
   - path: plugins/spec-autopilot/scripts/watch.py:77（局所変数 session）
 - 前提: watch.py は scripts と hooks の置き場を sys.path に足してから import する
-  - path: plugins/spec-autopilot/scripts/watch.py:29（scripts と hooks を sys.path の先頭に足す）
+  - path: plugins/spec-autopilot/scripts/watch.py:30-31（scripts と hooks を sys.path の先頭に足す）
+- 前提: watch.py は SessionStart・Stop hook から関数の中で import され、Stop hook は時間の上限（deadline）を持つ。session・state・stages は標準ライブラリと carry・stages だけを import するので、トップレベルに置いても読み込みは軽い
+  - path: plugins/spec-autopilot/hooks/stop.py:477（note_stop に deadline を渡す）、plugins/spec-autopilot/hooks/session_start.py:123（record_host）
 - 前提: session・state・stages は watch・autopilot を import しないので、向け直しても輪はできない
   - コマンド: `grep -E '^(import|from) ' plugins/spec-autopilot/scripts/{state,stages,session}.py` → 標準ライブラリと carry・stages だけ
 - 前提: テストは watch の関数に autopilot の名前を差し替えて渡していない
@@ -70,7 +75,7 @@
 |---|---|---|---|
 | R1 | 手元で実物 | tests/test_import_layers.py で autopilot.py がほかのモジュールから import した名前を AST で読み、watch.py の `ap.`・`autopilot.` の属性の名前と突き合わせる | 属性の名前に autopilot.py が import した名前が 0 件 |
 | R2 | 手元で実物 | 着手の commit を前、tip を後にして、指標の前後の比べ方を回し、輪・fan-out・LCOM4 を読む | 輪が 0、watch.py の fan-out が 10 以下、LCOM4 が今の値以下 |
-| R3 | 手元で実物 | 回帰テストと足したテストを回し、着手の commit と tip で同じ筋書き（起こす・報告する・起こさない）に watch.py の tick と plist を一時の SPEC_AUTOPILOT_HOME で回して出力を突き合わせ、指標の前後の比べ方を回す。全量は PR の CI で回す | 回帰テストと足したテストが通り、出力が同じ（時刻・パスを除く）で、悪化 0、「移しただけ」と出ず、autopilot.py の値の前と後が証拠にあり、マージの前に CI の全量が通る |
+| R3 | 手元で実物 | 回帰テストと足したテストを回し、着手の commit と tip で同じ筋書き（起こす・報告する・起こさない）に watch.py の tick と plist を一時の SPEC_AUTOPILOT_HOME と、偽の claude・osascript を PATH の先頭に置いて（tests/test_watch.py の bin_dir と同じ。実物の claude を起動せず、実物の通知を出さない）回して出力を突き合わせ、指標の前後の比べ方を回す。全量は PR の CI で回す | 回帰テストと足したテストが通り、出力が同じ（時刻・パスを除く）で、悪化 0、「移しただけ」と出ず、autopilot.py の値の前と後が証拠にあり、マージの前に CI の全量が通る |
 
 - 目的の確かめ: R1
 
