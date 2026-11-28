@@ -110,6 +110,15 @@ def test_lint_requires_the_method_table_section_for_every_requirement(repo):
     assert lint(repo, with_table(R1_ROW, R2_FULL)).returncode == 0
 
 
+def test_lint_reads_a_method_table_row_whose_method_cell_has_an_escaped_pipe(repo):
+    escaped = "| R1 | `a` と `b` を \\| でつないだ文字列の判定を置く | 全部 |"
+    assert lint(repo, with_table(escaped, R2_FULL)).returncode == 0
+    r = lint(repo, with_table(escaped, R2_FULL.replace("全部", "一部（a \\| b は満たせない）"), tail=RELAXED))
+    assert r.returncode == 0 and any("NOTE" in x and "a \\| b は満たせない" in x for x in r.stdout.splitlines()), r.stdout
+    r = lint(repo, with_table(escaped))
+    assert r.returncode == 1 and "R2 の行が無い" in r.stdout and "R1 の行が無い" not in r.stdout, r.stdout
+
+
 @pytest.mark.parametrize("fulfil", ["ほぼ", "一部", "一部（）", "一部（ ）", "", "全部（たぶん）"])
 def test_lint_rejects_a_fulfil_cell_that_is_neither_all_nor_partial_with_a_reason(repo, fulfil):
     r = lint(repo, with_table(R1_ROW, partial_row(fulfil), tail=RELAXED))
