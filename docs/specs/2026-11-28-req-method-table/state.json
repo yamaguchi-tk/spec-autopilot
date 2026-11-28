@@ -1,14 +1,29 @@
 {
-  "phase": "discovery",
+  "phase": "building",
   "slug": "req-method-table",
   "created_at": 1795877801.410651,
   "existing": true,
   "start": "f674201a921c8507ca0a424a92be4ae6254d9cba",
-  "last_active_at": 1795877801.491041,
+  "last_active_at": 1795906313.511988,
   "consent": {
     "sha256": "abb8fd7e7f019e1ed0f1cf35110dc1dc4e8da51021f0713728285b05547e141b",
     "full": "abb8fd7e7f019e1ed0f1cf35110dc1dc4e8da51021f0713728285b05547e141b",
     "at": 1795878299.473803,
     "mtime": 1795878298.5884206
-  }
+  },
+  "scope_sha256": "5154ac38ea7ca8613380744f491d20510da0f62451e2b5b1d5683bd0b83c0624",
+  "queued_at": 1795906286.485131,
+  "approved_by": "OK（要件と作り方の表・運用の出どころ・人の発言の照合の 3 本を、この順でまとめて承認）",
+  "spec_sha256": "0fcb68398872a94368cea13277b8e05e5afba247962bd2b4748f5597af9fc642",
+  "after": null,
+  "approved_at": 1795906313.511544,
+  "budget_min": 90,
+  "post_budget_min": 90,
+  "history": [],
+  "blocked": null,
+  "paused_sec": 0,
+  "reviews": [],
+  "fails": {},
+  "streak": {},
+  "reworks": {}
 }
