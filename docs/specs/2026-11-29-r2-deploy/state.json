@@ -1,0 +1,14 @@
+{
+  "phase": "discovery",
+  "slug": "r2-deploy",
+  "created_at": 1795886594.982116,
+  "existing": true,
+  "start": "56ee09a1bb9af72d72937259e4f06f0ac9a8c5e4",
+  "last_active_at": 1795886595.014635,
+  "consent": {
+    "sha256": "ec8adbfd093a9a49c4e360491dac603cf45dcb1eeecc2c32e635ce44aaea83af",
+    "full": "ec8adbfd093a9a49c4e360491dac603cf45dcb1eeecc2c32e635ce44aaea83af",
+    "at": 1795886662.858753,
+    "mtime": 1795886661.61134
+  }
+}
