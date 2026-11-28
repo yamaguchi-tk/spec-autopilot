@@ -1,10 +1,10 @@
 {
-  "phase": "building",
+  "phase": "done",
   "slug": "cycle-overnight-review",
   "created_at": 1795876847.382588,
   "existing": true,
   "start": "48224afe82318ffa4ed6819536d00696e8b54da8",
-  "last_active_at": 1795878381.240266,
+  "last_active_at": 1795879118.5909,
   "consent": {
     "sha256": "358c1f57ef2c0f64f209ede1110fefd7049be6f9ed7b440d0117899d29f86a3a",
     "full": "358c1f57ef2c0f64f209ede1110fefd7049be6f9ed7b440d0117899d29f86a3a",
@@ -61,5 +61,22 @@
   ],
   "review_launches": [
     1795877723.330267
-  ]
+  ],
+  "merges": [
+    {
+      "pr": 140,
+      "at": 1795879118.239559,
+      "sha": "42dfd5a9381982b47009954fd29b6411d867f31b",
+      "head": "10c82e8954114655cf34bbfe33c1c9c3340a9ef7"
+    }
+  ],
+  "merged_at": 1795879118.2395608,
+  "paused_at_merge": 0.0,
+  "done_at": 1795879118.469707,
+  "anomalies": {
+    "空の turn の block": 0,
+    "裏で走った agent": 0,
+    "承認後に人へ問い": 0,
+    "待ちの poll": 0
+  }
 }
