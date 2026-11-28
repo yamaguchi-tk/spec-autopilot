@@ -2,7 +2,6 @@
 overnight.py（report・notify の CLI）と autopilot.py（done・block の後の報告と通知）が呼ぶ。"""
 import json
 import subprocess
-from pathlib import Path
 
 import ladder
 import transcript
@@ -84,8 +83,10 @@ def _merged(s):
     return "、".join(f"PR {m['pr']}" for m in s.get("merges") or []) or "なし"
 
 
-def _req_lines(d, s, parked, strict, rows, stage_parks, merged):
-    """要件ごとの行。"""
+def _req_lines(d, s, parked, strict, rows):
+    """要件ごとの行（範囲・段の積みは spec から読む）。"""
+    stage_parks = _stage_parks(d, s, strict, scope_of(d))
+    merged = _merged(s)
     lines = []
     for rid in requirements((d / "spec.md").read_text(encoding="utf-8")):
         result, evidence = rows.get(rid, (None, ""))
@@ -97,9 +98,9 @@ def _req_lines(d, s, parked, strict, rows, stage_parks, merged):
     return lines
 
 
-def _tail_lines(d, s, parked, strict, scope, merged):
+def _tail_lines(d, s, parked, strict):
     """末尾の行（範囲・待ち・積んだ操作と異常・梯子・観点）。"""
-    lines = [f"- 範囲: {scope or '読めない'}。マージ: {merged}"]
+    lines = [f"- 範囲: {scope_of(d) or '読めない'}。マージ: {_merged(s)}"]
     done = awaits(d, s, strict)
     bad = [a for a in done if a.get("result") != "success"]
     lines.append(f"- 待ち: {len(done)} 回（通らなかった {len(bad)} 回" + "".join(f"、{a.get('kind')} {a.get('result')}" for a in bad) + "）")
@@ -117,12 +118,8 @@ def report(d):
     strict = unreadable is None
     parked = parked_ops(d, s, strict)
     lines = _head_lines(d, s, parked, strict, unreadable)
-    rows = _qa_rows(d)
-    scope = scope_of(d)
-    stage_parks = _stage_parks(d, s, strict, scope)
-    merged = _merged(s)
-    lines += _req_lines(d, s, parked, strict, rows, stage_parks, merged)
-    return lines + _tail_lines(d, s, parked, strict, scope, merged)
+    lines += _req_lines(d, s, parked, strict, _qa_rows(d))
+    return lines + _tail_lines(d, s, parked, strict)
 
 
 def task_rows(d):
