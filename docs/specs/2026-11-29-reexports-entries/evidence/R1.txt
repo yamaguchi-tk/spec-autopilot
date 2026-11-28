@@ -1,0 +1,14 @@
+- commit: b2f3c872cceb07722bcc2f25d542d8f2fe22e3cb
+
+$ python3 -m pytest -q plugins/spec-autopilot/tests/test_import_layers.py -k entries
+...                                                                      [100%]
+3 passed, 38 deselected in 0.23s
+
+$ python3 .autopilot-qa/check.py   # R1 の行（AST で autopilot.py の定義・scripts から import した名前を読み、light・lineup・overnight の ap./autopilot. の属性と突き合わせる。関数の中の import も数える）
+R1 info: 出し直しの使用 base=65 tip=0
+R1 pass
+
+$ python3 -m pytest -q .autopilot-qa/base/plugins/spec-autopilot/tests/test_import_layers_tip.py -k entries   # 足したテストを着手の commit（d03861a）の scripts の写しに当てる
+E               AssertionError: light.py:32 load_state
+FAILED .autopilot-qa/base/plugins/spec-autopilot/tests/test_import_layers_tip.py::test_entries_use_only_names_defined_in_autopilot_and_none_re_exported_from_lower_modules
+1 failed, 2 passed, 38 deselected in 0.18s
