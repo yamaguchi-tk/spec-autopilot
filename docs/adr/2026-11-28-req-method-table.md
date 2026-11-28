@@ -1,7 +1,7 @@
 # ADR: 要件ごとに作り方で全部満たすか一部だけかを表にし、一部だけなら緩めた案を求めて承認の前に出す
 
 - 日付: 2026-11-28
-- 状態: Accepted
+- 状態: Superseded（表の行の読み方は docs/adr/2026-11-29-req-method-table-lines.md。表を求めること・満たすかの形・緩めた案はこの ADR のまま）
 - spec: docs/specs/2026-11-28-req-method-table
 
 ## Context
