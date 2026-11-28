@@ -1,10 +1,10 @@
 {
-  "phase": "queued",
+  "phase": "building",
   "slug": "cycle-overnight-morning",
   "created_at": 1795879133.764996,
   "existing": true,
   "start": "c4c4b96dbd1b6f1b5073e3de80b0ef5eab992e2a",
-  "last_active_at": 1795879686.479556,
+  "last_active_at": 1795879693.910005,
   "consent": {
     "sha256": "220591470f0502f1de88a9b73ae322c94f602543adb6c7eebf18aadcf134e2cf",
     "full": "220591470f0502f1de88a9b73ae322c94f602543adb6c7eebf18aadcf134e2cf",
@@ -12,9 +12,18 @@
     "mtime": 1795879519.7719314
   },
   "scope_sha256": "1a9c028a687024056a498af0a42e9744633c44fbccccd24a2a9929cd4d7d3d1e",
-  "queued_from": "discovery",
   "queued_at": 1795879686.478743,
   "approved_by": "相談役（fable-advisor・advice-checker 反証なし）: 相談役「承認: 可」・検証役「反証なし（確かめられない 0 / 12）」",
   "spec_sha256": "6cecb9809037f4f3dccc3455018f928ea19d2bb6f3282183d0c189da6f27516f",
-  "after": null
+  "after": null,
+  "approved_at": 1795879693.909558,
+  "budget_min": 60,
+  "post_budget_min": 60,
+  "history": [],
+  "blocked": null,
+  "paused_sec": 0,
+  "reviews": [],
+  "fails": {},
+  "streak": {},
+  "reworks": {}
 }
