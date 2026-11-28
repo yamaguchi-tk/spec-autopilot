@@ -46,9 +46,10 @@ from building import begin, head_and_body, sha  # noqa: E402（同上。light.py
 from consent import ADR_LINE, ADR_NUMBER  # noqa: E402
 import stages  # noqa: E402
 from stages import (  # noqa: E402（deploy.py・stages.py が autopilot に依らないよう下の層に移した名前。ほかのモジュールは autopilot.<名前> で使い続ける）
-    BUDGET, COMMENT, COMMENT_BLOCK, MAX_REWORKS, NOT_CODE, QA_ROW, REQ, SESSION_ID, TEST_PATH, classify, git_lines, repo_root, requirement_lines, requirements, section, stated_size,
+    BUDGET, COMMENT, COMMENT_BLOCK, MAX_REWORKS, NOT_CODE, QA_ROW, REQ, SESSION_ID, SPEC_FILES, TASK, TEST_PATH, classify, git_lines, repo_root, requirement_lines, requirements, section, stated_size,
 )
 from light_rules import errors as light_errors  # noqa: E402（light.py の判定を下の層に出した。light.py は autopilot.py の上に立つ入口）
+import review_rules  # noqa: E402（overnight.py から出した review の前提の判定。stages・deploy だけを import する下の層）
 from out import AFTER_DONE, refuse, report  # noqa: E402（goal.py が autopilot に依らないよう下の層に移した名前。ほかのモジュールは autopilot.<名前> で使い続ける）
 from session import recorded_specs, release, session_file  # noqa: E402
 from state import load_state, save_state  # noqa: E402
@@ -90,12 +91,10 @@ PREMISE_KINDS = [  # 前提の節の行の文法（許可リスト）。合わ�
 ]
 HOW_PATH = re.compile(_HOW_ITEM)
 NAME_IN = re.compile(r"[A-Za-z_$][\w$]*(?:[.#][A-Za-z_$][\w$]*)*")
-SPEC_FILES = re.compile(r"^docs/(?:specs|adr)/|^\.autopilot-qa/")
 SIZES = "SML"
 VAGUE = ("適切", "正しく", "十分", "なるべく", "柔軟", "いい感じ", "使いやすい", "appropriately", "properly")
 
 QA_PLAN_ROW = re.compile(r"^\|\s*(R\d+)\s*\|", re.M)
-TASK = re.compile(r"^- \[( |x|X)\] (T\d+):(?:.*\])?[^\[\]]*\[([^\]]*)\]\s*$")  # 最後の ] の前の [ ... ] を、行の長さに比例して読む
 TASK_NOTE = re.compile(r"^\s+- メモ:")
 HEADING = re.compile(r"^#{1,6}\s")
 QA_HEAD = re.compile(r"^\|\s*要件\s*\|\s*結果\s*\|\s*証拠\s*\|\s*$")
@@ -643,8 +642,7 @@ def check(d, stage="all"):
             if problem:
                 errors.append(f"{rid} の証拠: {problem}")
     import deploy
-    import overnight
-    errors += ladder_errors(s) + overnight.review_errors(d, s)
+    errors += ladder_errors(s) + review_rules.review_errors(d, s)
     errors += deploy.stage_errors(d, s, {r: rows[r] for r in reqs if r in rows}, stage)
     return errors + (deploy.scope_errors(d, s) if stage != "pr" else []) + light_errors(d, s), notes
 
@@ -1199,8 +1197,7 @@ def cmd_review(a):
     unknown = [r for r in high if r not in reqs]
     if unknown:
         sys.exit(f"{', '.join(unknown)} は spec.md の要件に無い。high は要件の番号に結び付ける")
-    import overnight
-    gate, tip = overnight.review_gate(d, s)
+    gate, tip = review_rules.review_gate(d, s)
     if gate:
         sys.exit(gate)
     reviews = s.setdefault("reviews", [])

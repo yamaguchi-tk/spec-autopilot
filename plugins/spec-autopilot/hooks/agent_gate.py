@@ -3,7 +3,7 @@
 PreToolUse hook。prompt に書かれた spec のディレクトリ（state.json があるもの）のうち、phase が building（または discovery で試作を許す spec。大きさ S、新しく作る repo で依る spec の無い M）・最後の dispatch を
 閉じた handoff が無い・その dispatch の agent が起動する名前と同じ、の 3 つを満たすものが 1 つでもあれば何も出さない。
 無ければ、prompt に spec が無い・state.json が読めない・途中の例外も含めて deny する。
-評価役（autopilot-reviewer で始まる）の起動は、prompt に書かれた building の spec のうち、review を記録できる（overnight.review_gate が通る）ものが 1 つでもあれば、
+評価役（autopilot-reviewer で始まる）の起動は、prompt に書かれた building の spec のうち、review を記録できる（review_rules.review_gate が通る）ものが 1 つでもあれば、
 通る spec の state.json の review_launches にだけ時刻を足して通す（書けなかったときは stderr に 1 行出して通す）。building の spec があるのにどれも通らなければ、
 review_gate の文（review_gate が例外を出したときは、その型を書いた文）を spec ごとに出して deny する（review を記録できない状態では評価役を起動せず、overnight.py handoff を打ち直してから起動する）。
 building の spec が 1 つも無い（読めない・building でない・prompt に spec が無い）ときは、何も残さずに通す。判定は review_gate 1 つを正本にし、条件を写さない。
@@ -20,6 +20,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "scripts"))
 import autopilot  # noqa: E402
 import overnight  # noqa: E402
+import review_rules  # noqa: E402
 
 # CLI init が作る spec のディレクトリの名前（<日付>-<英小文字・数字・ハイフン>）を、prompt のパスの手がかりにする
 ANCHOR = re.compile(r"docs/specs/\d{4}-\d{2}-\d{2}-[a-z0-9][a-z0-9-]*")
@@ -122,7 +123,7 @@ def review_gate_of(d):
     if not building:
         return None
     try:
-        return (overnight.review_gate(d, s)[0],)
+        return (review_rules.review_gate(d, s)[0],)
     except Exception as e:
         return (f"review を記録できるか確かめられない（{type(e).__name__}）",)
 
