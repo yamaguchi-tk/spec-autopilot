@@ -1,0 +1,33 @@
+- commit: 92fe57e
+
+$ python3 -m pytest <spec の回帰テストの 22 ファイル> -q -n auto
+FAILED plugins/spec-autopilot/tests/test_stop_bounds.py::test_host_skips_the_wrapper_shell
+1 failed, 1434 passed in 294.59s (0:04:54)
+（この回は Bash が 180 秒で background に移した後に終わり、親のプロセスが変わった。下の前景の回し直しで通った）
+$ python3 -m pytest plugins/spec-autopilot/tests/test_stop_bounds.py -q
+34 passed in 30.25s
+
+$ uv run -q --with lizard python <refactor-metrics の skill>/scripts/measure.py plugins/spec-autopilot/scripts --base 9d54afa --json  （diff を読む）
+{'worsened': ['autopilot.py の fan_out が 19 → 20（高）'], 'improved': ['autopilot.py:580 check の nloc が 68 → 67', '循環の組が 3 → 1'], 'moved_only': False}
+除いた 2 つ: autopilot.py の fan_out 19 → 20、LCOM4 8 → 8
+
+$ python3 .autopilot-qa/scenario.py <9d54afa の写しの tests> .autopilot-qa/r4-base .autopilot-qa/r4-base.json
+$ python3 .autopilot-qa/scenario.py plugins/spec-autopilot/tests .autopilot-qa/r4-tip .autopilot-qa/r4-tip.json
+（同じ筋書き 33 件: overnight.py agent・dispatch・handoff〔未 commit・未 [x]・OK・記録済み・入力の表のテストの欄の誤り〕、CLI review〔dispatch 前・開いた dispatch・未 commit のコード・未知の high・high R1・none〕、CLI check〔high の後・--stage pr・all・review の後のコードの変更〕、hooks/agent_gate.py〔実装役・評価役を dispatch 前・開いた間・未 commit・閉じた後・state.json の破損〕。時刻・SHA・パスを伏せて突き合わせ）
+
+$ python3 .autopilot-qa/check.py
+R1 pass
+R2 pass
+R3 pass
+  autopilot.py: fan_out 19 -> 20・lcom4 8 -> 8
+  悪化 ['autopilot.py の fan_out が 19 → 20（高）']・moved_only False
+  突き合わせ: 33 件（dispatch・handoff・agent・review・check・agent_gate）、違い []
+R4 pass
+
+$ （変異 .autopilot-qa/mut-R4-1.patch: hooks/agent_gate.py:126 の review_rules.review_gate を素通しの (None,) にする）python3 -m pytest plugins/spec-autopilot/tests/test_agent_gate.py::test_reviewer_launch_with_uncommitted_code_is_denied_with_the_review_gate_sentence -q -p no:xdist
+変異の前: 1 passed in 1.60s
+変異の後:
+>       assert got is not None and got[0] == "deny", got
+E       assert (None is not None)
+1 failed in 1.57s
+（git apply -R で戻し、git diff --quiet HEAD -- plugins/ が通った）

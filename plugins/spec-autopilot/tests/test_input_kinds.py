@@ -137,8 +137,8 @@ def test_check_names_a_fail_row_left_in_the_table_unless_the_requirement_is_park
         (d / "state.json").write_text(__import__("json").dumps(s), encoding="utf-8")
     import sys
     sys.path.insert(0, str(__import__("pathlib").Path(__file__).resolve().parents[1] / "scripts"))
-    import overnight
-    got = overnight.input_fail_errors(d, state(d))
+    import review_rules
+    got = review_rules.input_fail_errors(d, state(d))
     assert bool(got) == errors
     if errors:
         assert "R1" in got[0] and "絶対パス" in got[0] and "評価役を回し直" in got[0]

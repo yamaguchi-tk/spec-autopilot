@@ -106,8 +106,8 @@ def test_runlog_has_no_autopilot_reference_or_sys_modules():
         assert not (isinstance(n, ast.Attribute) and n.attr == "modules" and isinstance(n.value, ast.Name) and n.value.id == "sys"), f"runlog.py:{n.lineno}"
 
 
-def test_import_cycle_is_exactly_autopilot_lineup_overnight_without_goal_and_light():
-    assert in_cycle() == {"autopilot", "lineup", "overnight"}
+def test_import_cycle_is_exactly_autopilot_overnight_without_goal_light_and_lineup():
+    assert in_cycle() == {"autopilot", "overnight"}
 
 
 def test_stages_repo_root_and_git_lines_call_git_through_one_function():
@@ -149,8 +149,8 @@ def test_evidence_and_size_note_are_folded_into_autopilot():
     assert {"evidence_items", "size_notes"} <= names
 
 
-def test_autopilot_imports_nineteen_scripts_modules():
-    assert len(imported(tree("autopilot.py")) & MODULES) == 19
+def test_autopilot_imports_twenty_scripts_modules():
+    assert len(imported(tree("autopilot.py")) & MODULES) == 20
 
 
 def test_autopilot_passes_sys_modules_only_to_premises_and_rootcause():
@@ -254,10 +254,10 @@ def test_autopilot_does_not_import_or_name_lineup_even_inside_functions_or_by_na
     assert module_passes() == (2, {"premises", "rootcause"})
 
 
-def test_autopilot_has_no_import_edge_to_lineup_and_the_cycle_is_the_three_modules():
+def test_autopilot_has_no_import_edge_to_lineup_and_the_cycle_is_the_two_modules():
     graph = {m: imported(tree(f"{m}.py")) & MODULES - {m} for m in MODULES}
     assert "lineup" not in graph["autopilot"]
-    assert in_cycle() == {"autopilot", "lineup", "overnight"}
+    assert in_cycle() == {"autopilot", "overnight"}
 
 
 def test_after_and_building_import_no_upper_module_even_inside_functions():
@@ -283,3 +283,52 @@ def test_after_and_building_define_the_moved_names_and_lineup_and_autopilot_impo
     gone = {"after_name", "AFTER", "NEXT", "pairs_file", "pairs", "begin", "queue_lint", "enqueue", "minutes", "session_of", "remember"}
     assert not gone & defined_in("lineup")
     assert not {"head_and_body", "sha"} & defined_in("autopilot")
+
+
+REVIEW_MOVED = {"INPUT_HEAD", "INPUT_NONE", "input_kinds", "input_fail_errors", "review_errors", "sha_errors", "dirty_code", "closed_handoff", "review_gate"}
+
+
+def test_lineup_is_outside_the_import_cycle():
+    assert "lineup" not in in_cycle()
+    assert "review_rules" not in in_cycle()
+
+
+def test_overnight_does_not_import_or_name_lineup_even_inside_functions_or_by_name():
+    t = tree("overnight.py")
+    assert not {"lineup", "importlib"} & imported(t)
+    for n in ast.walk(t):
+        assert not (isinstance(n, ast.Constant) and n.value == "lineup"), f"overnight.py:{n.lineno}"
+        assert not (isinstance(n, ast.Name) and n.id == "lineup"), f"overnight.py:{n.lineno}"
+    assert "after" in imported(t)
+
+
+def test_autopilot_and_agent_gate_call_review_errors_and_review_gate_from_review_rules_not_overnight():
+    hook = Path(__file__).resolve().parents[1] / "hooks" / "agent_gate.py"
+    for text in ((SCRIPTS / "autopilot.py").read_text(encoding="utf-8"), hook.read_text(encoding="utf-8")):
+        assert "overnight.review" not in text
+    assert "review_rules" in imported(tree("autopilot.py"))
+    assert "review_rules" in imported(ast.parse(hook.read_text(encoding="utf-8")))
+    assert "overnight" in imported(ast.parse(hook.read_text(encoding="utf-8")))  # prototype_ok・ladder のために残す
+
+
+def test_review_rules_imports_only_stages_and_deploy_among_scripts():
+    t = tree("review_rules.py")
+    assert imported(t) & MODULES <= {"stages", "deploy"}
+    assert not (UPPER | {"importlib", "<dynamic>"}) & imported(t)
+    for n in ast.walk(t):
+        assert not (isinstance(n, ast.Name) and n.id in ("autopilot", "ap")), f"review_rules.py:{n.lineno}"
+        assert not (isinstance(n, ast.Attribute) and n.attr == "modules" and isinstance(n.value, ast.Name) and n.value.id == "sys"), f"review_rules.py:{n.lineno}"
+
+
+def test_review_rules_defines_the_moved_judgements_and_overnight_does_not_redefine_them():
+    assert REVIEW_MOVED <= defined_in("review_rules")
+    assert not REVIEW_MOVED & defined_in("overnight")
+    assert {"input_kinds", "dirty_code"} <= {a.name for n in tree("overnight.py").body if isinstance(n, ast.ImportFrom) and n.module == "review_rules" for a in n.names}
+
+
+def test_spec_files_and_task_are_defined_in_stages_and_autopilot_and_overnight_use_them_from_there():
+    assert {"SPEC_FILES", "TASK"} <= defined_in("stages")
+    assert not {"SPEC_FILES", "TASK"} & defined_in("autopilot")
+    assert {"SPEC_FILES", "TASK"} <= {a.name for n in tree("autopilot.py").body if isinstance(n, ast.ImportFrom) and n.module == "stages" for a in n.names}
+    for n in ast.walk(tree("overnight.py")):
+        assert not (isinstance(n, ast.Attribute) and n.attr in ("SPEC_FILES", "TASK") and isinstance(n.value, ast.Name) and n.value.id == "autopilot"), f"overnight.py:{n.lineno}"
