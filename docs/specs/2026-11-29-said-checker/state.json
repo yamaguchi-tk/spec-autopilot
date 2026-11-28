@@ -1,0 +1,14 @@
+{
+  "phase": "discovery",
+  "slug": "said-checker",
+  "created_at": 1795878398.4301848,
+  "existing": true,
+  "start": "fa10f1dea9837587a7d3cb9b5c551ef7a7771ac8",
+  "last_active_at": 1795878398.465176,
+  "consent": {
+    "sha256": "f8fc5a2f38ead22e1a419f8f4b7e82a6d71b88a83dc756237cec64deae1976fa",
+    "full": "f8fc5a2f38ead22e1a419f8f4b7e82a6d71b88a83dc756237cec64deae1976fa",
+    "at": 1795878458.30482,
+    "mtime": 1795878458.0668252
+  }
+}
