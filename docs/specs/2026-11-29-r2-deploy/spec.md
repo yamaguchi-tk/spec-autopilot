@@ -23,8 +23,8 @@
 - 版数を上げること
 
 ## 影響範囲
-- 変える: plugins/spec-autopilot/scripts/deploy.py:103-146（scope_lint）
-- 変える: plugins/spec-autopilot/scripts/deploy.py:173-210（scope_errors）
+- 変える: plugins/spec-autopilot/scripts/deploy.py:103-143（scope_lint）
+- 変える: plugins/spec-autopilot/scripts/deploy.py:173-205（scope_errors）
 - 変える: plugins/spec-autopilot/scripts/deploy.py:322-376（production）
 - 呼び出し元: plugins/spec-autopilot/scripts/autopilot.py:542
   - メモ: lint が scope_lint を呼ぶ
@@ -32,9 +32,9 @@
   - メモ: check が scope_errors を呼ぶ
 - 呼び出し元: plugins/spec-autopilot/scripts/deploy.py:382
   - メモ: production_label と production_errors（395）が production を呼ぶ
-- 手本: plugins/spec-autopilot/scripts/deploy.py:272（production の値から表示を導く小さい関数）
+- 手本: plugins/spec-autopilot/scripts/deploy.py:379（production_label。production の値から表示を導く小さい関数。deploy.py に表〔dict〕で分岐する手本は無い）
 - 同じ入力: merges、awaits、rolled_back、parked、qa_runs、自走の範囲
-- 回帰テスト: python3 -m pytest plugins/spec-autopilot/tests/test_deploy_failure.py plugins/spec-autopilot/tests/test_merge_qa.py plugins/spec-autopilot/tests/test_rollback.py plugins/spec-autopilot/tests/test_stages.py plugins/spec-autopilot/tests/test_overnight.py plugins/spec-autopilot/tests/test_carry.py plugins/spec-autopilot/tests/test_light.py plugins/spec-autopilot/tests/test_autopilot.py -q -n auto
+- 回帰テスト: python3 -m pytest plugins/spec-autopilot/tests/test_deploy_failure.py plugins/spec-autopilot/tests/test_merge_qa.py plugins/spec-autopilot/tests/test_rollback.py plugins/spec-autopilot/tests/test_stages.py plugins/spec-autopilot/tests/test_overnight.py plugins/spec-autopilot/tests/test_carry.py plugins/spec-autopilot/tests/test_light.py plugins/spec-autopilot/tests/test_autopilot.py plugins/spec-autopilot/tests/test_import_layers.py -q -n auto
   - メモ: deploy を参照するテスト。全量は PR の CI が回す（CLAUDE.md:5）
 
 ## 変えない挙動
@@ -51,7 +51,9 @@
 - 過去: R4 の子（2026-11-28 から 2026-11-29 の 6 本）は、中身を変えずに関数とモジュールを移し、着手の commit と tip で同じ筋書きの出力を突き合わせて確かめた
   - メモ: docs/specs/2026-11-29-reexports-entries/spec.md
 - 前提: production は、マージ・デプロイの終わり・積んだ deploy・コマンドでの戻し・smoke の記録を時刻の順に並べ、1 本のループの中で種類ごとに状態を移す
-  - path: plugins/spec-autopilot/scripts/deploy.py:337-345（記録を events に並べる）、plugins/spec-autopilot/scripts/deploy.py:351-376（種類ごとの分岐）
+  - path: plugins/spec-autopilot/scripts/deploy.py:337-353（記録を events に並べる）、plugins/spec-autopilot/scripts/deploy.py:354-376（種類ごとの分岐）
+- 前提: production は、merge・deploy・rolled を足した後、parked・smoke を足す前に、events が空なら None を返す。並べ替えは時刻だけを鍵にする安定な sort で、同じ時刻の記録は足した順（merge・deploy・rolled・parked・smoke）に処理する。抜き出すときも、この順と「parked・smoke だけでは None」を変えない
+  - path: plugins/spec-autopilot/scripts/deploy.py:349-356（空なら None、parked・smoke を足す、時刻で sort）
 - 前提: scope_lint は、範囲・通知・AWS の profile・ロールバック・デプロイの起動の値の形を 1 つずつ if で見てから、範囲ごとの要る行を見る
   - path: plugins/spec-autopilot/scripts/deploy.py:111-125（値の形）、plugins/spec-autopilot/scripts/deploy.py:127-145（範囲ごと）
 - 前提: deploy.py の 3 本は、テストの中でモジュールの名前を差し替えて（monkeypatch して）呼ばれていない
@@ -62,14 +64,14 @@
   - 未確認: 抜き出す前の repo の中では確かめられない。評価役が着手の commit と tip で測る
 
 ## 作り方
-この spec の ADR のとおり、中身（判定・文・順）を変えずに、条件の塊を deploy.py の中の小さい関数に抜き出し、値の形の検査を表（dict）にする。production は、記録を並べる部分と、種類ごとに状態を移す部分を分け、種類ごとの移り方を種類の名前から引く表にする。scope_lint は、値の形の検査（範囲・通知・AWS の profile・ロールバック・デプロイの起動）と、範囲ごとの要る行の検査を別の関数にする。scope_errors は、デプロイの待ちと QA の記録を見る後半を別の関数にする。抜き出した関数も複雑度は 20 以下にし、引数は 5 以下にする。新しいモジュールは作らない。
+この spec の ADR のとおり、中身（判定・文・順）を変えずに、条件の塊を deploy.py の中の小さい関数に抜き出し、値の形の検査を表（dict）にする。早期 return は、抜き出した関数の中で、元の関数と同じ戻り値になるときだけ使う（元の関数の早期 return の位置と順は変えない）。production は、記録を並べる部分と、種類ごとに状態を移す部分を分け、種類ごとの移り方を種類の名前から引く表にする。scope_lint は、値の形の検査（範囲・通知・AWS の profile・ロールバック・デプロイの起動）と、範囲ごとの要る行の検査を別の関数にする。scope_errors は、デプロイの待ちと QA の記録を見る後半を別の関数にする。抜き出した関数も複雑度は 20 以下にし、引数は 5 以下にする。新しいモジュールは作らない。
 
 ## QA の方向性
 | 要件 | 段 | 確かめ方 | 合格基準 |
 |---|---|---|---|
 | R1 | 手元で実物 | 着手の commit と tip で指標の道具を回し、deploy.py の関数の複雑度を読む | production・scope_lint・scope_errors が 20 以下で、deploy.py に 20 を超える関数が 0 本 |
 | R2 | 手元で実物 | 着手の commit を前、tip を後にして、指標の前後の比べ方を回す | 悪化 0、「移しただけ」と出ない、deploy.py の LCOM4 が 5 以下、輪が 0 |
-| R3 | 手元で実物 | 回帰テストを回す。着手の commit と tip の deploy.py を並べて import し、テストの fixture と同じ形の spec と state.json（マージ・デプロイの成功と失敗・積んだ deploy・コマンドでの戻し・smoke の pass と fail、範囲の 3 つ、デプロイの起動の 3 つ）に production・scope_lint・scope_errors を回して戻り値を突き合わせる。全量は PR の CI で回す | 回帰テストが通り、突き合わせた戻り値が全部同じで、テストの差分に期待の変更が無く、マージの前に CI の全量が通る |
+| R3 | 手元で実物 | 回帰テストを回す。着手の commit と tip の deploy.py を並べて import し、テストの fixture と同じ形の spec と state.json（マージ・デプロイの成功と失敗・積んだ deploy・コマンドでの戻し・smoke の pass と fail、範囲の 3 つ、デプロイの起動の 3 つ）に production・scope_lint・scope_errors を回して戻り値を突き合わせる。筋書きには、同じ時刻の記録（マージとデプロイ、parked と smoke）、parked・smoke だけの記録、scope_lint の各エラーの枝（節が無い・行が無い・2 本以上ある・範囲・通知・AWS の profile・ロールバック・デプロイの起動の値の誤り・デプロイの確かめが空でない・範囲ごとの要る行が空）、scope_errors の各枝（マージの確かめ無し・デプロイの待ち無し・修正の上限・qa_runs 無し・merge・deploy・qa の park）を入れる。全量は PR の CI で回す | 回帰テストが通り、突き合わせた戻り値が全部同じで、テストの差分に期待の変更が無く、マージの前に CI の全量が通る |
 
 - 目的の確かめ: R1
 
