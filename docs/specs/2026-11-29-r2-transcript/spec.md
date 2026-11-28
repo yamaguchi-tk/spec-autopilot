@@ -43,13 +43,13 @@
 - 過去: R4 の子は、中身を変えずに関数とモジュールを移し、着手の commit と tip で同じ筋書きの出力を突き合わせて確かめた
   - メモ: docs/specs/2026-11-29-reexports-entries/spec.md
 - 前提: anomalies は、transcript の行を 1 本のループで読み、assistant の行（tool の呼び出し）・tool の結果の行・人の行を、7 つの局所変数（on・own・agents・tools・streak・waiting・ended）で状態を持ちながら数える
-  - path: plugins/spec-autopilot/scripts/transcript.py:74-79（局所変数）、plugins/spec-autopilot/scripts/transcript.py:80-140（ループ）
+  - path: plugins/spec-autopilot/scripts/transcript.py:74-78（局所変数）、plugins/spec-autopilot/scripts/transcript.py:79-140（ループ）
 - 前提: anomalies は、ループの途中で done の出力を見たら件数を返し、終わりまで承認の出力が無ければ None を返し、deadline を過ぎたら transcript_lines が Overdue を投げる
-  - path: plugins/spec-autopilot/scripts/transcript.py:126-127（done で返す）、plugins/spec-autopilot/scripts/transcript.py:140（None）、plugins/spec-autopilot/scripts/transcript.py:52（transcript_lines）
+  - path: plugins/spec-autopilot/scripts/transcript.py:123-124（done で返す）、plugins/spec-autopilot/scripts/transcript.py:140（None）、plugins/spec-autopilot/scripts/transcript.py:52（transcript_lines）
 - 前提: transcript.py は scripts のほかのモジュールを import しない
   - コマンド: `grep -nE "^(import|from) " plugins/spec-autopilot/scripts/transcript.py` → 標準ライブラリだけ
-- 前提: テストは transcript のモジュールの名前を差し替えて（monkeypatch して）anomalies を呼んでいない
-  - コマンド: `grep -rn "setattr(transcript" plugins/spec-autopilot/tests/` → 0 件
+- 前提: テストが transcript のモジュールで差し替えるのは anomalies 自身だけで、抜き出す関数を差し替えるテストは無い
+  - コマンド: `grep -rnE "setattr\((tr|transcript)\b" plugins/spec-autopilot/tests/` → test_stop_bounds.py:89 の `monkeypatch.setattr(tr, "anomalies", counted)` だけ（anomalies を呼ばずに置き換える）
 - 前提: 着手の前の値は、transcript.py の fan-out 0・fan-in 2・LCOM4 2、anomalies の複雑度 53
   - コマンド: `uv run -q --with lizard python <refactor-metrics の skill>/scripts/measure.py plugins/spec-autopilot/scripts --json` → transcript.py は fan_out 0・fan_in 2・lcom4 2、anomalies は ccn 53
 
