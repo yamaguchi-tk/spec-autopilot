@@ -1,0 +1,14 @@
+{
+  "phase": "discovery",
+  "slug": "ops-source",
+  "created_at": 1795878345.233429,
+  "existing": true,
+  "start": "076ebbd6f505600c4eac9870e41642d9b3370aac",
+  "last_active_at": 1795878345.264956,
+  "consent": {
+    "sha256": "8d985f8a7aefdf853ea14057ab9fa0861f3bcbcbef8d571c08257776333d8cdb",
+    "full": "8d985f8a7aefdf853ea14057ab9fa0861f3bcbcbef8d571c08257776333d8cdb",
+    "at": 1795878390.163444,
+    "mtime": 1795878375.8593524
+  }
+}
