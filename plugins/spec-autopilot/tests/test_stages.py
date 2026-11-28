@@ -148,6 +148,21 @@ def test_lint_rejects_a_table_row_for_a_requirement_that_does_not_exist_or_is_do
     assert r.returncode == 1 and "R2" in r.stdout and "2 行" in r.stdout, r.stdout
 
 
+def test_lint_rejects_a_four_cell_row_for_a_requirement_that_does_not_exist(repo):
+    r = lint(repo, with_table(R1_ROW, R2_FULL, "| R9 | a | b | 全部 |"))
+    assert r.returncode == 1 and "R9 は要件に無い" in r.stdout, r.stdout
+
+
+def test_lint_rejects_a_second_four_cell_row_for_a_requirement_that_already_has_a_row(repo):
+    r = lint(repo, with_table(R1_ROW, R2_FULL, "| R1 | a | b | ほぼ |"))
+    assert r.returncode == 1 and "R1 の行が 2 行ある" in r.stdout and "セルが 3 つでない" in r.stdout, r.stdout
+
+
+def test_lint_rejects_a_row_without_a_trailing_pipe_for_a_requirement_that_does_not_exist(repo):
+    r = lint(repo, with_table(R1_ROW, R2_FULL, "| R9 | a | ほぼ"))
+    assert r.returncode == 1 and "R9 は要件に無い" in r.stdout, r.stdout
+
+
 def test_lint_requires_a_relaxed_proposal_for_a_partial_requirement(repo):
     r = lint(repo, with_table(R1_ROW, partial_row()))
     assert r.returncode == 1 and "緩めた案" in r.stdout and "R2" in r.stdout, r.stdout

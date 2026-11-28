@@ -25,7 +25,8 @@ READ_CAP = 256 * 1024  # Stop hook の時間の上限に収めるため、証拠
 REASON_ANY = re.compile(r"^- (手元でできない理由|代役の理由|unverified の承認):.*$", re.M)
 PURPOSE_ANY = re.compile(r"^- 目的の確かめ:.*$", re.M)
 PURPOSE = re.compile(r"^- 目的の確かめ:[ \t]*(?:(R\d+)|マージ後（[^）\s][^）]*）)[ \t]*$")
-METHOD_ROW = re.compile(r"^\|[ \t]*(R\d+)[ \t]*\|(?:\\.|[^|\\\n])*\|((?:\\.|[^|\\\n])*)\|[ \t]*$", re.M)  # | 要件 | 作り方 | 満たすか | の 3 つのセルだけ。作り方の列の `\|` は読み飛ばし、エスケープしない縦棒で 4 つ以上になる行は読まない
+METHOD_ROW = re.compile(r"^[ \t]*\|?[ \t]*(R\d+)[ \t]*\|(.*)$", re.M)  # 要件の番号で始まる表の行を全部拾う（セルの数は method_cells で別に確かめる）
+CELL_SEP = re.compile(r"\\.|\|")  # エスケープ（`\|` など）を読み飛ばし、エスケープしない縦棒でセルを分ける
 FULFIL = re.compile(r"^\s*(?:(全部)|一部（([^）\s][^）]*)）)\s*$")
 RELAX_ANY = re.compile(r"^- 緩めた案:.*$", re.M)
 RELAX = re.compile(r"^- 緩めた案:[ \t]*(R\d+)（([^。）]+)。得るもの:[ \t]*([^。）\s][^。）]*)。失うもの:[ \t]*([^）\s][^）]*)）[ \t]*$")
@@ -131,6 +132,17 @@ def purpose_errors(text, reqs):
     return [f"目的の確かめの {m.group(1)} は要件に無い"] if m.group(1) and m.group(1) not in reqs else []
 
 
+def method_cells(rest):
+    """要件のセルの後ろを、エスケープしない縦棒で分けたセルの一覧（末尾の縦棒の後ろの空は数えない）。"""
+    cells, start = [], 0
+    for m in CELL_SEP.finditer(rest):
+        if m.group() == "|":
+            cells.append(rest[start:m.start()])
+            start = m.end()
+    tail = rest[start:]
+    return cells + [tail] if tail.strip() or not cells else cells
+
+
 def method_table(text, reqs):
     """「## 要件と作り方」の表と緩めた案を読み、(ERROR の一覧, NOTE の一覧) を返す。一部だけの要件は、満たせない点と緩めた案を NOTE に出す。"""
     body = section(text, "要件と作り方")
@@ -138,12 +150,17 @@ def method_table(text, reqs):
         return ["「## 要件と作り方」の節が無い（`| 要件 | 作り方 | 満たすか |` の表に、要件ごとに 1 行書く）"], []
     body = COMMENT_BLOCK.sub("", body)
     errors, notes, partial, seen = [], [], {}, set()
-    for rid, cell in METHOD_ROW.findall(body):
+    for row in METHOD_ROW.finditer(body):
+        rid, cells = row.group(1), method_cells(row.group(2))
         if rid not in reqs:
             errors.append(f"「## 要件と作り方」の {rid} は要件に無い")
         elif rid in seen:
             errors.append(f"「## 要件と作り方」に {rid} の行が 2 行ある")
         seen.add(rid)
+        if len(cells) != 2:
+            errors.append(f"「## 要件と作り方」の {rid} の行のセルが 3 つでない（作り方の縦棒は `\\|` にする）: {row.group(0).strip()}")
+            continue
+        cell = cells[1]
         m = FULFIL.match(cell)
         if not m:
             errors.append(f"{rid} の満たすかが読めない（`全部` か `一部（<満たせない点>）`）: {cell.strip()}")
