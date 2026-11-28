@@ -61,18 +61,21 @@
   - コマンド: `grep -E '^(import|from) ' plugins/spec-autopilot/scripts/{state,stages,out,session,building}.py` → 標準ライブラリと carry・stages・consent・deploy だけ
 - 前提: overnight.py は morning から report を import しているので、out の report は名前で import すると重なる
   - path: plugins/spec-autopilot/scripts/overnight.py:55（morning から notify・report・task_rows を import する）
+- 前提: lineup.py の specs は引数の名前が session で、`import session` にすると関数の中でモジュールが隠れる。overnight.py と lineup.py には局所変数 out がある（今は out.report・out.refuse を使う関数の中には無い）
+  - path: plugins/spec-autopilot/scripts/lineup.py:128（specs。ap.recorded_specs(session) を呼ぶ）
+  - path: plugins/spec-autopilot/scripts/overnight.py:98（局所変数 out。135・288・357 も）
 - 前提: テストは autopilot の名前を差し替えて（monkeypatch して）light・lineup・overnight の動きを変えていない
   - コマンド: `grep -rn "setattr(\(autopilot\|ap\)" plugins/spec-autopilot/tests/` → test_spec_command.py・test_goal_command.py の cmd_ と test_autopilot.py の at_start だけ
 - 前提: 向け直した後の指標は、悪化 0、「移しただけ」と出ない、fan-out は light.py 6・lineup.py 10・overnight.py 10、LCOM4 は変わらず、autopilot.py は fan-out 20・LCOM4 8 のまま
   - 未確認: main の 5635abb の写しで向け直して指標の道具で測った値で、着手の前の repo の中では確かめられない
 
 ## 作り方
-この spec の ADR のとおり、light.py・lineup.py・overnight.py の `ap.<名前>`・`autopilot.<名前>` のうち、autopilot.py が下の層から import した名前を、`<持ち主のモジュール>.<名前>` に書き換え、持ち主のモジュールを `import <モジュール>` で import する（名前で import すると overnight.py の report がぶつかるので、モジュールで import する形にそろえる）。autopilot.py に定義のある名前の呼び出しは変えない。判定・文・順は変えない。
+この spec の ADR のとおり、light.py・lineup.py・overnight.py の `ap.<名前>`・`autopilot.<名前>` のうち、autopilot.py が下の層から import した名前を、`<持ち主のモジュール>.<名前>` に書き換え、持ち主のモジュールを `import <モジュール>` で import する（名前で import すると overnight.py の report がぶつかるので、モジュールで import する形にそろえる）。ただし、モジュールの名前が、使う関数の引数か局所変数と重なる箇所（lineup.py:128 の specs の引数 session、overnight.py・lineup.py の局所変数 out など）は、その関数ではモジュールが隠れるので、`from <モジュール> import <名前>` で名前を import する（overnight.py の report の重なりの無い名前に限る）。autopilot.py に定義のある名前の呼び出しは変えない。判定・文・順は変えない。
 
 ## QA の方向性
 | 要件 | 段 | 確かめ方 | 合格基準 |
 |---|---|---|---|
-| R1 | 手元で実物 | tests/test_import_layers.py で autopilot.py の定義の名前と import した名前を AST で読み、light.py・lineup.py・overnight.py の `ap.`・`autopilot.` の属性の名前と突き合わせる | 属性の名前がどれも autopilot.py の定義の名前で、import した名前が 0 件 |
+| R1 | 手元で実物 | tests/test_import_layers.py で autopilot.py の定義の名前と import した名前を AST で読み、light.py・lineup.py・overnight.py の `ap.`・`autopilot.` の属性の名前と突き合わせる | 属性の名前がどれも autopilot.py の定義の名前で、import した名前が 0 件。`<モジュール>.<名前>` を使う関数の中で、そのモジュールの名前を引数・局所変数として束ねていない |
 | R2 | 手元で実物 | 着手の commit を前、tip を後にして、指標の前後の比べ方を回し、輪・fan-out・LCOM4 を読む | 輪が 0、3 つの fan-out が 10 以下、LCOM4 が今の値以下 |
 | R3 | 手元で実物 | 回帰テストと足したテストを回し、着手の commit と tip で同じ spec に light.py・lineup.py・overnight.py の CLI を一時の SPEC_AUTOPILOT_HOME で回して出力を突き合わせ、指標の前後の比べ方を回す。全量は PR の CI で回す | 回帰テストと足したテストが通り、出力が同じ（時刻・パスを除く）で、悪化 0、「移しただけ」と出ず、autopilot.py の値の前と後が証拠にあり、マージの前に CI の全量が通る |
 
