@@ -45,13 +45,13 @@ import after  # noqa: E402
 import autopilot  # noqa: E402
 import ladder  # noqa: E402
 import stages  # noqa: E402
-import transcript  # noqa: E402
 from deploy import (  # noqa: E402
-    AWAITS_LOG, AWAIT_FILE, DEFAULT_TIMEOUT, FLAKE, FULL, GRACE_SEC, MAX_DEPLOY_FIXES, MERGE, OK, PARK_KINDS,
+    AWAITS_LOG, AWAIT_FILE, DEFAULT_TIMEOUT, FLAKE, GRACE_SEC, MAX_DEPLOY_FIXES, OK, PARK_KINDS,
     PENDING, RUN_ID, SKIP, SMOKE, UNREADABLE_PROD, UnreadableAwaits, awaits, contains, deploy_exhausted,
-    deploy_floor, deploy_view, deploy_workflows, exempt_kinds, head, no_deploy, only_tests_and_docs, parked_ops,
-    production_errors, production_label, rollback_cmd, rollback_error, scope_of, scope_rows, _awaits,
+    deploy_floor, deploy_workflows, head, no_deploy, only_tests_and_docs, parked_ops,
+    production_errors, production_label, rollback_cmd, rollback_error,
 )
+from morning import notify, report, task_rows  # noqa: E402（朝の報告と通知は下の層。autopilot.py も morning から呼ぶ）
 from review_rules import dirty_code, input_kinds  # noqa: E402
 
 
@@ -602,75 +602,8 @@ def cmd_park(a):
     return 0
 
 
-def report(d):
-    """朝の報告の行（ketchup の型）。"""
-    s = autopilot.load_state(d)
-    try:
-        _awaits(d)
-        unreadable = None
-    except UnreadableAwaits as e:  # 読めない行を残して block した夜も、block の行は朝の報告に出す
-        unreadable = str(e)
-    strict = unreadable is None
-    parked = parked_ops(d, s, strict)
-    waiting = [f"{p['op']}（{p['reason']}）" for p in parked]
-    rollbacks = [f"PR {m['pr']}（{m.get('reason')}）" for m in s.get("merges") or [] if m.get("rollback")]
-    rollbacks += [f"コマンド（{r.get('reason')}）" for r in s.get("rolled_back") or []]
-    waiting[:0] = [f"戻した: {x}" for x in rollbacks]
-    if s.get("phase") == "blocked":
-        b = s.get("blocked") or {}
-        waiting.insert(0, f"block: {b.get('req')}（{b.get('reason')}）")
-        if b.get("no_rollback"):
-            waiting.insert(0, f"本番を戻していない: {b['no_rollback']}")
-    if unreadable:
-        waiting.insert(0, unreadable)
-    prod = (production_label(d, s) or deploy_view(d, s)) if strict else UNREADABLE_PROD
-    lines = [f"## 朝の報告: {d.name}",
-             f"本番: {prod or 'この夜はデプロイしていない'}" + (f"。戻した: {'、'.join(rollbacks)}" if rollbacks else ""),
-             ("人の判断を待つもの: " + "、".join(waiting)) if waiting else "人の判断を待つものは無い"]
-    rows = {}
-    for line in (d / "qa.md").read_text(encoding="utf-8").splitlines():
-        m = autopilot.QA_ROW.match(line)
-        if m:
-            rows[m.group(1)] = (m.group(2), m.group(3).strip())
-    word = {"pass": "done", "fail": "失敗", "unverified": "確かめていない"}
-    scope = scope_of(d)
-    stage_parks = exempt_kinds(d, s, strict) & ({"merge"} if scope == MERGE else {"merge", "deploy", "qa"} if scope == FULL else set())
-    merged = "、".join(f"PR {m['pr']}" for m in s.get("merges") or []) or "なし"
-    for rid in autopilot.requirements((d / "spec.md").read_text(encoding="utf-8")):
-        result, evidence = rows.get(rid, (None, ""))
-        ops = [p["op"] for p in parked if p.get("req") == rid]
-        state = word.get(result, "まだ動いている")
-        if result == "pass" and not strict:  # 消えた待ちの記録に積んだ段が入っていたかもしれないので、done と書かない
-            state = "確かめていない（待ちの記録が読めない）"
-        elif result == "pass" and (ops or stage_parks):  # 人を待っているものを done と書かない
-            state = "確かめていない（積んだ操作に頼る: " + "、".join(ops + sorted(stage_parks)) + "）"
-        lines.append(f"- {rid}: {state}" + (f"（{evidence}）" if evidence else "")
-                     + f"。マージ: {merged}。直した欠陥 {len((s.get('fails') or {}).get(rid, []))}。"
-                     + f"積んだ操作: {'、'.join(ops) or 'なし'}")
-    lines.append(f"- 範囲: {scope or '読めない'}。マージ: {merged}")
-    done = awaits(d, s, strict)
-    bad = [a for a in done if a.get("result") != "success"]
-    lines.append(f"- 待ち: {len(done)} 回（通らなかった {len(bad)} 回" + "".join(f"、{a.get('kind')} {a.get('result')}" for a in bad) + "）")
-    lines.append(f"- 積んだ操作: {len(parked)} 件。異常: {transcript.anomaly_line(s.get('anomalies') or {})}")
-    lines += ladder.report_lines(s.get("raises") or [], s.get("reviews") or [], task_rows(d))
-    for x in s.get("lenses") or []:
-        lines.append(f"- 観点「{x['name']}」: 指摘 {x['found']}・実行で再現 {x['reproduced']}・直した {x['fixed']}")
-    return lines
-
-
 def model_section(d):
     return autopilot.section((d / "spec.md").read_text(encoding="utf-8"), "モデル")
-
-
-def task_rows(d):
-    """tasks.md の {タスク: [要件]}。check と同じ読み手（stages.TASK）で行ごとに読む。"""
-    t = d / "tasks.md"
-    rows = {}
-    for line in (t.read_text(encoding="utf-8") if t.exists() else "").splitlines():
-        m = stages.TASK.match(line)
-        if m:
-            rows[m.group(2)] = [r.strip() for r in m.group(3).split(",") if r.strip()]
-    return rows
 
 
 def impl_name(d, s, tasks):
@@ -748,33 +681,6 @@ def cmd_lens(a):
     autopilot.save_state(d, s)
     print(f"lens: {a.name} を記録した")
     return 0
-
-
-def notify(d):
-    """spec の `- 通知:` の先に知らせる。Slack の DM は朝の報告の行を main に送らせ、ほかは状態と本番の 1 行
-    （読めない待ちの記録があればその場所も）を出す（デスクトップは osascript）。失敗しても止めない。"""
-    rows = scope_rows((d / "spec.md").read_text(encoding="utf-8")) or {}
-    where = rows.get("通知") or "なし"
-    s = autopilot.load_state(d)
-    if where == "Slack の DM":  # DM は朝の報告の行を載せる（読んで判断できるように。本番と読めない行は報告の行が 1 回ずつ出す）
-        line = "\n".join([f"{d.name}: {s.get('phase')}", *report(d)[1:]])
-    else:
-        try:  # 読めるかは _awaits で決める（範囲によっては本番の表示が待ちの記録を読まないので、その例外に頼らない）
-            _awaits(d)
-            line = f"{d.name}: {s.get('phase')}。本番: {production_label(d, s) or deploy_view(d, s) or 'デプロイなし'}"
-        except UnreadableAwaits as e:  # block の後の知らせを、読めない待ちの記録で落とさず、どの行を直すかを出す
-            line = f"{d.name}: {s.get('phase')}。本番: {UNREADABLE_PROD}。{e}"
-    if where == "デスクトップ":
-        try:
-            r = subprocess.run(["osascript", "-e", f"display notification {json.dumps(line, ensure_ascii=False)} with title \"spec-autopilot\""],
-                               capture_output=True, timeout=10)
-            if r.returncode != 0:
-                print(f"NOTE: デスクトップの通知を出せない（osascript の終了コード {r.returncode}）")
-        except (OSError, subprocess.TimeoutExpired) as e:
-            print(f"NOTE: デスクトップの通知を出せない（{type(e).__name__}）")
-    elif where == "Slack の DM":
-        print(f"NOTE: Slack の MCP で自分宛ての DM に送る: {line}")
-    return line
 
 
 def cmd_notify(a):

@@ -106,8 +106,8 @@ def test_runlog_has_no_autopilot_reference_or_sys_modules():
         assert not (isinstance(n, ast.Attribute) and n.attr == "modules" and isinstance(n.value, ast.Name) and n.value.id == "sys"), f"runlog.py:{n.lineno}"
 
 
-def test_import_cycle_is_exactly_autopilot_overnight_without_goal_light_and_lineup():
-    assert in_cycle() == {"autopilot", "overnight"}
+def test_import_cycle_is_empty_in_scripts():
+    assert in_cycle() == set()
 
 
 def test_stages_repo_root_and_git_lines_call_git_through_one_function():
@@ -254,10 +254,10 @@ def test_autopilot_does_not_import_or_name_lineup_even_inside_functions_or_by_na
     assert module_passes() == (2, {"premises", "rootcause"})
 
 
-def test_autopilot_has_no_import_edge_to_lineup_and_the_cycle_is_the_two_modules():
+def test_autopilot_has_no_import_edge_to_lineup_and_there_is_no_cycle():
     graph = {m: imported(tree(f"{m}.py")) & MODULES - {m} for m in MODULES}
     assert "lineup" not in graph["autopilot"]
-    assert in_cycle() == {"autopilot", "overnight"}
+    assert in_cycle() == set()
 
 
 def test_after_and_building_import_no_upper_module_even_inside_functions():
@@ -332,3 +332,41 @@ def test_spec_files_and_task_are_defined_in_stages_and_autopilot_and_overnight_u
     assert {"SPEC_FILES", "TASK"} <= {a.name for n in tree("autopilot.py").body if isinstance(n, ast.ImportFrom) and n.module == "stages" for a in n.names}
     for n in ast.walk(tree("overnight.py")):
         assert not (isinstance(n, ast.Attribute) and n.attr in ("SPEC_FILES", "TASK") and isinstance(n.value, ast.Name) and n.value.id == "autopilot"), f"overnight.py:{n.lineno}"
+
+
+MORNING_MOVED = {"report", "task_rows", "notify"}
+
+
+def test_autopilot_does_not_import_overnight_even_inside_functions_or_by_name():
+    t = tree("autopilot.py")
+    assert "overnight" not in imported(t)
+    for n in ast.walk(t):
+        assert not (isinstance(n, ast.Constant) and n.value == "overnight"), f"autopilot.py:{n.lineno}"
+    assert "morning" in imported(t)
+    calls = {(n.func.value.id, n.func.attr) for n in ast.walk(t) if isinstance(n, ast.Call) and isinstance(n.func, ast.Attribute) and isinstance(n.func.value, ast.Name)}
+    assert {("morning", "report"), ("morning", "notify")} <= calls
+
+
+def test_morning_imports_only_lower_modules_among_scripts():
+    t = tree("morning.py")
+    assert imported(t) & MODULES <= {"deploy", "ladder", "transcript", "stages", "state"}
+    assert not (UPPER | {"importlib", "<dynamic>"}) & imported(t)
+    for n in ast.walk(t):
+        assert not (isinstance(n, ast.Name) and n.id in ("autopilot", "ap")), f"morning.py:{n.lineno}"
+        assert not (isinstance(n, ast.Attribute) and n.attr == "modules" and isinstance(n.value, ast.Name) and n.value.id == "sys"), f"morning.py:{n.lineno}"
+
+
+def test_morning_defines_report_task_rows_and_notify_and_overnight_imports_them_without_redefining():
+    assert MORNING_MOVED <= defined_in("morning")
+    assert not MORNING_MOVED & defined_in("overnight")
+    assert not MORNING_MOVED & defined_in("autopilot")
+    assert MORNING_MOVED <= {a.name for n in tree("overnight.py").body if isinstance(n, ast.ImportFrom) and n.module == "morning" for a in n.names}
+    assert "transcript" not in imported(tree("overnight.py"))
+
+
+def test_morning_functions_stay_within_the_complexity_target_except_the_moved_notify():
+    def ccn(f):
+        return 1 + sum(isinstance(n, (ast.If, ast.For, ast.While, ast.ExceptHandler, ast.IfExp, ast.comprehension, ast.Assert)) for n in ast.walk(f)) \
+            + sum(len(n.values) - 1 for n in ast.walk(f) if isinstance(n, ast.BoolOp))
+    over = {n.name for n in tree("morning.py").body if isinstance(n, ast.FunctionDef) and ccn(n) > 10}
+    assert over <= {"notify"}

@@ -1,0 +1,163 @@
+"""朝の報告の行（report）と、spec の `- 通知:` の先への知らせ（notify）。deploy・ladder・transcript・stages・state のほかに scripts を import しない下の層。
+overnight.py（report・notify の CLI）と autopilot.py（done・block の後の報告と通知）が呼ぶ。"""
+import json
+import subprocess
+from pathlib import Path
+
+import ladder
+import transcript
+from deploy import (
+    FULL, MERGE, UNREADABLE_PROD, UnreadableAwaits, awaits, deploy_view, exempt_kinds, parked_ops, production_label,
+    scope_of, scope_rows, _awaits,
+)
+from stages import QA_ROW, TASK, requirements
+from state import load_state
+
+WORD = {"pass": "done", "fail": "失敗", "unverified": "確かめていない"}
+
+
+def _unreadable_awaits(d):
+    """待ちの記録が読めないときの文。読めれば None。"""
+    try:
+        _awaits(d)
+        return None
+    except UnreadableAwaits as e:  # 読めない行を残して block した夜も、block の行は朝の報告に出す
+        return str(e)
+
+
+def _rollbacks(s):
+    """戻した記録（PR とコマンド）の文。"""
+    rollbacks = [f"PR {m['pr']}（{m.get('reason')}）" for m in s.get("merges") or [] if m.get("rollback")]
+    return rollbacks + [f"コマンド（{r.get('reason')}）" for r in s.get("rolled_back") or []]
+
+
+def _waiting(s, parked, rollbacks, unreadable):
+    """人の判断を待つものの文（戻した・block・読めない待ちの記録を含む）。"""
+    waiting = [f"{p['op']}（{p['reason']}）" for p in parked]
+    waiting[:0] = [f"戻した: {x}" for x in rollbacks]
+    if s.get("phase") == "blocked":
+        b = s.get("blocked") or {}
+        waiting.insert(0, f"block: {b.get('req')}（{b.get('reason')}）")
+        if b.get("no_rollback"):
+            waiting.insert(0, f"本番を戻していない: {b['no_rollback']}")
+    if unreadable:
+        waiting.insert(0, unreadable)
+    return waiting
+
+
+def _head_lines(d, s, parked, strict, unreadable):
+    """朝の報告の頭の 3 行（見出し・本番・人の判断を待つもの）。"""
+    rollbacks = _rollbacks(s)
+    waiting = _waiting(s, parked, rollbacks, unreadable)
+    prod = (production_label(d, s) or deploy_view(d, s)) if strict else UNREADABLE_PROD
+    return [f"## 朝の報告: {d.name}",
+            f"本番: {prod or 'この夜はデプロイしていない'}" + (f"。戻した: {'、'.join(rollbacks)}" if rollbacks else ""),
+            ("人の判断を待つもの: " + "、".join(waiting)) if waiting else "人の判断を待つものは無い"]
+
+
+def _qa_rows(d):
+    """qa.md の {要件: (結果, 証拠)}。"""
+    rows = {}
+    for line in (d / "qa.md").read_text(encoding="utf-8").splitlines():
+        m = QA_ROW.match(line)
+        if m:
+            rows[m.group(1)] = (m.group(2), m.group(3).strip())
+    return rows
+
+
+def _stage_parks(d, s, strict, scope):
+    """範囲が受けない段（マージ・デプロイ・QA）のうち、人を待つ側に積んだ種類。"""
+    return exempt_kinds(d, s, strict) & ({"merge"} if scope == MERGE else {"merge", "deploy", "qa"} if scope == FULL else set())
+
+
+def _req_state(result, ops, stage_parks, strict):
+    """要件の状態の語。人を待っているもの・待ちの記録が読めないものを done と書かない。"""
+    state = WORD.get(result, "まだ動いている")
+    if result == "pass" and not strict:  # 消えた待ちの記録に積んだ段が入っていたかもしれないので、done と書かない
+        return "確かめていない（待ちの記録が読めない）"
+    if result == "pass" and (ops or stage_parks):  # 人を待っているものを done と書かない
+        return "確かめていない（積んだ操作に頼る: " + "、".join(ops + sorted(stage_parks)) + "）"
+    return state
+
+
+def _merged(s):
+    return "、".join(f"PR {m['pr']}" for m in s.get("merges") or []) or "なし"
+
+
+def _req_lines(d, s, parked, strict, rows, stage_parks, merged):
+    """要件ごとの行。"""
+    lines = []
+    for rid in requirements((d / "spec.md").read_text(encoding="utf-8")):
+        result, evidence = rows.get(rid, (None, ""))
+        ops = [p["op"] for p in parked if p.get("req") == rid]
+        state = _req_state(result, ops, stage_parks, strict)
+        lines.append(f"- {rid}: {state}" + (f"（{evidence}）" if evidence else "")
+                     + f"。マージ: {merged}。直した欠陥 {len((s.get('fails') or {}).get(rid, []))}。"
+                     + f"積んだ操作: {'、'.join(ops) or 'なし'}")
+    return lines
+
+
+def _tail_lines(d, s, parked, strict, scope, merged):
+    """末尾の行（範囲・待ち・積んだ操作と異常・梯子・観点）。"""
+    lines = [f"- 範囲: {scope or '読めない'}。マージ: {merged}"]
+    done = awaits(d, s, strict)
+    bad = [a for a in done if a.get("result") != "success"]
+    lines.append(f"- 待ち: {len(done)} 回（通らなかった {len(bad)} 回" + "".join(f"、{a.get('kind')} {a.get('result')}" for a in bad) + "）")
+    lines.append(f"- 積んだ操作: {len(parked)} 件。異常: {transcript.anomaly_line(s.get('anomalies') or {})}")
+    lines += ladder.report_lines(s.get("raises") or [], s.get("reviews") or [], task_rows(d))
+    for x in s.get("lenses") or []:
+        lines.append(f"- 観点「{x['name']}」: 指摘 {x['found']}・実行で再現 {x['reproduced']}・直した {x['fixed']}")
+    return lines
+
+
+def report(d):
+    """朝の報告の行（ketchup の型）。"""
+    s = load_state(d)
+    unreadable = _unreadable_awaits(d)
+    strict = unreadable is None
+    parked = parked_ops(d, s, strict)
+    lines = _head_lines(d, s, parked, strict, unreadable)
+    rows = _qa_rows(d)
+    scope = scope_of(d)
+    stage_parks = _stage_parks(d, s, strict, scope)
+    merged = _merged(s)
+    lines += _req_lines(d, s, parked, strict, rows, stage_parks, merged)
+    return lines + _tail_lines(d, s, parked, strict, scope, merged)
+
+
+def task_rows(d):
+    """tasks.md の {タスク: [要件]}。check と同じ読み手（stages.TASK）で行ごとに読む。"""
+    t = d / "tasks.md"
+    rows = {}
+    for line in (t.read_text(encoding="utf-8") if t.exists() else "").splitlines():
+        m = TASK.match(line)
+        if m:
+            rows[m.group(2)] = [r.strip() for r in m.group(3).split(",") if r.strip()]
+    return rows
+
+
+def notify(d):
+    """spec の `- 通知:` の先に知らせる。Slack の DM は朝の報告の行を main に送らせ、ほかは状態と本番の 1 行
+    （読めない待ちの記録があればその場所も）を出す（デスクトップは osascript）。失敗しても止めない。"""
+    rows = scope_rows((d / "spec.md").read_text(encoding="utf-8")) or {}
+    where = rows.get("通知") or "なし"
+    s = load_state(d)
+    if where == "Slack の DM":  # DM は朝の報告の行を載せる（読んで判断できるように。本番と読めない行は報告の行が 1 回ずつ出す）
+        line = "\n".join([f"{d.name}: {s.get('phase')}", *report(d)[1:]])
+    else:
+        try:  # 読めるかは _awaits で決める（範囲によっては本番の表示が待ちの記録を読まないので、その例外に頼らない）
+            _awaits(d)
+            line = f"{d.name}: {s.get('phase')}。本番: {production_label(d, s) or deploy_view(d, s) or 'デプロイなし'}"
+        except UnreadableAwaits as e:  # block の後の知らせを、読めない待ちの記録で落とさず、どの行を直すかを出す
+            line = f"{d.name}: {s.get('phase')}。本番: {UNREADABLE_PROD}。{e}"
+    if where == "デスクトップ":
+        try:
+            r = subprocess.run(["osascript", "-e", f"display notification {json.dumps(line, ensure_ascii=False)} with title \"spec-autopilot\""],
+                               capture_output=True, timeout=10)
+            if r.returncode != 0:
+                print(f"NOTE: デスクトップの通知を出せない（osascript の終了コード {r.returncode}）")
+        except (OSError, subprocess.TimeoutExpired) as e:
+            print(f"NOTE: デスクトップの通知を出せない（{type(e).__name__}）")
+    elif where == "Slack の DM":
+        print(f"NOTE: Slack の MCP で自分宛ての DM に送る: {line}")
+    return line
