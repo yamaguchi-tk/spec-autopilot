@@ -1,0 +1,17 @@
+- commit: 2487df6
+
+$ uv run -q --with lizard python <refactor-metrics の skill>/scripts/measure.py plugins/spec-autopilot/scripts --json  （deploy.py の ccn 10 以上の関数だけを抜き出した）
+deploy.py {'lang': 'py', 'fan_out': 2, 'fan_in': 9, 'lcom4': 5} cycles []
+_full_errors 133 ccn 10 params 4
+_after_deploy_errors 224 ccn 10 params 5
+deploy_smoke 311 ccn 14 params 2
+deploy_view 322 ccn 17 params 2
+stage_errors 352 ccn 11 params 4
+production_errors 475 ccn 15 params 3
+stage_failures 512 ccn 12 params 2
+rollback_error 529 ccn 16 params 4
+exempt_kinds 624 ccn 14 params 3
+
+$ python3 .autopilot-qa/check.py  （R1 の行）
+R1 pass
+  R1: 3 本 {'production': 9, 'scope_lint': 2, 'scope_errors': 6}、deploy.py の最大 17、抜き出した関数 {'_shape_errors': 6, '_row_errors': 6, '_full_errors': 10, '_scope_needs': 8, '_merge_confirmed': 3, '_smoke_missing': 4, '_deploy_errors': 5, '_after_deploy_errors': 10, '_deploy_parks': 5, '_merge_events': 9, '_change_events': 6, '_check_events': 8, '_production_events': 2, '_on_merge': 3, '_on_deploy': 4, '_on_parked': 4, '_on_rolled': 1, '_on_smoke': 5, '_awaits': 8}
