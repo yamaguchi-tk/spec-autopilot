@@ -35,6 +35,49 @@ def at_start(root, start, *args):
     return out.returncode == 0
 
 
+def _how_row(kind, m, claim, owner, notes_errors):
+    """確かめ方の行を読む。主張が無いときと、`- 前提:` の下の人の発言は ERROR にし、運用の `未確認` は NOTE にする。確かめ方が付いたなら True（`- 前提:` の下の人の発言は付いたと数えない）。
+    notes_errors は (ERROR の一覧, NOTE の一覧) で、そこへ積む。"""
+    errors, notes = notes_errors
+    if claim is None:
+        errors.append(f"確かめ方の行が `- 前提:` の下に無い（`- 前提: <言い切り>` か、なしでない `- 運用: <値>` の下に字下げして書く）: {m.group(0).strip()}")
+    elif kind == "人の発言" and owner == "前提":
+        errors.append(f"`- 前提:` の下の人の発言は、運用の出どころだけ（`- 前提:` は path・コマンド・URL・未確認で確かめる）: {m.group(0).strip()}")
+        return False
+    elif owner == "運用" and kind == "未確認":
+        notes.append(f"{claim} の出どころが未確認（{m.group(0).strip()[len('- 未確認:'):].strip()}）。人は承認のときに、この運用が合っているかを返す")
+    return True
+
+
+def _next_claim(kind, m, claim, owner, checked):
+    """主張の行（か終わり）に着いたとき、前の主張に確かめ方が無ければ ERROR にし、(ERROR の一覧, 新しい owner, 新しい主張) を返す。"""
+    errors = []
+    if claim is not None and not checked:
+        errors.append(f"`- 前提:` に確かめ方の行が無い（下に `  - path:`・`  - コマンド:`・`  - URL:`・`  - 未確認:` を書く）: {claim}"
+                      if owner == "前提" else
+                      f"`- 運用:` に出どころの行が無い（下に `  - 人の発言: 「<原文>」`・`  - path:`・`  - コマンド:`・`  - URL:`・`  - 未確認:` を書く）: {claim}")
+    owner = kind if kind in ("前提", "運用") else None
+    return errors, owner, (m.group(0).strip() if owner else None)
+
+
+def _path_errors(root, start, how, owner):
+    """path の行に並べたものを init の時点（start）の commit で確かめ、ERROR の一覧を返す。"""
+    errors = []
+    for p in HOW_PATH.finditer(how):
+        path = os.path.normpath(p.group("p"))
+        if not start:
+            errors.append(f"確かめ方の {path} は、init の時点の commit が無い（新しく作る repo）ので path では確かめられない。コマンドか未確認で書く")
+            continue
+        try:
+            if not at_start(root, start, "cat-file", "-e", f"{start}:{path}"):
+                errors.append(f"`- {owner or '前提'}:` の確かめ方の {path} が init の時点の commit に無い")
+            elif at_start(root, start, "cat-file", "-e", f"{start}:{path}/"):  # tree なら、末尾の / でも引ける
+                errors.append(f"`- {owner or '前提'}:` の確かめ方の {path} がファイルでない（読んだファイルと行を書く）")
+        except (OSError, RuntimeError, ValueError) as e:
+            errors.append(f"`- {owner or '前提'}:` の確かめ方の {path} を確かめられない（git が失敗した: {e}）")
+    return errors
+
+
 def check(root, start, text, commit=True):
     """前提の行を許可リストで読み、(ERROR の一覧, NOTE の一覧) を返す。確かめ方（運用では出どころ）は直前の `- 前提:` か、なしでない `- 運用:` に結びつけ、`- 運用:` の `未確認` は NOTE にし、path は並べたものを全部 init の時点（start）の commit で確かめ、ファイルでないもの（ディレクトリ）も ERROR にする。"""
     rows, bad = classify(text, PREMISE_KINDS)
@@ -46,33 +89,11 @@ def check(root, start, text, commit=True):
     notes, claim, owner, checked = [], None, None, False
     for kind, m in rows + [("終わり", None)]:
         if kind in HOW_ROWS:
-            if claim is None:
-                errors.append(f"確かめ方の行が `- 前提:` の下に無い（`- 前提: <言い切り>` か、なしでない `- 運用: <値>` の下に字下げして書く）: {m.group(0).strip()}")
-            elif kind == "人の発言" and owner == "前提":
-                errors.append(f"`- 前提:` の下の人の発言は、運用の出どころだけ（`- 前提:` は path・コマンド・URL・未確認で確かめる）: {m.group(0).strip()}")
-                continue
-            elif owner == "運用" and kind == "未確認":
-                notes.append(f"{claim} の出どころが未確認（{m.group(0).strip()[len('- 未確認:'):].strip()}）。人は承認のときに、この運用が合っているかを返す")
-            checked = True
+            checked = _how_row(kind, m, claim, owner, (errors, notes)) or checked
         elif kind != "メモ":
-            if claim is not None and not checked:
-                errors.append(f"`- 前提:` に確かめ方の行が無い（下に `  - path:`・`  - コマンド:`・`  - URL:`・`  - 未確認:` を書く）: {claim}"
-                              if owner == "前提" else
-                              f"`- 運用:` に出どころの行が無い（下に `  - 人の発言: 「<原文>」`・`  - path:`・`  - コマンド:`・`  - URL:`・`  - 未確認:` を書く）: {claim}")
-            owner = kind if kind in ("前提", "運用") else None
-            claim, checked = (m.group(0).strip(), False) if owner else (None, False)
-        if kind != "path" or not commit:  # commit が偽なら path の突き合わせを外す（依る spec の承認）
-            continue
-        for p in HOW_PATH.finditer(m.group("how")):
-            path = os.path.normpath(p.group("p"))
-            if not start:
-                errors.append(f"確かめ方の {path} は、init の時点の commit が無い（新しく作る repo）ので path では確かめられない。コマンドか未確認で書く")
-                continue
-            try:
-                if not at_start(root, start, "cat-file", "-e", f"{start}:{path}"):
-                    errors.append(f"`- {owner or '前提'}:` の確かめ方の {path} が init の時点の commit に無い")
-                elif at_start(root, start, "cat-file", "-e", f"{start}:{path}/"):  # tree なら、末尾の / でも引ける
-                    errors.append(f"`- {owner or '前提'}:` の確かめ方の {path} がファイルでない（読んだファイルと行を書く）")
-            except (OSError, RuntimeError, ValueError) as e:
-                errors.append(f"`- {owner or '前提'}:` の確かめ方の {path} を確かめられない（git が失敗した: {e}）")
+            more, owner, claim = _next_claim(kind, m, claim, owner, checked)
+            errors += more
+            checked = False
+        if kind == "path" and commit:  # commit が偽なら path の突き合わせを外す（依る spec の承認）
+            errors += _path_errors(root, start, m.group("how"), owner)
     return errors, notes

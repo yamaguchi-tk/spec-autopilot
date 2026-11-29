@@ -1,0 +1,8 @@
+# QA の結果
+
+<!-- 結果は pass / unverified / fail。pass の証拠は `<path>::<テスト名>`（pytest の node id `<path>::<クラス>::<テスト名>` も可。複数は `・` で並べ、同じファイルの続きは `::<テスト名>`。続けて ` と cmd: ...` を書ける。末尾の 1 組の（…）は注記）・`cmd: <実行したことと結果>`・`manual: <操作と結果>`。並べたテストが 1 つでも無ければ check が落ちる。spec の段が手元で実物の要件の pass は `evidence/R<n>.*` に、デプロイ後の pass は `evidence/R<n>.txt` に、`$ <コマンド>` の行とその出力を残す（デプロイ後はデプロイの後に書き、頭に `- commit: <マージの sha>` と `- 結果: Confirmed` を 1 本ずつ）。unverified は spec の `- unverified の承認:` か、その要件を積んだ park があるときだけ通る -->
+| 要件 | 結果 | 証拠 |
+|---|---|---|
+| R1 | pass | cmd: 着手の commit 659e91a と tip を <refactor-metrics の skill> の measure.py で測り、lint 45→14・impact 28→6・check 27→8・evidence_problem 25→16・premises.check 28→11、tip の autopilot.py と premises.py に 20 を超える関数は 0 本（最大は diff_size・cmd_approve・cmd_review の 20）（evidence/R1.txt） |
+| R2 | pass | cmd: measure.py --base 659e91a を回し、悪化 0・改善 8、「移しただけ」と出ない。LCOM4 は autopilot.py 9→9・premises.py 1→1、輪は 0→0、autopilot.py は 1,421 行。新しい関数は複雑度 10 以下・引数 5 以下（evidence/R2.txt） |
+| R3 | pass | plugins/spec-autopilot/tests/test_autopilot_equivalence.py::test_lint_new_repo_matches_the_original::test_lint_existing_repo_matches_the_original::test_impact_matches_the_original::test_impact_raises_the_same_when_git_cannot_run::test_premises_check_matches_the_original::test_premises_check_where_git_fails_matches_the_original::test_check_matches_the_original::test_check_with_a_broken_state_raises_the_same::test_lint_raises_the_same_when_spec_md_is_missing_or_state_is_broken::test_evidence_problem_matches_the_original と cmd: 回帰テストと足したテストが 1513 passed、テストの差分で消した行は 0。写し（autopilot_before.py・premises_before.py）が着手の commit の関数と同じことを AST で確かめ、lint と check が開くファイルの列と戻り値・例外を写しと突き合わせて同じ（evidence/R3.txt。CI の全量はマージ前に確かめる） |

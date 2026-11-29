@@ -1,10 +1,10 @@
 {
-  "phase": "building",
+  "phase": "done",
   "slug": "hidden-deps",
   "created_at": 1795957130.503801,
   "existing": true,
   "start": "0b45261bcb5729d9481b5a1d2ac278904411486b",
-  "last_active_at": 1795959337.03987,
+  "last_active_at": 1795960027.9385521,
   "consent": {
     "sha256": "f02434b28198714d7d56ef3fd1c1580760dcb4b8b788f31615a7297dab28b72d",
     "full": "f02434b28198714d7d56ef3fd1c1580760dcb4b8b788f31615a7297dab28b72d",
@@ -67,5 +67,16 @@
   ],
   "review_launches": [
     1795958848.531314
-  ]
+  ],
+  "merges": [
+    {
+      "pr": 152,
+      "at": 1795960016.355507,
+      "sha": "6fa78d52bdd6a819dae08fd7bf8b6a5f76a3a485",
+      "head": "d9af39c0cb20adb0d61ecd90007cf601de02fc23"
+    }
+  ],
+  "merged_at": 1795960016.3555121,
+  "paused_at_merge": 0.0,
+  "done_at": 1795960027.769401
 }

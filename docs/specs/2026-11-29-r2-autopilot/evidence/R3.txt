@@ -1,0 +1,15 @@
+- commit: f6fa6d8dc21fb1b42433cd19a14ed397859c4455
+
+（origin/main を取り込んだ後の head で回し直した）
+$ python3 -m pytest plugins/spec-autopilot/tests/test_autopilot.py plugins/spec-autopilot/tests/test_qa_evidence.py plugins/spec-autopilot/tests/test_stop_bounds.py plugins/spec-autopilot/tests/test_consent.py plugins/spec-autopilot/tests/test_consent_adr.py plugins/spec-autopilot/tests/test_import_layers.py plugins/spec-autopilot/tests/test_light.py plugins/spec-autopilot/tests/test_lineup.py plugins/spec-autopilot/tests/test_size.py plugins/spec-autopilot/tests/test_stages.py plugins/spec-autopilot/tests/test_overnight.py plugins/spec-autopilot/tests/test_advisor_approval.py plugins/spec-autopilot/tests/test_autopilot_equivalence.py -q -n auto
+1523 passed in 210.13s (0:03:30)
+$ python3 -m pytest plugins/spec-autopilot/tests/test_autopilot_equivalence.py -q -n auto
+367 passed in 67.61s (0:01:07)
+$ python3 .autopilot-qa/check_before_copy.py   （写しの関数を git show 659e91a の autopilot.py・premises.py と AST で突き合わせる）
+autopilot copied functions 4 differ from base: []
+premises copied functions 2 differ from base: []
+R3 pass
+$ git diff 3972302 f6fa6d8 -- plugins/spec-autopilot/tests | grep -E '^-[^-]' | wc -l
+       0
+$ git diff 3972302 f6fa6d8 -- plugins/spec-autopilot/tests | grep -n -E '^\+.*(skip|xfail)' | head
+（出力なし）
