@@ -1,0 +1,36 @@
+- commit: bf1445fe2f41f80fae5f9c4a5bb9239297ec6505
+
+$ git rev-parse HEAD && git diff --quiet HEAD -- plugins/spec-autopilot/scripts && echo scripts-clean
+bf1445fe2f41f80fae5f9c4a5bb9239297ec6505
+scripts-clean
+$ uv run -q --with lizard python <refactor-metrics の skill>/scripts/measure.py plugins/spec-autopilot/scripts --base 659e91a; echo "exit=$?"
+前: 関数 381・CC の平均 6.76・目安を超えた関数 ccn 68・nloc 3・nesting 1・params 5・循環の組 0・重複の塊 2（0.84%）
+後: 関数 405・CC の平均 6.42・目安を超えた関数 ccn 66・nloc 1・nesting 0・params 5・循環の組 0・重複の塊 2（0.83%）
+
+## 悪化（0）
+- なし
+
+## 改善（8）
+- autopilot.py:342 impact の ccn が 28 → 6
+- autopilot.py:342 impact の nesting が 5 → 2
+- autopilot.py:579 lint の ccn が 45 → 14
+- autopilot.py:579 lint の nloc が 71 → 30
+- autopilot.py:701 check の ccn が 27 → 8
+- autopilot.py:701 check の nloc が 67 → 22
+- autopilot.py:817 evidence_problem の ccn が 25 → 16
+- premises.py:81 check の ccn が 28 → 11
+exit=0
+（「移しただけ」の行は出ていない）
+$ uv run -q --with lizard python <refactor-metrics の skill>/scripts/measure.py .autopilot-qa/{base,tip}/plugins/spec-autopilot/scripts --json   （modules と cycles を読んだ）
+base autopilot.py {'lang': 'py', 'fan_out': 20, 'fan_in': 5, 'lcom4': 9}
+base premises.py {'lang': 'py', 'fan_out': 1, 'fan_in': 1, 'lcom4': 1}
+base cycles []
+tip autopilot.py {'lang': 'py', 'fan_out': 20, 'fan_in': 5, 'lcom4': 9}
+tip premises.py {'lang': 'py', 'fan_out': 1, 'fan_in': 1, 'lcom4': 1}
+tip cycles []
+新しい関数 24 本: ccn 最大 10（_task_problems）、params 最大 5
+$ wc -l .autopilot-qa/{base,tip}/plugins/spec-autopilot/scripts/{autopilot,premises}.py
+    1304 .autopilot-qa/base/plugins/spec-autopilot/scripts/autopilot.py
+      78 .autopilot-qa/base/plugins/spec-autopilot/scripts/premises.py
+    1421 .autopilot-qa/tip/plugins/spec-autopilot/scripts/autopilot.py
+      99 .autopilot-qa/tip/plugins/spec-autopilot/scripts/premises.py
