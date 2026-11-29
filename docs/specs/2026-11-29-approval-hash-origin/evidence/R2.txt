@@ -1,0 +1,22 @@
+- commit: 4fa9fd9a8fa5f67b59642c4346a9ba1fefdfedd4
+
+一時の git repo で手元の版の CLI を打った。(1) lint(A) → 人の発言 → 連番の外を 1 文字変えた commit を `git merge --ff-only` で取り込む → approve。
+(2) lint(A) → `git switch x` で B → lint(B) → 人の発言 → `git switch -` で A に戻す → approve。
+
+$ python3 .autopilot-qa/check.py R2
+  [R2] ok lint(A)→人の発言→merge --ff-only で 1 文字違う spec → approve rc=1 phase=discovery ['承認の起点（lint が中身を初めて見た時刻か、lint を通していなければ spec.md の最後の変更）の後に人の発言が記録されていない。人に示して返事を受けてから実行する']
+  [R2] ok lint(A)→switch で B→lint(B)→人の発言→switch で A に戻す → approve rc=1 phase=discovery ['承認の起点（lint が中身を初めて見た時刻か、lint を通していなければ spec.md の最後の変更）の後に人の発言が記録されていない。人に示して返事を受けてから実行する']
+R2 pass
+
+変異（.autopilot-qa/mut-R2-2.patch: consent.origin の、ハッシュが合わないときの `return mtime` を `return min(rec["at"], mtime)` にする）を当てて戻した:
+$ python3 -m pytest plugins/spec-autopilot/tests/test_consent.py::test_approve_asks_for_a_new_reply_when_text_other_than_the_adr_number_changes plugins/spec-autopilot/tests/test_consent.py::test_approve_refuses_going_back_to_the_first_linted_content_after_the_relinted_one_was_shown -q -p no:cacheprovider
+（変異の前）2 passed in 4.32s
+（変異の後）
+E           AssertionError: 横 1 列がそろったとき
+E           assert (0 != 0)
+E           AssertionError: back
+E           assert (0 != 0)
+FAILED plugins/spec-autopilot/tests/test_consent.py::test_approve_asks_for_a_new_reply_when_text_other_than_the_adr_number_changes
+FAILED plugins/spec-autopilot/tests/test_consent.py::test_approve_refuses_going_back_to_the_first_linted_content_after_the_relinted_one_was_shown
+2 failed in 2.89s
+（mut-R2-1 は zsh で変数のテスト名が分かれず、テストが集まらなかったので判定できないとして入れ直した）

@@ -1,0 +1,11 @@
+- commit: 4fa9fd9a8fa5f67b59642c4346a9ba1fefdfedd4
+
+一時の git repo（.autopilot-qa/work/case*/repo）で手元の版の autopilot.py の lint・UserPromptSubmit hook・approve を打った。
+spec.md の中身が違う commit を持つ枝 x を作り、lint → 人の発言 → 1.1 秒待って `git switch x && git switch -` で mtime だけ進めてから approve。
+
+$ python3 .autopilot-qa/check.py R1
+  [R1] ok lint→人の発言→git switch x && git switch - (中身同じ・mtime だけ進んだ=True) → approve rc=0 phase=building ['approved: 予算 30 分。ここから自走する']
+R1 pass
+
+$ python3 -m pytest plugins/spec-autopilot/tests/test_consent.py plugins/spec-autopilot/tests/test_goal_child.py::test_child_is_queued_when_only_the_mtime_of_a_linted_spec_changed_after_the_advisor_records plugins/spec-autopilot/tests/test_light.py::test_repo_protected_paths_stop_a_light_run_touching_the_approval_gate_code plugins/spec-autopilot/tests/test_light.py::test_repo_protected_paths_do_not_stop_other_plugin_scripts -q -p no:cacheprovider -n auto
+28 passed in 11.37s
