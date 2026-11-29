@@ -1,0 +1,12 @@
+# 承認の門のコード。軽量フローの run がここに触れたら check が止める（合意ありで回す）
+plugins/spec-autopilot/scripts/autopilot.py
+plugins/spec-autopilot/scripts/consent.py
+plugins/spec-autopilot/scripts/advisor_approval.py
+plugins/spec-autopilot/scripts/goal.py
+plugins/spec-autopilot/scripts/ladder.py
+plugins/spec-autopilot/scripts/light.py
+plugins/spec-autopilot/scripts/light_rules.py
+plugins/spec-autopilot/hooks
+plugins/spec-autopilot/agents/fable-advisor*
+plugins/spec-autopilot/agents/opus-advisor*
+plugins/spec-autopilot/agents/advice-checker*

@@ -1,0 +1,9 @@
+- commit: 4fa9fd9a8fa5f67b59642c4346a9ba1fefdfedd4
+
+一時の git repo で lint の後に state.json の consent を前の版の 4 欄 {sha256, full, at, mtime} に書き換え、人の発言の後に
+(1) `git switch x && git switch -` で mtime だけ進めて approve、(2) 1 文字違う spec を ff で取り込んで approve。
+
+$ python3 .autopilot-qa/check.py R3
+  [R3] ok 前の版の 4 欄の記録→人の発言→switch で mtime だけ進める → approve rc=0 phase=building ['approved: 予算 30 分。ここから自走する']
+  [R3] ok 前の版の 4 欄の記録→人の発言→1 文字違う spec を ff → approve rc=1 phase=discovery ['承認の起点（lint が中身を初めて見た時刻か、lint を通していなければ spec.md の最後の変更）の後に人の発言が記録されていない。人に示して返事を受けてから実行する']
+R3 pass

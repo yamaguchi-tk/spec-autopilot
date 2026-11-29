@@ -1,4 +1,5 @@
 """承認の門の起点を、承認の中身のハッシュを lint が初めて見た時刻にする（R1・R2）。入口（lint・approve の CLI）から確かめる。"""
+import hashlib
 import json
 import subprocess
 import sys
@@ -55,6 +56,7 @@ def test_lint_records_the_hash_once_and_only_when_it_passes(repo):
     lint_ok(repo, d)
     first = state(d)["consent"]
     assert first["sha256"] == consent.content_sha(NUMBERED)
+    assert set(first) == {"sha256", "at"}  # mtime・本文全体のハッシュは持たない
     lint_ok(repo, d)
     assert state(d)["consent"] == first  # 同じハッシュでは時刻を書き換えない
     (d / "spec.md").write_text(NUMBERED + "\n補足\n", encoding="utf-8")
@@ -96,9 +98,9 @@ def test_approve_asks_for_a_new_reply_when_text_other_than_the_adr_number_change
         (repo / NEW).rename(repo / OLD)
 
 
-def test_approve_asks_for_a_reply_when_the_linted_content_is_restored_after_the_reply(repo):
-    """lint(A) → lint せずに B に直す → 人の発言 → A に戻す。人は B を見たので、A に戻した approve は断る。
-    （連番だけ違う A' に戻す場合は履歴が無く見分けられない。ADR の「残る限界」）"""
+def test_approve_passes_when_the_linted_content_is_restored_after_an_unlinted_one_was_shown(repo):
+    """lint(A) → lint せずに B に直す → 人の発言 → A に戻す。承認の起点を中身のハッシュだけで決めるので通る。
+    lint を通さずに見せた B に OK をもらって A に戻す場合は、B の 3 の手順に反するので守らない（spec の非目標）。"""
     d = init_spec(repo)
     numbered_spec(repo, d)
     lint_ok(repo, d)
@@ -108,11 +110,12 @@ def test_approve_asks_for_a_reply_when_the_linted_content_is_restored_after_the_
     time.sleep(0.02)
     (d / "spec.md").write_text(NUMBERED, encoding="utf-8")
     r = approve(repo, d)
-    assert r.returncode != 0 and "人の発言が記録されていない" in out(r)
-    assert state(d)["phase"] == "discovery"
+    assert r.returncode == 0, out(r)
+    assert state(d)["phase"] == "building"
 
 
-def test_approve_asks_for_a_reply_when_only_the_mtime_changed_after_the_reply(repo):
+def test_approve_passes_when_only_the_mtime_changed_after_the_reply(repo):
+    """git switch して戻す・merge --ff-only で、中身は lint の記録と同じまま spec.md の mtime だけ新しくなる（R1）。"""
     d = init_spec(repo)
     numbered_spec(repo, d)
     lint_ok(repo, d)
@@ -120,8 +123,24 @@ def test_approve_asks_for_a_reply_when_only_the_mtime_changed_after_the_reply(re
     time.sleep(0.02)
     (d / "spec.md").write_text(NUMBERED, encoding="utf-8")  # 本文は lint の時点と同じまま mtime だけ新しくなる
     r = approve(repo, d)
-    assert r.returncode != 0 and "人の発言が記録されていない" in out(r)
-    assert state(d)["phase"] == "discovery"
+    assert r.returncode == 0, out(r)
+    assert state(d)["phase"] == "building"
+
+
+def test_approve_passes_on_mtime_only_change_with_the_four_field_record_of_the_previous_version(repo):
+    """前の版の lint が残した {sha256, full, at, mtime} の記録を持つ spec でも、同じく決まる（R3）。"""
+    d = init_spec(repo)
+    numbered_spec(repo, d)
+    lint_ok(repo, d)
+    s = state(d)
+    s["consent"] = {**s["consent"], "full": hashlib.sha256(NUMBERED.encode()).hexdigest(), "mtime": (d / "spec.md").stat().st_mtime}
+    (d / "state.json").write_text(json.dumps(s), encoding="utf-8")
+    user_says(repo)
+    time.sleep(0.02)
+    (d / "spec.md").write_text(NUMBERED, encoding="utf-8")
+    r = approve(repo, d)
+    assert r.returncode == 0, out(r)
+    assert state(d)["phase"] == "building"
 
 
 B_TEXT = NUMBERED.replace("横 1 列がそろったとき", "横 2 列がそろったとき")
