@@ -3200,10 +3200,97 @@ def test_lint_requires_a_way_to_check_for_an_earlier_premise(repo):
 
 def test_lint_refuses_a_way_to_check_after_another_row(repo):
     """ほかの行を挟んだ確かめ方は、前の前提に結びつけない。"""
-    d = premise_spec(repo, checked_by("  - path: src/board.js:1", "- 運用: 追記", "  - path: src/board.js:1"))
+    d = premise_spec(repo, checked_by("  - path: src/board.js:1", "- 過去: 追記", "  - path: src/board.js:1"))
     r = run(repo, "lint", str(d))
     assert r.returncode == 1
     assert "`- 前提:` の下に無い" in r.stdout
+
+
+NO_OPERATION = "- 運用: なし（手元で遊ぶだけで、配る手順が無い）\n"
+OPERATION = "- 運用: repo の持ち主が `/autopilot` の承認のときに見る\n"
+
+
+def operation_spec(repo, *lines):
+    """`- 運用:` を値のある行に替え、その下に出どころの行を置いた spec。"""
+    return premise_spec(repo, PREMISES.replace(NO_OPERATION, OPERATION + "".join(f"{l}\n" for l in lines)))
+
+
+def test_lint_requires_a_source_under_an_operation_premise(repo):
+    """値のある `- 運用:` に出どころの行が無ければ ERROR にする（下の `- 前提:` の path を、運用の出どころに数えない）。"""
+    d = operation_spec(repo)
+    r = run(repo, "lint", str(d))
+    assert r.returncode == 1
+    assert "`- 運用:` に出どころの行が無い" in r.stdout and OPERATION.strip() in r.stdout
+
+
+@pytest.mark.parametrize("line", [
+    "  - 人の発言: 「Slack から権限を付与したい」",
+    "  - path: src/board.js:1（clearLines）",
+    "  - コマンド: `git grep -n clearLines` → src/board.js の 1 件だけ",
+    "  - URL: https://docs.github.com/actions/reference/events",
+    "  - 未確認: 誰が使うかは main の推測",
+])
+def test_lint_accepts_each_source_under_an_operation_premise(repo, line):
+    d = operation_spec(repo, line)
+    r = run(repo, "lint", str(d))
+    assert r.returncode == 0, r.stdout
+
+
+def test_lint_accepts_no_operation_with_a_reason_without_a_source(repo):
+    r = run(repo, "lint", str(premise_spec(repo, PREMISES)))
+    assert r.returncode == 0, r.stdout
+
+
+@pytest.mark.parametrize("line", ["  - 人の発言: Slack から使う", "  - 人の発言:", "  - 人の発言: 「」"])
+def test_lint_refuses_a_human_quote_it_cannot_read(repo, line):
+    d = operation_spec(repo, "  - path: src/board.js:1", line)
+    r = run(repo, "lint", str(d))
+    assert r.returncode == 1
+    assert "前提の行の形が読めない" in r.stdout and f"）: {line.strip()}\n" in r.stdout
+
+
+def test_lint_checks_a_path_under_an_operation_premise_at_init(repo):
+    d = operation_spec(repo, "  - path: src/nowhere.js:2")
+    r = run(repo, "lint", str(d))
+    assert r.returncode == 1
+    assert "`- 運用:` の確かめ方の src/nowhere.js が init の時点の commit に無い" in r.stdout
+
+
+def test_lint_keeps_an_operation_source_off_the_premise_after_it(repo):
+    """運用の出どころは、後ろの `- 前提:` の確かめ方に数えない（逆も同じ）。"""
+    d = premise_spec(repo, PREMISES.replace(NO_OPERATION, OPERATION + "  - 人の発言: 「配らない」\n").replace("  - path: src/board.js:1\n", ""))
+    r = run(repo, "lint", str(d))
+    assert r.returncode == 1
+    assert "`- 前提:` に確かめ方の行が無い" in r.stdout and "`- 運用:` に出どころの行が無い" not in r.stdout
+
+
+def test_lint_refuses_a_human_quote_not_under_an_operation_or_premise(repo):
+    d = premise_spec(repo, PREMISES.replace("- 目的に届く:", "  - 人の発言: 「先に書いた」\n- 目的に届く:"))
+    r = run(repo, "lint", str(d))
+    assert r.returncode == 1
+    assert "の下に無い" in r.stdout
+
+
+def test_lint_notes_an_unconfirmed_operation_with_its_reason(repo):
+    d = operation_spec(repo, "  - 未確認: 誰が使うかは main の推測")
+    r = run(repo, "lint", str(d))
+    assert r.returncode == 0, r.stdout
+    note = next(l for l in r.stdout.splitlines() if l.startswith("NOTE:") and "未確認" in l)
+    assert OPERATION.strip() in note and "誰が使うかは main の推測" in note
+
+
+def test_lint_does_not_note_a_confirmed_operation(repo):
+    d = operation_spec(repo, "  - 人の発言: 「配らない」", "  - path: src/board.js:1")
+    r = run(repo, "lint", str(d))
+    assert r.returncode == 0 and "未確認" not in r.stdout, r.stdout
+
+
+def test_approve_prints_the_note_of_an_unconfirmed_operation(repo):
+    d = operation_spec(repo, "  - 未確認: 誰が使うかは main の推測")
+    (d / "spec.md").write_text((d / "spec.md").read_text(encoding="utf-8").replace("- 大きさ: S", "- 大きさ: M"), encoding="utf-8")  # S は試作の差分を求める
+    user_says(repo)
+    r = run(repo, "approve", str(d), "--by", "OK")
+    assert "NOTE:" in r.stdout and "誰が使うかは main の推測" in r.stdout and OPERATION.strip() in r.stdout, r.stdout + r.stderr
 
 
 def test_lint_keeps_a_way_to_check_after_a_note(repo):
