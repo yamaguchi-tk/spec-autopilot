@@ -1,0 +1,21 @@
+- commit: e9c87e5
+
+$ uv run -q --with lizard python <refactor-metrics の skill>/scripts/measure.py plugins/spec-autopilot/scripts --base f0c8ca4
+前: 関数 375・CC の平均 6.85・目安を超えた関数 ccn 70・nloc 3・nesting 1・params 5・循環の組 0・重複の塊 2（0.84%）
+後: 関数 381・CC の平均 6.76・目安を超えた関数 ccn 68・nloc 3・nesting 1・params 5・循環の組 0・重複の塊 2（0.84%）
+
+## 悪化（0）
+- なし
+
+## 改善（2）
+- ladder.py:168 report_lines の ccn が 25 → 9
+- ladder.py:373 cmd_setup の ccn が 28 → 6
+（終了コード 0、「移しただけ」の行は無い）
+
+$ uv run -q --with lizard python <refactor-metrics の skill>/scripts/measure.py .autopilot-qa/base/plugins/spec-autopilot/scripts --json   # f0c8ca4
+before ladder.py module {'lang': 'py', 'fan_out': 1, 'fan_in': 4, 'lcom4': 4} cycles []
+
+$ python3 .autopilot-qa/check.py
+ladder.py module: {'lang': 'py', 'fan_out': 1, 'fan_in': 4, 'lcom4': 4} cycles: []
+R2 pass
+（ladder.py の params の最大 4）
