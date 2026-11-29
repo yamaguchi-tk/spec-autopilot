@@ -8,4 +8,4 @@
 - [x] T3: 同じ種類の箇所を洗い出し、同じ直しを当てる（当てないなら理由をメモに書く） [R2]
   - メモ: 起点を mtime で決めるほかの箇所（advisor_approval.since_of・goal.child_errors）を確かめる
   - 結果: since_of・child_errors は引数で渡された consent.origin（autopilot.py:946）を使うだけで spec.md の mtime を自分では読まないので、直しは要らない（T2 で同じ直しが届いている）。`git grep mtime` の残りは相談役の記録ファイルの mtime（advisor_approval._written_since）・overnight・watch・stages・deploy の別の用途で、spec.md の起点ではない。子の承認の経路の再現テストだけ足した
-- [ ] T4: この repo の `.spec-autopilot/protected-paths` に承認の門のコードを載せ、その設定を起点の commit に写した一時 repo で軽量フローの check が止まるテストを足す [R4]
+- [x] T4: この repo の `.spec-autopilot/protected-paths` に承認の門のコードを載せ、その設定を起点の commit に写した一時 repo で軽量フローの check が止まるテストを足す [R4]

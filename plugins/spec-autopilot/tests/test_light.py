@@ -517,3 +517,29 @@ def test_a_submodule_pointer_under_a_protected_path_stops_even_if_ignored(repo):
     subprocess.run(["git", "config", "diff.ignoreSubmodules", "all"], cwd=repo, check=True)
     r = check_pr(repo, d)
     assert r.returncode != 0 and "terraform" in r.stdout
+
+
+# --- この repo の承認の門のコード（.spec-autopilot/protected-paths）---
+
+REPO_CONFIG = (PLUGIN.parent.parent / ".spec-autopilot" / "protected-paths").read_text(encoding="utf-8")
+GATE_FILES = ["plugins/spec-autopilot/scripts/consent.py", "plugins/spec-autopilot/hooks/agent_gate.py",
+              "plugins/spec-autopilot/agents/advice-checker.md", "plugins/spec-autopilot/agents/fable-advisor-high.md",
+              "plugins/spec-autopilot/agents/opus-advisor.md", "plugins/spec-autopilot/scripts/light_rules.py"]
+
+
+@pytest.mark.parametrize("path", GATE_FILES)
+def test_repo_protected_paths_stop_a_light_run_touching_the_approval_gate_code(repo, path):
+    """この repo の設定を起点の commit に持つ repo で、軽量フローの spec が承認の門のコードに触れると check が止める。"""
+    d = committed_light(repo, {".spec-autopilot/protected-paths": REPO_CONFIG})
+    touch(repo, path)
+    make_done(repo, d)
+    r = check_pr(repo, d)
+    assert r.returncode != 0 and path in r.stdout
+
+
+def test_repo_protected_paths_do_not_stop_other_plugin_scripts(repo):
+    d = committed_light(repo, {".spec-autopilot/protected-paths": REPO_CONFIG})
+    touch(repo, "plugins/spec-autopilot/scripts/overnight.py")
+    make_done(repo, d)
+    r = check_pr(repo, d)
+    assert r.returncode == 0, r.stdout + r.stderr
