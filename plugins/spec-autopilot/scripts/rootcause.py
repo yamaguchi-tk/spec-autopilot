@@ -5,6 +5,9 @@ import shlex
 import sys
 from pathlib import Path
 
+from consent import ADR_LINE, adr_error
+from stages import repo_root
+
 FIX_ORDER = ("要らなくする", "入力の約束を変える", "設計を変える", "局所の継ぎ足し")  # 上の段から
 STAGES = "|".join(FIX_ORDER)
 FIX_LINE = re.compile(r"^- 直し方:[ \t]*(\S+)[ \t]*$", re.M)
@@ -50,13 +53,13 @@ def consent_check(text):
     return [], [f"ADR が要件の文で退けた段: {st}・{req}「{word}」。要件の文を直すかは人が決める" for st, req, word in REQ_REJECT.findall(text)]
 
 
-def consent(ap, d, text, warnings):
+def consent(d, text, warnings):
     """初回の合意の lint から呼ぶ。spec の `- ADR:` が指すファイルの段の行を見て、ERROR の一覧を返し、NOTE を warnings に足す。ADR が無ければ何もしない（今の「ADR が無い」の文が止める）。"""
-    if ap.adr_error(d):
+    if adr_error(d):
         return []
-    adr = ap.ADR_LINE.search(text.split("\n## ", 1)[0]).group(1)
+    adr = ADR_LINE.search(text.split("\n## ", 1)[0]).group(1)
     try:
-        body = read_adr(ap.repo_root(d) / adr)
+        body = read_adr(repo_root(d) / adr)
     except OSError as e:  # 読む権限が無い・読めない（rework の入口は変えない）
         return [f"ADR {adr}: ADR を読めない（{e.strerror or type(e).__name__}。読める権限にする）"]
     if body is None:

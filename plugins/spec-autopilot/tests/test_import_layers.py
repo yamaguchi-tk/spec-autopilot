@@ -153,10 +153,45 @@ def test_autopilot_imports_twenty_scripts_modules():
     assert len(imported(tree("autopilot.py")) & MODULES) == 20
 
 
-def test_autopilot_passes_sys_modules_only_to_premises_and_rootcause():
+def test_autopilot_passes_no_sys_modules_to_premises_or_rootcause():
     count, passed = module_passes()
-    assert count == 2
-    assert passed == {"premises", "rootcause"}
+    assert count == 0
+    assert passed == set()
+
+
+def test_autopilot_has_no_sys_modules_subscript_and_no_import_by_a_variable_name():
+    t = tree("autopilot.py")
+    assert not [n.lineno for n in ast.walk(t) if isinstance(n, ast.Subscript) and "modules" in ast.dump(n.value) and "__name__" in ast.dump(n.slice)]
+    assert not [n.lineno for n in ast.walk(t) if isinstance(n, ast.Call) and isinstance(n.func, ast.Name) and n.func.id == "__import__"
+                and not (n.args and isinstance(n.args[0], ast.Constant) and isinstance(n.args[0].value, str))]
+    assert "goal" in imported(t) and "<dynamic>" not in imported(t)
+
+
+ENTRY_MODULES = {"lineup", "overnight", "autopilot", "light", "goal"}
+
+
+def test_premises_rootcause_consent_import_no_entry_module_and_take_no_module_argument():
+    for name in ("premises", "rootcause", "consent"):
+        t = tree(f"{name}.py")
+        assert not (ENTRY_MODULES | {"importlib", "<dynamic>"}) & imported(t), name
+        for n in ast.walk(t):
+            assert not (isinstance(n, ast.Name) and n.id in ("autopilot", "ap")), f"{name}.py:{n.lineno}"
+            assert not (isinstance(n, ast.Attribute) and n.attr == "modules" and isinstance(n.value, ast.Name) and n.value.id == "sys"), f"{name}.py:{n.lineno}"
+    args = lambda mod, fn: [a.arg for f in tree(f"{mod}.py").body if isinstance(f, ast.FunctionDef) and f.name == fn for a in f.args.args]
+    assert args("premises", "check") == ["root", "start", "text", "commit"]
+    assert args("rootcause", "consent") == ["d", "text", "warnings"]
+    assert {"stages", "consent"} <= imported(tree("rootcause.py")) and "stages" in imported(tree("premises.py"))
+
+
+def test_premise_grammar_and_at_start_live_in_premises_and_adr_error_in_consent_and_are_not_redefined_in_autopilot():
+    moved = {"premises": {"RANGE", "PREMISE_ROWS", "HOW_ROWS", "PREMISE_KINDS", "HOW_PATH", "at_start"}, "consent": {"adr_error"}}
+    for name, names in moved.items():
+        assert names <= defined_in(name), name
+    imports = {a.name for n in tree("autopilot.py").body if isinstance(n, ast.ImportFrom) and n.module in moved for a in n.names}
+    assert {"RANGE", "at_start", "adr_error"} <= imports
+    gone = set().union(*moved.values()) | {"_RANGE", "_HOW_ITEM", "_HOW_LIST", "_NONE"}
+    assert not gone & defined_in("autopilot")
+    assert "adr_error" not in {n.attr for n in ast.walk(tree("light.py")) if isinstance(n, ast.Attribute) and isinstance(n.value, ast.Name) and n.value.id == "ap"}
 
 
 LOWER = {"state": {"load_state", "save_state"}, "out": {"report", "refuse", "AFTER_DONE"}, "session": {"session_file", "recorded_specs", "release"}}
@@ -204,7 +239,7 @@ def test_autopilot_does_not_import_light_even_inside_functions_or_by_name():
     assert not {"light", "importlib"} & imported(t)
     dynamic = [n for n in ast.walk(t) if isinstance(n, ast.Call) and isinstance(n.func, ast.Name) and n.func.id == "__import__"
                and not (n.args and isinstance(n.args[0], ast.Constant))]
-    assert [ast.unparse(n) for n in dynamic] == ["__import__(a.cmd)"]  # 入口の dispatch だけ（後の子で扱う）
+    assert [ast.unparse(n) for n in dynamic] == []
     for n in ast.walk(t):
         if isinstance(n, ast.Constant) and isinstance(n.value, str):
             assert n.value != "light", f"autopilot.py:{n.lineno}"
@@ -247,11 +282,11 @@ def test_autopilot_does_not_import_or_name_lineup_even_inside_functions_or_by_na
     t = tree("autopilot.py")
     assert not {"lineup", "importlib"} & imported(t)
     assert [ast.unparse(n) for n in ast.walk(t) if isinstance(n, ast.Call) and isinstance(n.func, ast.Name) and n.func.id == "__import__"
-            and not (n.args and isinstance(n.args[0], ast.Constant))] == ["__import__(a.cmd)"]
+            and not (n.args and isinstance(n.args[0], ast.Constant))] == []
     for n in ast.walk(t):
         assert not (isinstance(n, ast.Name) and n.id == "lineup"), f"autopilot.py:{n.lineno}"
         assert not (isinstance(n, ast.Constant) and n.value == "lineup"), f"autopilot.py:{n.lineno}"
-    assert module_passes() == (2, {"premises", "rootcause"})
+    assert module_passes() == (0, set())
 
 
 def test_autopilot_has_no_import_edge_to_lineup_and_there_is_no_cycle():

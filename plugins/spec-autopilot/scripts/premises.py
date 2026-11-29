@@ -1,18 +1,51 @@
-"""spec の「## 前提」の lint（autopilot.py の行の予算のため分けた。文法の定数は autopilot.py にある）。"""
+"""spec の「## 前提」の lint と、その文法（autopilot.py から出した下の層。stages だけを import する）。"""
 import os
+import re
+import subprocess
+
+from stages import classify
+
+RANGE = r"(?::\d+(?:[-〜～]\d+)?)?"  # 行と行の範囲。影響範囲と前提で同じものを受ける
+PREMISE_ROWS = ("目的に届く", "運用", "普通のやり方", "過去", "前提")  # 前提の節の行の種類。どれも 1 行以上を求める（当たらないなら `なし（<理由>）`）
+_HOW_ITEM = rf"`?(?P<p>[^`\s:（）、]+){RANGE}`?(?:（[^）]*）)?"
+_HOW_LIST = _HOW_ITEM.replace("?P<p>", "?:")
+_NONE = r"なし（[^）\S]*[^）\s][^）]*）"  # 理由は空白でない字を 1 つ以上（空白だけを読み飛ばし、最初の字で決める）
+HOW_ROWS = ("人の発言", "path", "コマンド", "URL", "未確認")  # 確かめ方（運用では出どころ）の種類。書き手が行の頭で宣言し、lint は形から推し量らない
+PREMISE_KINDS = [  # 前提の節の行の文法（許可リスト）。合わない行は ERROR にする。確かめ方は `- 前提:` の下に字下げして 1 行に 1 つ
+    ("前提なし", re.compile(rf"^- 前提:[ \t]*{_NONE}[ \t]*$")),
+    ("前提", re.compile(r"^- 前提:[ \t]*(?!なし)\S.*$")),
+    ("運用なし", re.compile(rf"^- 運用:[ \t]*{_NONE}[ \t]*$")),
+    *[(k, re.compile(rf"^- {k}:[ \t]*(?:{_NONE}|(?!なし)\S.*)[ \t]*$")) for k in PREMISE_ROWS[:-1]],  # なしで始まるなら理由の括弧が要る。運用は、なしでなければ出どころが要る
+    ("人の発言", re.compile(r"^[ \t]+- 人の発言:[ \t]*「(?=.*[^」\s]).*」[ \t]*$")),
+    ("path", re.compile(rf"^[ \t]+- path:[ \t]*(?P<how>{_HOW_LIST}(?:[ \t]*、[ \t]*{_HOW_LIST})*)[ \t]*$")),
+    ("コマンド", re.compile(r"^[ \t]+- コマンド:[ \t]*`[^`\S]*[^`\s][^`]*`[ \t]*→[ \t]*\S.*$")),
+    ("URL", re.compile(r"^[ \t]+- URL:[ \t]*https?://[!-~]+[ \t]*$")),
+    ("未確認", re.compile(r"^[ \t]+- 未確認:[ \t]*\S.*$")),
+    ("メモ", re.compile(r"^[ \t]+- メモ:")),
+]
+HOW_PATH = re.compile(_HOW_ITEM)
 
 
-def check(ap, root, start, text, commit=True):
+def at_start(root, start, *args):
+    """start の commit に当てた git が 0 で終わったら True。1 と、128 で「無い」を表す句のときは False。それ以外は例外を投げる。"""
+    out = subprocess.run(["git", *args], cwd=root, capture_output=True, text=True, env={**os.environ, "LC_ALL": "C"})  # 下の stderr の英語の句で読むため
+    if out.returncode not in (0, 1, 128) or (out.returncode == 128 and "Not a valid object name" not in out.stderr
+                                               and "does not exist" not in out.stderr and "exists on disk" not in out.stderr):
+        raise RuntimeError(out.stderr.strip() or f"git {args[0]} が {out.returncode} で終わった")
+    return out.returncode == 0
+
+
+def check(root, start, text, commit=True):
     """前提の行を許可リストで読み、(ERROR の一覧, NOTE の一覧) を返す。確かめ方（運用では出どころ）は直前の `- 前提:` か、なしでない `- 運用:` に結びつけ、`- 運用:` の `未確認` は NOTE にし、path は並べたものを全部 init の時点（start）の commit で確かめ、ファイルでないもの（ディレクトリ）も ERROR にする。"""
-    rows, bad = ap.classify(text, ap.PREMISE_KINDS)
+    rows, bad = classify(text, PREMISE_KINDS)
     errors = [f"前提の行の形が読めない（`- 目的に届く:`・`- 運用:`・`- 普通のやり方:`・`- 過去:` は値か `なし（<理由>）`、`- 前提: <言い切り>` か `- 前提: なし（<理由>）`。なしで始める行は `なし（<理由>）` だけで、理由の中に `）` は書けない。"
               f"確かめ方は `- 前提:` の下に字下げして `  - path: <path>:<行>（<補足>）、…`・`  - コマンド: `<cmd>` → <結果>`・`  - URL: <url>`・`  - 未確認: <理由>` のどれか。`- 運用:` の出どころは、その下に同じ形か `  - 人の発言: 「<原文>」` を書く。補足は `  - メモ:`）: {line}"
               for line in bad]
     kinds = {k.removesuffix("なし") for k, _ in rows}
-    errors += [f"「## 前提」に `- {k}:` の行を書く（当たらないなら `なし（<理由>）`）" for k in ap.PREMISE_ROWS if k not in kinds]
+    errors += [f"「## 前提」に `- {k}:` の行を書く（当たらないなら `なし（<理由>）`）" for k in PREMISE_ROWS if k not in kinds]
     notes, claim, owner, checked = [], None, None, False
     for kind, m in rows + [("終わり", None)]:
-        if kind in ap.HOW_ROWS:
+        if kind in HOW_ROWS:
             if claim is None:
                 errors.append(f"確かめ方の行が `- 前提:` の下に無い（`- 前提: <言い切り>` か、なしでない `- 運用: <値>` の下に字下げして書く）: {m.group(0).strip()}")
             elif kind == "人の発言" and owner == "前提":
@@ -30,15 +63,15 @@ def check(ap, root, start, text, commit=True):
             claim, checked = (m.group(0).strip(), False) if owner else (None, False)
         if kind != "path" or not commit:  # commit が偽なら path の突き合わせを外す（依る spec の承認）
             continue
-        for p in ap.HOW_PATH.finditer(m.group("how")):
+        for p in HOW_PATH.finditer(m.group("how")):
             path = os.path.normpath(p.group("p"))
             if not start:
                 errors.append(f"確かめ方の {path} は、init の時点の commit が無い（新しく作る repo）ので path では確かめられない。コマンドか未確認で書く")
                 continue
             try:
-                if not ap.at_start(root, start, "cat-file", "-e", f"{start}:{path}"):
+                if not at_start(root, start, "cat-file", "-e", f"{start}:{path}"):
                     errors.append(f"`- {owner or '前提'}:` の確かめ方の {path} が init の時点の commit に無い")
-                elif ap.at_start(root, start, "cat-file", "-e", f"{start}:{path}/"):  # tree なら、末尾の / でも引ける
+                elif at_start(root, start, "cat-file", "-e", f"{start}:{path}/"):  # tree なら、末尾の / でも引ける
                     errors.append(f"`- {owner or '前提'}:` の確かめ方の {path} がファイルでない（読んだファイルと行を書く）")
             except (OSError, RuntimeError, ValueError) as e:
                 errors.append(f"`- {owner or '前提'}:` の確かめ方の {path} を確かめられない（git が失敗した: {e}）")

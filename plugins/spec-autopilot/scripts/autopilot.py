@@ -43,7 +43,10 @@ from pathlib import Path
 import consent  # noqa: E402
 from after import NEXT, after_name, pairs, pairs_file  # noqa: E402（lineup.py から出した下の層）
 from building import begin, head_and_body, sha  # noqa: E402（同上。light.py・lineup.py も使う）
-from consent import ADR_LINE, ADR_NUMBER  # noqa: E402
+from consent import ADR_LINE, ADR_NUMBER, adr_error  # noqa: E402
+import goal  # noqa: E402
+import premises  # noqa: E402
+from premises import RANGE, at_start  # noqa: E402（前提の節の文法を下の層に移した。RANGE は影響範囲の文法も使う）
 import stages  # noqa: E402
 from stages import (  # noqa: E402（deploy.py・stages.py が autopilot に依らないよう下の層に移した名前。ほかのモジュールは autopilot.<名前> で使い続ける）
     BUDGET, COMMENT, COMMENT_BLOCK, MAX_REWORKS, NOT_CODE, QA_ROW, REQ, SESSION_ID, SPEC_FILES, TASK, TEST_PATH, classify, git_lines, repo_root, requirement_lines, requirements, section, stated_size,
@@ -61,8 +64,7 @@ ARTIFACTS = ("spec.md", "tasks.md", "qa.md")
 SECTIONS = ("目的", "要件", "非目標", "作り方", "QA の方向性", "制約", "止まる条件")
 EXISTING_SECTIONS = ("影響範囲", "変えない挙動")  # init の時点でコードがあった repo だけで必須
 REGRESSION = re.compile(r"^- 回帰テスト:[ \t]*\S", re.M)
-_RANGE = r"(?::\d+(?:[-〜～]\d+)?)?"  # 行と行の範囲。影響範囲と前提で同じものを受ける
-_PATH = rf"`?(?P<path>[^`\s:（）]+){_RANGE}`?"
+_PATH = rf"`?(?P<path>[^`\s:（）]+){RANGE}`?"
 _NAME = r"`?[A-Za-z_$][\w$]*(?:[.#][A-Za-z_$][\w$]*)*(?:\(\))?`?"
 _INPUT = r"`?[^`\s、（）]+`?"  # 設定キー・環境変数・テーブル名など、変えるコードが読む入力の名前
 IMPACT_KINDS = [  # 影響範囲の行の文法（許可リスト）。合わない行は ERROR にし、0 件に数えない。バッククォートは有っても無くても受ける
@@ -75,24 +77,6 @@ IMPACT_KINDS = [  # 影響範囲の行の文法（許可リスト）。合わな
     ("自由", re.compile(r"^- (?:手本|回帰テスト):[ \t]*\S.*$")),
     ("メモ", re.compile(r"^[ \t]+- メモ:")),
 ]
-PREMISE_ROWS = ("目的に届く", "運用", "普通のやり方", "過去", "前提")  # 前提の節の行の種類。どれも 1 行以上を求める（当たらないなら `なし（<理由>）`）
-_HOW_ITEM = rf"`?(?P<p>[^`\s:（）、]+){_RANGE}`?(?:（[^）]*）)?"
-_HOW_LIST = _HOW_ITEM.replace("?P<p>", "?:")
-_NONE = r"なし（[^）\S]*[^）\s][^）]*）"  # 理由は空白でない字を 1 つ以上（空白だけを読み飛ばし、最初の字で決める）
-HOW_ROWS = ("人の発言", "path", "コマンド", "URL", "未確認")  # 確かめ方（運用では出どころ）の種類。書き手が行の頭で宣言し、lint は形から推し量らない
-PREMISE_KINDS = [  # 前提の節の行の文法（許可リスト）。合わない行は ERROR にする。確かめ方は `- 前提:` の下に字下げして 1 行に 1 つ
-    ("前提なし", re.compile(rf"^- 前提:[ \t]*{_NONE}[ \t]*$")),
-    ("前提", re.compile(r"^- 前提:[ \t]*(?!なし)\S.*$")),
-    ("運用なし", re.compile(rf"^- 運用:[ \t]*{_NONE}[ \t]*$")),
-    *[(k, re.compile(rf"^- {k}:[ \t]*(?:{_NONE}|(?!なし)\S.*)[ \t]*$")) for k in PREMISE_ROWS[:-1]],  # なしで始まるなら理由の括弧が要る。運用は、なしでなければ出どころが要る
-    ("人の発言", re.compile(r"^[ \t]+- 人の発言:[ \t]*「(?=.*[^」\s]).*」[ \t]*$")),
-    ("path", re.compile(rf"^[ \t]+- path:[ \t]*(?P<how>{_HOW_LIST}(?:[ \t]*、[ \t]*{_HOW_LIST})*)[ \t]*$")),
-    ("コマンド", re.compile(r"^[ \t]+- コマンド:[ \t]*`[^`\S]*[^`\s][^`]*`[ \t]*→[ \t]*\S.*$")),
-    ("URL", re.compile(r"^[ \t]+- URL:[ \t]*https?://[!-~]+[ \t]*$")),
-    ("未確認", re.compile(r"^[ \t]+- 未確認:[ \t]*\S.*$")),
-    ("メモ", re.compile(r"^[ \t]+- メモ:")),
-]
-HOW_PATH = re.compile(_HOW_ITEM)
 NAME_IN = re.compile(r"[A-Za-z_$][\w$]*(?:[.#][A-Za-z_$][\w$]*)*")
 SIZES = "SML"
 VAGUE = ("適切", "正しく", "十分", "なるべく", "柔軟", "いい感じ", "使いやすい", "appropriately", "properly")
@@ -130,16 +114,6 @@ def own_adr_words(text):
     name = os.path.basename(adr.group(1))
     found = [name] if name in body else []
     return found + re.findall(rf"ADR-0*{int(number.group(1))}(?!\d)", body)
-
-
-def adr_error(d):
-    """spec の先頭の `- ADR:` 行と、それが指すファイルを確かめ、足りなければ理由を返す。"""
-    adr = ADR_LINE.search((d / "spec.md").read_text(encoding="utf-8").split("\n## ", 1)[0])
-    if not adr:
-        return "spec.md の先頭に `- ADR: docs/adr/<file>.md` が無い"
-    if not (repo_root(d) / adr.group(1)).is_file():
-        return f"ADR {adr.group(1)} が無い"
-    return None
 
 
 def git_dir(start):
@@ -294,15 +268,6 @@ def take_over(d, session, what):
 
 def counted(path):
     return not TEST_PATH.search(path) and not NOT_CODE.search(path)
-
-
-def at_start(root, start, *args):
-    """start の commit に当てた git が 0 で終わったら True。1 と、128 で「無い」を表す句のときは False。それ以外は例外を投げる。"""
-    out = subprocess.run(["git", *args], cwd=root, capture_output=True, text=True, env={**os.environ, "LC_ALL": "C"})  # 下の stderr の英語の句で読むため
-    if out.returncode not in (0, 1, 128) or (out.returncode == 128 and "Not a valid object name" not in out.stderr
-                                               and "does not exist" not in out.stderr and "exists on disk" not in out.stderr):
-        raise RuntimeError(out.stderr.strip() or f"git {args[0]} が {out.returncode} で終わった")
-    return out.returncode == 0
 
 
 def impact(root, start, text, commit=True):
@@ -512,7 +477,7 @@ def lint(d, at_approve=False, preflight=False, base=None, ahead=0, goal=False):
     if not premise_text.strip():
         errors.append("「## 前提」を書く（目的に届くか・運用・普通のやり方・過去・既存の振る舞いについての前提）")
     else:
-        premise_errors, premise_notes = __import__("premises").check(sys.modules[__name__], repo_root(d), load_state(d).get("start"), premise_text, commit=base)
+        premise_errors, premise_notes = premises.check(repo_root(d), load_state(d).get("start"), premise_text, commit=base)
         errors += premise_errors
         warnings += premise_notes
     constraints = COMMENT_BLOCK.sub("", section(text, "制約") or "")
@@ -548,7 +513,7 @@ def lint(d, at_approve=False, preflight=False, base=None, ahead=0, goal=False):
     warnings += table_note
     more_err, more_warn = deploy.scope_lint(text, repo_root(d))
     pre_err, pre_warn = __import__("preflight").check(text, time.time() + ahead * 60, goal=goal) if at_approve or preflight else ([], [])  # 夜通しの前提は人がいる lint と承認のとき
-    errors += more_err + pre_err + (__import__("rootcause").consent(sys.modules[__name__], d, text, warnings) if first_agreement else [])  # 合意の ADR の段の行（初回の合意だけ）
+    errors += more_err + pre_err + (__import__("rootcause").consent(d, text, warnings) if first_agreement else [])  # 合意の ADR の段の行（初回の合意だけ）
     warnings += more_warn + pre_warn
     for rid, body in reqs.items():
         for word in VAGUE:
@@ -1332,7 +1297,7 @@ def main(argv=None):
     sub.add_parser("active")
     sub.add_parser("anomalies").add_argument("paths", nargs="+")
     a = p.parse_args(argv)
-    return (globals().get(f"cmd_{a.cmd}") or __import__(a.cmd).cmd)(a)  # cmd_ の無い subcommand は同名の module の cmd
+    return (goal.cmd if a.cmd == "goal" else globals()[f"cmd_{a.cmd}"])(a)  # cmd_ の無い subcommand は goal だけ
 
 
 if __name__ == "__main__":
