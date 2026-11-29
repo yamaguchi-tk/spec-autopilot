@@ -10,8 +10,8 @@
 人に確かめるのは (a) 人しか持たない事実、(b) 1 操作ごとの許可、(c) 目的を変える決定の 3 つだけにする（SessionStart の相談役の規則）。できあがったら、依頼で要件と完了が決まり (a)・(b)・(c) に当たらない M は、相談役 2 段が通せば人の OK を待たずに自走を始め、block の後も相談役で承認し直せる。
 
 ## 要件
-- R1: `- 大きさ: M` の spec で `light.py approve` を打ったとき、承認の起点（lint が今の中身を通した時刻）の後に、このセッションで fable-advisor、その後に advice-checker が起動し、fable-advisor の最後の返答に `承認: 可`、advice-checker の最後の返答に `判定: 反証なし（確かめられない 0 / <n>）` があるときだけ通り、承認者を相談役として記録する（`CLI status` で人の承認と見分けられる）。満たさなければ ERROR にし、足りないものと「合意ありで人に示す」を出す。
-- R2: `- 大きさ: M` の spec で、`- QA の環境:`・`- QA の書き込み先:` が空でないか、`- AWS の profile:` が空でも「なし」でもないか、「## 前提」に `  - 未確認:` の確かめ方があるとき、`light.py approve` は ERROR にし、当たった行を出す。
+- R1: `- 大きさ: M` の spec で `light.py approve` を打ったとき、承認の起点（lint が今の中身を通した時刻）の後に、このセッションで fable-advisor、その後に advice-checker が起動し、fable-advisor の最後の返答に `承認: 可`、advice-checker の最後の返答に `判定: 反証なし（確かめられない 0 / <n>）` があるときだけ通り、承認者を、合意ありの相談役の承認と同じ相談役の印で記録する（`CLI status` と朝の報告に出すのは後の子が扱う）。満たさなければ ERROR にし、足りないものと「合意ありで人に示す」を出す。
+- R2: `- 大きさ: M` の spec で、`- QA の書き込み先:` が空でないか、「## 前提」に `  - 未確認:` の確かめ方があるとき、`light.py approve` は ERROR にし、当たった行を出す。
 - R3: `- 大きさ: S` の spec は、相談役の記録が無くても今までどおり `light.py approve` が通る。`- 大きさ:` が S・M でない spec は、今までどおり ERROR にする。
 - R4: 軽量フローの spec が block したとき、`CLI block` と `CLI status` は相談役 2 段の承認し直し（`approve --by-advisor`）を示し、それで承認し直した spec は軽量フローの印を保つ。`## 自走の範囲` の節を変えた承認し直しは、今までどおり人の返事を求める。
 - R5: SessionStart の相談役の規則は、1 段目の相談役を回す場面に、軽量フローの M の承認（`light.py approve`）を加えた 5 つを挙げる。
@@ -19,7 +19,8 @@
 
 ## 非目標
 - commands/autopilot.md・README・opus-advisor の description の場面の並びを直すこと（後の子が扱う）
-- `- 範囲:` が repo の既定より広いことを機械で止めること（repo の既定は機械で読めないので、fable-advisor の `承認: 可` の判断に任せる）
+- `- 範囲:`・`- QA の環境:`・`- AWS の profile:` を機械で見て止めること（親の要件は QA の書き込み先と未確認の前提の 2 つだけを機械で止めると決めた。ほかは fable-advisor の `承認: 可` の条件〔自走の範囲が repo の既定のまま〕で止める）
+- 承認者を `CLI status` と朝の報告に出すこと（後の子 2026-11-29-approver-shown が扱う）
 - 合意ありの初回の承認を相談役で通すこと
 - L を軽量フローで受けること
 - 保護 path を承認の時点で新しく作るファイルに当てること
@@ -90,8 +91,8 @@
 ## QA の方向性
 | 要件 | 段 | 確かめ方 | 合格基準 |
 |---|---|---|---|
-| R1 | 手元で実物 | test_advisor_approval.py の組み立てで相談役の記録を作り、M の spec に light.py approve を打つ（記録なし・順が逆・承認: 否・反証あり・確かめられない 1・起点より前の記録・両方そろう） | そろうときだけ通り、status の承認者が相談役の印で始まり、ほかは ERROR で phase が discovery のまま |
-| R2 | 手元で実物 | M の spec の QA の環境・QA の書き込み先・AWS の profile をそれぞれ埋めたものと、未確認の前提を足したものに、相談役の記録をそろえて light.py approve を打つ | どれも ERROR で当たった行を出す |
+| R1 | 手元で実物 | test_advisor_approval.py の組み立てで相談役の記録を作り、M の spec に light.py approve を打つ（記録なし・順が逆・承認: 否・反証あり・確かめられない 1・起点より前の記録・両方そろう） | そろうときだけ通り、state.json の approved_by が相談役の印で始まり、ほかは ERROR で phase が discovery のまま |
+| R2 | 手元で実物 | M の spec の QA の書き込み先を埋めたものと、未確認の前提を足したものに、相談役の記録をそろえて light.py approve を打つ | どちらも ERROR で当たった行を出す |
 | R3 | 手元で実物 | 既存の test_light.py の S の承認のテストと、`- 大きさ: L` の spec のテスト | S は相談役なしで通り、L は ERROR |
 | R4 | 手元で実物 | 軽量フローで承認した spec を block し、block・status の出力を読み、範囲の節を変えない spec と変えた spec に `approve --by-advisor` を打つ | 出力が `--by-advisor` を示し、変えない spec は通って light が true のまま、変えた spec は人の返事を求める |
 | R5 | 手元で実物 | SessionStart の hook を回し、出力の相談役の規則を読む | 場面が 5 つで、軽量フローの M の承認が入る |

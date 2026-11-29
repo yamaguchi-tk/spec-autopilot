@@ -1,0 +1,14 @@
+{
+  "phase": "discovery",
+  "slug": "approver-shown",
+  "created_at": 1795959057.218834,
+  "existing": true,
+  "start": "c8c4e0dca8ca744bbebd2d5e3f82cb611155b43d",
+  "last_active_at": 1795959057.270787,
+  "consent": {
+    "sha256": "3dab1debc3729db0c5f786d449ee237c41308831f0e1acc650e039f630e06093",
+    "full": "3dab1debc3729db0c5f786d449ee237c41308831f0e1acc650e039f630e06093",
+    "at": 1795959096.138665,
+    "mtime": 1795959094.0226188
+  }
+}
