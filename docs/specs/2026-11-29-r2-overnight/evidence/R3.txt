@@ -1,0 +1,15 @@
+- commit: 9d2711b243df735152c4c481a05181b256c57431
+
+$ .venv/bin/python -m pytest <spec の回帰テスト 14 本> plugins/spec-autopilot/tests/test_overnight_equivalence.py -q -n auto
+885 passed in 86.98s (0:01:26)
+
+$ .venv/bin/python .autopilot-qa/check.py
+R1 値: {'cmd_await': 6, 'launch_errors': 16, 'cmd_handoff': 18, 'impl_name': 16, 'cmd_rolled_back': 2} overnight.py の最大: (19, 'after_close_errors')
+R2 値: {'lang': 'py', 'fan_out': 10, 'fan_in': 1, 'lcom4': 3} cycles [] worsened [] moved_only False
+R2 抜き出した関数 (ccn, params): {'deploy_target': (7, 3), 'await_target': (5, 3), 'failed_verdict': (9, 1), 'all_passed': (4, 1), 'await_round': (9, 5), 'await_result': (5, 5), 'append_await_log': (4, 2), 'launch_unknown': (4, 2), 'model_effort_errors': (8, 2), 'open_dispatch_errors': (5, 3), 'every_handoff_errors': (4, 5), 'declared_rollback': (4, 3), 'require_command_output': (8, 2), 'rolled_back_already': (4, 3), 'fresh_evidence_mtime': (8, 3), 'fable_tried': (9, 1)}
+R3 cmd_dispatch（spec.md 無し・dispatch 無し）の例外 base/tip: ['FileNotFoundError', 'FileNotFoundError']
+R3 cmd_dispatch（spec.md 無し・Fable の dispatch に at 無し）の例外 base/tip: ['KeyError', 'KeyError']
+R3 筋書き 146 本（同値テスト 141・足した 5）
+R1 pass
+R2 pass
+R3 pass

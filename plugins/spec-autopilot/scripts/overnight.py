@@ -141,6 +141,83 @@ def poll(kind, pr, sha, workflows):
     return out + [(w, "pending", None) for w in workflows if w not in seen]  # まだ起きていない workflow は待つ
 
 
+def deploy_target(d, s, a):
+    """--kind deploy の (待つ commit, 待つ workflow)。マージの記録・引数・spec が待てる形かを確かめて、足りなければ止める。"""
+    merges = s.get("merges") or []
+    if not merges or not merges[-1].get("sha"):
+        sys.exit("マージの記録が無い。先に overnight.py merged <dir> --pr <n>")
+    if a.workflow:
+        sys.exit("--kind deploy は --workflow を受けない。spec の `- デプロイの確かめ:` に並べた workflow を全部待つ")
+    if building.sha(d) != s.get("spec_sha256"):
+        sys.exit("spec.md が承認の後に変わっている。デプロイは承認した `- デプロイの確かめ:` でだけ待つ")
+    workflows = deploy_workflows((d / "spec.md").read_text(encoding="utf-8"))
+    if not workflows:
+        sys.exit("spec の `- デプロイの確かめ:` に待つ workflow の名前が無い（`、` で並べる）")
+    return merges[-1]["sha"], workflows
+
+
+def await_target(d, s, a):
+    """(待つ commit, 待つ workflow)。--kind ci は PR の head の commit、deploy は最後のマージの commit、review は commit を使わない。"""
+    if a.kind in ("ci", "review") and a.pr is None:
+        sys.exit(f"--kind {a.kind} には --pr が要る")
+    if a.kind == "ci":
+        return gh_json("pr", "view", str(a.pr), "--json", "headRefOid").get("headRefOid"), a.workflow
+    if a.kind == "deploy":
+        return deploy_target(d, s, a)
+    return None, a.workflow
+
+
+def failed_verdict(failed):
+    """1 本でも落ちたときの (result, detail)。落ちたもの全部が flake の型（run の 1 回目で、ログが flake）なら flake。"""
+    flaky = [r for r in failed if r[2] and first_attempt(r[2]) and FLAKE.search(gh("run", "view", r[2], "--log-failed")[1])]
+    if len(flaky) == len(failed):
+        return "flake", [f"gh run rerun {r[2]} --failed" for r in flaky]
+    return "failure", [f"{r[0]}: 失敗（run {r[2]}）" for r in failed if r not in flaky]
+
+
+def all_passed(runs):
+    """1 本は ok で、残りは ok か skip（run が 0 本、skip だけのうちは通ったとみなさない）。"""
+    return any(r[1] == "ok" for r in runs) and all(r[1] in ("ok", "skip") for r in runs)
+
+
+def await_round(a, sha, workflows, started, timeout):
+    """gh を 1 回読んだ判定。決まれば (result, detail)、まだなら None。"""
+    runs = poll(a.kind, a.pr, sha, workflows)
+    failed = [r for r in runs if r[1] == "fail"]
+    if failed:  # 1 本でも落ちたら、残りを待たずに main を起こす
+        return failed_verdict(failed)
+    if all_passed(runs):
+        return "success", [r[0] for r in runs]
+    if time.time() - started >= timeout:
+        return "timeout", [f"{n}: {st}" for n, st, _ in runs] or ["run がまだ 1 本も無い"]
+    return None
+
+
+def await_result(a, sha, workflows, started, timeout):
+    """結果が決まるまで interval ごとに読んで、(result, detail) を返す。"""
+    try:
+        while True:
+            verdict = await_round(a, sha, workflows, started, timeout)
+            if verdict:
+                return verdict
+            time.sleep(a.interval)
+    except NotRequired as e:
+        return "not_required", [str(e)]
+    except Exception as e:  # 読めないときは失敗として main を起こす（黙って待ち続けない）
+        return "error", [f"{type(e).__name__}: {e}"]
+
+
+def append_await_log(d, entry):
+    """awaits.jsonl に 1 行足す（前の書き手が途中で切れていたら、改行を先に足す）。"""
+    log = d / AWAITS_LOG
+    cut = log.exists() and log.stat().st_size and not log.read_bytes().endswith(b"\n")
+    with log.open("a", encoding="utf-8") as f:
+        f.write(("\n" if cut else "") + json.dumps(entry, ensure_ascii=False) + "\n")
+
+
+AWAIT_EXIT = {"success": 0, "timeout": 2, "flake": 3}
+
+
 def cmd_await(a):
     if not Path(a.dir).is_absolute():
         sys.exit("<dir> は絶対パスで渡す（Stop hook は待ちのプロセスの引数に spec の絶対パスがあるかで確かめる）")
@@ -148,24 +225,7 @@ def cmd_await(a):
     s = state.load_state(d)
     if s.get("phase") != "building":
         out.refuse(s, "await は自走中（building）だけ受ける")
-    if a.kind in ("ci", "review") and a.pr is None:
-        sys.exit(f"--kind {a.kind} には --pr が要る")
-    sha = None
-    if a.kind == "ci":
-        sha = gh_json("pr", "view", str(a.pr), "--json", "headRefOid").get("headRefOid")
-    workflows = a.workflow
-    if a.kind == "deploy":
-        merges = s.get("merges") or []
-        if not merges or not merges[-1].get("sha"):
-            sys.exit("マージの記録が無い。先に overnight.py merged <dir> --pr <n>")
-        if a.workflow:
-            sys.exit("--kind deploy は --workflow を受けない。spec の `- デプロイの確かめ:` に並べた workflow を全部待つ")
-        if building.sha(d) != s.get("spec_sha256"):
-            sys.exit("spec.md が承認の後に変わっている。デプロイは承認した `- デプロイの確かめ:` でだけ待つ")
-        workflows = deploy_workflows((d / "spec.md").read_text(encoding="utf-8"))
-        if not workflows:
-            sys.exit("spec の `- デプロイの確かめ:` に待つ workflow の名前が無い（`、` で並べる）")
-        sha = merges[-1]["sha"]
+    sha, workflows = await_target(d, s, a)
     timeout = (a.timeout_min if a.timeout_min is not None else DEFAULT_TIMEOUT[a.kind]) * 60
     started = time.time()
     (d / AWAIT_FILE).write_text(json.dumps({"pid": os.getpid(), "started_at": started, "deadline": started + timeout + GRACE_SEC,
@@ -173,38 +233,15 @@ def cmd_await(a):
     signal.signal(signal.SIGTERM, lambda *_: sys.exit(143))
     result, detail = "error", []
     try:
-        while True:
-            runs = poll(a.kind, a.pr, sha, workflows)
-            failed = [r for r in runs if r[1] == "fail"]
-            if failed:  # 1 本でも落ちたら、残りを待たずに main を起こす
-                flaky = [r for r in failed if r[2] and first_attempt(r[2]) and FLAKE.search(gh("run", "view", r[2], "--log-failed")[1])]
-                if len(flaky) == len(failed):
-                    result, detail = "flake", [f"gh run rerun {r[2]} --failed" for r in flaky]
-                else:
-                    result, detail = "failure", [f"{r[0]}: 失敗（run {r[2]}）" for r in failed if r not in flaky]
-                break
-            if any(r[1] == "ok" for r in runs) and all(r[1] in ("ok", "skip") for r in runs):
-                result, detail = "success", [r[0] for r in runs]
-                break
-            if time.time() - started >= timeout:
-                result, detail = "timeout", [f"{n}: {st}" for n, st, _ in runs] or ["run がまだ 1 本も無い"]
-                break
-            time.sleep(a.interval)
-    except NotRequired as e:
-        result, detail = "not_required", [str(e)]
-    except Exception as e:  # 読めないときは失敗として main を起こす（黙って待ち続けない）
-        result, detail = "error", [f"{type(e).__name__}: {e}"]
+        result, detail = await_result(a, sha, workflows, started, timeout)
     finally:
-        log = d / AWAITS_LOG
-        cut = log.exists() and log.stat().st_size and not log.read_bytes().endswith(b"\n")
-        with log.open("a", encoding="utf-8") as f:
-            f.write(("\n" if cut else "") + json.dumps({"kind": a.kind, "pr": a.pr, "sha": sha, "result": result, "started_at": started,
-                                "at": time.time(), "detail": detail}, ensure_ascii=False) + "\n")
+        append_await_log(d, {"kind": a.kind, "pr": a.pr, "sha": sha, "result": result, "started_at": started,
+                             "at": time.time(), "detail": detail})
         (d / AWAIT_FILE).unlink(missing_ok=True)
     print(f"await {a.kind}: {result}\n- " + "\n- ".join(detail))
     if result == "flake":
         print("flake の型（1 回目の実行）。上のコマンドを main の Bash で打ち、await を起動し直す（2 回目に落ちたら失敗として扱う）")
-    return {"success": 0, "timeout": 2, "flake": 3}.get(result, 1)
+    return AWAIT_EXIT.get(result, 1)
 
 
 def first_attempt(run_id):
@@ -333,17 +370,31 @@ def launch_errors(dispatch):
     effort の継承、段の取り違え）で、わざと避ける形は想定しない。やらないこと: main が自分で書いた commit・amend・merge
     の見分けのうち統合先も変えたファイルへの書き込み（rebase の衝突の解消と区別できない）、定義と違う model が書いた commit の除去（戻すのは手順書の main の手順）。"""
     name, session = dispatch.get("agent"), dispatch.get("session") or os.environ.get("CLAUDE_CODE_SESSION_ID")
-    if not name:
-        return ["dispatch の記録に実装役の名前が無い（前の版の記録か、手で直した記録）。dispatch から打ち直す"]
-    if not isinstance(session, str) or not stages.SESSION_ID.fullmatch(session):
-        return ["dispatch したセッションが分からない（CLAUDE_CODE_SESSION_ID が無い）ので、実装役の起動の記録を確かめられない"]
+    early = launch_unknown(name, session)
+    if early:
+        return early
     runs = [r for r in launches(session, float(dispatch.get("at") or 0)) if r[0].startswith("autopilot-implementer")]
     errors = [f"{name} の起動の記録 {bad} が読めない（照合できない）" for t, _, _, bad in runs if bad and t == name]
     errors += [f"dispatch は {name} を指したが、{t} を起動した" for t, _, _, _ in runs if t != name]
     mine = [r for r in runs if r[0] == name and not r[3]]
     if not mine and not errors:
         return [f"dispatch の後に {name} を起動した記録が無い（main が書いた、または別の agent に書かせた）"]
+    return errors + model_effort_errors(name, mine)
+
+
+def launch_unknown(name, session):
+    """記録に実装役の名前が無い・セッションが分からない、のどちらかなら、その文の 1 つ組。両方読めれば None。"""
+    if not name:
+        return ["dispatch の記録に実装役の名前が無い（前の版の記録か、手で直した記録）。dispatch から打ち直す"]
+    if not isinstance(session, str) or not stages.SESSION_ID.fullmatch(session):
+        return ["dispatch したセッションが分からない（CLAUDE_CODE_SESSION_ID が無い）ので、実装役の起動の記録を確かめられない"]
+    return None
+
+
+def model_effort_errors(name, mine):
+    """起動した実装役（mine）の model と effort が、定義と合うか。"""
     model, effort = defined(name)
+    errors = []
     for _, models, efforts, _ in mine:
         if not models or not all(same_model(model, m) for m in models):
             errors.append(f"{name} が model {'・'.join(sorted(map(str, models))) or 'なし'} で動いた（定義は {model}）。"
@@ -416,7 +467,7 @@ def cmd_handoff(a):
     dispatches = s.get("dispatches") or []
     if not dispatches:
         return out.report(["dispatch の記録が無い。実装役に渡す前に overnight.py dispatch <dir> --task T<n>"], [], "")
-    n, base = len(dispatches) - 1, dispatches[-1].get("base")
+    n = len(dispatches) - 1
     closed = [h for h in s.get("handoffs") or [] if h.get("dispatch") == n]
     missing = [t for t in a.task if t not in (dispatches[-1].get("tasks") or [])]
     if missing:
@@ -425,23 +476,34 @@ def cmd_handoff(a):
         print(ok_message(d, "handoff: 最後の dispatch は今の HEAD で記録済み。"))
         return 0
     if not closed:  # 開いている dispatch: 実装役の commit が増えたかを数える
-        if base is not None and not contains(root, base, now):
-            errors.append(f"dispatch の時点（{base[:8]}）が今の HEAD の祖先でない。実装役に渡している間に履歴が書き換わった")
-        elif new_commits(root, base, now) == 0:
-            errors.append(f"{(base or '着手の時点')[:8]} の後に commit が無い。実装役の「commit した」は事実と違う")
-        errors += launch_errors(dispatches[-1])
+        errors += open_dispatch_errors(root, dispatches[-1], now)
     elif closed[-1].get("tip") != now:  # 閉じた後に HEAD が動いた: main が書いたコードを見分ける
         errors += after_close_errors(root, closed[-1].get("tip"), now)
-    errors += input_handoff_errors(d, s, dispatches[-1].get("reqs") or [], root)
-    dirty = dirty_code(root)
-    if dirty:
-        errors.append(f"commit していないコードがある: {', '.join(dirty)}")
-    done = checked_tasks(d)[0]
-    errors += [f"{t} が tasks.md で [x] になっていない" for t in a.task if t not in done]
+    errors += every_handoff_errors(d, s, a.task, dispatches[-1].get("reqs") or [], root)
     if not errors:
         s.setdefault("handoffs", []).append({"tip": now, "tasks": a.task, "dispatch": n, "at": time.time()})
         state.save_state(d, s)
     return out.report(errors, [], ok_message(d))
+
+
+def open_dispatch_errors(root, dispatch, now):
+    """開いている dispatch の確かめ: 時点が今の HEAD の祖先で、commit が増え、実装役が定義どおりに起動された。"""
+    base, errors = dispatch.get("base"), []
+    if base is not None and not contains(root, base, now):
+        errors.append(f"dispatch の時点（{base[:8]}）が今の HEAD の祖先でない。実装役に渡している間に履歴が書き換わった")
+    elif new_commits(root, base, now) == 0:
+        errors.append(f"{(base or '着手の時点')[:8]} の後に commit が無い。実装役の「commit した」は事実と違う")
+    return errors + launch_errors(dispatch)
+
+
+def every_handoff_errors(d, s, tasks, reqs, root):
+    """どの形でも見る確かめ: 入力の表・commit していないコード・タスクの [x]。"""
+    errors = input_handoff_errors(d, s, reqs, root)
+    dirty = dirty_code(root)
+    if dirty:
+        errors.append(f"commit していないコードがある: {', '.join(dirty)}")
+    done = checked_tasks(d)[0]
+    return errors + [f"{t} が tasks.md で [x] になっていない" for t in tasks if t not in done]
 
 
 def cmd_ready(a):
@@ -558,7 +620,19 @@ def cmd_rolled_back(a):
     s = state.load_state(d)
     if s.get("phase") != "building":
         out.refuse(s, "rolled-back は自走中（building）だけ受ける")
-    if not a.reason.strip():
+    cmd = declared_rollback(d, s, a.reason)
+    f = Path(a.evidence)
+    require_command_output(f, cmd)
+    mtime = fresh_evidence_mtime(d, s, f)
+    s.setdefault("rolled_back", []).append({"reason": a.reason, "evidence": str(f), "mtime": mtime, "at": time.time()})
+    state.save_state(d, s)
+    print("rolled-back: 記録した。smoke を確かめ直して overnight.py qa --smoke で記録する")
+    return 0
+
+
+def declared_rollback(d, s, reason):
+    """承認した spec の `- ロールバック:` のコマンド。理由が空・spec が承認の後に変わった・revert の PR の宣言なら止める。"""
+    if not reason.strip():
         sys.exit("--reason は空にできない")
     if building.sha(d) != s.get("spec_sha256"):
         sys.exit("spec.md が承認の後に変わっている。rolled-back は承認した宣言でだけ受ける")
@@ -566,22 +640,31 @@ def cmd_rolled_back(a):
     if cmd is None:
         sys.exit("spec の `- ロールバック:` が revert の PR なので、rolled-back は受けない。"
                  "overnight.py ready --rollback と merged --rollback で戻す")
-    f = Path(a.evidence)
+    return cmd
+
+
+def require_command_output(f, cmd):
+    """証拠のファイル f に、宣言したコマンドの `$ <cmd>` の行と、その後の出力があるか。無ければ止める。"""
     lines = stages.read_head(f).splitlines() if f.is_file() else []
     at = [i for i, x in enumerate(lines) if x.startswith("$ ") and x[2:].strip() == cmd]
     if not any(any(y.strip() for y in lines[i + 1:]) for i in at):
         sys.exit(f"証拠のファイルに、宣言したコマンドの `$ {cmd}` の行とその出力が無い: {f}")
+
+
+def rolled_back_already(s, f, mtime):
+    """同じ証拠のファイルを同じ更新の時刻で、もう記録したか。"""
+    return any(r.get("evidence") == str(f) and r.get("mtime") == mtime for r in s.get("rolled_back") or [])
+
+
+def fresh_evidence_mtime(d, s, f):
+    """証拠のファイルの更新の時刻。最後のマージ・デプロイ・smoke の fail より後で、記録済みでないときだけ返し、でなければ止める。"""
     since = [float(m.get("at", 0)) for m in s.get("merges") or []]
     since += deploy_floor(d, s)
     since += [float(q["at"]) for q in s.get("qa_runs") or [] if q.get("smoke") in ("fail", "unknown")]
     mtime = f.stat().st_mtime
-    if mtime <= max(since, default=0) or any(r.get("evidence") == str(f) and r.get("mtime") == mtime
-                                             for r in s.get("rolled_back") or []):
+    if mtime <= max(since, default=0) or rolled_back_already(s, f, mtime):
         sys.exit("証拠のファイルが、最後のマージ・デプロイ・smoke の fail より後に書かれていないか、記録済み。戻した後の出力で記録する")
-    s.setdefault("rolled_back", []).append({"reason": a.reason, "evidence": str(f), "mtime": mtime, "at": time.time()})
-    state.save_state(d, s)
-    print("rolled-back: 記録した。smoke を確かめ直して overnight.py qa --smoke で記録する")
-    return 0
+    return mtime
 
 
 def cmd_park(a):
@@ -609,6 +692,14 @@ def model_section(d):
     return stages.section((d / "spec.md").read_text(encoding="utf-8"), "モデル")
 
 
+def fable_tried(s):
+    """Fable で渡した後に、その要件の失敗が記録された要件（一番上を超えたとみなす）。"""
+    fable = ladder.RUNGS["impl"]["fable"][0]
+    fails = s.get("fails") or {}
+    return {q for x in s.get("dispatches") or [] if x.get("agent") == fable for q in x.get("reqs") or []
+            if any(float(f["at"]) > float(x["at"]) for f in fails.get(q, []))}
+
+
 def impl_name(d, s, tasks):
     """(実装役の名前, 渡す要件, 止める文)。止める文があれば渡さない。
     段は、タスクの全要件の梯子で決める（park の記録で要件を引かない）。一番上を超えた要件は、park に積むまで止め、積んだら渡さない。
@@ -619,10 +710,7 @@ def impl_name(d, s, tasks):
         return None, [], f"{', '.join(missing)} は tasks.md に無い（読めない行も無いものとして扱う）"
     reqs = sorted({q for t in tasks for q in rows[t]})
     parked = {p.get("req") for p in parked_ops(d, s) if p.get("req")}
-    fable = ladder.RUNGS["impl"]["fable"][0]
-    fails = s.get("fails") or {}
-    tried = {q for x in s.get("dispatches") or [] if x.get("agent") == fable for q in x.get("reqs") or []
-             if any(float(f["at"]) > float(x["at"]) for f in fails.get(q, []))}
+    tried = fable_tried(s)
     name, past = ladder.impl_agent(model_section(d), s.get("raises") or [], reqs, tried)
     waiting = [q for q in past if q and q not in parked]
     if waiting:

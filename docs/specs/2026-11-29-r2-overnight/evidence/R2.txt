@@ -1,0 +1,14 @@
+- commit: 70e296a0ca3feaf6450ab66aa0e343c445c53c4d
+
+$ uv run -q --with lizard python <refactor-metrics の skill>/scripts/measure.py plugins/spec-autopilot/scripts --base 88b99971598ae2b29c90600e045d71957359a109 --json   （diff の部分）
+"worsened": []
+"moved_only": false
+modules["overnight.py"]: {"lang": "py", "fan_out": 10, "fan_in": 1, "lcom4": 3}
+cycles: []
+前: 関数 375・CC の平均 6.85・目安を超えた関数 ccn 70・nloc 3・nesting 1・params 5・循環の組 0・重複の塊 2（0.84%）
+後: 関数 391・CC の平均 6.61・目安を超えた関数 ccn 68・nloc 2・nesting 1・params 5・循環の組 0・重複の塊 2（0.84%）
+
+$ .venv/bin/python .autopilot-qa/check.py   （R2 の行）
+R2 値: {'lang': 'py', 'fan_out': 10, 'fan_in': 1, 'lcom4': 3} cycles [] worsened [] moved_only False
+R2 抜き出した関数 (ccn, params): {'deploy_target': (7, 3), 'await_target': (5, 3), 'failed_verdict': (9, 1), 'all_passed': (4, 1), 'await_round': (9, 5), 'await_result': (5, 5), 'append_await_log': (4, 2), 'launch_unknown': (4, 2), 'model_effort_errors': (8, 2), 'open_dispatch_errors': (5, 3), 'every_handoff_errors': (4, 5), 'declared_rollback': (4, 3), 'require_command_output': (8, 2), 'rolled_back_already': (4, 3), 'fresh_evidence_mtime': (8, 3), 'fable_tried': (9, 1)}
+R2 pass
