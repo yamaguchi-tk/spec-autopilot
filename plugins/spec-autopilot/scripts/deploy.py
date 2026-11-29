@@ -100,47 +100,72 @@ def deploy_check_lint(text, root):
             for n in deploy_workflows(text) if n not in names]
 
 
+# 値の形の検査: 行の名前 -> (誤りか, 誤りの文)。行があるときだけ、この順に見る
+SHAPE_CHECKS = {
+    "範囲": (lambda v: v not in SCOPES,
+             lambda v: f"自走の範囲の `- 範囲:` は「{'」「'.join(SCOPES)}」のどれか（今は「{v}」）"),
+    "通知": (lambda v: v not in NOTIFY,
+             lambda v: f"自走の範囲の `- 通知:` は「{'」「'.join(NOTIFY)}」のどれか（今は「{v}」）"),
+    "AWS の profile": (lambda v: v != "なし" and not PROFILE.match(v),
+                       lambda v: f"自走の範囲の `- AWS の profile:` は profile の名前か「なし」（今は「{v}」）"),
+    "ロールバック": (lambda v: bool(v) and v != REVERT and not ROLLBACK_CMD.match(v),
+                     lambda v: f"自走の範囲の `- ロールバック:` は「{REVERT}」か「コマンド: <1 行のコマンド>」のどちらか（今は「{v}」）"),
+    "デプロイの起動": (lambda v: bool(v) and v not in (AUTO_DEPLOY, NO_DEPLOY) and not ROLLBACK_CMD.match(v),
+                 lambda v: f"自走の範囲の `- デプロイの起動:` は「{AUTO_DEPLOY}」か「コマンド: <1 行のコマンド>」か「{NO_DEPLOY}」のどれか（今は「{v}」）"),
+}
+
+
+def _shape_errors(rows):
+    """範囲・通知・AWS の profile・ロールバック・デプロイの起動の値の形（SHAPE_CHECKS）と、起動が「なし」のときの確かめの空。"""
+    errors = [SHAPE_CHECKS[k][1](rows[k]) for k in SHAPE_CHECKS if rows.get(k) is not None and SHAPE_CHECKS[k][0](rows[k])]
+    if rows.get("デプロイの起動") == NO_DEPLOY and rows.get("デプロイの確かめ"):
+        errors.append(f"デプロイの起動が「{NO_DEPLOY}」なので `- デプロイの確かめ:` は空にする（待つデプロイが無い）")
+    return errors
+
+
+def _row_errors(text, rows):
+    """要る行が無い・同じ行が 2 本以上ある。"""
+    errors = [f"自走の範囲に `- {k}:` の行が無い" for k in SCOPE_KEYS if k not in rows]
+    keys = [k for k, _ in SCOPE_ROW.findall(COMMENT_BLOCK.sub("", section(text, SCOPE_SECTION)))]
+    return errors + [f"自走の範囲に `- {k}:` が 2 本以上ある（1 本にする）" for k in dict.fromkeys(keys) if keys.count(k) > 1]
+
+
+def _full_errors(text, rows, deployed, root):
+    """範囲が「マージ・デプロイ・QA まで」のときの、要る行の空と、デプロイの確かめの名前。
+    デプロイ後の要件が無ければ、マージ後の QA のループを通らない。マージで起きるデプロイの失敗は拾うので、起動と確かめは要る。"""
+    start = rows.get("デプロイの起動")
+    need = REQUIRED_FOR_FULL if deployed else ("QA の書き込み先", "デプロイの起動") + (
+        () if start and ROLLBACK_CMD.match(start) else ("デプロイの確かめ",))
+    if start == NO_DEPLOY:
+        need = tuple(k for k in need if k != "デプロイの確かめ")
+    errors = [f"範囲が「{FULL}」なので `- {k}:` を書く" for k in need if k in rows and not rows[k]]
+    return errors + deploy_check_lint(text, root)
+
+
+def _scope_needs(text, rows, root):
+    """範囲ごとに要るもの。(errors, warnings)。"""
+    scope, start = rows.get("範囲"), rows.get("デプロイの起動")
+    deployed = stages.deployed_reqs(text)
+    if scope in (PR, MERGE):  # 夜の間に届かないデプロイ後の要件は、承認のときに人が見る
+        return [f"範囲が「{scope}」なので、デプロイ後の {r} は夜の間に確かめられない。"
+                f"`- unverified の承認: {r}（<理由>）` を書くか、範囲を「{FULL}」にする"
+                for r in deployed if not stages.approved(text, r)], []
+    if scope != FULL:
+        return [], []
+    warnings = []
+    if deployed and start and ROLLBACK_CMD.match(start):
+        warnings.append(f"デプロイの起動が「{AUTO_DEPLOY}」でない（{start}）。夜の間に agent がこのコマンドを打つ。"
+                        "global の規則が 1 操作ごとの確認を求める形なら、その起動は park になる。承認の前に人に示す")
+    return _full_errors(text, rows, deployed, root), warnings
+
+
 def scope_lint(text, root=None):
     """(errors, warnings)。root は spec の repo の root（workflow の名前を照らす。None なら照らさない）。"""
     rows = scope_rows(text)
     if rows is None:
         return [f"spec.md に「## {SCOPE_SECTION}」の節が無い（{'・'.join(SCOPE_KEYS)} の 6 行）"], []
-    errors = [f"自走の範囲に `- {k}:` の行が無い" for k in SCOPE_KEYS if k not in rows]
-    keys = [k for k, _ in SCOPE_ROW.findall(COMMENT_BLOCK.sub("", section(text, SCOPE_SECTION)))]
-    errors += [f"自走の範囲に `- {k}:` が 2 本以上ある（1 本にする）" for k in dict.fromkeys(keys) if keys.count(k) > 1]
-    scope = rows.get("範囲")
-    if scope is not None and scope not in SCOPES:
-        errors.append(f"自走の範囲の `- 範囲:` は「{'」「'.join(SCOPES)}」のどれか（今は「{scope}」）")
-    if rows.get("通知") is not None and rows["通知"] not in NOTIFY:
-        errors.append(f"自走の範囲の `- 通知:` は「{'」「'.join(NOTIFY)}」のどれか（今は「{rows['通知']}」）")
-    if rows.get("AWS の profile") is not None and rows["AWS の profile"] != "なし" and not PROFILE.match(rows["AWS の profile"]):
-        errors.append(f"自走の範囲の `- AWS の profile:` は profile の名前か「なし」（今は「{rows['AWS の profile']}」）")
-    back = rows.get("ロールバック")
-    if back and back != REVERT and not ROLLBACK_CMD.match(back):
-        errors.append(f"自走の範囲の `- ロールバック:` は「{REVERT}」か「コマンド: <1 行のコマンド>」のどちらか（今は「{back}」）")
-    start = rows.get("デプロイの起動")
-    if start and start not in (AUTO_DEPLOY, NO_DEPLOY) and not ROLLBACK_CMD.match(start):
-        errors.append(f"自走の範囲の `- デプロイの起動:` は「{AUTO_DEPLOY}」か「コマンド: <1 行のコマンド>」か「{NO_DEPLOY}」のどれか（今は「{start}」）")
-    if start == NO_DEPLOY and rows.get("デプロイの確かめ"):
-        errors.append(f"デプロイの起動が「{NO_DEPLOY}」なので `- デプロイの確かめ:` は空にする（待つデプロイが無い）")
-    warnings = []
-    deployed = stages.deployed_reqs(text)
-    if scope in (PR, MERGE):  # 夜の間に届かないデプロイ後の要件は、承認のときに人が見る
-        errors += [f"範囲が「{scope}」なので、デプロイ後の {r} は夜の間に確かめられない。"
-                   f"`- unverified の承認: {r}（<理由>）` を書くか、範囲を「{FULL}」にする"
-                   for r in deployed if not stages.approved(text, r)]
-    if scope == FULL:  # デプロイ後の要件が無ければ、マージ後の QA のループを通らない。マージで起きるデプロイの失敗は拾うので、起動と確かめは要る
-        need = REQUIRED_FOR_FULL if deployed else ("QA の書き込み先", "デプロイの起動") + (
-            () if start and ROLLBACK_CMD.match(start) else ("デプロイの確かめ",))
-        if start == NO_DEPLOY:
-            need = tuple(k for k in need if k != "デプロイの確かめ")
-        errors += [f"範囲が「{FULL}」なので `- {k}:` を書く" for k in need if k in rows and not rows[k]]
-        errors += deploy_check_lint(text, root)
-    if scope == FULL and deployed:
-        if start and ROLLBACK_CMD.match(start):
-            warnings.append(f"デプロイの起動が「{AUTO_DEPLOY}」でない（{start}）。夜の間に agent がこのコマンドを打つ。"
-                            "global の規則が 1 操作ごとの確認を求める形なら、その起動は park になる。承認の前に人に示す")
-    return errors, warnings
+    errors, warnings = _scope_needs(text, rows, root)
+    return _row_errors(text, rows) + _shape_errors(rows) + errors, warnings
 
 
 def scope_of(d):
@@ -170,25 +195,35 @@ def only_tests_and_docs(root, a, b):
     return all(TEST_PATH.search(f) or NOT_CODE.search(f) for f in changed)
 
 
-def scope_errors(d, s):
-    """範囲がマージ以上の spec の完了条件（check が読む。gh は呼ばず、state と git と待ちの記録だけを読む）。"""
-    scope = scope_of(d)
-    if scope not in (FULL, MERGE):
+def _merge_confirmed(root, s, merges):
+    """最後のマージが今の HEAD を含む（持ち越した spec は、置き場の中だけの差も含む）。"""
+    return bool(merges and (contains(root, head(root), merges[-1].get("head")) or carry.holds_head(root, s, merges[-1].get("head"))))
+
+
+def _smoke_missing(d, s, late):
+    """この夜にデプロイが落ちたのに、最後に落ちた後の smoke を記録していない（デプロイ後の要件が無い spec だけ）。"""
+    if not deploy_stage(d) or late or deploy_smoke(d, s) != (True, None):
         return []
-    root, parked = repo_root(d), exempt_kinds(d, s)
-    merges = s.get("merges") or []
-    errors = production_errors(d, s)
-    if "merge" not in parked and not (merges and (contains(root, head(root), merges[-1].get("head")) or carry.holds_head(root, s, merges[-1].get("head")))):
-        errors.append("範囲がマージを含むのに、今の HEAD を含むマージを確かめていない（references/after-pr.md。"
-                      "マージしたら overnight.py merged <dir> --pr <n>、できないなら overnight.py park --kind merge）")
-    late = stages.deployed_reqs((d / "spec.md").read_text(encoding="utf-8"))
-    if no_deploy(d):  # 待つデプロイが無い。マージの後の QA の記録は production_errors（smoke）と stage_errors（証拠の commit）が見る
+    return ["この夜にデプロイが落ちたのに、最後に落ちた後の smoke を記録していない（spec の変えない挙動を本番で確かめて "
+            "overnight.py qa <dir> --evidence <file> --smoke <pass|fail|unknown>。fail でも戻さずに積む）"]
+
+
+def _deploy_errors(d, s, errors, parked, late):
+    """scope_errors の後半: デプロイの待ちと、デプロイの後の QA の記録。errors は前半までの誤り。
+    smoke の記録は、元の評価の順（どの枝より先）に 1 度だけ読む（壊れた記録は、どの枝でも例外になる）。"""
+    if not deploy_stage(d):
         return errors
-    smoke = [] if not deploy_stage(d) or late or deploy_smoke(d, s) != (True, None) else [
-        "この夜にデプロイが落ちたのに、最後に落ちた後の smoke を記録していない（spec の変えない挙動を本番で確かめて "
-        "overnight.py qa <dir> --evidence <file> --smoke <pass|fail|unknown>。fail でも戻さずに積む）"]
-    if not deploy_stage(d) or "deploy" in parked or len(errors) > len(production_errors(d, s)):
-        return errors + (smoke if "deploy" in parked and len(errors) == len(production_errors(d, s)) else [])
+    smoke = _smoke_missing(d, s, late)
+    if len(errors) > len(production_errors(d, s)):  # マージの確かめの誤りを足した
+        return errors
+    if "deploy" in parked:
+        return errors + smoke
+    return _after_deploy_errors(d, s, errors, parked, None if late else smoke)
+
+
+def _after_deploy_errors(d, s, errors, parked, smoke):
+    """デプロイの失敗の上限・最後のマージのデプロイの成功・デプロイの後の QA の記録。
+    smoke はデプロイ後の要件が無い spec の smoke の誤り（要件が有れば None）。"""
     deployed = deploys_of_last_merge(d, s)
     if not deployed and deploy_exhausted(d, s):
         return errors + [f"デプロイの失敗を直す PR が {MAX_DEPLOY_FIXES} 回とも通らなかった（上限）。直しを続けずに "
@@ -197,12 +232,28 @@ def scope_errors(d, s):
         return errors + ["範囲がデプロイを含むのに、最後のマージの commit のデプロイの成功を確かめていない"
                          "（overnight.py await <dir> --kind deploy。落ちたら references/after-pr.md の 3。"
                          "できないなら overnight.py park --kind deploy）"]
-    if not late:
+    if smoke is not None:
         return errors + smoke
     if "qa" not in parked and not [q for q in s.get("qa_runs") or [] if float(q["at"]) > max(deployed)]:
         errors.append("デプロイの後の実環境の QA を記録していない（QA を回して qa.md を書き直し、"
                       "overnight.py qa <dir> --evidence <file>。できないなら overnight.py park --kind qa）")
     return errors
+
+
+def scope_errors(d, s):
+    """範囲がマージ以上の spec の完了条件（check が読む。gh は呼ばず、state と git と待ちの記録だけを読む）。"""
+    scope = scope_of(d)
+    if scope not in (FULL, MERGE):
+        return []
+    root, parked = repo_root(d), exempt_kinds(d, s)
+    errors = production_errors(d, s)
+    if "merge" not in parked and not _merge_confirmed(root, s, s.get("merges") or []):
+        errors.append("範囲がマージを含むのに、今の HEAD を含むマージを確かめていない（references/after-pr.md。"
+                      "マージしたら overnight.py merged <dir> --pr <n>、できないなら overnight.py park --kind merge）")
+    if no_deploy(d):  # 待つデプロイが無い。マージの後の QA の記録は production_errors（smoke）と stage_errors（証拠の commit）が見る
+        return errors
+    late = stages.deployed_reqs((d / "spec.md").read_text(encoding="utf-8"))
+    return _deploy_errors(d, s, errors, parked, late)
 
 
 def no_deploy(d):
@@ -319,6 +370,76 @@ def going_back(s):
     return bool(changes) and max(changes)[1]
 
 
+def _deploy_parks(s):
+    """要件を名指ししない deploy の park（最後のマージの後の、デプロイを待たずに積んだもの）。"""
+    return [p for p in s.get("parked") or [] if p.get("kind") == "deploy" and not p.get("req")]
+
+
+def _merge_events(s, text):
+    """マージの記録。デプロイの起動がコマンドの spec は、デプロイを待たずに積んだ後のマージ（戻すマージを除く）を、本番を変えていないので数えない。"""
+    by_command = bool(ROLLBACK_CMD.match((scope_rows(text) or {}).get("デプロイの起動") or ""))
+    parked = {p.get("merges") for p in _deploy_parks(s)}
+    return [(float(m.get("at", 0)), "merge", m) for n, m in enumerate(s.get("merges") or [], 1)
+            if not (by_command and n in parked) or m.get("rollback")]
+
+
+def _change_events(d, s, text, at_of):
+    """本番の中身を変える記録: マージ・デプロイの終わり・コマンドでの戻し。"""
+    events = _merge_events(s, text)
+    events += [(a["at"], "deploy", a) for a in awaits(d, s) if a.get("kind") == "deploy" and a.get("sha") in at_of]
+    return events + [(float(r["at"]), "rolled", r) for r in s.get("rolled_back") or []]
+
+
+def _check_events(s):
+    """本番を確かめる記録: 戻さずに積んだ deploy の park と smoke。"""
+    merges = s.get("merges") or []
+    events = [(float(p["at"]), "parked", merges[p["merges"] - 1]) for p in _deploy_parks(s)
+              if 0 < p.get("merges", 0) <= len(merges) and "at" in p]
+    return events + [(float(q["at"]), "smoke", q.get("smoke")) for q in s.get("qa_runs") or [] if "smoke" in q]
+
+
+def _production_events(d, s, text, at_of):
+    """本番の状態を動かす記録を、時刻の順に並べる（時刻は安定な sort の鍵で、同じ時刻は merge・deploy・rolled・parked・smoke の順）。
+    マージ・デプロイの終わり・コマンドでの戻しが 1 つも無ければ空（parked・smoke だけでは状態を持たない）。"""
+    events = _change_events(d, s, text, at_of)
+    return sorted(events + _check_events(s), key=lambda e: e[0]) if events else []
+
+
+# 種類ごとの状態の移り方。st は {state, broken_at, deployed, ended（shaごとの、その時点までの最後のデプロイの結果）, at_of, live}
+def _on_merge(st, at, v):
+    st["deployed"] = st["live"]
+    if st["state"] != BROKEN or st["live"]:  # デプロイが無ければ、壊れた後のマージがデプロイの成功の代わり
+        st["state"] = UNKNOWN
+
+
+def _on_deploy(st, at, v):
+    st["ended"][v.get("sha")] = v.get("result")
+    if st["state"] == BROKEN and (st["at_of"][v.get("sha")] <= st["broken_at"] or v.get("result") != "success"):
+        return  # 壊れる前のマージのデプロイ（やり直しを含む）と、成功しなかったデプロイでは抜けない
+    st["state"], st["deployed"] = UNKNOWN, v.get("result") == "success"
+
+
+def _on_parked(st, at, v):
+    if st["state"] == UNKNOWN and st["ended"].get(v.get("sha")) == "failure" and not v.get("rollback"):
+        st["deployed"] = True  # 戻さずに積んだ: 届いた分の本番を smoke で確かめる
+
+
+def _on_rolled(st, at, v):
+    st["state"], st["deployed"] = UNKNOWN, True
+
+
+def _on_smoke(st, at, v):
+    if st["state"] is None:
+        return
+    if v != "pass":
+        st["state"], st["broken_at"] = BROKEN, at
+    elif st["state"] != BROKEN and st["deployed"]:
+        st["state"] = CONFIRMED
+
+
+PRODUCTION_STEPS = {"merge": _on_merge, "deploy": _on_deploy, "parked": _on_parked, "rolled": _on_rolled, "smoke": _on_smoke}
+
+
 def production(d, s):
     """本番の状態。デプロイ後の要件がある「マージ・デプロイ・QA まで」の spec だけ導く（ほかは None）。
     マージ・デプロイの終わり・コマンドでの戻し・smoke を時刻の順に 1 回読む（後から消えない印は持たない）。
@@ -337,43 +458,11 @@ def production(d, s):
     text = (d / "spec.md").read_text(encoding="utf-8")
     if scope_of(d) != FULL or not stages.deployed_reqs(text):
         return None
-    merges = s.get("merges") or []
-    at_of = {m.get("sha"): float(m.get("at", 0)) for m in merges if m.get("sha")}
-    by_command = bool(ROLLBACK_CMD.match((scope_rows(text) or {}).get("デプロイの起動") or ""))
-    merged_is_live = no_deploy(d)  # デプロイが無ければ、マージした commit がそのまま確かめる相手
-    parked = {p.get("merges") for p in s.get("parked") or [] if p.get("kind") == "deploy" and not p.get("req")}
-    events = [(float(m.get("at", 0)), "merge", m) for n, m in enumerate(merges, 1)
-              if not (by_command and n in parked) or m.get("rollback")]
-    events += [(a["at"], "deploy", a) for a in awaits(d, s) if a.get("kind") == "deploy" and a.get("sha") in at_of]
-    events += [(float(r["at"]), "rolled", r) for r in s.get("rolled_back") or []]
-    if not events:
-        return None
-    events += [(float(p["at"]), "parked", merges[p["merges"] - 1]) for p in s.get("parked") or []
-               if p.get("kind") == "deploy" and not p.get("req") and 0 < p.get("merges", 0) <= len(merges) and "at" in p]
-    events += [(float(q["at"]), "smoke", q.get("smoke")) for q in s.get("qa_runs") or [] if "smoke" in q]
-    ended = {}  # sha ごとの、その時点までの最後のデプロイの結果
-    state, broken_at, deployed = None, None, False
-    for at, kind, v in sorted(events, key=lambda e: e[0]):
-        if kind == "merge":
-            deployed = merged_is_live
-            if state != BROKEN or merged_is_live:  # デプロイが無ければ、壊れた後のマージがデプロイの成功の代わり
-                state = UNKNOWN
-        elif kind == "deploy":
-            ended[v.get("sha")] = v.get("result")
-            if state == BROKEN and (at_of[v.get("sha")] <= broken_at or v.get("result") != "success"):
-                continue  # 壊れる前のマージのデプロイ（やり直しを含む）と、成功しなかったデプロイでは抜けない
-            state, deployed = UNKNOWN, v.get("result") == "success"
-        elif kind == "parked":
-            if state == UNKNOWN and ended.get(v.get("sha")) == "failure" and not v.get("rollback"):
-                deployed = True  # 戻さずに積んだ: 届いた分の本番を smoke で確かめる
-        elif kind == "rolled":
-            state, deployed = UNKNOWN, True
-        elif state is not None and v == "pass":
-            if state != BROKEN and deployed:
-                state = CONFIRMED
-        elif state is not None:
-            state, broken_at = BROKEN, at
-    return RESTORED if state == CONFIRMED and going_back(s) else state
+    at_of = {m.get("sha"): float(m.get("at", 0)) for m in s.get("merges") or [] if m.get("sha")}
+    st = {"state": None, "broken_at": None, "deployed": False, "ended": {}, "at_of": at_of, "live": no_deploy(d)}  # live: デプロイが無ければ、マージした commit がそのまま確かめる相手
+    for at, kind, v in _production_events(d, s, text, at_of):
+        PRODUCTION_STEPS[kind](st, at, v)
+    return RESTORED if st["state"] == CONFIRMED and going_back(s) else st["state"]
 
 
 def production_label(d, s):
