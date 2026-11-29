@@ -148,19 +148,30 @@ def raise_reason(streak_now, investigate, rework):
     return None
 
 
-def report_lines(raises, reviews, rows=None):
-    """朝の報告の行。段を上げたタスクの数と、上げた後の最後のレビューで、そのタスクの上げた要件に high が無かった割合。"""
-    impl = [r for r in raises if r.get("role") == "impl"]
-    if not raises:
-        return []
+def passed_reqs(impl, reviews):
+    """段を上げた要件ごとに、上げた後の最後のレビューに high が無いか。"""
     ok = {}
     for q in {r["req"] for r in impl}:
         last = max(float(r["at"]) for r in impl if r["req"] == q)
         after = [v for v in reviews if float(v["at"]) > last]
         ok[q] = bool(after) and q not in after[-1].get("high", [])
-    rows = rows or {}
-    tasks = {t: [q for q in qs if q in ok] for t, qs in rows.items() if any(q in ok for q in qs)}
-    tasks.update({q: [q] for q in ok if not any(q in qs for qs in tasks.values())})  # タスクに無い要件はそれだけで 1 本
+    return ok
+
+
+def group_by_task(ok, rows):
+    """段を上げた要件を、タスクの行ごとに束ねる。タスクに無い要件はそれだけで 1 本。"""
+    tasks = {t: [q for q in qs if q in ok] for t, qs in (rows or {}).items() if any(q in ok for q in qs)}
+    tasks.update({q: [q] for q in ok if not any(q in qs for qs in tasks.values())})
+    return tasks
+
+
+def report_lines(raises, reviews, rows=None):
+    """朝の報告の行。段を上げたタスクの数と、上げた後の最後のレビューで、そのタスクの上げた要件に high が無かった割合。"""
+    impl = [r for r in raises if r.get("role") == "impl"]
+    if not raises:
+        return []
+    ok = passed_reqs(impl, reviews)
+    tasks = group_by_task(ok, rows)
     passed = sum(all(ok[q] for q in qs) for qs in tasks.values())
     lines = [f"- 段を上げたタスク: {len(tasks)}（上げた後のレビューで通った割合 {round(100 * passed / len(tasks)) if tasks else 0}%）"]
     for r in raises:
@@ -323,31 +334,52 @@ def cmd_show(a):
     return 0
 
 
-def cmd_setup(a):
-    path = config_path()
-    if a.session:
-        path = session_path(os.environ.get("CLAUDE_CODE_SESSION_ID"))
-        if path is None:
-            sys.exit("今のセッションが分からない（CLAUDE_CODE_SESSION_ID が無いか、セッション id の形でない）ので --session は使えない。何も変えていない")
-    given = {CONFIG_KEY[r]: v for r in ROLES for v in [getattr(a, r)] if v is not None}
-    if a.reset is not None:
-        if a.reset != "all" and a.reset not in TABLE or given:
-            sys.exit(f"--reset は単独で、役は「{'」「'.join(TABLE)}」だけを渡す")
-        keys = list(TABLE) if a.reset == "all" else [a.reset]
-        edit(lambda rows: {k: v for k, v in rows.items() if k not in keys}, path, a.session)
-        print(f"{'・'.join(TABLE) if a.reset == 'all' else a.reset}が既定に戻った（{'セッションの上書き' if a.session else '設定'}のファイル: {path}）")
-        return 0
+def setup_path(a):
+    """setup が書く先。--session ならセッションの上書き（今のセッションが分からなければ終わる）、それ以外は手元の設定。"""
+    if not a.session:
+        return config_path()
+    path = session_path(os.environ.get("CLAUDE_CODE_SESSION_ID"))
+    if path is None:
+        sys.exit("今のセッションが分からない（CLAUDE_CODE_SESSION_ID が無いか、セッション id の形でない）ので --session は使えない。何も変えていない")
+    return path
+
+
+def setup_reset(a, path, given):
+    """--reset の処理。役を既定に戻して 0 を返す（単独でなければ終わる）。"""
+    if a.reset != "all" and a.reset not in TABLE or given:
+        sys.exit(f"--reset は単独で、役は「{'」「'.join(TABLE)}」だけを渡す")
+    keys = list(TABLE) if a.reset == "all" else [a.reset]
+    edit(lambda rows: {k: v for k, v in rows.items() if k not in keys}, path, a.session)
+    print(f"{'・'.join(TABLE) if a.reset == 'all' else a.reset}が既定に戻った（{'セッションの上書き' if a.session else '設定'}のファイル: {path}）")
+    return 0
+
+
+def check_given(a, given):
+    """渡された段の検査。受けない段か、何も渡していなければ、受ける段の一覧を付けて終わる。"""
     bad = [f"{CONFIG_KEY[r]} の段「{v}」" for r in ROLES for v in [getattr(a, r)] if v is not None and v not in ROLES[r]]
     if not given or bad:
         sys.exit(("受けない段: " + "、".join(bad) + "\n" if bad else "--impl か --review か --advisor か --checker か --spec-checker か --reset を渡す\n") + "\n".join(accepted_lines()))
+
+
+def print_session_notes(rows):
+    """--session で書いた後の、相談・検証・照合の読み替えの行と、実装・評価の上書きの注意。"""
+    for role in ADVISORS:
+        if CONFIG_KEY[role] in rows:
+            print(f"読み替え（{CONFIG_KEY[role]}）: {swap_line(role, rows[CONFIG_KEY[role]]) or '既定のまま'}")
+    if any(k in rows for k in SPEC_KEY.values()):
+        print("実装・評価の上書きは、このセッションで後から init する spec にだけ効く（作った spec は変わらない）")
+
+
+def cmd_setup(a):
+    path = setup_path(a)
+    given = {CONFIG_KEY[r]: v for r in ROLES for v in [getattr(a, r)] if v is not None}
+    if a.reset is not None:
+        return setup_reset(a, path, given)
+    check_given(a, given)
     rows = edit(lambda cur: {**cur, **given}, path, a.session)
     print(f"書いた: {path}\n{render(rows)}", end="")
     if a.session:
-        for role in ADVISORS:
-            if CONFIG_KEY[role] in rows:
-                print(f"読み替え（{CONFIG_KEY[role]}）: {swap_line(role, rows[CONFIG_KEY[role]]) or '既定のまま'}")
-        if any(k in rows for k in SPEC_KEY.values()):
-            print("実装・評価の上書きは、このセッションで後から init する spec にだけ効く（作った spec は変わらない）")
+        print_session_notes(rows)
     return 0
 
 
