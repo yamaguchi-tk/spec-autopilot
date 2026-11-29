@@ -1,6 +1,7 @@
 """目的の spec の子の承認（approve --queue --by-advisor）を、入口（autopilot.py の CLI）から通して確かめる。
 子は、親が目的として承認され、自走の範囲の節が親と同じで、`- 親の要件:` の番号が全部親にあり、相談役 2 本の記録がそろうときだけ queued になる。"""
 import json
+import os
 import sys
 import time
 
@@ -158,6 +159,21 @@ def test_child_records_made_before_the_last_spec_change_do_not_count(repo):
     (d / "spec.md").write_text((d / "spec.md").read_text(encoding="utf-8") + "\n", encoding="utf-8")
     r = queue_by_advisor(repo, d)
     assert r.returncode == 1 and "承認の起点" in r.stdout, out(r)
+
+
+def test_child_is_queued_when_only_the_mtime_of_a_linted_spec_changed_after_the_advisor_records(repo):
+    """git switch・merge で spec.md の mtime だけが進んでも、lint が通した中身の起点は動かず、相談役の記録が数えられる。"""
+    parent = parent_goal(repo)
+    d = child_spec(repo, parent)
+    r = run(repo, "lint", str(d))
+    assert r.returncode == 0, out(r)
+    time.sleep(0.02)
+    both_ran()
+    later = time.time() + 5
+    os.utime(d / "spec.md", (later, later))
+    r = queue_by_advisor(repo, d)
+    assert r.returncode == 0, out(r)
+    assert state(d)["phase"] == "queued"
 
 
 def test_second_child_needs_its_own_consultation_after_the_first_child_was_approved(repo):
