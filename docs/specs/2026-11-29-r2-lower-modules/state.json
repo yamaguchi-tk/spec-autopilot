@@ -1,0 +1,27 @@
+{
+  "phase": "building",
+  "slug": "r2-lower-modules",
+  "created_at": 1795958780.4201658,
+  "existing": true,
+  "start": "f0c8ca45b21b4f924b146c2c974ca530b977eff6",
+  "last_active_at": 1795961161.906942,
+  "consent": {
+    "sha256": "d82fadc75c9635b7dd3c5b97d22b9fb188746b0b345898a24216eeeebc2a4ee8",
+    "full": "d82fadc75c9635b7dd3c5b97d22b9fb188746b0b345898a24216eeeebc2a4ee8",
+    "at": 1795959039.747238,
+    "mtime": 1795959036.869898
+  },
+  "scope_sha256": "1a9c028a687024056a498af0a42e9744633c44fbccccd24a2a9929cd4d7d3d1e",
+  "approved_at": 1795961161.906125,
+  "approved_by": "承認する",
+  "spec_sha256": "0a67fc2d091be0f014f7ee74ca60b5639905b8f9c570f350ee81e7f44d8ff6ea",
+  "budget_min": 60,
+  "post_budget_min": 60,
+  "history": [],
+  "blocked": null,
+  "paused_sec": 0,
+  "reviews": [],
+  "fails": {},
+  "streak": {},
+  "reworks": {}
+}
