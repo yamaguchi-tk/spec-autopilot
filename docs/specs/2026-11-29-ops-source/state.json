@@ -4,7 +4,7 @@
   "created_at": 1795878345.233429,
   "existing": true,
   "start": "cea3329b2c9eb20736657722332a0fccb5611aa9",
-  "last_active_at": 1795911000.707408,
+  "last_active_at": 1795912484.5367072,
   "consent": {
     "sha256": "8d985f8a7aefdf853ea14057ab9fa0861f3bcbcbef8d571c08257776333d8cdb",
     "full": "8d985f8a7aefdf853ea14057ab9fa0861f3bcbcbef8d571c08257776333d8cdb",
@@ -22,8 +22,101 @@
   "history": [],
   "blocked": null,
   "paused_sec": 0,
-  "reviews": [],
-  "fails": {},
-  "streak": {},
-  "reworks": {}
+  "reviews": [
+    {
+      "high": [
+        "R1"
+      ],
+      "at": 1795911950.495955,
+      "sha": "f5ebff8b679f57837563d46607b00991ef31ded7"
+    },
+    {
+      "high": [],
+      "at": 1795912484.5366988,
+      "sha": "65e08872c86297205e60098589368f4801e8fd15"
+    }
+  ],
+  "fails": {
+    "R1": [
+      {
+        "from": "review",
+        "evidence": "最後のレビューの high",
+        "at": 1795911950.4959528
+      }
+    ]
+  },
+  "streak": {
+    "R1": 1
+  },
+  "reworks": {},
+  "dispatches": [
+    {
+      "base": "d0fae3a67df609076ed5da75a9c2b6b48a91b04e",
+      "tasks": [
+        "T1"
+      ],
+      "reqs": [
+        "R1",
+        "R2"
+      ],
+      "agent": "autopilot-implementer",
+      "at": 1795911012.003628,
+      "session": "7eb932bb-a040-4e16-a668-6f067ab1a0d6"
+    },
+    {
+      "base": "d58724bbe0f870f0cd5742fa9868da29e61b822f",
+      "tasks": [
+        "T2"
+      ],
+      "reqs": [
+        "R2"
+      ],
+      "agent": "autopilot-implementer",
+      "at": 1795911425.860042,
+      "session": "7eb932bb-a040-4e16-a668-6f067ab1a0d6"
+    },
+    {
+      "base": "f5ebff8b679f57837563d46607b00991ef31ded7",
+      "tasks": [
+        "T1"
+      ],
+      "reqs": [
+        "R1",
+        "R2"
+      ],
+      "agent": "autopilot-implementer",
+      "at": 1795911950.624824,
+      "session": "7eb932bb-a040-4e16-a668-6f067ab1a0d6"
+    }
+  ],
+  "handoffs": [
+    {
+      "tip": "d58724bbe0f870f0cd5742fa9868da29e61b822f",
+      "tasks": [
+        "T1"
+      ],
+      "dispatch": 0,
+      "at": 1795911425.739799
+    },
+    {
+      "tip": "f5ebff8b679f57837563d46607b00991ef31ded7",
+      "tasks": [
+        "T2"
+      ],
+      "dispatch": 1,
+      "at": 1795911531.9393868
+    },
+    {
+      "tip": "65e08872c86297205e60098589368f4801e8fd15",
+      "tasks": [
+        "T1"
+      ],
+      "dispatch": 2,
+      "at": 1795912235.032675
+    }
+  ],
+  "review_launches": [
+    1795911538.412103,
+    1795912240.729832
+  ]
 }
