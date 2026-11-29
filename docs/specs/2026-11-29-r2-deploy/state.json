@@ -1,14 +1,20 @@
 {
-  "phase": "discovery",
+  "phase": "queued",
   "slug": "r2-deploy",
   "created_at": 1795886594.982116,
   "existing": true,
   "start": "56ee09a1bb9af72d72937259e4f06f0ac9a8c5e4",
-  "last_active_at": 1795886595.014635,
+  "last_active_at": 1795948571.5156748,
   "consent": {
     "sha256": "c4ba4509d8aadd6fa393bc332bf5067eeceb9c6383671740dc123ed0e56fbbac",
     "full": "c4ba4509d8aadd6fa393bc332bf5067eeceb9c6383671740dc123ed0e56fbbac",
     "at": 1795906472.7183511,
     "mtime": 1795906470.2731192
-  }
+  },
+  "scope_sha256": "1a9c028a687024056a498af0a42e9744633c44fbccccd24a2a9929cd4d7d3d1e",
+  "queued_from": "discovery",
+  "queued_at": 1795948571.513798,
+  "approved_by": "人が r2-deploy を承認し直した（中身は変えていない。R2 を R4 の残りより先に回す）",
+  "spec_sha256": "3660ba945bd8a553385978306633d3148b2dbcc11181cd6d8e2ec8f0aa71352c",
+  "after": null
 }
