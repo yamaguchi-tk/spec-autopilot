@@ -1,0 +1,10 @@
+# QA の結果
+
+<!-- 結果は pass / unverified / fail。pass の証拠は `<path>::<テスト名>`（pytest の node id `<path>::<クラス>::<テスト名>` も可。複数は `・` で並べ、同じファイルの続きは `::<テスト名>`。続けて ` と cmd: ...` を書ける。末尾の 1 組の（…）は注記）・`cmd: <実行したことと結果>`・`manual: <操作と結果>`。並べたテストが 1 つでも無ければ check が落ちる。spec の段が手元で実物の要件の pass は `evidence/R<n>.*` に、デプロイ後の pass は `evidence/R<n>.txt` に、`$ <コマンド>` の行とその出力を残す（デプロイ後はデプロイの後に書き、頭に `- commit: <マージの sha>` と `- 結果: Confirmed` を 1 本ずつ）。unverified は spec の `- unverified の承認:` か、その要件を積んだ park があるときだけ通る -->
+| 要件 | 結果 | 証拠 |
+|---|---|---|
+| R1 | pass | plugins/spec-autopilot/tests/test_stages.py::test_lint_requires_the_method_table_section_for_every_requirement::test_lint_reads_a_method_table_in_the_other_forms_gfm_reads_as_the_same_table と cmd: 一時 repo で CLI lint を回し、節が無い spec と R2 の行が欠けた spec は rc=1、全部の要件に行がある spec・末尾の縦棒が無い行・CRLF は rc=0、CLI init の雛形の節は表の形の ERROR を出さない（evidence/R1.txt） |
+| R2 | pass | plugins/spec-autopilot/tests/test_stages.py::test_lint_rejects_a_fulfil_cell_that_is_neither_all_nor_partial_with_a_reason::test_lint_rejects_a_table_row_for_a_requirement_that_does_not_exist_or_is_doubled::test_lint_rejects_any_requirement_cell_that_is_not_a_bare_requirement_number::test_lint_rejects_a_line_in_the_method_section_that_is_not_the_table_or_a_relaxed_proposal と cmd: CLI lint で、満たすかが ほぼ・一部・一部（）・全部（たぶん）の行と、飾った番号・4 つのセル・縦棒の欠けた R9 の行などがどれも rc=1（evidence/R2.txt） |
+| R3 | pass | plugins/spec-autopilot/tests/test_stages.py::test_lint_requires_a_relaxed_proposal_for_a_partial_requirement::test_lint_does_not_require_a_relaxed_proposal_when_every_requirement_is_fully_met と cmd: CLI lint で、緩めた案の無い一部の spec と R1 の案しか無い spec は rc=1、R2 の案がある spec は rc=0（evidence/R3.txt） |
+| R4 | pass | plugins/spec-autopilot/tests/test_stages.py::test_lint_and_approve_print_a_note_with_the_unmet_point_and_the_relaxed_proposal::test_lint_prints_no_method_note_when_every_requirement_is_fully_met と cmd: CLI lint と CLI approve の両方に、R2・満たせない点・緩めた案を含む NOTE が出て、全部だけの spec には出ない（evidence/R4.txt） |
+| R5 | pass | cmd: 一時 repo の R2 が一部の spec で、worktree の plugin を読む headless の claude に B の 4 の返事を書かせ、満たせない点と緩めた案（得るもの・失うもの）が目的・要件より前の先頭に出た（evidence/R5.txt。週の上限が戻った後に回した） |

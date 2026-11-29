@@ -1,0 +1,139 @@
+{
+  "phase": "done",
+  "slug": "ops-source",
+  "created_at": 1795878345.233429,
+  "existing": true,
+  "start": "cea3329b2c9eb20736657722332a0fccb5611aa9",
+  "last_active_at": 1795912993.902344,
+  "consent": {
+    "sha256": "8d985f8a7aefdf853ea14057ab9fa0861f3bcbcbef8d571c08257776333d8cdb",
+    "full": "8d985f8a7aefdf853ea14057ab9fa0861f3bcbcbef8d571c08257776333d8cdb",
+    "at": 1795878390.163444,
+    "mtime": 1795878375.8593524
+  },
+  "scope_sha256": "7af1d30fd0e54c965859fa3c571c49893fa06eab89fad2b7be3b929595364aa5",
+  "queued_at": 1795907474.758584,
+  "approved_by": "OK（運用の出どころ・人の発言の照合の 2 本を、示した中身のまま、この順でまとめて承認）",
+  "spec_sha256": "80d254fedbf287904e7dcba24cbd0306fd2f2288f281d7cab2d29cf4dc87ea43",
+  "after": "2026-11-28-req-method-table",
+  "approved_at": 1795911000.70715,
+  "budget_min": 90,
+  "post_budget_min": 90,
+  "history": [],
+  "blocked": null,
+  "paused_sec": 0,
+  "reviews": [
+    {
+      "high": [
+        "R1"
+      ],
+      "at": 1795911950.495955,
+      "sha": "f5ebff8b679f57837563d46607b00991ef31ded7"
+    },
+    {
+      "high": [],
+      "at": 1795912484.5366988,
+      "sha": "65e08872c86297205e60098589368f4801e8fd15"
+    }
+  ],
+  "fails": {
+    "R1": [
+      {
+        "from": "review",
+        "evidence": "最後のレビューの high",
+        "at": 1795911950.4959528
+      }
+    ]
+  },
+  "streak": {
+    "R1": 1
+  },
+  "reworks": {},
+  "dispatches": [
+    {
+      "base": "d0fae3a67df609076ed5da75a9c2b6b48a91b04e",
+      "tasks": [
+        "T1"
+      ],
+      "reqs": [
+        "R1",
+        "R2"
+      ],
+      "agent": "autopilot-implementer",
+      "at": 1795911012.003628,
+      "session": "7eb932bb-a040-4e16-a668-6f067ab1a0d6"
+    },
+    {
+      "base": "d58724bbe0f870f0cd5742fa9868da29e61b822f",
+      "tasks": [
+        "T2"
+      ],
+      "reqs": [
+        "R2"
+      ],
+      "agent": "autopilot-implementer",
+      "at": 1795911425.860042,
+      "session": "7eb932bb-a040-4e16-a668-6f067ab1a0d6"
+    },
+    {
+      "base": "f5ebff8b679f57837563d46607b00991ef31ded7",
+      "tasks": [
+        "T1"
+      ],
+      "reqs": [
+        "R1",
+        "R2"
+      ],
+      "agent": "autopilot-implementer",
+      "at": 1795911950.624824,
+      "session": "7eb932bb-a040-4e16-a668-6f067ab1a0d6"
+    }
+  ],
+  "handoffs": [
+    {
+      "tip": "d58724bbe0f870f0cd5742fa9868da29e61b822f",
+      "tasks": [
+        "T1"
+      ],
+      "dispatch": 0,
+      "at": 1795911425.739799
+    },
+    {
+      "tip": "f5ebff8b679f57837563d46607b00991ef31ded7",
+      "tasks": [
+        "T2"
+      ],
+      "dispatch": 1,
+      "at": 1795911531.9393868
+    },
+    {
+      "tip": "65e08872c86297205e60098589368f4801e8fd15",
+      "tasks": [
+        "T1"
+      ],
+      "dispatch": 2,
+      "at": 1795912235.032675
+    }
+  ],
+  "review_launches": [
+    1795911538.412103,
+    1795912240.729832
+  ],
+  "merges": [
+    {
+      "pr": 148,
+      "at": 1795912993.565294,
+      "sha": "423b45f6a168c21e3c58ef7d533179f7c8128729",
+      "head": "c81d55269f55366febacc9a1a078b3e58e690106"
+    }
+  ],
+  "merged_at": 1795912993.565303,
+  "paused_at_merge": 0.0,
+  "done_at": 1795912993.85482,
+  "anomalies": {
+    "空の turn の block": 0,
+    "裏で走った agent": 0,
+    "承認後に人へ問い": 0,
+    "待ちの poll": 0
+  }
+}

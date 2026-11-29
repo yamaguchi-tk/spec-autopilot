@@ -1,0 +1,26 @@
+- commit: 65e0887
+$ python3 .autopilot-qa/check.py
+（一時 repo を .autopilot-qa/work/repo<n> に git init し、本物の CLI の init で spec を作り、前提の節を差し替えて本物の CLI の lint・approve を回す。全文は .autopilot-qa/log-R2.txt）
+
+# 未確認の運用の lint（- 運用: repo の持ち主が `/autopilot` の承認のときに見る / 　- 未確認: 誰が使うかは main の推測）
+$ (cd .autopilot-qa/work/repo17 && python3 ../../../plugins/spec-autopilot/scripts/autopilot.py lint docs/specs/2026-11-29-game)
+NOTE: - 運用: repo の持ち主が `/autopilot` の承認のときに見る の出どころが未確認（誰が使うかは main の推測）。人は承認のときに、この運用が合っているかを返す
+lint: OK
+rc=0
+
+# 人の発言と未確認が並ぶ運用の lint
+$ (cd .autopilot-qa/work/repo18 && python3 ../../../plugins/spec-autopilot/scripts/autopilot.py lint docs/specs/2026-11-29-game)
+NOTE: - 運用: repo の持ち主が `/autopilot` の承認のときに見る の出どころが未確認（手順は main の推測）。人は承認のときに、この運用が合っているかを返す
+lint: OK
+rc=0
+
+# 前提の未確認は運用の NOTE にしない
+$ (cd .autopilot-qa/work/repo19 && python3 ../../../plugins/spec-autopilot/scripts/autopilot.py lint docs/specs/2026-11-29-game)
+lint: OK
+rc=0
+
+# 未確認の運用の approve（人の発言の記録を置いた後）
+$ (cd .autopilot-qa/work/repo20 && python3 ../../../plugins/spec-autopilot/scripts/autopilot.py approve docs/specs/2026-11-29-game --by OK)
+NOTE: - 運用: repo の持ち主が `/autopilot` の承認のときに見る の出どころが未確認（誰が使うかは main の推測）。人は承認のときに、この運用が合っているかを返す
+approved: 予算 30 分。ここから自走する
+rc=0

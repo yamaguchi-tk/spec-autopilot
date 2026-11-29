@@ -79,11 +79,13 @@ PREMISE_ROWS = ("目的に届く", "運用", "普通のやり方", "過去", "�
 _HOW_ITEM = rf"`?(?P<p>[^`\s:（）、]+){_RANGE}`?(?:（[^）]*）)?"
 _HOW_LIST = _HOW_ITEM.replace("?P<p>", "?:")
 _NONE = r"なし（[^）\S]*[^）\s][^）]*）"  # 理由は空白でない字を 1 つ以上（空白だけを読み飛ばし、最初の字で決める）
-HOW_ROWS = ("path", "コマンド", "URL", "未確認")  # 確かめ方の種類。書き手が行の頭で宣言し、lint は形から推し量らない
+HOW_ROWS = ("人の発言", "path", "コマンド", "URL", "未確認")  # 確かめ方（運用では出どころ）の種類。書き手が行の頭で宣言し、lint は形から推し量らない
 PREMISE_KINDS = [  # 前提の節の行の文法（許可リスト）。合わない行は ERROR にする。確かめ方は `- 前提:` の下に字下げして 1 行に 1 つ
     ("前提なし", re.compile(rf"^- 前提:[ \t]*{_NONE}[ \t]*$")),
     ("前提", re.compile(r"^- 前提:[ \t]*(?!なし)\S.*$")),
-    *[(k, re.compile(rf"^- {k}:[ \t]*(?:{_NONE}|(?!なし)\S.*)[ \t]*$")) for k in PREMISE_ROWS[:-1]],  # なしで始まるなら理由の括弧が要る
+    ("運用なし", re.compile(rf"^- 運用:[ \t]*{_NONE}[ \t]*$")),
+    *[(k, re.compile(rf"^- {k}:[ \t]*(?:{_NONE}|(?!なし)\S.*)[ \t]*$")) for k in PREMISE_ROWS[:-1]],  # なしで始まるなら理由の括弧が要る。運用は、なしでなければ出どころが要る
+    ("人の発言", re.compile(r"^[ \t]+- 人の発言:[ \t]*「(?=.*[^」\s]).*」[ \t]*$")),
     ("path", re.compile(rf"^[ \t]+- path:[ \t]*(?P<how>{_HOW_LIST}(?:[ \t]*、[ \t]*{_HOW_LIST})*)[ \t]*$")),
     ("コマンド", re.compile(r"^[ \t]+- コマンド:[ \t]*`[^`\S]*[^`\s][^`]*`[ \t]*→[ \t]*\S.*$")),
     ("URL", re.compile(r"^[ \t]+- URL:[ \t]*https?://[!-~]+[ \t]*$")),
@@ -510,7 +512,9 @@ def lint(d, at_approve=False, preflight=False, base=None, ahead=0, goal=False):
     if not premise_text.strip():
         errors.append("「## 前提」を書く（目的に届くか・運用・普通のやり方・過去・既存の振る舞いについての前提）")
     else:
-        errors += __import__("premises").check(sys.modules[__name__], repo_root(d), load_state(d).get("start"), premise_text, commit=base)
+        premise_errors, premise_notes = __import__("premises").check(sys.modules[__name__], repo_root(d), load_state(d).get("start"), premise_text, commit=base)
+        errors += premise_errors
+        warnings += premise_notes
     constraints = COMMENT_BLOCK.sub("", section(text, "制約") or "")
     stated, size_err = stated_size(constraints)
     errors += ([size_err] if size_err else []) + __import__("playbooks").lint(constraints)
@@ -539,6 +543,9 @@ def lint(d, at_approve=False, preflight=False, base=None, ahead=0, goal=False):
                       "本文では「この spec の ADR」と書く（作り方の節では書いてよい）")
     import deploy  # 範囲と段の規則は PR の後のループと一緒に置く（このファイルの行の予算のため）
     errors += stages.lint(text, reqs) + __import__("ladder").lint(section(text, "モデル"))
+    table_err, table_note = stages.method_table(text, reqs)  # 要件と作り方の表（本体は stages.py）
+    errors += table_err
+    warnings += table_note
     more_err, more_warn = deploy.scope_lint(text, repo_root(d))
     pre_err, pre_warn = __import__("preflight").check(text, time.time() + ahead * 60, goal=goal) if at_approve or preflight else ([], [])  # 夜通しの前提は人がいる lint と承認のとき
     errors += more_err + pre_err + (__import__("rootcause").consent(sys.modules[__name__], d, text, warnings) if first_agreement else [])  # 合意の ADR の段の行（初回の合意だけ）
