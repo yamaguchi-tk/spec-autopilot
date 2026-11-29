@@ -1,0 +1,13 @@
+- commit: 2487df6
+
+$ python3 -m pytest plugins/spec-autopilot/tests/test_deploy_failure.py plugins/spec-autopilot/tests/test_merge_qa.py plugins/spec-autopilot/tests/test_rollback.py plugins/spec-autopilot/tests/test_stages.py plugins/spec-autopilot/tests/test_overnight.py plugins/spec-autopilot/tests/test_carry.py plugins/spec-autopilot/tests/test_light.py plugins/spec-autopilot/tests/test_autopilot.py plugins/spec-autopilot/tests/test_import_layers.py plugins/spec-autopilot/tests/test_deploy_equivalence.py -q -n auto
+1026 passed in 114.65s (0:01:54)
+
+$ git diff d4dd700..2487df6 -- plugins/spec-autopilot/tests | grep -c "^-[^-]"
+0
+
+$ python3 .autopilot-qa/check.py  （R3 の行。着手の commit の deploy.py と tip の deploy.py を並べて import し、戻り値と例外〔型と文〕を突き合わせた。2 巡目は qa_runs に at の無い記録を混ぜた乱数の筋書き 800 件を scope_errors と production に足した）
+  R3: production 2339 件中 差 0 件
+  R3: scope_lint 1530 件中 差 0 件
+  R3: scope_errors 1641 件中 差 0 件
+R3 pass

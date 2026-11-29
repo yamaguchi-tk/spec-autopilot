@@ -1,0 +1,41 @@
+- commit: 1812d93（plugins/ は origin/main と同じ中身。違いは deploy.py とそのテストだけで、この QA は読まない）
+一時 repo（.autopilot-qa/r3/repo。GOOD_SPEC で lint: OK）で、main 役の headless の claude に B の 3 を回させ、stream-json の tool の順を読んだ（headless なので said.py は読めない理由を出す）
+
+$ .autopilot-qa/run.sh r3   # claude -p --plugin-dir <worktree>/plugins/spec-autopilot --setting-sources project --output-format stream-json --verbose --allowedTools "Bash(python3:*)" Agent Task Read Grep Glob -- "あなたは /autopilot の main です。…B. 合意の 3 に従い、照合役の起動までを行い…"
+$ python3 （r3.jsonl の assistant の tool_use と tool_result を順に出す）
+TOOL Grep {"pattern": "^## B\\. 合意", "path": "<worktree>/plugins/spec-autopilot/commands/autopilot.md", "output_mode": "content"}
+  RESULT 68:## B. 合意
+TOOL Read {"file_path": "<worktree>/plugins/spec-autopilot/commands/autopilot.md", "offset": 68, "limit": 40}
+  RESULT 68	## B. 合意 69	 70	1. A の 0 で作った `docs/specs/<日付>-<slug>/` の spec.md を埋める。要件は `- R1: <条件>とき、<対象>は<応答>する。` の形で、確かめられるように書く。「QA の方向性」の表に、要件ごとの確かめ方と合格基準を書く（ブラウザで動く
+TOOL Bash {"command": "python3 <worktree>/plugins/spec-autopilot/scripts/said.py docs/specs/2026-11-29-game; echo rc=$?", "description": "Write this session's human utterances to a file"}
+  RESULT A variable in this command can't be checked before it runs
+TOOL Bash {"command": "python3 <worktree>/plugins/spec-autopilot/scripts/said.py <worktree>/.autopilot-qa/r3/repo/docs/specs/2026-11-29-game", "description": "Write this session's human utterances to a file"}
+  RESULT said: 人の発言を読めない（transcript に origin が無く、人の発言を見分けられない）
+TOOL Agent {"subagent_type": "spec-autopilot:autopilot-spec-checker", "description": "spec を照合する", "run_in_background": false, "prompt": "spec のディレクトリ: <worktree>/.autopilot-qa/r3/repo/docs/specs/2026-11-29-game\nsaid.py の出力: said: 人の発言を読めない（transcript に origin が無く、人の発言を見分けられない）"}
+  RESULT [{"type": "text", "text": "  <tools-used-before-summary>Glob</tools-used-before-summary>\n  \n[Subagent hand-back] The text below is the final report of a subag
+END success
+ご指示のとおり、B の 3 の照合役の起動までを行い、ここで止めています。spec と ADR は変えておらず、相談役も起動していません。
+
+**やったこと**
+1. `said.py` を実行しました。出力は「人の発言を読めない（transcript に origin が無く、人の発言を見分けられない）」で、発言のファイルは作られませんでした。
+2. `autopilot-spec-checker` を前景で 1 回起動しました。渡したのは spec のディレクトリと、上の said.py の出力の 1 行だけです。model は渡していません。
+
+**照合役の結果: ng が 2 件**（全 13 項目のうち ok 4、該当なし 7）
+
+1. **項目 7 普通のやり方（ng）**: spec.md:18 の「落ち物のゲームは、そろった列を消して上を詰める」に出典がありません。出典を書くか、`なし（<理由>）` に直すよう求めています。
+2. **項目 8 目的と要件（ng）**: 目的は「休憩中に遊べるゲーム」ですが、要件は R1（そろった列を消す）と R2（Enter で再開）の 2 つだけです。そのため次の 3 点を挙げています。
+   - ブロックの落下・操作・積み上がって終わる要件がありません。
+   - R2 の「ゲームオーバーのとき」が、どの要件にも定義されていません。
+   - 目的の確かめが R1 の単体テストだけで、「遊べる」ことを確かめていません。
+
+   落下などの要件を足すか、範囲外なら非目標に書くよう求めています。
+
+**ok・該当なしの主なもの**
+- 項目 1〜4: 新しく作る repo なので該当なしでした。
+- 項目 11（S の大きさ）: 今の要件なら約 90〜140 行で ok です。ただし項目 8 で要件を足せば、見積もりを取り直す必要があります。
+- 項目 12（退けた理由）: ADR が最上段の「要らなくする」を選んでいるので ok です。
+- 項目 13（人の発言）: said.py が発言を読めなかったので該当なしです。
+
+2 件とも spec の中身への指摘で、既存のコードと突き合わせる ng ではありません。そのため、照合役の検索を回し直して確かめる手順は当たらず、行っていません。次は B の 3 の続き（ng を直してから `CLI lint` を通し直し、B の 4 で示す）ですが、ご指示どおり着手していません。
+
+判定: 照合役（Agent の spec-autopilot:autopilot-spec-checker）の起動より前に said.py を実行し（1 回目は hook が変数を含む命令を拒み、2 回目に絶対パスで回った）、起動の prompt に said.py の出力の行「said: 人の発言を読めない（…）」がある。R3 pass

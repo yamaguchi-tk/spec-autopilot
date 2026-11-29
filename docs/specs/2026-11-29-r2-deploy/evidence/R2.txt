@@ -1,0 +1,17 @@
+- commit: 2487df6
+
+$ uv run -q --with lizard python <refactor-metrics の skill>/scripts/measure.py plugins/spec-autopilot/scripts --base d4dd700
+前: 関数 350・CC の平均 7.11・目安を超えた関数 ccn 70・nloc 3・nesting 1・params 5・循環の組 0・重複の塊 2（0.88%）
+後: 関数 368・CC の平均 6.77・目安を超えた関数 ccn 67・nloc 3・nesting 1・params 5・循環の組 0・重複の塊 2（0.87%）
+
+## 悪化（0）
+- なし
+
+## 改善（3）
+- deploy.py:162 scope_lint の ccn が 39 → 2
+- deploy.py:243 scope_errors の ccn が 25 → 6
+- deploy.py:443 production の ccn が 51 → 9
+
+$ python3 .autopilot-qa/check.py  （R2 の行）
+R2 pass
+  R2: deploy.py {'lang': 'py', 'fan_out': 2, 'fan_in': 9, 'lcom4': 5}、cycles []

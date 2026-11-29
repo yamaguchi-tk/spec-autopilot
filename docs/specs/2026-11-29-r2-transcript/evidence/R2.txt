@@ -1,0 +1,17 @@
+- commit: d1052bb
+
+$ uv run -q --with lizard python <refactor-metrics の skill>/scripts/measure.py plugins/spec-autopilot/scripts --base 419e6a7
+前: 関数 342・CC の平均 7.26・目安を超えた関数 ccn 70・nloc 4・nesting 1・params 5・循環の組 0・重複の塊 2（0.88%）
+後: 関数 350・CC の平均 7.11・目安を超えた関数 ccn 70・nloc 3・nesting 1・params 5・循環の組 0・重複の塊 2（0.88%）
+
+## 悪化（0）
+- なし
+
+## 改善（2）
+- transcript.py:155 anomalies の ccn が 53 → 11
+- transcript.py:155 anomalies の nloc が 67 → 19
+（終了コード 0。「移しただけ」の節は出ない。--json の diff.moved_only は false）
+
+$ python3 .autopilot-qa/check.py
+R2 pass (悪化 0, 移しただけ False, lcom4 2, fan_out 0, 輪 0)
+（--json の report.modules["transcript.py"] = {fan_out: 0, fan_in: 2, lcom4: 2}、report.cycles = []）

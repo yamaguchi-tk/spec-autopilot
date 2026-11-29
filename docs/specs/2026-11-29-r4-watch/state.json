@@ -1,10 +1,10 @@
 {
-  "phase": "building",
+  "phase": "done",
   "slug": "r4-watch",
   "created_at": 1795884397.325876,
   "existing": true,
   "start": "d164721da2cc84d327c84f3cad7313a4600b0810",
-  "last_active_at": 1795885783.282596,
+  "last_active_at": 1795886523.693701,
   "consent": {
     "sha256": "9fe748443e4a58cdbd7b0917c7625f10f53829212bbcdf8b1c707500c54e2f38",
     "full": "9fe748443e4a58cdbd7b0917c7625f10f53829212bbcdf8b1c707500c54e2f38",
@@ -60,5 +60,22 @@
   ],
   "review_launches": [
     1795885008.373763
-  ]
+  ],
+  "merges": [
+    {
+      "pr": 144,
+      "at": 1795886523.288098,
+      "sha": "70a925450416cee2414d5decbc41e1176be1fa29",
+      "head": "9735349ffb52e26f8c80578ebe13003a4eb4ac8d"
+    }
+  ],
+  "merged_at": 1795886523.2881038,
+  "paused_at_merge": 0.0,
+  "done_at": 1795886523.551936,
+  "anomalies": {
+    "空の turn の block": 0,
+    "裏で走った agent": 0,
+    "承認後に人へ問い": 0,
+    "待ちの poll": 0
+  }
 }
