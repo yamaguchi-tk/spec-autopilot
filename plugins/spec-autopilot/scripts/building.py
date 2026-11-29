@@ -6,16 +6,16 @@ import time
 import carry
 import deploy
 from consent import numberless
-from stages import repo_root, section
+from stages import repo_root, section_span
 
 
 def head_and_body(text):
     """spec を、最初の `## ` より前（先頭）と、それ以降（作り方の節を除く本文）に分ける。"""
     head, _, body = text.partition("\n## ")
     body = "\n## " + body if body else ""
-    how = section(body, "作り方")
-    if how is not None:
-        body = body.replace(how, "\n", 1)
+    span = section_span(body, "作り方")
+    if span is not None:
+        body = body[:span[0]] + "\n" + body[span[1]:]
     return head, body
 
 

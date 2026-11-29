@@ -205,6 +205,19 @@ def test_a_commented_copy_of_the_how_heading_in_the_purpose_does_not_take_the_pl
     assert "承認の後に変わった" not in r.stdout and r.returncode == 0, r.stdout
 
 
+def test_a_commented_copy_with_the_same_body_as_the_real_how_section_does_not_stay_in_the_approval_hash(repo):
+    """目的のコメントの写しが本物と同じ本文（後ろに空行あり）でも、外されるのは本物の節で、本物の作り方だけを直した後も check が通る。"""
+    d = init_spec(repo)
+    spec = d / "spec.md"
+    copy = "<!--\n## 作り方\n規則を純粋な JS に分け、canvas で描く。\n\n-->\n"
+    spec.write_text(spec.read_text(encoding="utf-8").replace("欲しい。\n", "欲しい。\n" + copy, 1), encoding="utf-8")
+    user_says(repo)
+    r = run(repo, "approve", str(d), "--by", "OK")
+    assert r.returncode == 0, r.stdout + r.stderr
+    r = check_after(repo, d, lambda t: t[:t.rindex("canvas で描く")] + "SVG で描く" + t[t.rindex("canvas で描く") + len("canvas で描く"):])
+    assert "承認の後に変わった" not in r.stdout and r.returncode == 0, r.stdout
+
+
 def test_changing_a_requirement_after_approval_still_fails_check(repo):
     d = approved_numbered(repo)
     r = check_after(repo, d, lambda t: t.replace("横 1 列", "横 2 列"))

@@ -84,12 +84,18 @@ def headings(text, pattern, pos=0):
     return [m for m in pattern.finditer(text, pos) if not any(a <= m.start() < b for a, b in spans)]
 
 
-def section(text, name):
+def section_span(text, name):
+    """`## <name>` の節の本文の (始まり, 終わり) の位置（見出しの行の終わりから、次の見出しの始まり）。コメントのブロックの中の見出しは読まない。無ければ None。"""
     first = next(iter(headings(text, re.compile(rf"^## {re.escape(name)}\s*$", re.M))), None)
     if first is None:
         return None
     nxt = next(iter(headings(text, re.compile(r"^## ", re.M), first.end())), None)
-    return text[first.end():nxt.start() if nxt else len(text)]
+    return first.end(), nxt.start() if nxt else len(text)
+
+
+def section(text, name):
+    span = section_span(text, name)
+    return None if span is None else text[span[0]:span[1]]
 
 
 def classify(text, kinds):
