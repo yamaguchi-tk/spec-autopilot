@@ -1,0 +1,15 @@
+- commit: 704166588ea7a801bf4e7d0cc6b048503a33a0e7
+
+$ python3 -m pytest <spec の回帰テストの 16 ファイル> plugins/spec-autopilot/tests/test_overnight_got.py -q -n auto
+963 passed in 106.93s (0:01:46)
+
+$ python3 -m pytest plugins/spec-autopilot/tests/test_overnight_equivalence.py plugins/spec-autopilot/tests/test_overnight_got.py -q
+148 passed in 123.32s (0:02:03)
+
+$ git diff --stat 53f422db..7041665 -- plugins/spec-autopilot/tests/
+ plugins/spec-autopilot/tests/test_overnight_got.py | 18 ++++++++++++++++++
+ 1 file changed, 18 insertions(+)
+
+$ uv run -q --with lizard python .autopilot-qa/check.py  （53f422db と tip の overnight.py を並べて import し、high_reqs・rolled_back_already・fable_tried・deploy_target・got を、キーが無い・None・空・0・空文字・値ありで突き合わせ）
+R3 info: 突き合わせ 101 件・不一致 0 件
+R3 pass
