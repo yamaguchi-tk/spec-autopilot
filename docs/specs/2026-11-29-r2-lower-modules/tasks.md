@@ -15,3 +15,5 @@
   - メモ: 複雑度が 20 を超える関数は、3 つのファイルで 3 本 → 0 本（最大は review_rules.py 36 → 11、stages.py 22 → 18、watch.py 23 → 13）。scripts 全体では 15 本 → 12 本（T1 のメモの見込みどおり）
   - メモ: 3 ファイルの fan-out・fan-in・LCOM4 は前後で同じ。review_rules.py は fan-out 2・fan-in 2・LCOM4 2、stages.py は fan-out 1・fan-in 15・LCOM4 2、watch.py は fan-out 5・fan-in 0・LCOM4 1。import の輪は前後とも 0。引数の数の最大（stages.py の check 8）も前後で同じ
   - メモ: 悪化したもの・目標に届かないものは無い。全体の関数の数は 375 → 388、CC の平均は 6.85 → 6.66
+- [ ] T4: tests/test_lower_modules_equivalence.py の EXPECTED を、値を変えずに 1 ケース 1 行の形に詰め、PR の追加を +1,000 行の内に収める [R3]
+  - メモ: 差分の追加が +1,484 行で、CLAUDE.md の +1,000 行の目安を超えた。大半は EXPECTED の整形（約 700 行）なので、値と比べ方は変えず、行の形だけを変える
