@@ -25,6 +25,15 @@ READ_CAP = 256 * 1024  # Stop hook の時間の上限に収めるため、証拠
 REASON_ANY = re.compile(r"^- (手元でできない理由|代役の理由|unverified の承認):.*$", re.M)
 PURPOSE_ANY = re.compile(r"^- 目的の確かめ:.*$", re.M)
 PURPOSE = re.compile(r"^- 目的の確かめ:[ \t]*(?:(R\d+)|マージ後（[^）\s][^）]*）)[ \t]*$")
+PIPE = re.compile(r"(?<!\\)\|")  # GFM の表のセルの区切り。すぐ前に `\` のある縦棒は区切らない（`\\|` も GFM は区切らない）
+GFM_WS = " \t\r\f\v"  # GFM がセルの前後から除く空白（全角の空白などは除かれず、人に見える）
+DELIM_CELL = re.compile(r":?-+:?")
+REQ_ID = re.compile(r"R\d+")
+COMMENT_OPEN = re.compile(r" {0,3}<!--")  # GFM の HTML のコメントのブロックの始まり（`-->` のある行まで続き、表もここで切れる）
+METHOD_HEAD = ["要件", "作り方", "満たすか"]
+FULFIL = re.compile(r"^\s*(?:(全部)|一部（([^）\s][^）]*)）)\s*$")
+RELAX_ANY = re.compile(r"^- 緩めた案:.*$", re.M)
+RELAX = re.compile(r"^- 緩めた案:[ \t]*(R\d+)（([^。）]+)。得るもの:[ \t]*([^。）\s][^。）]*)。失うもの:[ \t]*([^）\s][^）]*)）[ \t]*$")
 NEEDS = {DEPLOYED: "手元でできない理由", STAND_IN: "代役の理由"}
 
 # autopilot.py と deploy.py が借りる spec の文の読み取りと repo の場所（下の層に置き、autopilot.py に依らない）
@@ -127,6 +136,103 @@ def purpose_errors(text, reqs):
     if not m:
         return [f"目的の確かめの行の形が読めない（`- 目的の確かめ: R<n>` か `- 目的の確かめ: マージ後（<確かめ方>）`）: {rows[0]}"]
     return [f"目的の確かめの {m.group(1)} は要件に無い"] if m.group(1) and m.group(1) not in reqs else []
+
+
+def gfm_cells(line):
+    """GFM の表の 1 行を、前後の空白を除いたセルに分ける（先頭と末尾の縦棒は任意）。4 つ以上の字下げの行は GFM では表の行でない（コード）ので None。"""
+    lead = line[:len(line) - len(line.lstrip(" \t"))]
+    if len(lead.expandtabs(4)) >= 4:
+        return None
+    s = line.strip(GFM_WS)
+    s = s[1:] if s.startswith("|") else s
+    s = s[:-1] if s.endswith("|") and not s.endswith("\\|") else s
+    return [c.strip(GFM_WS) for c in PIPE.split(s)]
+
+
+def is_delim(line):
+    cells = gfm_cells(line)
+    return cells is not None and all(DELIM_CELL.fullmatch(c) for c in cells)
+
+
+def method_lines(body):
+    """節の行を GFM の読み方で分け、(表の本文の行, 緩めた案の行, ERROR の一覧) を返す。
+    節の行は、空行・コメント・表（見出し・区切り・本文）・`- 緩めた案:` の行のどれかで、どれでもない行は ERROR にする（形で選んで残りを捨てない）。
+    表の本文は、見出しと区切りの後から、空行・コメント・緩めた案の行までの行を全部とする（GFM は縦棒の無い行も本文の行として描く）。"""
+    lines, rows, relax, errors = body.splitlines(), [], [], []
+    i, in_table = 0, False
+    while i < len(lines):
+        line, i = lines[i], i + 1
+        if COMMENT_OPEN.match(line):
+            while "-->" not in line and i < len(lines):
+                line, i = lines[i], i + 1
+            if "-->" not in line:
+                errors.append("「## 要件と作り方」のコメントが節の中で閉じていない（`-->` で閉じる。閉じないと、後ろの見出しと表が隠れて読めない）")
+            elif line.split("-->", 1)[1].strip(GFM_WS):
+                errors.append(f"「## 要件と作り方」の読めない行（`-->` の後ろに文字がある）: {line.strip()}")
+            in_table = False
+        elif not line.strip(GFM_WS):
+            in_table = False
+        elif RELAX_ANY.match(line):
+            relax.append(line)
+            in_table = False
+        elif in_table:
+            rows.append(line)
+        elif i < len(lines) and is_delim(lines[i]) and (head := gfm_cells(line)) is not None:
+            if head != METHOD_HEAD:
+                errors.append(f"「## 要件と作り方」の表の見出しが `| 要件 | 作り方 | 満たすか |` でない: {line.strip()}")
+            if len(gfm_cells(lines[i])) != len(METHOD_HEAD):
+                errors.append(f"「## 要件と作り方」の表の区切りの行のセルが 3 つでない: {lines[i].strip()}")
+            i, in_table = i + 1, True
+        else:
+            errors.append(f"「## 要件と作り方」の読めない行（表の見出し・区切り・行と `- 緩めた案:` の行だけを書く。説明は「## 作り方」に書く）: {line.strip()}")
+    return rows, relax, errors
+
+
+def method_table(text, reqs):
+    """「## 要件と作り方」の表と緩めた案を読み、(ERROR の一覧, NOTE の一覧) を返す。一部だけの要件は、満たせない点と緩めた案を NOTE に出す。"""
+    body = section(text, "要件と作り方")
+    if body is None:
+        return ["「## 要件と作り方」の節が無い（`| 要件 | 作り方 | 満たすか |` の表に、要件ごとに 1 行書く）"], []
+    heads = len(re.findall(r"^## 要件と作り方\s*$", text, re.M))
+    rows, relax_lines, errors = method_lines(body)
+    errors = ([f"「## 要件と作り方」の節が {heads} つある（1 つにまとめる）"] if heads > 1 else []) + errors
+    notes, partial, seen = [], {}, set()
+    for line in rows:
+        cells = gfm_cells(line)
+        if cells is None or not REQ_ID.fullmatch(cells[0]):
+            errors.append(f"「## 要件と作り方」の行の要件のセルが `R<n>` でない（番号だけを書き、太字・コード・字下げにしない）: {line.strip()}")
+            continue
+        rid = cells[0]
+        if rid not in reqs:
+            errors.append(f"「## 要件と作り方」の {rid} は要件に無い")
+        elif rid in seen:
+            errors.append(f"「## 要件と作り方」に {rid} の行が 2 行ある")
+        seen.add(rid)
+        if len(cells) != len(METHOD_HEAD):
+            errors.append(f"「## 要件と作り方」の {rid} の行のセルが 3 つでない（作り方の縦棒は `\\|` にする）: {line.strip()}")
+            continue
+        m = FULFIL.match(cells[2])
+        if not m:
+            errors.append(f"{rid} の満たすかが読めない（`全部` か `一部（<満たせない点>）`）: {cells[2]}")
+        elif m.group(2):
+            partial[rid] = m.group(2)
+    errors += [f"「## 要件と作り方」に {rid} の行が無い" for rid in reqs if rid not in seen]
+    relaxed = {}
+    for line in relax_lines:
+        m = RELAX.match(line)
+        if not m:
+            errors.append(f"緩めた案の行の形が読めない（`- 緩めた案: R<n>（<緩めた要件>。得るもの: <…>。失うもの: <…>）`）: {line}")
+        elif m.group(1) not in reqs:
+            errors.append(f"緩めた案の {m.group(1)} は要件に無い")
+        else:
+            relaxed[m.group(1)] = m.groups()[1:]
+    for rid, point in partial.items():
+        if rid not in relaxed:
+            errors.append(f"{rid} は一部だけ満たすので、「## 要件と作り方」に `- 緩めた案: {rid}（<緩めた要件>。得るもの: <…>。失うもの: <…>）` を書く")
+        else:
+            what, gain, loss = relaxed[rid]
+            notes.append(f"{rid} は一部だけ満たす。満たせない点: {point}。緩めた案: {what}（得るもの: {gain}。失うもの: {loss}）")
+    return errors, notes
 
 
 def lint(text, reqs):

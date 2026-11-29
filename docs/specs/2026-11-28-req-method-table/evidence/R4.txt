@@ -1,0 +1,31 @@
+- commit: 0b92806
+一時 repo（.autopilot-qa/r/ の下、CLI init で作った spec）で、この worktree の CLI の lint・approve を入口から回した（.autopilot-qa/check.py。<tmp> は一時 repo の spec のディレクトリ）
+
+$ python3 plugins/spec-autopilot/scripts/autopilot.py lint <tmp>/2026-11-29-game  # 一部で緩めた案あり
+NOTE: R2 は一部だけ満たす。満たせない点: Enter 以外のキーでは再開できない。緩めた案: 再開は Enter だけに緩める（得るもの: キー設定の画面が要らない。失うもの: 別のキーで再開できない）
+lint: OK
+(rc=0)
+
+$ python3 plugins/spec-autopilot/scripts/autopilot.py approve <tmp>/2026-11-29-game --by OK
+NOTE: R2 は一部だけ満たす。満たせない点: Enter 以外のキーでは再開できない。緩めた案: 再開は Enter だけに緩める（得るもの: キー設定の画面が要らない。失うもの: 別のキーで再開できない）
+approved: 予算 30 分。ここから自走する
+(rc=0)
+
+$ python3 plugins/spec-autopilot/scripts/autopilot.py lint <tmp>/2026-11-29-game  # 全部だけの spec（NOTE が出ない）
+lint: OK
+(rc=0)
+
+$ python3 plugins/spec-autopilot/scripts/autopilot.py lint <tmp>/2026-11-29-game  # 末尾の縦棒が無い一部の行と緩めた案
+NOTE: R2 は一部だけ満たす。満たせない点: Enter 以外のキーでは再開できない。緩めた案: 再開は Enter だけに緩める（得るもの: キー設定の画面が要らない。失うもの: 別のキーで再開できない）
+lint: OK
+(rc=0)
+
+$ python3 plugins/spec-autopilot/scripts/autopilot.py lint <tmp>/2026-11-29-game  # 緩めた案の行が表のすぐ後（空行なし）
+NOTE: R2 は一部だけ満たす。満たせない点: Enter 以外のキーでは再開できない。緩めた案: 再開は Enter だけに緩める（得るもの: キー設定の画面が要らない。失うもの: 別のキーで再開できない）
+lint: OK
+(rc=0)
+
+$ python3 plugins/spec-autopilot/scripts/autopilot.py lint <tmp>/2026-11-29-game  # 表と緩めた案の間にコメント
+NOTE: R2 は一部だけ満たす。満たせない点: Enter 以外のキーでは再開できない。緩めた案: 再開は Enter だけに緩める（得るもの: キー設定の画面が要らない。失うもの: 別のキーで再開できない）
+lint: OK
+(rc=0)

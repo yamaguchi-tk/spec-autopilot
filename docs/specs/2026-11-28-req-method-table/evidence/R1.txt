@@ -1,0 +1,44 @@
+- commit: 0b92806
+一時 repo（.autopilot-qa/r/ の下、CLI init で作った spec）で、この worktree の CLI の lint・approve を入口から回した（.autopilot-qa/check.py。<tmp> は一時 repo の spec のディレクトリ）
+
+$ python3 plugins/spec-autopilot/scripts/autopilot.py lint <tmp>/2026-11-29-game  # 節が無い
+ERROR: 「## 要件と作り方」の節が無い（`| 要件 | 作り方 | 満たすか |` の表に、要件ごとに 1 行書く）
+(rc=1)
+
+$ python3 plugins/spec-autopilot/scripts/autopilot.py lint <tmp>/2026-11-29-game  # R2 の行が欠けた
+ERROR: 「## 要件と作り方」に R2 の行が無い
+(rc=1)
+
+$ python3 plugins/spec-autopilot/scripts/autopilot.py lint <tmp>/2026-11-29-game  # 全部の要件に行がある
+lint: OK
+(rc=0)
+
+$ python3 plugins/spec-autopilot/scripts/autopilot.py lint <tmp>/2026-11-29-game  # 末尾の縦棒が無い正しい 3 つのセルの行
+lint: OK
+(rc=0)
+
+$ python3 plugins/spec-autopilot/scripts/autopilot.py lint <tmp>/2026-11-29-game  # CRLF の表
+lint: OK
+(rc=0)
+
+$ python3 plugins/spec-autopilot/scripts/autopilot.py lint <tmp>/2026-11-29-game  # 節の見出しごと作り方の節のコメントに入り、`<!-- … -->` の行で閉じる（人には節が見えない）
+lint: OK
+(rc=0)
+
+$ python3 plugins/spec-autopilot/scripts/autopilot.py lint <tmp>/2026-11-29-game  # 同じで、`-->` だけの行で閉じる
+ERROR: 「## 要件と作り方」の行の要件のセルが `R<n>` でない（番号だけを書き、太字・コード・字下げにしない）: -->
+(rc=1)
+
+$ python3 plugins/spec-autopilot/scripts/autopilot.py lint <tmp>/2026-11-29-tmpl  # init が書いた spec（雛形の節そのまま）
+ERROR: 要件が無い（「## 要件」に `- R1: ...` の形で書く）
+ERROR: 予算が無い（「## 制約」に `- 予算: <分> 分` の形で書く）
+ERROR: 「## 前提」を書く（目的に届くか・運用・普通のやり方・過去・既存の振る舞いについての前提）
+ERROR: 大きさの行の形が読めない（`- 大きさ: <S|M|L>` だけを書く）: - 大きさ: <S|M>
+ERROR: `- playbook:` の「<名前>[」が読めない。`- playbook: <名前>[、<名前>]`（名前は references/playbooks/ のファイル名。当たらないなら `- playbook: なし（<理由>）`）
+ERROR: `- playbook:` の「<名前>]」が読めない。`- playbook: <名前>[、<名前>]`（名前は references/playbooks/ のファイル名。当たらないなら `- playbook: なし（<理由>）`）
+ERROR: 目的の確かめの行の形が読めない（`- 目的の確かめ: R<n>` か `- 目的の確かめ: マージ後（<確かめ方>）`）: - 目的の確かめ: R<n>
+ERROR: 「## QA の方向性」の表に段の列が無い（`| 要件 | 段 | 確かめ方 | 合格基準 |`。段は 手元で実物・デプロイ後・代役）
+ERROR: 範囲が「マージ・デプロイ・QA まで」なので `- QA の書き込み先:` を書く
+ERROR: 範囲が「マージ・デプロイ・QA まで」なので `- デプロイの確かめ:` を書く
+NOTE: macOS の更新の自動インストールが有効（AutomaticallyInstallMacOSUpdates = 1）。夜に更新が入ると再起動して自走が止まる。夜通し回す夜は、システム設定のソフトウェアアップデートで自動インストールを切る
+(rc=1)

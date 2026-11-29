@@ -539,6 +539,9 @@ def lint(d, at_approve=False, preflight=False, base=None, ahead=0, goal=False):
                       "本文では「この spec の ADR」と書く（作り方の節では書いてよい）")
     import deploy  # 範囲と段の規則は PR の後のループと一緒に置く（このファイルの行の予算のため）
     errors += stages.lint(text, reqs) + __import__("ladder").lint(section(text, "モデル"))
+    table_err, table_note = stages.method_table(text, reqs)  # 要件と作り方の表（本体は stages.py）
+    errors += table_err
+    warnings += table_note
     more_err, more_warn = deploy.scope_lint(text, repo_root(d))
     pre_err, pre_warn = __import__("preflight").check(text, time.time() + ahead * 60, goal=goal) if at_approve or preflight else ([], [])  # 夜通しの前提は人がいる lint と承認のとき
     errors += more_err + pre_err + (__import__("rootcause").consent(sys.modules[__name__], d, text, warnings) if first_agreement else [])  # 合意の ADR の段の行（初回の合意だけ）
