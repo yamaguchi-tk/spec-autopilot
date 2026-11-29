@@ -1,10 +1,10 @@
 {
-  "phase": "building",
+  "phase": "done",
   "slug": "section-comment",
   "created_at": 1795960748.36666,
   "existing": true,
   "start": "8b27541317dca243da80e57e7fdaf51e3b7c0b0c",
-  "last_active_at": 1795962896.931345,
+  "last_active_at": 1795963548.817517,
   "consent": {
     "sha256": "bd984e98af5d4a73611ee73614eda7905374a35785f829bca08348959428b407",
     "full": "bd984e98af5d4a73611ee73614eda7905374a35785f829bca08348959428b407",
@@ -110,5 +110,22 @@
   "review_launches": [
     1795961417.695977,
     1795962402.7833111
-  ]
+  ],
+  "merges": [
+    {
+      "pr": 160,
+      "at": 1795963541.7255921,
+      "sha": "3972302373ad7fb1d43f0ebf30a63b47cd7974bb",
+      "head": "5433cb14b0e77cc76925321a3f4ddf70ecee9c34"
+    }
+  ],
+  "merged_at": 1795963541.725595,
+  "paused_at_merge": 0.0,
+  "done_at": 1795963548.743895,
+  "anomalies": {
+    "空の turn の block": 0,
+    "裏で走った agent": 0,
+    "承認後に人へ問い": 0,
+    "待ちの poll": 0
+  }
 }
