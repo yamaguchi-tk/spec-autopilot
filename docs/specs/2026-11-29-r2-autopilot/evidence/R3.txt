@@ -1,23 +1,15 @@
-- commit: bf1445fe2f41f80fae5f9c4a5bb9239297ec6505
+- commit: f6fa6d8dc21fb1b42433cd19a14ed397859c4455
 
+（origin/main を取り込んだ後の head で回し直した）
 $ python3 -m pytest plugins/spec-autopilot/tests/test_autopilot.py plugins/spec-autopilot/tests/test_qa_evidence.py plugins/spec-autopilot/tests/test_stop_bounds.py plugins/spec-autopilot/tests/test_consent.py plugins/spec-autopilot/tests/test_consent_adr.py plugins/spec-autopilot/tests/test_import_layers.py plugins/spec-autopilot/tests/test_light.py plugins/spec-autopilot/tests/test_lineup.py plugins/spec-autopilot/tests/test_size.py plugins/spec-autopilot/tests/test_stages.py plugins/spec-autopilot/tests/test_overnight.py plugins/spec-autopilot/tests/test_advisor_approval.py plugins/spec-autopilot/tests/test_autopilot_equivalence.py -q -n auto
-1513 passed in 218.14s (0:03:38)
+1523 passed in 210.13s (0:03:30)
 $ python3 -m pytest plugins/spec-autopilot/tests/test_autopilot_equivalence.py -q -n auto
-367 passed in 21.40s
-$ git diff --stat 659e91a..bf1445f -- plugins/spec-autopilot/tests/ ; git diff 659e91a..bf1445f -- plugins/spec-autopilot/tests/ | grep -c '^-[^-]'
- plugins/spec-autopilot/tests/autopilot_before.py   | 267 ++++++++++++
- plugins/spec-autopilot/tests/premises_before.py    |  79 ++++
- .../tests/test_autopilot_equivalence.py            | 456 +++++++++++++++++++++
- 3 files changed, 802 insertions(+)
-0
-$ python3 .autopilot-qa/copies.py   （着手の commit の autopilot.py・premises.py と、tests の写し・tip を ast で突き合わせる）
-copy autopilot.check: same
-copy autopilot.evidence_problem: same
-copy autopilot.impact: same
-copy autopilot.lint: same
-autopilot_before のほかの定義: []
-tip で増えた: _caller_gaps, _changed_names, _closing_lint, _existing_repo_lint, _existing_sections, _form_errors, _goal_way, _impact_gaps, _input_gaps, _input_row, _load_evidence, _method_lint, _missing_name, _own_adr_errors, _path_row, _plan_errors, _premise_lint, _qa_rows, _requirement_errors, _result_problems, _task_problems
-premises tip で増えた: _how_row, _next_claim, _path_errors
-copies pass
-$ python3 -m pytest .autopilot-qa/test_read_order.py -q   （lint 5 種の spec × 4 種の引数と check の all・pr で、io.open・os.open が開く state.json・spec.md・tasks.md・qa.md・ADR・テストのファイルの名前の列と戻り値・例外を、着手の commit の写しと突き合わせる）
-22 passed in 30.00s
+367 passed in 67.61s (0:01:07)
+$ python3 .autopilot-qa/check_before_copy.py   （写しの関数を git show 659e91a の autopilot.py・premises.py と AST で突き合わせる）
+autopilot copied functions 4 differ from base: []
+premises copied functions 2 differ from base: []
+R3 pass
+$ git diff 3972302 f6fa6d8 -- plugins/spec-autopilot/tests | grep -E '^-[^-]' | wc -l
+       0
+$ git diff 3972302 f6fa6d8 -- plugins/spec-autopilot/tests | grep -n -E '^\+.*(skip|xfail)' | head
+（出力なし）

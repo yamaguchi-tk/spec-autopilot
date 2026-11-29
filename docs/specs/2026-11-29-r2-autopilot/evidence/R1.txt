@@ -1,13 +1,15 @@
-- commit: bf1445fe2f41f80fae5f9c4a5bb9239297ec6505
+- commit: f6fa6d8dc21fb1b42433cd19a14ed397859c4455
 
-$ git archive 659e91a plugins/spec-autopilot/scripts | tar -x -C .autopilot-qa/base && git archive bf1445f plugins/spec-autopilot/scripts | tar -x -C .autopilot-qa/tip
-$ uv run -q --with lizard python <refactor-metrics の skill>/scripts/measure.py .autopilot-qa/base/plugins/spec-autopilot/scripts --json   （autopilot.py・premises.py の関数を読んだ）
-base >20: [('autopilot.py', 'impact', 28), ('autopilot.py', 'lint', 45), ('autopilot.py', 'check', 27), ('autopilot.py', 'evidence_problem', 25), ('premises.py', 'check', 28)]
-$ uv run -q --with lizard python <refactor-metrics の skill>/scripts/measure.py .autopilot-qa/tip/plugins/spec-autopilot/scripts --json
-tip >20: []
-tip five: [('autopilot.py', 'impact', 6), ('autopilot.py', 'lint', 14), ('autopilot.py', 'check', 8), ('autopilot.py', 'evidence_problem', 16), ('premises.py', 'check', 11)]
-tip ccn>10 (autopilot.py・premises.py): check 11, cmd_rework 11, ladder_errors 12, require_user_after 12, cmd_block 13, cmd_init 13, raise_impl 13, lint 14, _human_row 15, _originless_row 15, evidence_problem 16, human_said_at 17, status 19, cmd_approve 20, cmd_review 20, diff_size 20
-$ python3 .autopilot-qa/check.py
+（origin/main を取り込んだ後の head。前は取り込んだ origin/main の 3972302 にして、この PR の分だけを測った）
+$ git rev-parse HEAD && git diff --quiet HEAD -- plugins/spec-autopilot/scripts && echo scripts-clean
+f6fa6d8dc21fb1b42433cd19a14ed397859c4455
+scripts-clean
+$ git archive 3972302 plugins/spec-autopilot/scripts | tar -x -C .autopilot-qa/base && git archive f6fa6d8 plugins/spec-autopilot/scripts | tar -x -C .autopilot-qa/tip
+$ uv run -q --with lizard python <refactor-metrics の skill>/scripts/measure.py .autopilot-qa/tip/plugins/spec-autopilot/scripts --json > .autopilot-qa/m-tip.json   （base も同じ形で m-base.json）
+$ python3 .autopilot-qa/check_metrics.py
+R1 values {'autopilot.py:lint': [14], 'autopilot.py:impact': [6], 'autopilot.py:check': [8], 'autopilot.py:evidence_problem': [16], 'premises.py:check': [11]} max 20
+R2 base {'lang': 'py', 'fan_out': 20, 'fan_in': 5, 'lcom4': 9} {'lang': 'py', 'fan_out': 1, 'fan_in': 1, 'lcom4': 1} cycles []
+R2 tip {'lang': 'py', 'fan_out': 20, 'fan_in': 5, 'lcom4': 9} {'lang': 'py', 'fan_out': 1, 'fan_in': 1, 'lcom4': 1} cycles [] lines 1421 new 24 new max ccn 10 new max params 5
 R1 pass
 R2 pass
-R3 pass
+（autopilot.py・premises.py の関数の ccn の最大は 20 で、20 を超える関数は 0 本）

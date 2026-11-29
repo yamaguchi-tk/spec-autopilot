@@ -1,11 +1,11 @@
-- commit: bf1445fe2f41f80fae5f9c4a5bb9239297ec6505
+- commit: f6fa6d8dc21fb1b42433cd19a14ed397859c4455
 
-$ git rev-parse HEAD && git diff --quiet HEAD -- plugins/spec-autopilot/scripts && echo scripts-clean
-bf1445fe2f41f80fae5f9c4a5bb9239297ec6505
+（origin/main を取り込んだ後の head。前は取り込んだ origin/main の 3972302 にして、この PR の分だけの前後を見た）
+$ git rev-parse HEAD && git diff --quiet HEAD -- plugins/spec-autopilot/scripts && echo scripts-clean && uv run -q --with lizard python <refactor-metrics の skill>/scripts/measure.py plugins/spec-autopilot/scripts --base 3972302; echo "exit=$?"
+f6fa6d8dc21fb1b42433cd19a14ed397859c4455
 scripts-clean
-$ uv run -q --with lizard python <refactor-metrics の skill>/scripts/measure.py plugins/spec-autopilot/scripts --base 659e91a; echo "exit=$?"
-前: 関数 381・CC の平均 6.76・目安を超えた関数 ccn 68・nloc 3・nesting 1・params 5・循環の組 0・重複の塊 2（0.84%）
-後: 関数 405・CC の平均 6.42・目安を超えた関数 ccn 66・nloc 1・nesting 0・params 5・循環の組 0・重複の塊 2（0.83%）
+前: 関数 412・CC の平均 6.35・目安を超えた関数 ccn 65・nloc 2・nesting 1・params 5・循環の組 0・重複の塊 2（0.83%）
+後: 関数 436・CC の平均 6.07・目安を超えた関数 ccn 63・nloc 0・nesting 0・params 5・循環の組 0・重複の塊 2（0.82%）
 
 ## 悪化（0）
 - なし
@@ -21,16 +21,16 @@ $ uv run -q --with lizard python <refactor-metrics の skill>/scripts/measure.py
 - premises.py:81 check の ccn が 28 → 11
 exit=0
 （「移しただけ」の行は出ていない）
-$ uv run -q --with lizard python <refactor-metrics の skill>/scripts/measure.py .autopilot-qa/{base,tip}/plugins/spec-autopilot/scripts --json   （modules と cycles を読んだ）
-base autopilot.py {'lang': 'py', 'fan_out': 20, 'fan_in': 5, 'lcom4': 9}
-base premises.py {'lang': 'py', 'fan_out': 1, 'fan_in': 1, 'lcom4': 1}
-base cycles []
-tip autopilot.py {'lang': 'py', 'fan_out': 20, 'fan_in': 5, 'lcom4': 9}
-tip premises.py {'lang': 'py', 'fan_out': 1, 'fan_in': 1, 'lcom4': 1}
-tip cycles []
-新しい関数 24 本: ccn 最大 10（_task_problems）、params 最大 5
-$ wc -l .autopilot-qa/{base,tip}/plugins/spec-autopilot/scripts/{autopilot,premises}.py
-    1304 .autopilot-qa/base/plugins/spec-autopilot/scripts/autopilot.py
-      78 .autopilot-qa/base/plugins/spec-autopilot/scripts/premises.py
-    1421 .autopilot-qa/tip/plugins/spec-autopilot/scripts/autopilot.py
-      99 .autopilot-qa/tip/plugins/spec-autopilot/scripts/premises.py
+$ python3 .autopilot-qa/check_metrics.py   （m-base.json は 3972302、m-tip.json は f6fa6d8 の scripts を --json で測ったもの）
+R1 values {'autopilot.py:lint': [14], 'autopilot.py:impact': [6], 'autopilot.py:check': [8], 'autopilot.py:evidence_problem': [16], 'premises.py:check': [11]} max 20
+R2 base {'lang': 'py', 'fan_out': 20, 'fan_in': 5, 'lcom4': 9} {'lang': 'py', 'fan_out': 1, 'fan_in': 1, 'lcom4': 1} cycles []
+R2 tip {'lang': 'py', 'fan_out': 20, 'fan_in': 5, 'lcom4': 9} {'lang': 'py', 'fan_out': 1, 'fan_in': 1, 'lcom4': 1} cycles [] lines 1421 new 24 new max ccn 10 new max params 5
+R1 pass
+R2 pass
+$ git diff --stat 3972302 f6fa6d8 -- plugins/spec-autopilot/
+ plugins/spec-autopilot/scripts/autopilot.py        | 369 +++++++++++------
+ plugins/spec-autopilot/scripts/premises.py         |  77 ++--
+ plugins/spec-autopilot/tests/autopilot_before.py   | 267 ++++++++++++
+ plugins/spec-autopilot/tests/premises_before.py    |  79 ++++
+ .../tests/test_autopilot_equivalence.py            | 456 +++++++++++++++++++++
+ 5 files changed, 1094 insertions(+), 154 deletions(-)
