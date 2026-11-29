@@ -31,11 +31,11 @@ def env(tmp_path, monkeypatch):
     return {"home": home, "repo": repo, "spec": spec, "transcript": tmp_path / "t.jsonl"}
 
 
-def record(env, transcript=True):
+def record(env, transcript=True, session=SESSION):
     """UserPromptSubmit hook が書く、人の最後の発言の記録。"""
-    f = env["home"] / "sessions" / f"{SESSION}.prompt.json"
+    f = env["home"] / "sessions" / f"{session}.prompt.json"
     f.parent.mkdir(parents=True, exist_ok=True)
-    f.write_text(json.dumps({"at": 1.0, "session_id": SESSION, "transcript_path": str(env["transcript"]) if transcript else None}), encoding="utf-8")
+    f.write_text(json.dumps({"at": 1.0, "session_id": session, "transcript_path": str(env["transcript"]) if transcript else None}), encoding="utf-8")
 
 
 def transcript(env, rows):
@@ -46,8 +46,8 @@ def run(env):
     return subprocess.run([sys.executable, str(SAID), str(env["spec"])], capture_output=True, text=True, cwd=env["repo"])
 
 
-def said_file(env):
-    return env["home"] / "said" / "2026-11-29-demo.md"
+def said_file(env, session=SESSION):
+    return env["home"] / "said" / f"2026-11-29-demo.{session}.md"
 
 
 def test_writes_only_origin_human_prompts_verbatim_in_order_outside_the_repo(env):
@@ -115,6 +115,62 @@ def test_a_broken_line_without_origin_is_skipped_and_the_rest_is_kept(env):
     assert "前の発言" in body and "後の発言" in body
 
 
+@pytest.mark.parametrize("message", ["文字列の message", ["配列の message"], 5, None])
+def test_a_human_row_whose_message_is_not_a_dict_is_skipped_without_a_traceback(env, message):
+    transcript(env, [user("前の発言", **HUMAN), {"type": "user", "message": message, **HUMAN}, user("後の発言", **HUMAN)])
+    record(env)
+    r = run(env)
+    assert r.returncode == 0 and "Traceback" not in r.stderr, r.stderr
+    body = said_file(env).read_text(encoding="utf-8")
+    assert "前の発言" in body and "後の発言" in body
+
+
+BROKEN = '{"type": "user", "origin": {"kind": "human"}, "message": {"content": "壊れた人の発言'
+
+
+@pytest.mark.parametrize("with_good_rows", [True, False])
+def test_a_broken_line_with_origin_is_reported_with_its_count_and_the_rest_is_kept(env, with_good_rows):
+    good = json.dumps(user("無事な発言", **HUMAN), ensure_ascii=False) + "\n"
+    env["transcript"].write_text((good if with_good_rows else json.dumps(user("origin の無い行"), ensure_ascii=False) + "\n") + BROKEN + "\n" + BROKEN + "\n", encoding="utf-8")
+    record(env)
+    r = run(env)
+    assert r.returncode == 0 and "Traceback" not in r.stderr, r.stderr
+    assert "壊れた行 2 本" in r.stdout + r.stderr
+    if with_good_rows:
+        assert "無事な発言" in said_file(env).read_text(encoding="utf-8")
+        assert str(said_file(env)) in r.stdout
+    else:
+        assert not said_file(env).exists()
+
+
+def test_the_output_has_no_broken_line_note_when_every_line_is_readable(env):
+    transcript(env, [user("発言", **HUMAN)])
+    record(env)
+    assert "壊れた" not in run(env).stdout
+
+
+def test_a_queued_command_prompt_given_as_blocks_is_read(env):
+    transcript(env, [{"type": "attachment", "attachment": {"type": "queued_command", "prompt": [{"type": "text", "text": "ブロックで "}, {"type": "text", "text": "送った発言"}], **HUMAN}}])
+    record(env)
+    assert run(env).returncode == 0
+    assert "ブロックで 送った発言" in said_file(env).read_text(encoding="utf-8")
+
+
+def test_sessions_with_the_same_spec_dir_name_write_different_files(env, monkeypatch):
+    other = env["transcript"].with_name("t2.jsonl")
+    transcript(env, [user("セッション 1 の発言", **HUMAN)])
+    other.write_text(json.dumps(user("セッション 2 の発言", **HUMAN), ensure_ascii=False) + "\n", encoding="utf-8")
+    record(env)
+    f = env["home"] / "sessions" / "s2.prompt.json"
+    f.write_text(json.dumps({"at": 1.0, "session_id": "s2", "transcript_path": str(other)}), encoding="utf-8")
+    run(env)
+    monkeypatch.setenv("CLAUDE_CODE_SESSION_ID", "s2")
+    run(env)
+    assert said_file(env).parent.joinpath(said_file(env).name).read_text(encoding="utf-8").count("セッション 1 の発言") == 1
+    assert "セッション 2 の発言" in said_file(env, "s2").read_text(encoding="utf-8")
+    assert "セッション 2 の発言" not in said_file(env).read_text(encoding="utf-8")
+
+
 def test_a_second_run_rewrites_the_file_from_the_transcript_at_that_time(env):
     transcript(env, [user("最初の発言", **HUMAN)])
     record(env)
@@ -136,7 +192,7 @@ def test_concurrent_runs_leave_one_complete_file_and_no_temp_files(env):
     assert all(p.wait() == 0 for p in procs)
     body = said_file(env).read_text(encoding="utf-8")
     assert all(f"発言 {i}\n" in body for i in range(200))
-    assert [p.name for p in said_file(env).parent.iterdir()] == ["2026-11-29-demo.md"]
+    assert [p.name for p in said_file(env).parent.iterdir()] == [said_file(env).name]
 
 
 def test_said_imports_autopilot_and_autopilot_does_not_import_said():
