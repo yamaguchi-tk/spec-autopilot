@@ -3249,6 +3249,42 @@ def test_lint_refuses_a_human_quote_it_cannot_read(repo, line):
     assert "前提の行の形が読めない" in r.stdout and f"）: {line.strip()}\n" in r.stdout
 
 
+@pytest.mark.parametrize("lines", [
+    ["  - 人の発言: 「clearLines だけにある」"],  # 人の発言だけ
+    ["  - 人の発言: 「clearLines だけにある」", "  - path: src/board.js:1"],  # 確かめ方があっても、人の発言の行は前提の下に置けない
+])
+def test_lint_refuses_a_human_quote_under_a_premise(repo, lines):
+    """人の発言は運用の出どころだけ。`- 前提:` の確かめ方に数えない。"""
+    d = premise_spec(repo, checked_by(*lines))
+    r = run(repo, "lint", str(d))
+    assert r.returncode == 1
+    assert "`- 前提:` の下の人の発言は、運用の出どころだけ" in r.stdout and "人の発言: 「clearLines だけにある」" in r.stdout
+    if len(lines) == 1:
+        assert "`- 前提:` に確かめ方の行が無い" in r.stdout
+
+
+def test_lint_reads_a_human_quote_with_nested_brackets_up_to_the_last_bracket(repo):
+    d = operation_spec(repo, "  - 人の発言: 「彼は「はい」と言った」")
+    r = run(repo, "lint", str(d))
+    assert r.returncode == 0, r.stdout
+
+
+@pytest.mark.parametrize("line", ["  - 人の発言: 「はい」と言った", "  - 人の発言: 「」」", "  - 人の発言: 「 」」"])
+def test_lint_refuses_a_human_quote_that_does_not_end_at_the_last_bracket(repo, line):
+    d = operation_spec(repo, "  - path: src/board.js:1", line)
+    r = run(repo, "lint", str(d))
+    assert r.returncode == 1
+    assert "前提の行の形が読めない" in r.stdout and f"）: {line.strip()}\n" in r.stdout
+
+
+def test_lint_names_the_operation_source_in_the_unreadable_row_error(repo):
+    d = premise_spec(repo, PREMISES + "壊れた行\n")
+    r = run(repo, "lint", str(d))
+    assert r.returncode == 1
+    err = next(l for l in r.stdout.splitlines() if "前提の行の形が読めない" in l)
+    assert "`- 運用:` の出どころは、その下に" in err and "`  - 人の発言: 「<原文>」`" in err
+
+
 def test_lint_checks_a_path_under_an_operation_premise_at_init(repo):
     d = operation_spec(repo, "  - path: src/nowhere.js:2")
     r = run(repo, "lint", str(d))

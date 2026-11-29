@@ -6,7 +6,7 @@ def check(ap, root, start, text, commit=True):
     """前提の行を許可リストで読み、(ERROR の一覧, NOTE の一覧) を返す。確かめ方（運用では出どころ）は直前の `- 前提:` か、なしでない `- 運用:` に結びつけ、`- 運用:` の `未確認` は NOTE にし、path は並べたものを全部 init の時点（start）の commit で確かめ、ファイルでないもの（ディレクトリ）も ERROR にする。"""
     rows, bad = ap.classify(text, ap.PREMISE_KINDS)
     errors = [f"前提の行の形が読めない（`- 目的に届く:`・`- 運用:`・`- 普通のやり方:`・`- 過去:` は値か `なし（<理由>）`、`- 前提: <言い切り>` か `- 前提: なし（<理由>）`。なしで始める行は `なし（<理由>）` だけで、理由の中に `）` は書けない。"
-              f"確かめ方は `- 前提:` の下に字下げして `  - path: <path>:<行>（<補足>）、…`・`  - コマンド: `<cmd>` → <結果>`・`  - URL: <url>`・`  - 未確認: <理由>` のどれか。補足は `  - メモ:`）: {line}"
+              f"確かめ方は `- 前提:` の下に字下げして `  - path: <path>:<行>（<補足>）、…`・`  - コマンド: `<cmd>` → <結果>`・`  - URL: <url>`・`  - 未確認: <理由>` のどれか。`- 運用:` の出どころは、その下に同じ形か `  - 人の発言: 「<原文>」` を書く。補足は `  - メモ:`）: {line}"
               for line in bad]
     kinds = {k.removesuffix("なし") for k, _ in rows}
     errors += [f"「## 前提」に `- {k}:` の行を書く（当たらないなら `なし（<理由>）`）" for k in ap.PREMISE_ROWS if k not in kinds]
@@ -15,6 +15,9 @@ def check(ap, root, start, text, commit=True):
         if kind in ap.HOW_ROWS:
             if claim is None:
                 errors.append(f"確かめ方の行が `- 前提:` の下に無い（`- 前提: <言い切り>` か、なしでない `- 運用: <値>` の下に字下げして書く）: {m.group(0).strip()}")
+            elif kind == "人の発言" and owner == "前提":
+                errors.append(f"`- 前提:` の下の人の発言は、運用の出どころだけ（`- 前提:` は path・コマンド・URL・未確認で確かめる）: {m.group(0).strip()}")
+                continue
             elif owner == "運用" and kind == "未確認":
                 notes.append(f"{claim} の出どころが未確認（{m.group(0).strip()[len('- 未確認:'):].strip()}）。人は承認のときに、この運用が合っているかを返す")
             checked = True
