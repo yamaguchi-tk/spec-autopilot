@@ -1,0 +1,27 @@
+{
+  "phase": "building",
+  "slug": "r2-ladder",
+  "created_at": 1795958744.9062898,
+  "existing": true,
+  "start": "f0c8ca45b21b4f924b146c2c974ca530b977eff6",
+  "last_active_at": 1795959051.730597,
+  "consent": {
+    "sha256": "d69882f3fcfd84c82f8b83992afd262b5ae5c1cfdfbb28d5a3524f31ecec8f67",
+    "full": "d69882f3fcfd84c82f8b83992afd262b5ae5c1cfdfbb28d5a3524f31ecec8f67",
+    "at": 1795958909.698813,
+    "mtime": 1795958907.339126
+  },
+  "scope_sha256": "1a9c028a687024056a498af0a42e9744633c44fbccccd24a2a9929cd4d7d3d1e",
+  "approved_at": 1795959051.729443,
+  "approved_by": "人: 推奨のまま承認する（OK）",
+  "spec_sha256": "ad998bba716f6b77a9cf31cd53dbe76fd7a04836d5886955b9c56b64c54e0c32",
+  "budget_min": 45,
+  "post_budget_min": 45,
+  "history": [],
+  "blocked": null,
+  "paused_sec": 0,
+  "reviews": [],
+  "fails": {},
+  "streak": {},
+  "reworks": {}
+}
