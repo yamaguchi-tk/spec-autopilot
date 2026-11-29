@@ -1,0 +1,13 @@
+- commit: b01d498ec8d2902f68af3499629f7a42cb4085e9
+
+$ python3 -m pytest "plugins/spec-autopilot/tests/test_import_layers.py::test_autopilot_has_no_sys_modules_subscript_and_no_import_by_a_variable_name" "plugins/spec-autopilot/tests/test_import_layers.py::test_autopilot_passes_no_sys_modules_to_premises_or_rootcause" plugins/spec-autopilot/tests/test_goal_done.py::test_goal_marks_the_parent_done_when_every_requirement_has_a_done_child -q
+5 passed in 2.22s   （R2 の 2 本と同じ実行）
+
+$ grep -n "sys.modules\[__name__\]\|__import__(a\." plugins/spec-autopilot/scripts/autopilot.py
+（出力なし、grep exit=1）
+
+$ python3 .autopilot-qa/check.py
+R1 pass
+R2 pass
+R4 pass
+cases=20
