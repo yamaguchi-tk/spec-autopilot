@@ -1,0 +1,26 @@
+- commit: 83a4bdf5aad976bc8506b793a4b6441631ada579
+一時の repo（.autopilot-qa/tmp/ の下）で、人の承認（approve --by OK）・相談役 2 段の承認（block の後に fable-advisor と advice-checker の記録を置いて approve --by-advisor）・軽量フローの承認（light.py approve）の spec を作り、本物の CLI で status を打った（.autopilot-qa/check.py）。パスは <worktree> に伏せた。
+
+$ python3 autopilot.py status <worktree>/.autopilot-qa/tmp/human/repo/docs/specs/2026-11-29-game
+<worktree>/.autopilot-qa/tmp/human/repo/docs/specs/2026-11-29-game: phase=building
+承認者: 人
+承認から 0 分 / 予算 30 分（確認待ち・機械の待ちを除く）
+残り: tasks.md にタスクが無い（`- [ ] T1: ... [R1]` の形で書く）
+（以下、残りの行は略）
+
+$ python3 autopilot.py status <worktree>/.autopilot-qa/tmp/advisor/repo/docs/specs/2026-11-29-game
+<worktree>/.autopilot-qa/tmp/advisor/repo/docs/specs/2026-11-29-game: phase=building
+承認者: 相談役（人は承認していない）
+承認から 0 分 / 予算 30 分（確認待ち・機械の待ちを除く）
+（以下、残りの行は略）
+
+$ python3 autopilot.py status <worktree>/.autopilot-qa/tmp/light/repo/docs/specs/2026-11-29-game
+<worktree>/.autopilot-qa/tmp/light/repo/docs/specs/2026-11-29-game: phase=building
+承認者: 軽量フロー（人の承認なし）
+承認から 0 分 / 予算 30 分（確認待ち・機械の待ちを除く）
+（以下、残りの行は略）
+
+$ python3 .autopilot-qa/check.py
+R1 pass
+R2 pass
+R3 pass
