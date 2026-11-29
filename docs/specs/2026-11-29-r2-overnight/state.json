@@ -1,0 +1,27 @@
+{
+  "phase": "building",
+  "slug": "r2-overnight",
+  "created_at": 1795958752.613968,
+  "existing": true,
+  "start": "f0c8ca45b21b4f924b146c2c974ca530b977eff6",
+  "last_active_at": 1795959066.086853,
+  "consent": {
+    "sha256": "4a33f645bbc8c80f9224fb6ceb23054bc5b03ba7d046746b8d21ae81737ec305",
+    "full": "4a33f645bbc8c80f9224fb6ceb23054bc5b03ba7d046746b8d21ae81737ec305",
+    "at": 1795959012.233206,
+    "mtime": 1795959010.5446577
+  },
+  "scope_sha256": "1a9c028a687024056a498af0a42e9744633c44fbccccd24a2a9929cd4d7d3d1e",
+  "approved_at": 1795959066.08514,
+  "approved_by": "承認する",
+  "spec_sha256": "7f2f38268a71777852104aaca61ecb040b4aa79b4bd8ee5fe83bc84157a238c2",
+  "budget_min": 60,
+  "post_budget_min": 60,
+  "history": [],
+  "blocked": null,
+  "paused_sec": 0,
+  "reviews": [],
+  "fails": {},
+  "streak": {},
+  "reworks": {}
+}
