@@ -1,10 +1,10 @@
 {
-  "phase": "building",
+  "phase": "done",
   "slug": "req-method-table",
   "created_at": 1795877801.410651,
   "existing": true,
   "start": "f674201a921c8507ca0a424a92be4ae6254d9cba",
-  "last_active_at": 1795910307.320522,
+  "last_active_at": 1795910979.7193532,
   "consent": {
     "sha256": "abb8fd7e7f019e1ed0f1cf35110dc1dc4e8da51021f0713728285b05547e141b",
     "full": "abb8fd7e7f019e1ed0f1cf35110dc1dc4e8da51021f0713728285b05547e141b",
@@ -280,5 +280,16 @@
       "from": "autopilot-implementer-opus",
       "to": "autopilot-implementer-opus-xhigh"
     }
-  ]
+  ],
+  "merges": [
+    {
+      "pr": 147,
+      "at": 1795910972.1864378,
+      "sha": "cea3329b2c9eb20736657722332a0fccb5611aa9",
+      "head": "04ebee28c270b2bbcc67f9622b7de35347314d9f"
+    }
+  ],
+  "merged_at": 1795910972.186452,
+  "paused_at_merge": 0.0,
+  "done_at": 1795910979.674261
 }
