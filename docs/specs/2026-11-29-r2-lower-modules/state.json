@@ -4,7 +4,7 @@
   "created_at": 1795958780.4201658,
   "existing": true,
   "start": "f0c8ca45b21b4f924b146c2c974ca530b977eff6",
-  "last_active_at": 1795961161.906942,
+  "last_active_at": 1795961241.204779,
   "consent": {
     "sha256": "d82fadc75c9635b7dd3c5b97d22b9fb188746b0b345898a24216eeeebc2a4ee8",
     "full": "d82fadc75c9635b7dd3c5b97d22b9fb188746b0b345898a24216eeeebc2a4ee8",
@@ -23,5 +23,30 @@
   "reviews": [],
   "fails": {},
   "streak": {},
-  "reworks": {}
+  "reworks": {},
+  "dispatches": [
+    {
+      "base": "86ba3faea0296013fed76ffdb1ccf41cec4b7ca7",
+      "tasks": [
+        "T1"
+      ],
+      "reqs": [
+        "R1",
+        "R2"
+      ],
+      "agent": "autopilot-implementer",
+      "at": 1795961169.392305,
+      "session": "adfa94b9-8786-4f33-b969-64c311669824"
+    }
+  ],
+  "handoffs": [
+    {
+      "tip": "ec2be97129aa70579fc882debe878cc25e80d0ab",
+      "tasks": [
+        "T1"
+      ],
+      "dispatch": 0,
+      "at": 1795961241.204777
+    }
+  ]
 }
