@@ -105,6 +105,7 @@
 - 大きさ: M
 - playbook: feature
 - 親 spec: 2026-11-29-approval-by-content
+- 依る spec: 2026-11-29-approval-hash-origin
 - 親の要件: R4、R5、R6、R7、R8、R9
 - 想定する脅威: 事故（main が、人しか決められないことを含む spec を、人の OK も相談役の検証も無いまま自走に入れる）。subagent の記録や state.json の偽造は防がない
 
