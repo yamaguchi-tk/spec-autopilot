@@ -8,5 +8,10 @@
 - [x] T2: 構造を直す [R1, R2, R3]
   - メモ: 既存のテストを書き換えて通さない。挙動を固定するテストを足すなら、先に足して通ることを確かめてから直す
   - メモ: 先に tests/test_lower_modules_equivalence.py に、変える前の値で固定した同値テストを足して commit し、それから 3 本を分ける
-- [ ] T3: 変えた後の値を同じコマンドで測り、前の値と比べる [R1, R2]
+- [x] T3: 変えた後の値を同じコマンドで測り、前の値と比べる [R1, R2]
   - メモ: 指標ごとに前と後を並べて書く。悪化したもの、目標に届かないものは、そのまま報告に書く
+  - メモ: 測ったコマンドは `uv run -q --with lizard python <refactor-metrics の skill>/scripts/measure.py plugins/spec-autopilot/scripts --base f0c8ca4`（前後の比べ方）と、同じ引数に `--json`（値の読み取り）。前は f0c8ca4、後は T2 の tip
+  - メモ: 前後の比べ方は「悪化 0・改善 3」で、「移しただけ」は出なかった。改善は input_kinds 36 → 7、check 22 → 13、tick_one 23 → 13。ほかの関数の変化は無い
+  - メモ: 複雑度が 20 を超える関数は、3 つのファイルで 3 本 → 0 本（最大は review_rules.py 36 → 11、stages.py 22 → 18、watch.py 23 → 13）。scripts 全体では 15 本 → 12 本（T1 のメモの見込みどおり）
+  - メモ: 3 ファイルの fan-out・fan-in・LCOM4 は前後で同じ。review_rules.py は fan-out 2・fan-in 2・LCOM4 2、stages.py は fan-out 1・fan-in 15・LCOM4 2、watch.py は fan-out 5・fan-in 0・LCOM4 1。import の輪は前後とも 0。引数の数の最大（stages.py の check 8）も前後で同じ
+  - メモ: 悪化したもの・目標に届かないものは無い。全体の関数の数は 375 → 388、CC の平均は 6.85 → 6.66
