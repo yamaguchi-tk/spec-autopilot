@@ -64,9 +64,38 @@ def repo_root(start):
     return Path(out.stdout.strip()) if out.returncode == 0 else Path(start)
 
 
+def comment_spans(text):
+    """HTML のコメントのブロック（行頭の COMMENT_OPEN から `-->` を含む行まで。閉じなければ文書の終わりまで）の (始まり, 終わり) の一覧。
+    行は改行（LF）だけで分ける（正規表現の `^` と同じ位置で数える）。"""
+    spans, pos, start = [], 0, None
+    for line in text.split("\n"):
+        if start is None and COMMENT_OPEN.match(line):
+            start = pos
+        if start is not None and "-->" in line:
+            spans.append((start, pos + len(line)))
+            start = None
+        pos += len(line) + 1
+    return spans + ([(start, len(text))] if start is not None else [])
+
+
+def headings(text, pattern, pos=0):
+    """text の pos 以降の pattern（`re.M` で `^## ` から始まるもの）の当たりのうち、コメントのブロックの外にある行だけを順に返す。"""
+    spans = comment_spans(text)
+    return [m for m in pattern.finditer(text, pos) if not any(a <= m.start() < b for a, b in spans)]
+
+
+def section_span(text, name):
+    """`## <name>` の節の本文の (始まり, 終わり) の位置（見出しの行の終わりから、次の見出しの始まり）。コメントのブロックの中の見出しは読まない。無ければ None。"""
+    first = next(iter(headings(text, re.compile(rf"^## {re.escape(name)}\s*$", re.M))), None)
+    if first is None:
+        return None
+    nxt = next(iter(headings(text, re.compile(r"^## ", re.M), first.end())), None)
+    return first.end(), nxt.start() if nxt else len(text)
+
+
 def section(text, name):
-    m = re.search(rf"^## {re.escape(name)}\s*$(.*?)(?=^## |\Z)", text, re.M | re.S)
-    return m.group(1) if m else None
+    span = section_span(text, name)
+    return None if span is None else text[span[0]:span[1]]
 
 
 def classify(text, kinds):
@@ -193,7 +222,7 @@ def method_table(text, reqs):
     body = section(text, "要件と作り方")
     if body is None:
         return ["「## 要件と作り方」の節が無い（`| 要件 | 作り方 | 満たすか |` の表に、要件ごとに 1 行書く）"], []
-    heads = len(re.findall(r"^## 要件と作り方\s*$", text, re.M))
+    heads = len(headings(text, re.compile(r"^## 要件と作り方\s*$", re.M)))
     rows, relax_lines, errors = method_lines(body)
     errors = ([f"「## 要件と作り方」の節が {heads} つある（1 つにまとめる）"] if heads > 1 else []) + errors
     notes, partial, seen = [], {}, set()

@@ -1,0 +1,48 @@
+- commit: a795931877389f1111a3f0e2920221133f8ed4ba
+（.autopilot-qa/check.py が一時 repo を .autopilot-qa/tmp に作って CLI init し、目的にコメントで `## 作り方` の写しを置いた spec を承認してから、本物の作り方の節だけを直して CLI check を回した。写しの本文が本物と違うもの・承認のときの本物と同じもの〔後ろに空行あり・なし〕と、対照に要件・目的を変えたもの。base は 8921317b の plugin を git archive で写したもの）
+$ .venv/bin/python .autopilot-qa/check.py
+== R3（写しは別の本文） ==
+$ python3 base:plugins/spec-autopilot/scripts/autopilot.py approve <spec> --by OK
+approved: 予算 30 分。ここから自走する
+rc=0
+$ python3 base:plugins/spec-autopilot/scripts/autopilot.py check <spec>
+ERROR: spec.md の要件・QA の方向性・制約などが承認の後に変わった。spec.md を承認の時点に戻す。1 つの要件だけを変える必要があるなら `overnight.py park` でその要件を積む。どの要件も進められないときだけ block する（作り方の節と、先頭の `- ADR:` 行の番号〔改番〕は変えてよい）
+rc=1
+$ python3 tip:plugins/spec-autopilot/scripts/autopilot.py approve <spec> --by OK
+approved: 予算 30 分。ここから自走する
+rc=0
+$ python3 tip:plugins/spec-autopilot/scripts/autopilot.py check <spec>
+check: OK
+rc=0
+== R3（写しの本文が承認のときの本物と同じ、後ろに空行） ==
+$ python3 tip:plugins/spec-autopilot/scripts/autopilot.py approve <spec> --by OK
+approved: 予算 30 分。ここから自走する
+rc=0
+$ python3 tip:plugins/spec-autopilot/scripts/autopilot.py check <spec>
+check: OK
+rc=0
+== R3（写しの本文が本物と同じで、空行なしで `-->` が続く） ==
+$ python3 tip:plugins/spec-autopilot/scripts/autopilot.py approve <spec> --by OK
+approved: 予算 30 分。ここから自走する
+rc=0
+$ python3 tip:plugins/spec-autopilot/scripts/autopilot.py check <spec>
+check: OK
+rc=0
+== R3（対照: 写しがあるまま要件を変えると、今までどおり check が落ちる） ==
+$ python3 tip:plugins/spec-autopilot/scripts/autopilot.py approve <spec> --by OK
+approved: 予算 30 分。ここから自走する
+rc=0
+$ python3 tip:plugins/spec-autopilot/scripts/autopilot.py check <spec>
+ERROR: spec.md の要件・QA の方向性・制約などが承認の後に変わった。spec.md を承認の時点に戻す。1 つの要件だけを変える必要があるなら `overnight.py park` でその要件を積む。どの要件も進められないときだけ block する（作り方の節と、先頭の `- ADR:` 行の番号〔改番〕は変えてよい）
+rc=1
+== R3（対照: 写しがあるまま、写しの後の目的の本文を変えると落ちる） ==
+$ python3 tip:plugins/spec-autopilot/scripts/autopilot.py approve <spec> --by OK
+approved: 予算 30 分。ここから自走する
+rc=0
+$ python3 tip:plugins/spec-autopilot/scripts/autopilot.py check <spec>
+ERROR: spec.md の要件・QA の方向性・制約などが承認の後に変わった。spec.md を承認の時点に戻す。1 つの要件だけを変える必要があるなら `overnight.py park` でその要件を積む。どの要件も進められないときだけ block する（作り方の節と、先頭の `- ADR:` 行の番号〔改番〕は変えてよい）
+rc=1
+== 互換: docs/specs と templates の 232 ファイルで section と head_and_body を base と tip で比べた ==
+違うファイル: なし
+== 結果 ==
+R3 pass

@@ -1,0 +1,29 @@
+- commit: a795931877389f1111a3f0e2920221133f8ed4ba
+（.autopilot-qa/check.py が一時 repo を .autopilot-qa/tmp に作って CLI init し、「## 作り方」の中で開いた `<!--` が「## 要件と作り方」を包み「## QA の方向性」の見出しの後の行で閉じる spec を置いて lint を回した。base は 8921317b の plugin を git archive で写したもの）
+$ .venv/bin/python .autopilot-qa/check.py
+== R1 ==
+$ python3 base:plugins/spec-autopilot/scripts/autopilot.py lint <spec>
+lint: OK
+rc=0
+$ python3 tip:plugins/spec-autopilot/scripts/autopilot.py lint <spec>
+ERROR: spec.md に「## QA の方向性」の節が無い
+ERROR: R1 の確かめ方が「## QA の方向性」の表に無い
+ERROR: R2 の確かめ方が「## QA の方向性」の表に無い
+ERROR: QA の方向性の `- 目的の確かめ:` の行が 0 本ある（`- 目的の確かめ: R<n>` か `- 目的の確かめ: マージ後（<確かめ方>）` をちょうど 1 本書く）
+ERROR: 「## QA の方向性」の表に段の列が無い（`| 要件 | 段 | 確かめ方 | 合格基準 |`。段は 手元で実物・デプロイ後・代役）
+ERROR: 「## 要件と作り方」の節が無い（`| 要件 | 作り方 | 満たすか |` の表に、要件ごとに 1 行書く）
+ERROR: 範囲が「PR まで」なので、デプロイ後の R1 は夜の間に確かめられない。`- unverified の承認: R1（<理由>）` を書くか、範囲を「マージ・デプロイ・QA まで」にする
+ERROR: 範囲が「PR まで」なので、デプロイ後の R2 は夜の間に確かめられない。`- unverified の承認: R2（<理由>）` を書くか、範囲を「マージ・デプロイ・QA まで」にする
+rc=1
+== R1（3 つの空白で字下げした `   <!--`。GFM ではコメントのブロック） ==
+$ python3 tip:plugins/spec-autopilot/scripts/autopilot.py lint <spec>
+ERROR: 「## 要件と作り方」の節が無い（`| 要件 | 作り方 | 満たすか |` の表に、要件ごとに 1 行書く）
+（ほかの ERROR は上の tip と同じ 7 行）
+rc=1
+== R1（閉じない `<!--`。文書の終わりまでコメント） ==
+$ python3 tip:plugins/spec-autopilot/scripts/autopilot.py lint <spec>
+ERROR: 「## 要件と作り方」の節が無い（`| 要件 | 作り方 | 満たすか |` の表に、要件ごとに 1 行書く）
+（ほかに、後ろの節〔QA の方向性・制約・止まる条件・自走の範囲〕が無い ERROR）
+rc=1
+== 結果 ==
+R1 pass

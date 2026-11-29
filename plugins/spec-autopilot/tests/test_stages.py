@@ -202,7 +202,7 @@ SECTION_LINES = {
     "text-after-a-comment": (with_table(R1_ROW, R2_FULL, tail="<!-- x --> | R9 | a | 全部 |"), "読めない行"),
     "no-delimiter": (with_table(R1_ROW, R2_FULL).replace("|---|---|---|\n| R1 | 規則", "| R1 | 規則"), "読めない行"),
     "unclosed-comment": (with_table(R1_ROW, R2_FULL, tail="<!--\n| R9 | a | 全部 |"), "コメントが節の中で閉じていない"),
-    "heading-in-a-comment": (with_table(R1_ROW, R2_FULL, tail="<!--\n## x\n-->\n" + OTHER_TABLE), "コメントが節の中で閉じていない"),
+    "heading-in-a-comment": (with_table(R1_ROW, R2_FULL, tail="<!--\n## x\n-->\n" + OTHER_TABLE), "R9 は要件に無い"),
     "other-header": (with_table(R1_ROW, R2_FULL, tail="| 要件 | 備考 |\n|---|---|\n| R9 | a |"), "表の見出しが"),
     "two-cell-delimiter": (with_table(R1_ROW, R2_FULL).replace("|---|---|---|\n| R1 | 規則", "|---|---|\n| R1 | 規則"), "区切りの行のセルが 3 つでない"),
     "indented-row": (with_table("    " + R1_ROW, R2_FULL), NOT_A_NUMBER),
@@ -217,6 +217,18 @@ def test_lint_rejects_a_line_in_the_method_section_that_is_not_the_table_or_a_re
     spec, word = SECTION_LINES[how]
     r = lint(repo, spec)
     assert r.returncode == 1 and word in r.stdout, r.stdout
+
+
+def test_lint_reports_a_missing_method_section_when_a_comment_opened_in_the_how_section_wraps_it(repo):
+    spec = GOOD_SPEC.replace("canvas で描く。\n", "canvas で描く。\n<!--\n", 1).replace("## QA の方向性\n", "## QA の方向性\n-->\n", 1)
+    r = lint(repo, spec)
+    assert r.returncode == 1 and "「## 要件と作り方」の節が無い" in r.stdout, r.stdout
+
+
+def test_lint_reads_only_the_real_method_table_when_a_commented_copy_of_the_heading_comes_first(repo):
+    copy = "<!--\n## 要件と作り方\n" + OTHER_TABLE + "\n-->\n"
+    r = lint(repo, GOOD_SPEC.replace("canvas で描く。\n", "canvas で描く。\n" + copy, 1))
+    assert r.returncode == 0 and "R9" not in r.stdout and "節が 2 つ" not in r.stdout, r.stdout
 
 
 def test_lint_reads_a_method_table_in_the_other_forms_gfm_reads_as_the_same_table(repo):

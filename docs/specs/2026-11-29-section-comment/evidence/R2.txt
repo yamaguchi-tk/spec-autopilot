@@ -1,0 +1,31 @@
+- commit: a795931877389f1111a3f0e2920221133f8ed4ba
+（.autopilot-qa/check.py が一時 repo を .autopilot-qa/tmp に作って CLI init し、本物の「## 要件と作り方」の前に `<!--` で始まるコメントで同じ見出しと R9 の行の古い表の写しを置いた spec に lint を回した。base は 8921317b の plugin を git archive で写したもの）
+$ .venv/bin/python .autopilot-qa/check.py
+== R2 ==
+$ python3 base:plugins/spec-autopilot/scripts/autopilot.py lint <spec>
+ERROR: 「## 要件と作り方」の節が 2 つある（1 つにまとめる）
+ERROR: 「## 要件と作り方」の R9 は要件に無い
+ERROR: 「## 要件と作り方」の行の要件のセルが `R<n>` でない（番号だけを書き、太字・コード・字下げにしない）: -->
+ERROR: 「## 要件と作り方」に R1 の行が無い
+ERROR: 「## 要件と作り方」に R2 の行が無い
+rc=1
+$ python3 tip:plugins/spec-autopilot/scripts/autopilot.py lint <spec>
+lint: OK
+rc=0
+== R2（写しを目的に置く） ==
+$ python3 tip:plugins/spec-autopilot/scripts/autopilot.py lint <spec>
+lint: OK
+rc=0
+== R2（写しを本物の後〔QA の方向性〕に置く） ==
+$ python3 tip:plugins/spec-autopilot/scripts/autopilot.py lint <spec>
+lint: OK
+rc=0
+== R2（対照: コメントの外に節を 2 つ置くと、今までどおり節が 2 つの ERROR） ==
+$ python3 tip:plugins/spec-autopilot/scripts/autopilot.py lint <spec>
+ERROR: 「## 要件と作り方」の節が 2 つある（1 つにまとめる）
+ERROR: 「## 要件と作り方」の R9 は要件に無い
+ERROR: 「## 要件と作り方」に R1 の行が無い
+ERROR: 「## 要件と作り方」に R2 の行が無い
+rc=1
+== 結果 ==
+R2 pass
