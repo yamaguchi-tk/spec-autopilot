@@ -1,0 +1,27 @@
+- commit: 704166588ea7a801bf4e7d0cc6b048503a33a0e7
+
+$ uv run -q --with lizard python <refactor-metrics の skill>/scripts/measure.py plugins/spec-autopilot/scripts --base 53f422db
+前: 関数 396・CC の平均 6.53・目安を超えた関数 ccn 66・nloc 2・nesting 1・params 5・循環の組 0・重複の塊 2（0.84%）
+後: 関数 397・CC の平均 6.45・目安を超えた関数 ccn 66・nloc 2・nesting 1・params 5・循環の組 0・重複の塊 2（0.84%）
+
+## 悪化（0）
+- なし
+
+## 改善（5）
+- overnight.py:460 cmd_handoff の ccn が 18 → 14
+- overnight.py:514 cmd_ready の ccn が 14 → 13
+- overnight.py:561 cmd_merged の ccn が 14 → 13
+- overnight.py:592 cmd_qa の ccn が 17 → 14
+- overnight.py:708 impl_name の ccn が 16 → 15
+
+$ grep -c "移しただけ" .autopilot-qa/measure_cmp.txt
+0
+
+$ uv run -q --with lizard python <refactor-metrics の skill>/scripts/measure.py plugins/spec-autopilot/scripts --json  （overnight.py の行と cycles を抜き出し）
+/report/modules/overnight.py/fan_out 10
+/report/modules/overnight.py/fan_in 1
+/report/modules/overnight.py/lcom4 3
+cycles: []
+
+$ git diff --quiet 0011b9c 53f422db -- plugins/ && echo same-plugins
+same-plugins

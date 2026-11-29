@@ -1,0 +1,11 @@
+- commit: 704166588ea7a801bf4e7d0cc6b048503a33a0e7
+
+$ uv run -q --with lizard python .autopilot-qa/check.py
+R1 info: 関数 55・合計 336・最大 after_close_errors 19
+R1 pass
+R3 info: 突き合わせ 101 件・不一致 0 件
+R3 pass
+
+$ uv run -q --with lizard python -c "import lizard,sys; fs=lizard.analyze_file(sys.argv[1]).function_list; print(sys.argv[1], len(fs), sum(f.cyclomatic_complexity for f in fs), max(f.cyclomatic_complexity for f in fs))" .autopilot-qa/overnight_<commit>.py
+.autopilot-qa/overnight_88b9997.py 38 342 41
+.autopilot-qa/overnight_53f422db.py 54 360 19
