@@ -202,7 +202,7 @@ SECTION_LINES = {
     "text-after-a-comment": (with_table(R1_ROW, R2_FULL, tail="<!-- x --> | R9 | a | 全部 |"), "読めない行"),
     "no-delimiter": (with_table(R1_ROW, R2_FULL).replace("|---|---|---|\n| R1 | 規則", "| R1 | 規則"), "読めない行"),
     "unclosed-comment": (with_table(R1_ROW, R2_FULL, tail="<!--\n| R9 | a | 全部 |"), "コメントが節の中で閉じていない"),
-    "heading-in-a-comment": (with_table(R1_ROW, R2_FULL, tail="<!--\n## x\n-->\n" + OTHER_TABLE), "コメントが節の中で閉じていない"),
+    "heading-in-a-comment": (with_table(R1_ROW, R2_FULL, tail="<!--\n## x\n-->\n" + OTHER_TABLE), "R9 は要件に無い"),
     "other-header": (with_table(R1_ROW, R2_FULL, tail="| 要件 | 備考 |\n|---|---|\n| R9 | a |"), "表の見出しが"),
     "two-cell-delimiter": (with_table(R1_ROW, R2_FULL).replace("|---|---|---|\n| R1 | 規則", "|---|---|\n| R1 | 規則"), "区切りの行のセルが 3 つでない"),
     "indented-row": (with_table("    " + R1_ROW, R2_FULL), NOT_A_NUMBER),
