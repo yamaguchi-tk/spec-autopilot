@@ -1,10 +1,10 @@
 {
-  "phase": "queued",
+  "phase": "building",
   "slug": "said-checker",
   "created_at": 1795878398.4301848,
   "existing": true,
-  "start": "fa10f1dea9837587a7d3cb9b5c551ef7a7771ac8",
-  "last_active_at": 1795907475.029632,
+  "start": "423b45f6a168c21e3c58ef7d533179f7c8128729",
+  "last_active_at": 1795913004.503123,
   "consent": {
     "sha256": "f8fc5a2f38ead22e1a419f8f4b7e82a6d71b88a83dc756237cec64deae1976fa",
     "full": "f8fc5a2f38ead22e1a419f8f4b7e82a6d71b88a83dc756237cec64deae1976fa",
@@ -12,9 +12,18 @@
     "mtime": 1795878458.0668252
   },
   "scope_sha256": "3f58d9bc6ad717775dd11274a05e04aac1df6753d623c02d851cdb3ba4758da3",
-  "queued_from": "discovery",
   "queued_at": 1795907475.028911,
   "approved_by": "OK（運用の出どころ・人の発言の照合の 2 本を、示した中身のまま、この順でまとめて承認）",
   "spec_sha256": "c842be2300ec6b7fbc401e384448f9a745bb94a2d5a4805c4f76b64844002504",
-  "after": "2026-11-29-ops-source"
+  "after": "2026-11-29-ops-source",
+  "approved_at": 1795913004.5028758,
+  "budget_min": 90,
+  "post_budget_min": 90,
+  "history": [],
+  "blocked": null,
+  "paused_sec": 0,
+  "reviews": [],
+  "fails": {},
+  "streak": {},
+  "reworks": {}
 }
