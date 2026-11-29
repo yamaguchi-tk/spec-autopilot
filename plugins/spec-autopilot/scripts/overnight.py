@@ -710,7 +710,8 @@ def impl_name(d, s, tasks):
         return None, [], f"{', '.join(missing)} は tasks.md に無い（読めない行も無いものとして扱う）"
     reqs = sorted({q for t in tasks for q in rows[t]})
     parked = {p.get("req") for p in parked_ops(d, s) if p.get("req")}
-    name, past = ladder.impl_agent(model_section(d), s.get("raises") or [], reqs, fable_tried(s))
+    tried = fable_tried(s)
+    name, past = ladder.impl_agent(model_section(d), s.get("raises") or [], reqs, tried)
     waiting = [q for q in past if q and q not in parked]
     if waiting:
         return None, [], park_line(waiting)

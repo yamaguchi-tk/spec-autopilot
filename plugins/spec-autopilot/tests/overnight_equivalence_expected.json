@@ -2711,6 +2711,49 @@
   },
   "stdout": ""
  },
+ "impl_no_spec_fable_dispatch_without_at_raises": {
+  "await_file_at_last_gh": null,
+  "await_file_left": false,
+  "awaits": null,
+  "gh": [],
+  "raised": "KeyError: 'at'",
+  "sleeps": [],
+  "state": {
+   "approved_at": 0,
+   "dispatches": [
+    {
+     "agent": "autopilot-implementer-fable",
+     "reqs": [
+      "R1"
+     ]
+    }
+   ],
+   "fails": {
+    "R1": [
+     {
+      "at": 2
+     }
+    ]
+   },
+   "phase": "building",
+   "spec_sha256": "19ceb5bde238438ba12bc3526201b31407f3bdc60b432980d5bba8102d159f90"
+  },
+  "stdout": ""
+ },
+ "impl_no_spec_no_fable_dispatch_raises": {
+  "await_file_at_last_gh": null,
+  "await_file_left": false,
+  "awaits": null,
+  "gh": [],
+  "raised": "FileNotFoundError: [Errno 2] No such file or directory: '<TMP>/repo/docs/specs/x/spec.md'",
+  "sleeps": [],
+  "state": {
+   "approved_at": 0,
+   "phase": "building",
+   "spec_sha256": "19ceb5bde238438ba12bc3526201b31407f3bdc60b432980d5bba8102d159f90"
+  },
+  "stdout": ""
+ },
  "impl_no_tasks_md": {
   "await_file_at_last_gh": null,
   "await_file_left": false,
@@ -3114,6 +3157,35 @@
      "role": "review"
     }
    ],
+   "spec_sha256": "19ceb5bde238438ba12bc3526201b31407f3bdc60b432980d5bba8102d159f90"
+  },
+  "stdout": ""
+ },
+ "impl_spec_fable_dispatch_without_at_raises": {
+  "await_file_at_last_gh": null,
+  "await_file_left": false,
+  "awaits": null,
+  "gh": [],
+  "raised": "KeyError: 'at'",
+  "sleeps": [],
+  "state": {
+   "approved_at": 0,
+   "dispatches": [
+    {
+     "agent": "autopilot-implementer-fable",
+     "reqs": [
+      "R1"
+     ]
+    }
+   ],
+   "fails": {
+    "R1": [
+     {
+      "at": 2
+     }
+    ]
+   },
+   "phase": "building",
    "spec_sha256": "19ceb5bde238438ba12bc3526201b31407f3bdc60b432980d5bba8102d159f90"
   },
   "stdout": ""

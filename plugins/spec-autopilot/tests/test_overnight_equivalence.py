@@ -418,6 +418,10 @@ CASES = {
     "impl_fable_tried_and_parked": impl(["T1"], parked=parked("R1"), **FABLE_TRIED),
     "impl_model_section_starts_at_opus": impl(["T1"], model="\n## モデル\n- 実装: opus-medium\n"),
     "impl_model_section_fable_start": impl(["T1"], model="\n## モデル\n- 実装: fable\n", raises=raises("R1", 1)),
+    # spec.md の読みと Fable で試した要件の計算の順（どちらが先に落ちるかで、例外の型が変わる）
+    "impl_no_spec_fable_dispatch_without_at_raises": {**impl(["T1"], dispatches=[{"agent": FABLE, "reqs": ["R1"]}], fails={"R1": [{"at": 2}]}), "no_spec": True},
+    "impl_spec_fable_dispatch_without_at_raises": impl(["T1"], dispatches=[{"agent": FABLE, "reqs": ["R1"]}], fails={"R1": [{"at": 2}]}),
+    "impl_no_spec_no_fable_dispatch_raises": {**impl(["T1"]), "no_spec": True},
 }
 
 
@@ -442,6 +446,8 @@ def execute(mod, name, case, tmp):
     extra = {**(case.get("state") or {}), **((case["setup"](w) if case.get("setup") else None) or {})}
     state = {"phase": "building", "spec_sha256": building.sha(d), "approved_at": 0, **extra}  # setup が spec を書き換えても、承認した中身として数える
     (d / "state.json").write_text(json.dumps(state), encoding="utf-8")
+    if case.get("no_spec"):
+        (d / "spec.md").unlink()
     clock = FakeTime()
     gh, calls = gh_answers(case.get("gh", {}))
     snapshot = {}
