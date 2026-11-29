@@ -1,0 +1,27 @@
+{
+  "phase": "building",
+  "slug": "section-comment",
+  "created_at": 1795960748.36666,
+  "existing": true,
+  "start": "8b27541317dca243da80e57e7fdaf51e3b7c0b0c",
+  "last_active_at": 1795961124.950932,
+  "consent": {
+    "sha256": "bd984e98af5d4a73611ee73614eda7905374a35785f829bca08348959428b407",
+    "full": "bd984e98af5d4a73611ee73614eda7905374a35785f829bca08348959428b407",
+    "at": 1795961057.355807,
+    "mtime": 1795961056.659767
+  },
+  "scope_sha256": "7af1d30fd0e54c965859fa3c571c49893fa06eab89fad2b7be3b929595364aa5",
+  "approved_at": 1795961124.949676,
+  "approved_by": "人が「OK」と承認（HTML コメントの中の見出しを節として読まない直し）",
+  "spec_sha256": "c3fcc7089e1439e5ac6cd95a5acaef3bc45377ba7f32ce2c006596019c3379bd",
+  "budget_min": 90,
+  "post_budget_min": 90,
+  "history": [],
+  "blocked": null,
+  "paused_sec": 0,
+  "reviews": [],
+  "fails": {},
+  "streak": {},
+  "reworks": {}
+}
