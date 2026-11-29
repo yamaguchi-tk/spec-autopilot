@@ -1,0 +1,18 @@
+- commit: 886d7e4fcf131c79dc94d930ed1f6956cb4b918d
+
+$ uv run -q --with lizard python <refactor-metrics の skill>/scripts/measure.py plugins/spec-autopilot/scripts --base f0c8ca4
+前: 関数 375・CC の平均 6.85・目安を超えた関数 ccn 70・nloc 3・nesting 1・params 5・循環の組 0・重複の塊 2（0.84%）
+後: 関数 388・CC の平均 6.66・目安を超えた関数 ccn 69・nloc 3・nesting 1・params 5・循環の組 0・重複の塊 2（0.84%）
+
+## 悪化（0）
+- なし
+
+## 改善（3）
+- review_rules.py:85 input_kinds の ccn が 36 → 7
+- stages.py:384 check の ccn が 22 → 13
+- watch.py:278 tick_one の ccn が 23 → 13
+
+$ python3 .autopilot-qa/check.py   （tip と f0c8ca4 の写しで measure.py --json を回し、review_rules.py・stages.py・watch.py の全関数の ccn を読む）
+R1 pass
+  対象の ccn: {('review_rules.py', 'input_kinds'): 7, ('stages.py', 'check'): 13, ('watch.py', 'tick_one'): 13}
+（3 ファイルに ccn が 20 を超える関数は 0 本）

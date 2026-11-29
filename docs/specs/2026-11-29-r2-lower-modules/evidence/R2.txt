@@ -1,0 +1,18 @@
+- commit: 886d7e4fcf131c79dc94d930ed1f6956cb4b918d
+
+$ uv run -q --with lizard python <refactor-metrics の skill>/scripts/measure.py plugins/spec-autopilot/scripts --base f0c8ca4
+前: 関数 375・CC の平均 6.85・目安を超えた関数 ccn 70・nloc 3・nesting 1・params 5・循環の組 0・重複の塊 2（0.84%）
+後: 関数 388・CC の平均 6.66・目安を超えた関数 ccn 69・nloc 3・nesting 1・params 5・循環の組 0・重複の塊 2（0.84%）
+
+## 悪化（0）
+- なし
+
+## 改善（3）
+- review_rules.py:85 input_kinds の ccn が 36 → 7
+- stages.py:384 check の ccn が 22 → 13
+- watch.py:278 tick_one の ccn が 23 → 13
+
+$ python3 .autopilot-qa/check.py   （f0c8ca4 の写しと tip で measure.py --json を回し、全モジュールの fan_out・fan_in・lcom4、全関数の ccn・nloc・nesting・params、輪、重複を前後で比べる）
+R2 pass
+  3 ファイル: {'review_rules.py': {'lang': 'py', 'fan_out': 2, 'fan_in': 2, 'lcom4': 2}, 'stages.py': {'lang': 'py', 'fan_out': 1, 'fan_in': 15, 'lcom4': 2}, 'watch.py': {'lang': 'py', 'fan_out': 5, 'fan_in': 0, 'lcom4': 1}}・輪 []・重複 {'blocks': 2, 'rate': 0.84}・新しい関数 [(('review_rules.py', '_split'), 2, 1), (('review_rules.py', '_is_sep'), 1, 1), (('review_rules.py', '_shown'), 2, 2), (('review_rules.py', '_read_lines'), 6, 1), (('review_rules.py', '_shape_problems'), 6, 2), (('review_rules.py', '_outside_problems'), 7, 2), (('review_rules.py', '_row'), 3, 1), (('review_rules.py', '_row_problem'), 6, 2), (('review_rules.py', '_row_problems'), 8, 2), (('stages.py', '_local_error'), 5, 5), (('stages.py', '_deployed_error'), 7, 4), (('watch.py', '_report_no_record'), 6, 4), (('watch.py', '_wake_or_report'), 6, 5)]
+（全モジュールの fan_out・fan_in・lcom4 は前後で同じ。前からある関数で ccn・nloc・nesting・params が上がったものは 0。「移しただけ」は出ない）
