@@ -270,6 +270,65 @@ def counted(path):
     return not TEST_PATH.search(path) and not NOT_CODE.search(path)
 
 
+def _input_row(found, start, m, decl):
+    """`- 同じ入力:` の 1 行を読む。(`なし` と書いたか, ERROR の一覧) を返す。"""
+    if m.group("inputs") == "なし":
+        return True, []
+    errors = []
+    for name in m.group("inputs").replace("`", "").split("、"):
+        if found("grep", "-q", "-w", "-F", "-e", name, start) is not False:
+            decl["inputs"].add(name)
+        else:
+            errors.append(f"`- 同じ入力:` の名前 {name} が、init の時点の commit のどこにも無い（新しく作る入力なら `なし` と書く）")
+    return False, errors
+
+
+def _changed_names(found, start, path, m, decl):
+    """`- 変える:` の名前が init の時点の commit の path の中にあるかを見て、ERROR の一覧を返す。"""
+    errors = []
+    if m.group("names") == "全体":
+        return errors
+    for name in {n.split(".")[-1].split("#")[-1] for n in NAME_IN.findall(m.group("names"))}:
+        if found("grep", "-q", "-w", "-F", "-e", name, start, "--", path) is not False:
+            decl["names"].add(name)
+        else:
+            errors.append(f"`- 変える:` の名前 {name} が、init の時点の commit の {path} の中に無い")
+    return errors
+
+
+def _path_row(found, start, role, m, decl):
+    """`- 変える:`・`- 新規:`・`- 呼び出し元:`・`- 別の実装:` の 1 行を読み、ERROR の一覧を返す。"""
+    path = os.path.normpath(m.group("path"))
+    exists = found("cat-file", "-e", f"{start}:{path}")
+    if role == "新規":
+        decl["paths"].add(path)
+        return [f"`- 新規:` の {path} は init の時点の commit にもうある（`- 変える:` に書く）"] if exists else []
+    if exists is False:
+        return [f"`- {role}:` の {path} が init の時点の commit に無い（新しく作るなら `- 新規:` に書く）"]
+    if role == "変える":
+        decl["paths"].add(path)
+        return _changed_names(found, start, path, m, decl)
+    decl["callers" if role == "呼び出し元" else "others"].add(path)
+    return []
+
+
+def _impact_gaps(rows, decl, none_said):
+    """書き漏れと、`なし` と値の両方の書きを ERROR にして返す。"""
+    errors = []
+    if not decl["paths"]:
+        errors.append("既存の repo では「## 影響範囲」に `- 変える:` か `- 新規:` の行を書く")
+    if not none_said and not any(role == "同じ入力" for role, _ in rows):
+        errors.append("既存の repo では「## 影響範囲」に `- 同じ入力: <名前>、…`（変えるコードが読む設定キー・環境変数・テーブル名など。無ければ `なし`）の行を書く")
+    if none_said and any(role == "同じ入力" and m.group("inputs") != "なし" for role, m in rows):
+        errors.append("`- 同じ入力:` に `なし` と名前を両方書いている（どちらかにする）")
+    roles = {role for role, _ in rows}
+    if not roles & {"呼び出し元", "呼び出し元なし"}:  # 変えたファイルの名前では grep しないので、書き漏れを行の有無で止める
+        errors.append("既存の repo では「## 影響範囲」に `- 呼び出し元: <path>:<行>`（変えるファイル・関数を使うほかのファイル。無ければ `- 呼び出し元: なし`）の行を書く")
+    if {"呼び出し元", "呼び出し元なし"} <= roles:
+        errors.append("`- 呼び出し元:` に `なし` とパスを両方書いている（どちらかにする）")
+    return errors
+
+
 def impact(root, start, text, commit=True):
     """影響範囲の行を許可リストで読み、init の時点（start）の commit と突き合わせる。(書いたもの, ERROR の一覧) を返す。
     commit が偽なら突き合わせを外し、行の形と必須の行だけを見る（依る spec の承認。着手のときに当て直す）。"""
@@ -285,49 +344,12 @@ def impact(root, start, text, commit=True):
         if role in ("自由", "メモ", "呼び出し元なし"):
             continue
         if role == "同じ入力":
-            if m.group("inputs") == "なし":
-                none_said = True
-                continue
-            for name in m.group("inputs").replace("`", "").split("、"):
-                if found("grep", "-q", "-w", "-F", "-e", name, start) is not False:
-                    decl["inputs"].add(name)
-                else:
-                    errors.append(f"`- 同じ入力:` の名前 {name} が、init の時点の commit のどこにも無い（新しく作る入力なら `なし` と書く）")
-            continue
-        path = os.path.normpath(m.group("path"))
-        exists = found("cat-file", "-e", f"{start}:{path}")
-        if role == "新規":
-            if exists:
-                errors.append(f"`- 新規:` の {path} は init の時点の commit にもうある（`- 変える:` に書く）")
-            decl["paths"].add(path)
-            continue
-        if exists is False:
-            errors.append(f"`- {role}:` の {path} が init の時点の commit に無い（新しく作るなら `- 新規:` に書く）")
-            continue
-        if role == "変える":
-            decl["paths"].add(path)
-            if m.group("names") != "全体":
-                for name in {n.split(".")[-1].split("#")[-1] for n in NAME_IN.findall(m.group("names"))}:
-                    if found("grep", "-q", "-w", "-F", "-e", name, start, "--", path) is not False:
-                        decl["names"].add(name)
-                    else:
-                        errors.append(f"`- 変える:` の名前 {name} が、init の時点の commit の {path} の中に無い")
-        elif role == "呼び出し元":
-            decl["callers"].add(path)
+            said, more = _input_row(found, start, m, decl)
+            none_said = none_said or said
         else:
-            decl["others"].add(path)
-    if not decl["paths"]:
-        errors.append("既存の repo では「## 影響範囲」に `- 変える:` か `- 新規:` の行を書く")
-    if not none_said and not any(role == "同じ入力" for role, _ in rows):
-        errors.append("既存の repo では「## 影響範囲」に `- 同じ入力: <名前>、…`（変えるコードが読む設定キー・環境変数・テーブル名など。無ければ `なし`）の行を書く")
-    if none_said and any(role == "同じ入力" and m.group("inputs") != "なし" for role, m in rows):
-        errors.append("`- 同じ入力:` に `なし` と名前を両方書いている（どちらかにする）")
-    roles = {role for role, _ in rows}
-    if not roles & {"呼び出し元", "呼び出し元なし"}:  # 変えたファイルの名前では grep しないので、書き漏れを行の有無で止める
-        errors.append("既存の repo では「## 影響範囲」に `- 呼び出し元: <path>:<行>`（変えるファイル・関数を使うほかのファイル。無ければ `- 呼び出し元: なし`）の行を書く")
-    if {"呼び出し元", "呼び出し元なし"} <= roles:
-        errors.append("`- 呼び出し元:` に `なし` とパスを両方書いている（どちらかにする）")
-    return decl, errors
+            more = _path_row(found, start, role, m, decl)
+        errors += more
+    return decl, errors + _impact_gaps(rows, decl, none_said)
 
 
 def main_only(root, start, tip):
@@ -447,13 +469,9 @@ def size_errors(d, impact_text, stated, first_agreement, at_approve, goal_way=""
     return [f"大きさ {stated} は{detail}より小さい。「## 制約」を `- 大きさ: {size}` に直し、予算と実装の分け方も合わせる"], []
 
 
-def lint(d, at_approve=False, preflight=False, base=None, ahead=0, goal=False):
-    """(errors, warnings) を返す。goal なら大きさ L を理由に止めない（目的の spec の承認）。base が偽なら init の時点との突き合わせを外し、書式だけを見る（依る spec の着手で回す）。
-    base が None なら、着手の前の依る spec（「## 制約」に `- 依る spec:`）だけ外す。ahead は前に並ぶ spec の分。"""
-    text = (d / "spec.md").read_text(encoding="utf-8")
-    if base is None:
-        base = not (load_state(d).get("phase") in ("discovery", "queued") and after_name(d))
-    errors, warnings = [], []
+def _form_errors(text):
+    """節・要件・QA の方向性・予算の検査。(ERROR の一覧, 要件の dict) を返す。"""
+    errors = []
     for name in SECTIONS:
         if section(text, name) is None:
             errors.append(f"spec.md に「## {name}」の節が無い")
@@ -473,48 +491,101 @@ def lint(d, at_approve=False, preflight=False, base=None, ahead=0, goal=False):
     import deploy
     if deploy.budgets(text)[0] is None:
         errors.append("予算が無い（「## 制約」に `- 予算: <分> 分` の形で書く）")
+    return errors, reqs
+
+
+def _premise_lint(d, text, base):
+    """「## 前提」の検査。(ERROR の一覧, NOTE の一覧) を返す。"""
     premise_text = COMMENT_BLOCK.sub("", section(text, "前提") or "")
     if not premise_text.strip():
-        errors.append("「## 前提」を書く（目的に届くか・運用・普通のやり方・過去・既存の振る舞いについての前提）")
-    else:
-        premise_errors, premise_notes = premises.check(repo_root(d), load_state(d).get("start"), premise_text, commit=base)
-        errors += premise_errors
-        warnings += premise_notes
+        return ["「## 前提」を書く（目的に届くか・運用・普通のやり方・過去・既存の振る舞いについての前提）"], []
+    return premises.check(repo_root(d), load_state(d).get("start"), premise_text, commit=base)
+
+
+def _goal_way(d, stated):
+    """申告が L より小さいと --goal の lint が申告の小ささで止める。目的の spec に分ける道を示すのは、L の初回の合意で依る spec も親も無いときだけ。"""
+    return GOAL_WAY if (stated == "L" and load_state(d).get("phase") == "discovery" and not after_name(d)
+                        and not goal.parent_lines(d)[0]) else ""
+
+
+def _existing_sections(text):
+    """既存の repo の節と回帰テストの行の検査。(ERROR の一覧, 影響範囲の本文) を返す。"""
+    errors = []
+    body = {name: COMMENT_BLOCK.sub("", section(text, name) or "") for name in EXISTING_SECTIONS}
+    for name in EXISTING_SECTIONS:
+        if not body[name].strip():
+            errors.append(f"既存の repo では「## {name}」を書く")
+    if not REGRESSION.search(body["影響範囲"]):
+        errors.append("既存の repo では「## 影響範囲」に `- 回帰テスト: <関係するテストを回すコマンド>` を書く")
+    return errors, body["影響範囲"]
+
+
+def _existing_repo_lint(d, text, stated, size_err, flags):
+    """既存の repo の節と大きさの検査。(ERROR の一覧, NOTE の一覧) を返す。flags は (base, first_agreement, at_approve, goal_way)。"""
+    base, first_agreement, at_approve, goal_way = flags
+    errors, impact_text = _existing_sections(text)
+    if size_err:
+        return errors, []
+    if base:
+        more_err, size_warn = size_errors(d, impact_text, stated, first_agreement, at_approve, goal_way)
+        return errors + more_err, size_warn
+    # 依る spec の承認: 数えるのは着手のとき。行の形と申告だけを見る
+    errors += impact(repo_root(d), None, impact_text, commit=False)[1]
+    errors += ["既存の repo では「## 制約」に `- 大きさ: <S|M|L>` を書く"] if stated is None else []
+    errors += [SPLIT_L + goal_way] if first_agreement and stated == "L" else []
+    return errors, []
+
+
+def _own_adr_errors(text):
+    return [f"本文が自分の ADR を「{word}」で指している。ADR の番号は並行の branch と取り合って改番されるので、"
+            "本文では「この spec の ADR」と書く（作り方の節では書いてよい）" for word in sorted(set(own_adr_words(text)))]
+
+
+def _method_lint(text, reqs):
+    """段・モデル・要件と作り方の表の検査。(ERROR の一覧, NOTE の一覧) を返す。"""
+    errors = stages.lint(text, reqs) + __import__("ladder").lint(section(text, "モデル"))
+    table_err, table_note = stages.method_table(text, reqs)  # 要件と作り方の表（本体は stages.py）
+    return errors + table_err, table_note
+
+
+def _closing_lint(d, text, warnings, first_agreement, night):
+    """範囲・夜通しの前提・合意の ADR の段の行の検査。ERROR の一覧を返し、NOTE は warnings に足す（合意の ADR の NOTE が先、範囲と夜通しの NOTE が後）。
+    night は夜通しの前提を見るときの (ahead, goal)、見ないなら None。"""
+    import deploy  # 範囲と段の規則は PR の後のループと一緒に置く（このファイルの行の予算のため）
+    more_err, more_warn = deploy.scope_lint(text, repo_root(d))
+    pre_err, pre_warn = __import__("preflight").check(text, time.time() + night[0] * 60, goal=night[1]) if night else ([], [])  # 夜通しの前提は人がいる lint と承認のとき
+    errors = more_err + pre_err + (__import__("rootcause").consent(d, text, warnings) if first_agreement else [])  # 合意の ADR の段の行（初回の合意だけ）
+    warnings += more_warn + pre_warn
+    return errors
+
+
+def lint(d, at_approve=False, preflight=False, base=None, ahead=0, goal=False):
+    """(errors, warnings) を返す。goal なら大きさ L を理由に止めない（目的の spec の承認）。base が偽なら init の時点との突き合わせを外し、書式だけを見る（依る spec の着手で回す）。
+    base が None なら、着手の前の依る spec（「## 制約」に `- 依る spec:`）だけ外す。ahead は前に並ぶ spec の分。"""
+    text = (d / "spec.md").read_text(encoding="utf-8")
+    if base is None:
+        base = not (load_state(d).get("phase") in ("discovery", "queued") and after_name(d))
+    errors, reqs = _form_errors(text)
+    warnings = []
+    premise_errors, premise_notes = _premise_lint(d, text, base)
+    errors += premise_errors
+    warnings += premise_notes
     constraints = COMMENT_BLOCK.sub("", section(text, "制約") or "")
     stated, size_err = stated_size(constraints)
     errors += ([size_err] if size_err else []) + __import__("playbooks").lint(constraints)
     first_agreement = load_state(d).get("phase") in ("discovery", "queued") and not goal  # L を止めるのは初回の合意だけ。目的の spec（--goal）は止めない
-    goal_way = GOAL_WAY if (stated == "L" and load_state(d).get("phase") == "discovery" and not after_name(d)
-                            and not __import__("goal").parent_lines(d)[0]) else ""  # 申告が L より小さいと --goal の lint が申告の小ささで止める
+    goal_way = _goal_way(d, stated)
     if not is_new_repo(load_state(d)):
-        body = {name: COMMENT_BLOCK.sub("", section(text, name) or "") for name in EXISTING_SECTIONS}
-        for name in EXISTING_SECTIONS:
-            if not body[name].strip():
-                errors.append(f"既存の repo では「## {name}」を書く")
-        if not REGRESSION.search(body["影響範囲"]):
-            errors.append("既存の repo では「## 影響範囲」に `- 回帰テスト: <関係するテストを回すコマンド>` を書く")
-        if not size_err and base:
-            more_err, size_warn = size_errors(d, body["影響範囲"], stated, first_agreement, at_approve, goal_way)
-            errors += more_err
-            warnings += size_warn
-        elif not size_err:  # 依る spec の承認: 数えるのは着手のとき。行の形と申告だけを見る
-            errors += impact(repo_root(d), None, body["影響範囲"], commit=False)[1]
-            errors += ["既存の repo では「## 制約」に `- 大きさ: <S|M|L>` を書く"] if stated is None else []
-            errors += [SPLIT_L + goal_way] if first_agreement and stated == "L" else []
+        more_err, more_warn = _existing_repo_lint(d, text, stated, size_err, (base, first_agreement, at_approve, goal_way))
+        errors += more_err
+        warnings += more_warn
     elif first_agreement and stated == "L":
         errors.append(SPLIT_L + goal_way)
-    for word in sorted(set(own_adr_words(text))):
-        errors.append(f"本文が自分の ADR を「{word}」で指している。ADR の番号は並行の branch と取り合って改番されるので、"
-                      "本文では「この spec の ADR」と書く（作り方の節では書いてよい）")
-    import deploy  # 範囲と段の規則は PR の後のループと一緒に置く（このファイルの行の予算のため）
-    errors += stages.lint(text, reqs) + __import__("ladder").lint(section(text, "モデル"))
-    table_err, table_note = stages.method_table(text, reqs)  # 要件と作り方の表（本体は stages.py）
-    errors += table_err
-    warnings += table_note
-    more_err, more_warn = deploy.scope_lint(text, repo_root(d))
-    pre_err, pre_warn = __import__("preflight").check(text, time.time() + ahead * 60, goal=goal) if at_approve or preflight else ([], [])  # 夜通しの前提は人がいる lint と承認のとき
-    errors += more_err + pre_err + (__import__("rootcause").consent(d, text, warnings) if first_agreement else [])  # 合意の ADR の段の行（初回の合意だけ）
-    warnings += more_warn + pre_warn
+    errors += _own_adr_errors(text)
+    method_err, method_note = _method_lint(text, reqs)
+    errors += method_err
+    warnings += method_note
+    errors += _closing_lint(d, text, warnings, first_agreement, (ahead, goal) if at_approve or preflight else None)
     for rid, body in reqs.items():
         for word in VAGUE:
             if word in body:
@@ -550,22 +621,8 @@ def bounded(d, name, errors):
     return "\n".join(lines)
 
 
-def check(d, stage="all"):
-    """(errors, notes) を返す。stage="pr" は PR を作る前の検査（範囲の完了条件〔マージ・デプロイ・QA〕を見ない）。"""
-    s = load_state(d)
-    if s.get("phase") not in ("building", "done"):
-        return [f"承認されていない（phase={s.get('phase')}）"], []
-    if not (d / "spec.md").exists():
-        return [f"spec.md が無い（{d / 'spec.md'}）。承認した spec.md を元の場所に戻す"], []
-    errors, notes = [], []
-    if sha(d) != s.get("spec_sha256"):
-        errors.append("spec.md の要件・QA の方向性・制約などが承認の後に変わった。"
-                      "spec.md を承認の時点に戻す。1 つの要件だけを変える必要があるなら `overnight.py park` でその要件を積む。"
-                      "どの要件も進められないときだけ block する（作り方の節と、先頭の `- ADR:` 行の番号〔改番〕は変えてよい）")
-    adr = adr_error(d)
-    if adr:
-        errors.append(f"{adr}（ADR を改番したなら、先頭の `- ADR:` 行をファイルの名前に合わせる）")
-    reqs = requirements((d / "spec.md").read_text(encoding="utf-8"))
+def _task_problems(d, reqs, errors):
+    """tasks.md を読み、終わっていないタスクと、受け持つタスクが無い要件を errors に積む。"""
     covered, count = set(), 0
     kept, bad = classify(bounded(d, "tasks.md", errors),
                          [("head", HEADING), ("note", TASK_NOTE), ("task", TASK)])
@@ -584,6 +641,10 @@ def check(d, stage="all"):
     for rid in reqs:
         if rid not in covered:
             errors.append(f"{rid} を受け持つタスクが tasks.md に無い")
+
+
+def _qa_rows(d, errors):
+    """qa.md を読み、要件ごとの (結果, 証拠) を返す。形の誤りと重複は errors に積む。"""
     rows = {}
     kept, bad = classify(bounded(d, "qa.md", errors),
                          [("head", HEADING), ("table_head", QA_HEAD), ("sep", QA_SEP), ("row", QA_ROW)])
@@ -596,7 +657,11 @@ def check(d, stage="all"):
             errors.append(f"qa.md に {m.group(1)} の行が 2 本ある。最新の結果の 1 行にする")
         else:
             rows[m.group(1)] = (m.group(2), m.group(3).strip())
-    root = repo_root(d)
+    return rows
+
+
+def _result_problems(root, reqs, rows, errors, notes):
+    """要件ごとの QA の結果を見る。pass の証拠は evidence_problem で突き合わせる。"""
     seen = {"texts": {}, "found": set(), "scanned": 0}  # 1 回の check の中で、証拠のファイルを 1 回だけ読み、同じ名前を 1 回だけ探す
     for rid in reqs:
         if rid not in rows:
@@ -614,6 +679,27 @@ def check(d, stage="all"):
             problem = evidence_problem(root, evidence, seen)
             if problem:
                 errors.append(f"{rid} の証拠: {problem}")
+
+
+def check(d, stage="all"):
+    """(errors, notes) を返す。stage="pr" は PR を作る前の検査（範囲の完了条件〔マージ・デプロイ・QA〕を見ない）。"""
+    s = load_state(d)
+    if s.get("phase") not in ("building", "done"):
+        return [f"承認されていない（phase={s.get('phase')}）"], []
+    if not (d / "spec.md").exists():
+        return [f"spec.md が無い（{d / 'spec.md'}）。承認した spec.md を元の場所に戻す"], []
+    errors, notes = [], []
+    if sha(d) != s.get("spec_sha256"):
+        errors.append("spec.md の要件・QA の方向性・制約などが承認の後に変わった。"
+                      "spec.md を承認の時点に戻す。1 つの要件だけを変える必要があるなら `overnight.py park` でその要件を積む。"
+                      "どの要件も進められないときだけ block する（作り方の節と、先頭の `- ADR:` 行の番号〔改番〕は変えてよい）")
+    adr = adr_error(d)
+    if adr:
+        errors.append(f"{adr}（ADR を改番したなら、先頭の `- ADR:` 行をファイルの名前に合わせる）")
+    reqs = requirements((d / "spec.md").read_text(encoding="utf-8"))
+    _task_problems(d, reqs, errors)
+    rows = _qa_rows(d, errors)
+    _result_problems(repo_root(d), reqs, rows, errors, notes)
     import deploy
     errors += ladder_errors(s) + review_rules.review_errors(d, s)
     errors += deploy.stage_errors(d, s, {r: rows[r] for r in reqs if r in rows}, stage)
@@ -679,6 +765,38 @@ def evidence_items(root, tests):
     return out + [tests[start:]]
 
 
+def _load_evidence(root, path, seen):
+    """証拠が指すファイルを seen["texts"] に 1 回だけ読む。無い・大きすぎる・読めないときは問題を返す。"""
+    if path not in seen["texts"]:
+        try:
+            f = root / path
+            data = read_capped(f, MAX_EVIDENCE_FILE) if f.is_file() else False
+        except OSError as e:
+            return f"{path} が読めない（{e.strerror or e}）"
+        seen["texts"][path] = data if data in (None, False) else data.decode("utf-8", errors="replace")
+    text = seen["texts"][path]
+    if text is False:
+        return f"{path} が無い"
+    if text is None:
+        return f"{path} が大きすぎる（{MAX_EVIDENCE_FILE:,} バイトまで）。テストのファイルでなければ cmd: で書く"
+    return None
+
+
+def _missing_name(path, names, seen):
+    """ファイルの中に名前が全部あるかを見る。無い名前と、探す量の超過は問題を返す。"""
+    text = seen["texts"][path]
+    for name in names:
+        if (path, name) in seen["found"]:
+            continue
+        seen["scanned"] += len(text)
+        if seen["scanned"] > MAX_EVIDENCE_SCAN:
+            return f"証拠の名前を探す量が多すぎる（{MAX_EVIDENCE_SCAN:,} バイトまで）。並べるテストを減らす"
+        if name not in text:
+            return f"{path} に「{name}」が無い"
+        seen["found"].add((path, name))
+    return None
+
+
 def evidence_problem(root, evidence, seen=None):
     """pass の証拠の欄を EVIDENCE_* の文法で読み、テストが 1 つでも無ければ問題を返す。
     seen は 1 回の check の中で共有する、読んだファイル・見つけた名前・走査したバイト数。"""
@@ -702,27 +820,9 @@ def evidence_problem(root, evidence, seen=None):
         names[-1] = EVIDENCE_PARAM.sub("", names[-1])
         if not sep or not path or not all(names):
             return EVIDENCE_FORMS
-        if path not in seen["texts"]:
-            try:
-                f = root / path
-                data = read_capped(f, MAX_EVIDENCE_FILE) if f.is_file() else False
-            except OSError as e:
-                return f"{path} が読めない（{e.strerror or e}）"
-            seen["texts"][path] = data if data in (None, False) else data.decode("utf-8", errors="replace")
-        text = seen["texts"][path]
-        if text is False:
-            return f"{path} が無い"
-        if text is None:
-            return f"{path} が大きすぎる（{MAX_EVIDENCE_FILE:,} バイトまで）。テストのファイルでなければ cmd: で書く"
-        for name in names:
-            if (path, name) in seen["found"]:
-                continue
-            seen["scanned"] += len(text)
-            if seen["scanned"] > MAX_EVIDENCE_SCAN:
-                return f"証拠の名前を探す量が多すぎる（{MAX_EVIDENCE_SCAN:,} バイトまで）。並べるテストを減らす"
-            if name not in text:
-                return f"{path} に「{name}」が無い"
-            seen["found"].add((path, name))
+        problem = _load_evidence(root, path, seen) or _missing_name(path, names, seen)
+        if problem:
+            return problem
     return None
 
 
