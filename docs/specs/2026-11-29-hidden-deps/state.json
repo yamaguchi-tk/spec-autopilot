@@ -1,0 +1,14 @@
+{
+  "phase": "discovery",
+  "slug": "hidden-deps",
+  "created_at": 1795957130.503801,
+  "existing": true,
+  "start": "0b45261bcb5729d9481b5a1d2ac278904411486b",
+  "last_active_at": 1795957130.533198,
+  "consent": {
+    "sha256": "f02434b28198714d7d56ef3fd1c1580760dcb4b8b788f31615a7297dab28b72d",
+    "full": "f02434b28198714d7d56ef3fd1c1580760dcb4b8b788f31615a7297dab28b72d",
+    "at": 1795957270.3889549,
+    "mtime": 1795957269.1239846
+  }
+}
