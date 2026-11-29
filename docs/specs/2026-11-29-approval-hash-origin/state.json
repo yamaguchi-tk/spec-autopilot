@@ -1,10 +1,10 @@
 {
-  "phase": "queued",
+  "phase": "building",
   "slug": "approval-hash-origin",
   "created_at": 1795958387.38973,
   "existing": true,
   "start": "5337238874ad21b69cfbe229abea7a2a0004e5e9",
-  "last_active_at": 1795958942.786845,
+  "last_active_at": 1795959661.061326,
   "consent": {
     "sha256": "b41db79cd97b0c0d52217e14b85e4aa46ee400ed3fb6df0c428ebca0d8142f3f",
     "full": "b41db79cd97b0c0d52217e14b85e4aa46ee400ed3fb6df0c428ebca0d8142f3f",
@@ -12,9 +12,18 @@
     "mtime": 1795958752.3016436
   },
   "scope_sha256": "1a9c028a687024056a498af0a42e9744633c44fbccccd24a2a9929cd4d7d3d1e",
-  "queued_from": "discovery",
   "queued_at": 1795958942.785934,
   "approved_by": "相談役（fable-advisor・advice-checker 反証なし）: 目的の spec の子 1（fable-advisor 承認: 可、advice-checker 反証なし 0/12）",
   "spec_sha256": "a4741974afcedf8d1b0216f5987b11baa7c2c777bb481b4531be34595626323c",
-  "after": null
+  "after": null,
+  "approved_at": 1795959661.060365,
+  "budget_min": 45,
+  "post_budget_min": 45,
+  "history": [],
+  "blocked": null,
+  "paused_sec": 0,
+  "reviews": [],
+  "fails": {},
+  "streak": {},
+  "reworks": {}
 }
