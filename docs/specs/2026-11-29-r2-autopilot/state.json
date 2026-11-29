@@ -1,0 +1,14 @@
+{
+  "phase": "discovery",
+  "slug": "r2-autopilot",
+  "created_at": 1795961174.552475,
+  "existing": true,
+  "start": "659e91a54dcad3039dfc7b2417774edcbab16ee7",
+  "last_active_at": 1795961174.5878122,
+  "consent": {
+    "sha256": "2c62621964e75bedfce5cf70676f053b74560200ebc379b7b5b1133e6ad1fc90",
+    "full": "2c62621964e75bedfce5cf70676f053b74560200ebc379b7b5b1133e6ad1fc90",
+    "at": 1795961355.3023438,
+    "mtime": 1795961351.4025486
+  }
+}
