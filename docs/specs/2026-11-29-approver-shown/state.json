@@ -1,14 +1,20 @@
 {
-  "phase": "discovery",
+  "phase": "queued",
   "slug": "approver-shown",
   "created_at": 1795959057.218834,
   "existing": true,
   "start": "c8c4e0dca8ca744bbebd2d5e3f82cb611155b43d",
-  "last_active_at": 1795959057.270787,
+  "last_active_at": 1795959650.0658371,
   "consent": {
     "sha256": "0de8ebb98ff0b12cdb0fdd8da926c6dd78b1251fbb9dbb656229811de0c5c735",
     "full": "0de8ebb98ff0b12cdb0fdd8da926c6dd78b1251fbb9dbb656229811de0c5c735",
     "at": 1795959246.548339,
     "mtime": 1795959246.2991586
-  }
+  },
+  "scope_sha256": "1a9c028a687024056a498af0a42e9744633c44fbccccd24a2a9929cd4d7d3d1e",
+  "queued_from": "discovery",
+  "queued_at": 1795959650.064825,
+  "approved_by": "相談役（fable-advisor・advice-checker 反証なし）: 目的の spec の子 4（fable-advisor 承認: 可、advice-checker 反証なし 0/13）",
+  "spec_sha256": "05c775d69aeed3ce1a6aef378a387e215dfb9742a7c17184674b9feed86c90d0",
+  "after": "2026-11-29-approval-hash-origin"
 }
