@@ -1,0 +1,14 @@
+{
+  "phase": "discovery",
+  "slug": "light-advisor-docs",
+  "created_at": 1795958480.2617931,
+  "existing": true,
+  "start": "5337238874ad21b69cfbe229abea7a2a0004e5e9",
+  "last_active_at": 1795958480.317899,
+  "consent": {
+    "sha256": "dbd2a4372a5d15a9d4790e467f3da9a6b612c77954edf84b3a644a1daee668d1",
+    "full": "dbd2a4372a5d15a9d4790e467f3da9a6b612c77954edf84b3a644a1daee668d1",
+    "at": 1795958562.086051,
+    "mtime": 1795958556.6147897
+  }
+}

@@ -1,0 +1,14 @@
+{
+  "phase": "discovery",
+  "slug": "approval-hash-origin",
+  "created_at": 1795958387.38973,
+  "existing": true,
+  "start": "5337238874ad21b69cfbe229abea7a2a0004e5e9",
+  "last_active_at": 1795958387.420619,
+  "consent": {
+    "sha256": "a2570601fa8b73a4a63d25fe4a5e0942983cc3ee6ec41eca5b75965026a3ec27",
+    "full": "a2570601fa8b73a4a63d25fe4a5e0942983cc3ee6ec41eca5b75965026a3ec27",
+    "at": 1795958442.679623,
+    "mtime": 1795958441.8582513
+  }
+}
