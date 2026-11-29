@@ -1,10 +1,10 @@
 {
-  "phase": "queued",
+  "phase": "building",
   "slug": "hidden-deps",
   "created_at": 1795957130.503801,
   "existing": true,
   "start": "0b45261bcb5729d9481b5a1d2ac278904411486b",
-  "last_active_at": 1795958384.847861,
+  "last_active_at": 1795958386.068171,
   "consent": {
     "sha256": "f02434b28198714d7d56ef3fd1c1580760dcb4b8b788f31615a7297dab28b72d",
     "full": "f02434b28198714d7d56ef3fd1c1580760dcb4b8b788f31615a7297dab28b72d",
@@ -12,9 +12,18 @@
     "mtime": 1795957269.1239846
   },
   "scope_sha256": "1a9c028a687024056a498af0a42e9744633c44fbccccd24a2a9929cd4d7d3d1e",
-  "queued_from": "discovery",
   "queued_at": 1795958384.846925,
   "approved_by": "承認する（今の main に載せ直した hidden-deps）",
   "spec_sha256": "4daab84be3266547ced4786f4d7f4feb764d6cc87d9884eef253c730f30d8ccc",
-  "after": null
+  "after": null,
+  "approved_at": 1795958386.067853,
+  "budget_min": 60,
+  "post_budget_min": 60,
+  "history": [],
+  "blocked": null,
+  "paused_sec": 0,
+  "reviews": [],
+  "fails": {},
+  "streak": {},
+  "reworks": {}
 }
