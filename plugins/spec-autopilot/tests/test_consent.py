@@ -1,4 +1,5 @@
 """承認の門の起点を、承認の中身のハッシュを lint が初めて見た時刻にする（R1・R2）。入口（lint・approve の CLI）から確かめる。"""
+import hashlib
 import json
 import subprocess
 import sys
@@ -132,7 +133,7 @@ def test_approve_passes_on_mtime_only_change_with_the_four_field_record_of_the_p
     numbered_spec(repo, d)
     lint_ok(repo, d)
     s = state(d)
-    s["consent"] = {**s["consent"], "full": consent.full_sha(NUMBERED), "mtime": (d / "spec.md").stat().st_mtime}
+    s["consent"] = {**s["consent"], "full": hashlib.sha256(NUMBERED.encode()).hexdigest(), "mtime": (d / "spec.md").stat().st_mtime}
     (d / "state.json").write_text(json.dumps(s), encoding="utf-8")
     user_says(repo)
     time.sleep(0.02)
