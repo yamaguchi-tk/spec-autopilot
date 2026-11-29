@@ -1,0 +1,28 @@
+- commit: 6345f7ebf4b62020f9b797411be0d8dd7a243aff
+（一時 repo を .autopilot-qa/tmp に作り CLI init し、目的にコメントで `## 作り方` の写しを置いた spec を承認してから、本物の作り方の節だけを直して CLI check を回した。写しの本文が本物と違うものと、承認のときの本物と同じものの 2 通り。base は 8921317b の plugin を git archive で写したもの）
+$ python3 .autopilot-qa/check.py
+== R3 (写しは別の本文) ==
+$ python3 base:plugins/spec-autopilot/scripts/autopilot.py approve <spec> --by OK
+approved: 予算 30 分。ここから自走する
+rc=0
+$ python3 base:plugins/spec-autopilot/scripts/autopilot.py check <spec>
+ERROR: spec.md の要件・QA の方向性・制約などが承認の後に変わった。spec.md を承認の時点に戻す。1 つの要件だけを変える必要があるなら `overnight.py park` でその要件を積む。どの要件も進められないときだけ block する（作り方の節と、先頭の `- ADR:` 行の番号〔改番〕は変えてよい）
+rc=1
+$ python3 tip:plugins/spec-autopilot/scripts/autopilot.py approve <spec> --by OK
+approved: 予算 30 分。ここから自走する
+rc=0
+$ python3 tip:plugins/spec-autopilot/scripts/autopilot.py check <spec>
+check: OK
+rc=0
+== R3 (写しの本文が承認のときの本物と同じ) ==
+$ python3 tip:plugins/spec-autopilot/scripts/autopilot.py approve <spec> --by OK
+approved: 予算 30 分。ここから自走する
+rc=0
+$ python3 tip:plugins/spec-autopilot/scripts/autopilot.py check <spec>
+check: OK
+rc=0
+原因: head_and_body の後の本文に本物の作り方の本文が残る = True / 写しの本文が残る = True
+== 結果 ==
+R1 pass
+R2 pass
+R3 pass
