@@ -209,18 +209,21 @@ def _smoke_missing(d, s, late):
 
 
 def _deploy_errors(d, s, errors, parked, late):
-    """scope_errors の後半: デプロイの待ちと、デプロイの後の QA の記録。errors は前半までの誤り。"""
+    """scope_errors の後半: デプロイの待ちと、デプロイの後の QA の記録。errors は前半までの誤り。
+    smoke の記録は、元の評価の順（どの枝より先）に 1 度だけ読む（壊れた記録は、どの枝でも例外になる）。"""
     if not deploy_stage(d):
         return errors
+    smoke = _smoke_missing(d, s, late)
     if len(errors) > len(production_errors(d, s)):  # マージの確かめの誤りを足した
         return errors
     if "deploy" in parked:
-        return errors + _smoke_missing(d, s, late)
-    return _after_deploy_errors(d, s, errors, parked, late)
+        return errors + smoke
+    return _after_deploy_errors(d, s, errors, parked, None if late else smoke)
 
 
-def _after_deploy_errors(d, s, errors, parked, late):
-    """デプロイの失敗の上限・最後のマージのデプロイの成功・デプロイの後の QA の記録。"""
+def _after_deploy_errors(d, s, errors, parked, smoke):
+    """デプロイの失敗の上限・最後のマージのデプロイの成功・デプロイの後の QA の記録。
+    smoke はデプロイ後の要件が無い spec の smoke の誤り（要件が有れば None）。"""
     deployed = deploys_of_last_merge(d, s)
     if not deployed and deploy_exhausted(d, s):
         return errors + [f"デプロイの失敗を直す PR が {MAX_DEPLOY_FIXES} 回とも通らなかった（上限）。直しを続けずに "
@@ -229,8 +232,8 @@ def _after_deploy_errors(d, s, errors, parked, late):
         return errors + ["範囲がデプロイを含むのに、最後のマージの commit のデプロイの成功を確かめていない"
                          "（overnight.py await <dir> --kind deploy。落ちたら references/after-pr.md の 3。"
                          "できないなら overnight.py park --kind deploy）"]
-    if not late:
-        return errors + _smoke_missing(d, s, late)
+    if smoke is not None:
+        return errors + smoke
     if "qa" not in parked and not [q for q in s.get("qa_runs") or [] if float(q["at"]) > max(deployed)]:
         errors.append("デプロイの後の実環境の QA を記録していない（QA を回して qa.md を書き直し、"
                       "overnight.py qa <dir> --evidence <file>。できないなら overnight.py park --kind qa）")

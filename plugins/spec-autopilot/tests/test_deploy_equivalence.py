@@ -35,7 +35,7 @@ def build(tmp_path, text, awaits=(), **state):
     if awaits:
         (d / "awaits.jsonl").write_text("".join(json.dumps(a) + "\n" for a in awaits), encoding="utf-8")
     s = {"budget_min": 60, "post_budget_min": 60, "approved_at": 1.0, **state}
-    if s.get("merges"):
+    if s.get("merges") and "merged_at" not in s:
         s["merged_at"] = time.time()
     return d, s
 
@@ -300,3 +300,25 @@ def test_scope_lint_returns_what_it_returned_before_the_split(tmp_path, name):
 @pytest.mark.parametrize("name", list(ERRORS))
 def test_scope_errors_returns_what_it_returned_before_the_split(tmp_path, name):
     assert call_errors(tmp_path, ERRORS[name]) == EXPECTED["scope_errors"][name]
+
+
+# 壊れた smoke の記録（at が無い）は、元の実装ではデプロイの段に入るどの枝でも scope_errors が KeyError('at') を上げた
+BROKEN_SMOKE = {"qa_runs": [{"smoke": "pass"}], "merged_at": 0}
+FAILED_DEPLOY = [dep("m1", "failure", 20)]
+
+
+@pytest.mark.parametrize("name, state", [
+    ("merge_not_confirmed", M1),
+    ("merge_confirmed_deploy_not_succeeded", {**M1, "parked": [PM]}),
+    ("deploy_parked", {**M1, "parked": [PM, park("deploy", 1, 25)]}),
+])
+def test_scope_errors_raises_keyerror_at_for_a_smoke_without_at_in_every_deploy_branch(tmp_path, name, state):
+    d, s = build(tmp_path, spec(local=True), FAILED_DEPLOY, **state, **BROKEN_SMOKE)
+    with pytest.raises(KeyError, match="at"):
+        deploy.scope_errors(d, s)
+
+
+def test_scope_errors_with_a_smoke_that_has_at_returns_the_pre_split_value(tmp_path):
+    d, s = build(tmp_path, spec(local=True), FAILED_DEPLOY, merges=[merge("m1", 10)], merged_at=0, qa_runs=[smoke("pass", 30)])
+    assert deploy.scope_errors(d, s) == ["範囲がマージを含むのに、今の HEAD を含むマージを確かめていない（references/after-pr.md。"
+                                         "マージしたら overnight.py merged <dir> --pr <n>、できないなら overnight.py park --kind merge）"]
