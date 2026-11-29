@@ -16,5 +16,5 @@
     - 複雑度（前 → 後）: lint 45 → 14・impact 28 → 6・check 27 → 8・evidence_problem 25 → 16・premises.check 28 → 11。autopilot.py・premises.py に 20 を超える関数は 0 本（最大は diff_size・cmd_approve・cmd_review の 20）
     - LCOM4: autopilot.py 9 → 9・premises.py 1 → 1。fan-out: autopilot.py 20 → 20・premises.py 1 → 1。import の輪 0 → 0。autopilot.py 1,304 → 1,404 行
     - 比べの結果: 改善 8、「移しただけ」は出ない。悪化 2（抜き出した関数が目安 10 を超えた警告）: `_impact_gaps` の ccn 0 → 12、`_form_errors` の ccn 0 → 13。R2 の「悪化が無く」は満たせていない
-- [ ] T4: 評価の前に、measure.py の前後の比べ方が悪化と数えた、抜き出して新しくできた 2 本（autopilot.py の _impact_gaps 12・_form_errors 13）を、中身・読む順・積む順を変えずに、複雑度 10 以下の小さい関数にさらに分け、同じコマンドで測り直して悪化 0 を確かめる [R2, R3]
+- [x] T4: 評価の前に、measure.py の前後の比べ方が悪化と数えた、抜き出して新しくできた 2 本（autopilot.py の _impact_gaps 12・_form_errors 13）を、中身・読む順・積む順を変えずに、複雑度 10 以下の小さい関数にさらに分け、同じコマンドで測り直して悪化 0 を確かめる [R2, R3]
   - メモ: measure.py は新しい関数の複雑度が 10 を超えると悪化と数える。T2 で足した同値テストを変えずに回して通す

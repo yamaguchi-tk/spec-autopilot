@@ -312,21 +312,31 @@ def _path_row(found, start, role, m, decl):
     return []
 
 
-def _impact_gaps(rows, decl, none_said):
-    """書き漏れと、`なし` と値の両方の書きを ERROR にして返す。"""
+def _input_gaps(rows, none_said):
+    """`- 同じ入力:` の書き漏れと、`なし` と名前の両方の書きを ERROR にして返す。"""
     errors = []
-    if not decl["paths"]:
-        errors.append("既存の repo では「## 影響範囲」に `- 変える:` か `- 新規:` の行を書く")
     if not none_said and not any(role == "同じ入力" for role, _ in rows):
         errors.append("既存の repo では「## 影響範囲」に `- 同じ入力: <名前>、…`（変えるコードが読む設定キー・環境変数・テーブル名など。無ければ `なし`）の行を書く")
     if none_said and any(role == "同じ入力" and m.group("inputs") != "なし" for role, m in rows):
         errors.append("`- 同じ入力:` に `なし` と名前を両方書いている（どちらかにする）")
+    return errors
+
+
+def _caller_gaps(rows):
+    """`- 呼び出し元:` の書き漏れと、`なし` とパスの両方の書きを ERROR にして返す。"""
+    errors = []
     roles = {role for role, _ in rows}
     if not roles & {"呼び出し元", "呼び出し元なし"}:  # 変えたファイルの名前では grep しないので、書き漏れを行の有無で止める
         errors.append("既存の repo では「## 影響範囲」に `- 呼び出し元: <path>:<行>`（変えるファイル・関数を使うほかのファイル。無ければ `- 呼び出し元: なし`）の行を書く")
     if {"呼び出し元", "呼び出し元なし"} <= roles:
         errors.append("`- 呼び出し元:` に `なし` とパスを両方書いている（どちらかにする）")
     return errors
+
+
+def _impact_gaps(rows, decl, none_said):
+    """書き漏れと、`なし` と値の両方の書きを ERROR にして返す。"""
+    errors = ["既存の repo では「## 影響範囲」に `- 変える:` か `- 新規:` の行を書く"] if not decl["paths"] else []
+    return errors + _input_gaps(rows, none_said) + _caller_gaps(rows)
 
 
 def impact(root, start, text, commit=True):
@@ -469,12 +479,9 @@ def size_errors(d, impact_text, stated, first_agreement, at_approve, goal_way=""
     return [f"大きさ {stated} は{detail}より小さい。「## 制約」を `- 大きさ: {size}` に直し、予算と実装の分け方も合わせる"], []
 
 
-def _form_errors(text):
-    """節・要件・QA の方向性・予算の検査。(ERROR の一覧, 要件の dict) を返す。"""
+def _requirement_errors(text):
+    """要件の行の検査。(ERROR の一覧, 要件の dict) を返す。"""
     errors = []
-    for name in SECTIONS:
-        if section(text, name) is None:
-            errors.append(f"spec.md に「## {name}」の節が無い")
     pairs, bad = requirement_lines(text)
     for line in bad:
         errors.append(f"要件の行の形が読めない（`- R1: ...` の形で書く）: {line}")
@@ -484,14 +491,24 @@ def _form_errors(text):
     reqs = dict(pairs)
     if not reqs:
         errors.append("要件が無い（「## 要件」に `- R1: ...` の形で書く）")
+    return errors, reqs
+
+
+def _plan_errors(text, reqs):
+    """QA の方向性の表と予算の検査。ERROR の一覧を返す。"""
     planned = set(QA_PLAN_ROW.findall(section(text, "QA の方向性") or ""))
-    for rid in reqs:
-        if rid not in planned:
-            errors.append(f"{rid} の確かめ方が「## QA の方向性」の表に無い")
+    errors = [f"{rid} の確かめ方が「## QA の方向性」の表に無い" for rid in reqs if rid not in planned]
     import deploy
     if deploy.budgets(text)[0] is None:
         errors.append("予算が無い（「## 制約」に `- 予算: <分> 分` の形で書く）")
-    return errors, reqs
+    return errors
+
+
+def _form_errors(text):
+    """節・要件・QA の方向性・予算の検査。(ERROR の一覧, 要件の dict) を返す。"""
+    errors = [f"spec.md に「## {name}」の節が無い" for name in SECTIONS if section(text, name) is None]
+    req_errors, reqs = _requirement_errors(text)
+    return errors + req_errors + _plan_errors(text, reqs), reqs
 
 
 def _premise_lint(d, text, base):
