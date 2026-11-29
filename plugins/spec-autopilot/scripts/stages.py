@@ -351,6 +351,36 @@ def checked_in_review(text, mtime, rid, reviews, approved_at, root):
         return False
 
 
+def _local_error(d, rid, reviews, approved_at, root):
+    """段が手元で実物の要件の証拠の検査。最初に当たったエラーの文か None。"""
+    f = d / "evidence" / f"{rid}.txt"
+    if not f.is_file() or f.stat().st_size == 0:
+        return f"{rid} は段が{LOCAL}なので、実行の出力を {d.name}/evidence/{rid}.txt に残す（空でないファイル）"
+    if not ran(read_head(f)):
+        return f"{rid} の {d.name}/evidence/{rid}.txt に、実行したコマンドの行（`$ <コマンド>`）とその出力が無い"
+    if not checked_in_review(read_head(f), f.stat().st_mtime, rid, list(reviews), approved_at, root):
+        return (f"{rid} の evidence/{rid}.txt の頭の `- commit:` が、{rid} を最後に確かめた評価役の巡の tip でない"
+                "（前の承認か fail の巡の出力。確かめ直して、渡された tip を頭に書いて書き直す）")
+    return None
+
+
+def _deployed_error(d, rid, deployed_at, merge_sha):
+    """段がデプロイ後の要件の証拠の検査（baseline〔R<n>.baseline.txt など〕と分けて R<n>.txt を見る）。最初に当たったエラーの文か None。"""
+    f = d / "evidence" / f"{rid}.txt"
+    if deployed_at is None:
+        return f"{rid} は段がデプロイ後なのに、最後のマージの commit のデプロイを確かめた記録が無い（pass にできない）"
+    if not f.is_file() or f.stat().st_size == 0:
+        return f"{rid} は段がデプロイ後なので、実環境の出力を {d.name}/evidence/{rid}.txt に残す（空でないファイル）"
+    if f.stat().st_mtime <= deployed_at:
+        return f"{rid} の evidence/{rid}.txt がデプロイの前のもの。デプロイの後に実環境で確かめ直して書き直す"
+    if not declared_for(read_head(f), merge_sha):
+        return (f"{rid} の evidence/{rid}.txt の頭に `- commit: <最後のマージの sha>` と `- 結果: Confirmed` が 1 本ずつ無い"
+                "（Insufficient は fail、Inconclusive は unverified にする）")
+    if not ran(read_head(f)):
+        return f"{rid} の evidence/{rid}.txt に、実行したコマンドの行（`$ <コマンド>`）とその出力が無い"
+    return None
+
+
 def check(d, rows, parked_reqs, deployed_at, stage="all", merge_sha=None, reviews=(), approved_at=0):
     """qa.md の行（{要件: (結果, 証拠)}）に段ごとの要求を当てる。deployed_at は最後のマージの commit のデプロイが通った時刻か None。
     stage が pr（PR の前）なら、デプロイ後の要件はまだ確かめられないので unverified を通し、pass を落とす。
@@ -372,26 +402,8 @@ def check(d, rows, parked_reqs, deployed_at, stage="all", merge_sha=None, review
                           f"その要件を積んだ park も無い（本物で確かめるか、積む）")
         if result != "pass" or stage_of not in (LOCAL, DEPLOYED):
             continue
-        if stage_of == LOCAL:
-            f = d / "evidence" / f"{rid}.txt"
-            if not f.is_file() or f.stat().st_size == 0:
-                errors.append(f"{rid} は段が{LOCAL}なので、実行の出力を {d.name}/evidence/{rid}.txt に残す（空でないファイル）")
-            elif not ran(read_head(f)):
-                errors.append(f"{rid} の {d.name}/evidence/{rid}.txt に、実行したコマンドの行（`$ <コマンド>`）とその出力が無い")
-            elif not checked_in_review(read_head(f), f.stat().st_mtime, rid, list(reviews), approved_at, root):
-                errors.append(f"{rid} の evidence/{rid}.txt の頭の `- commit:` が、{rid} を最後に確かめた評価役の巡の tip でない"
-                              "（前の承認か fail の巡の出力。確かめ直して、渡された tip を頭に書いて書き直す）")
-            continue
-        f = d / "evidence" / f"{rid}.txt"  # デプロイ後は baseline（R<n>.baseline.txt など）と分けて名前を決める
-        if deployed_at is None:
-            errors.append(f"{rid} は段がデプロイ後なのに、最後のマージの commit のデプロイを確かめた記録が無い（pass にできない）")
-        elif not f.is_file() or f.stat().st_size == 0:
-            errors.append(f"{rid} は段がデプロイ後なので、実環境の出力を {d.name}/evidence/{rid}.txt に残す（空でないファイル）")
-        elif f.stat().st_mtime <= deployed_at:
-            errors.append(f"{rid} の evidence/{rid}.txt がデプロイの前のもの。デプロイの後に実環境で確かめ直して書き直す")
-        elif not declared_for(read_head(f), merge_sha):
-            errors.append(f"{rid} の evidence/{rid}.txt の頭に `- commit: <最後のマージの sha>` と `- 結果: Confirmed` が 1 本ずつ無い"
-                          "（Insufficient は fail、Inconclusive は unverified にする）")
-        elif not ran(read_head(f)):
-            errors.append(f"{rid} の evidence/{rid}.txt に、実行したコマンドの行（`$ <コマンド>`）とその出力が無い")
+        error = (_local_error(d, rid, reviews, approved_at, root) if stage_of == LOCAL
+                 else _deployed_error(d, rid, deployed_at, merge_sha))
+        if error:
+            errors.append(error)
     return errors
