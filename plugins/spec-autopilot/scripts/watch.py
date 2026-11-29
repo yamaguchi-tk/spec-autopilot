@@ -249,18 +249,39 @@ def wake(session, rec, w):
     w["log"] = str(log)
 
 
+def _report_no_record(ap, deploy, session, specs):
+    """host の記録が無い（この版より前に始まった・SessionStart で取り損ねた）。起こせないので、条件が揃えば報告だけする。"""
+    if specs_quiet(specs, SILENT_SEC) and reasons(ap, session) and not any(awaiting(deploy, d) for d in specs) \
+            and not others_alive(ap, session, specs):
+        wf = home() / "watch" / f"{session}.json"
+        w = load(wf)
+        report(ap, session, specs, f"host の記録が無いので起こせない。spec が {SILENT_SEC // 60} 分動いていない。止まっていればセッションを開いて続ける", w)
+        save(wf, w)
+
+
+def _wake_or_report(ap, session, specs, rec, w):
+    """権限の mode・起こした回数・作業の場所の順に見て、起こせなければ報告し、起こせるなら起こす。"""
+    if rec.get("mode") not in MODES:
+        report(ap, session, specs, f"権限の mode（{rec.get('mode')}）では headless で起こせない。セッションを開いて続ける", w)
+    elif int(w.get("n", 0)) >= MAX_WAKES:
+        report(ap, session, specs, f"止まったセッションを {MAX_WAKES} 回起こしたが進まない。セッションを開いて確かめる", w)
+    elif isinstance(rec.get("cwd"), str) and Path(rec["cwd"]).is_dir():
+        w["n"] = int(w.get("n", 0)) + 1
+        try:
+            wake(session, rec, w)
+        except OSError as e:
+            report(ap, session, specs, f"止まったセッションを起こす claude を起動できない（{type(e).__name__}）。PATH を確かめ、セッションを開いて続ける", w)
+    else:
+        report(ap, session, specs, "セッションの作業の場所が無い。セッションを開いて確かめる", w)
+
+
 def tick_one(ap, deploy, session):
     rec = load(host_file(session))
     specs = recorded_specs(session)
     if not specs:
         return
-    if not rec:  # host の記録が無い（この版より前に始まった・SessionStart で取り損ねた）。起こせないので報告だけする
-        if specs_quiet(specs, SILENT_SEC) and reasons(ap, session) and not any(awaiting(deploy, d) for d in specs) \
-                and not others_alive(ap, session, specs):
-            wf = home() / "watch" / f"{session}.json"
-            w = load(wf)
-            report(ap, session, specs, f"host の記録が無いので起こせない。spec が {SILENT_SEC // 60} 分動いていない。止まっていればセッションを開いて続ける", w)
-            save(wf, w)
+    if not rec:
+        _report_no_record(ap, deploy, session, specs)
         return
     living = alive(rec.get("pid"), rec.get("started"))
     if not quiet(rec, SILENT_SEC if living else QUIET_SEC):
@@ -278,18 +299,7 @@ def tick_one(ap, deploy, session):
         w = {"sig": sig, "n": 0}
     elif w.get("log") and limited(w["log"]):
         w["n"] = max(0, int(w.get("n", 0)) - 1)
-    if rec.get("mode") not in MODES:
-        report(ap, session, specs, f"権限の mode（{rec.get('mode')}）では headless で起こせない。セッションを開いて続ける", w)
-    elif int(w.get("n", 0)) >= MAX_WAKES:
-        report(ap, session, specs, f"止まったセッションを {MAX_WAKES} 回起こしたが進まない。セッションを開いて確かめる", w)
-    elif isinstance(rec.get("cwd"), str) and Path(rec["cwd"]).is_dir():
-        w["n"] = int(w.get("n", 0)) + 1
-        try:
-            wake(session, rec, w)
-        except OSError as e:
-            report(ap, session, specs, f"止まったセッションを起こす claude を起動できない（{type(e).__name__}）。PATH を確かめ、セッションを開いて続ける", w)
-    else:
-        report(ap, session, specs, "セッションの作業の場所が無い。セッションを開いて確かめる", w)
+    _wake_or_report(ap, session, specs, rec, w)
     save(wf, w)
 
 

@@ -1,0 +1,57 @@
+- commit: fc1533da2c980d5e49c8a6a94137f03d8583e546
+
+origin/main を取り込んだ後の tip で、一時の git repo に手元の版の CLI を打った。
+(1) lint(A) → 人の発言 → 連番の外を 1 文字変えた commit を `git merge --ff-only` で取り込む → approve。
+(2) lint(A) → `git switch x` で B → lint(B) → 人の発言 → `git switch main` で A に戻す → approve。
+
+$ python3 .autopilot-qa/check.py
+R1 pass
+R2 pass
+R3 pass
+R4 pass
+(rc=0)
+
+（(1) の手順と出力。rc=0 だけの行は省いた）
+$ git add -A
+$ git commit -q -m A
+$ autopilot.py lint docs/specs/2026-11-29-game
+lint: OK
+# 人の発言を記録（transcript の origin=human の行 + UserPromptSubmit hook）
+$ git switch -q -c y
+$ git commit -q -am one char
+$ git switch -q main
+$ git merge -q --ff-only y
+$ autopilot.py approve docs/specs/2026-11-29-game --by OK
+承認の起点（lint が中身を初めて見た時刻か、lint を通していなければ spec.md の最後の変更）の後に人の発言が記録されていない。人に示して返事を受けてから実行する
+(rc=1)
+# phase=discovery
+
+（(2) の手順と出力）
+$ git add -A
+$ git commit -q -m A
+$ git switch -q -c x
+$ git commit -q -am B
+$ git switch -q main
+$ autopilot.py lint docs/specs/2026-11-29-game
+lint: OK
+$ git switch -q x
+$ autopilot.py lint docs/specs/2026-11-29-game
+lint: OK
+# 人の発言を記録（transcript の origin=human の行 + UserPromptSubmit hook）
+$ git switch -q main
+$ autopilot.py approve docs/specs/2026-11-29-game --by OK
+承認の起点（lint が中身を初めて見た時刻か、lint を通していなければ spec.md の最後の変更）の後に人の発言が記録されていない。人に示して返事を受けてから実行する
+(rc=1)
+# phase=discovery
+
+（変異 .autopilot-qa/mut-R2-2.patch: consent.origin の `rec["sha256"] == content_sha(...)` を `!=` にする。mut-R2-1 はシェルの引数の分け方の誤りでテストが走らず判定できなかったので入れ直した）
+$ python3 -m pytest test_consent.py::test_approve_asks_for_a_new_reply_when_text_other_than_the_adr_number_changes test_consent.py::test_approve_refuses_going_back_to_the_first_linted_content_after_the_relinted_one_was_shown -q   # 変異の前
+2 passed in 6.47s
+$ git apply .autopilot-qa/mut-R2-2.patch && python3 -m pytest （同じ 2 本） -q
+E           assert (0 != 0)
+E           assert (0 != 0)
+FAILED plugins/spec-autopilot/tests/test_consent.py::test_approve_asks_for_a_new_reply_when_text_other_than_the_adr_number_changes
+FAILED plugins/spec-autopilot/tests/test_consent.py::test_approve_refuses_going_back_to_the_first_linted_content_after_the_relinted_one_was_shown
+2 failed in 7.03s
+$ git apply -R .autopilot-qa/mut-R2-2.patch && git diff --quiet HEAD -- plugins/spec-autopilot/scripts/consent.py
+(rc=0)

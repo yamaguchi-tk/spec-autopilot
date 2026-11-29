@@ -1,0 +1,140 @@
+{
+  "phase": "building",
+  "slug": "r2-lower-modules",
+  "created_at": 1795958780.4201658,
+  "existing": true,
+  "start": "f0c8ca45b21b4f924b146c2c974ca530b977eff6",
+  "last_active_at": 1795962607.7700438,
+  "consent": {
+    "sha256": "d82fadc75c9635b7dd3c5b97d22b9fb188746b0b345898a24216eeeebc2a4ee8",
+    "full": "d82fadc75c9635b7dd3c5b97d22b9fb188746b0b345898a24216eeeebc2a4ee8",
+    "at": 1795959039.747238,
+    "mtime": 1795959036.869898
+  },
+  "scope_sha256": "1a9c028a687024056a498af0a42e9744633c44fbccccd24a2a9929cd4d7d3d1e",
+  "approved_at": 1795961161.906125,
+  "approved_by": "承認する",
+  "spec_sha256": "0a67fc2d091be0f014f7ee74ca60b5639905b8f9c570f350ee81e7f44d8ff6ea",
+  "budget_min": 60,
+  "post_budget_min": 60,
+  "history": [],
+  "blocked": null,
+  "paused_sec": 0,
+  "reviews": [
+    {
+      "high": [],
+      "at": 1795962450.075614,
+      "sha": "886d7e4fcf131c79dc94d930ed1f6956cb4b918d"
+    }
+  ],
+  "fails": {},
+  "streak": {},
+  "reworks": {},
+  "dispatches": [
+    {
+      "base": "86ba3faea0296013fed76ffdb1ccf41cec4b7ca7",
+      "tasks": [
+        "T1"
+      ],
+      "reqs": [
+        "R1",
+        "R2"
+      ],
+      "agent": "autopilot-implementer",
+      "at": 1795961169.392305,
+      "session": "adfa94b9-8786-4f33-b969-64c311669824"
+    },
+    {
+      "base": "af7fd51c821dc43c9f0475af28b738220e15c93a",
+      "tasks": [
+        "T2"
+      ],
+      "reqs": [
+        "R1",
+        "R2",
+        "R3"
+      ],
+      "agent": "autopilot-implementer",
+      "at": 1795961251.545124,
+      "session": "adfa94b9-8786-4f33-b969-64c311669824"
+    },
+    {
+      "base": "fe540e0909423cc0b791b8132faf061b390b52b4",
+      "tasks": [
+        "T3"
+      ],
+      "reqs": [
+        "R1",
+        "R2"
+      ],
+      "agent": "autopilot-implementer",
+      "at": 1795961805.9382222,
+      "session": "adfa94b9-8786-4f33-b969-64c311669824"
+    },
+    {
+      "base": "349c0af1c8d0bb133861dc901b68856759dcd5f1",
+      "tasks": [
+        "T4"
+      ],
+      "reqs": [
+        "R3"
+      ],
+      "agent": "autopilot-implementer",
+      "at": 1795962493.317726,
+      "session": "adfa94b9-8786-4f33-b969-64c311669824"
+    }
+  ],
+  "handoffs": [
+    {
+      "tip": "ec2be97129aa70579fc882debe878cc25e80d0ab",
+      "tasks": [
+        "T1"
+      ],
+      "dispatch": 0,
+      "at": 1795961241.204777
+    },
+    {
+      "tip": "fe540e0909423cc0b791b8132faf061b390b52b4",
+      "tasks": [
+        "T2"
+      ],
+      "dispatch": 1,
+      "at": 1795961805.6679301
+    },
+    {
+      "tip": "886d7e4fcf131c79dc94d930ed1f6956cb4b918d",
+      "tasks": [
+        "T3"
+      ],
+      "dispatch": 2,
+      "at": 1795961866.283766
+    },
+    {
+      "tip": "8ff7978cba9b000b6581c508c82465a75905e135",
+      "tasks": [
+        "T4"
+      ],
+      "dispatch": 3,
+      "at": 1795962607.7700422
+    }
+  ],
+  "review_launches": [
+    1795961873.0471108
+  ],
+  "lenses": [
+    {
+      "name": "移しただけ",
+      "found": 1,
+      "reproduced": 0,
+      "fixed": 0,
+      "at": 1795962450.23339
+    },
+    {
+      "name": "狙わなかった指標の悪化",
+      "found": 0,
+      "reproduced": 0,
+      "fixed": 0,
+      "at": 1795962450.3875048
+    }
+  ]
+}

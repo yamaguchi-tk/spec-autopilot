@@ -1,0 +1,16 @@
+- commit: 886d7e4fcf131c79dc94d930ed1f6956cb4b918d
+
+$ python3 -m pytest plugins/spec-autopilot/tests/test_input_kinds.py plugins/spec-autopilot/tests/test_stages.py plugins/spec-autopilot/tests/test_watch.py plugins/spec-autopilot/tests/test_overnight.py plugins/spec-autopilot/tests/test_merge_qa.py plugins/spec-autopilot/tests/test_deploy_failure.py plugins/spec-autopilot/tests/test_rollback.py plugins/spec-autopilot/tests/test_deploy_equivalence.py plugins/spec-autopilot/tests/test_import_layers.py plugins/spec-autopilot/tests/test_lower_modules_equivalence.py -q -n auto
+675 passed in 94.97s (0:01:34)
+
+$ python3 -m pytest plugins/spec-autopilot/tests/ -q -n auto
+2105 passed in 306.51s (0:05:06)
+
+$ git diff f0c8ca4..886d7e4 -- plugins/spec-autopilot/tests | grep -E "^-[^-]"
+（出力なし。テストの削除・期待の変更は無い。足したのは tests/test_lower_modules_equivalence.py だけ）
+
+$ python3 .autopilot-qa/check.py   （f0c8ca4 の review_rules.py・stages.py・watch.py の写しと tip を別々に import し、同値テストの全ケースと種を固定した乱数のケース各 400 を回して、戻り値・例外・report/save/wake と判定の呼び出しの引数と順を突き合わせる）
+  .../.autopilot-qa/base/plugins/spec-autopilot/scripts: input_kinds 434・check 441・tick_one 436
+  .../plugins/spec-autopilot/scripts: input_kinds 434・check 441・tick_one 436
+R3 pass
+  突き合わせたケース 1311（{'check': 441, 'input_kinds': 434, 'tick_one': 436}）

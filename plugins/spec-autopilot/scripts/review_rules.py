@@ -10,54 +10,92 @@ INPUT_HEAD = ["入力の種類", "例", "期待", "今の結果", "テスト"]
 INPUT_NONE = re.compile(r"^- 入力の種類: なし（(.*)）$")
 
 
-def input_kinds(d, rid):
-    """spec の inputs/<rid>.md を読む。(行のリスト, 問題のリスト, なしの行だけか)。行は 5 欄の辞書。"""
-    path = Path(d) / "inputs" / f"{rid}.md"
+def _split(x):
+    return [c.strip() for c in re.split(r"(?<!\\)\|", x.strip("|"))]
+
+
+def _is_sep(x):
+    return bool(re.fullmatch(r"\|[\s:|-]+\|", x))
+
+
+def _shown(lines, n):
+    return f"{n + 1} 行目: {lines[n] or '（空行）'}"
+
+
+def _read_lines(path):
+    """(行のリスト, 読めない理由)。読めれば理由は None。"""
     where = f"{path}"
     try:
         text = path.read_text(encoding="utf-8")
     except FileNotFoundError:
-        return [], [f"{where} が無い。`| {' | '.join(INPUT_HEAD)} |` の表を書く"], False
+        return [], f"{where} が無い。`| {' | '.join(INPUT_HEAD)} |` の表を書く"
     except (OSError, UnicodeDecodeError) as e:
-        return [], [f"{where} が読めない（{type(e).__name__}）"], False
+        return [], f"{where} が読めない（{type(e).__name__}）"
     lines = [x.strip() for x in text.splitlines()]
     while lines and not lines[-1]:
         lines.pop()  # 空行はファイルの末尾にだけ許す
-    if len(lines) == 1 and (m := INPUT_NONE.match(lines[0])) and m.group(1).strip():
-        return [], [], True
-    split = lambda x: [c.strip() for c in re.split(r"(?<!\\)\|", x.strip("|"))]  # noqa: E731
-    sep = lambda x: bool(re.fullmatch(r"\|[\s:|-]+\|", x))  # noqa: E731
-    shown = lambda n: f"{n + 1} 行目: {lines[n] or '（空行）'}"  # noqa: E731
+    return lines, None
+
+
+def _shape_problems(lines, where):
+    """表の形（見出し・区切り・表の外の行）の問題。形が読めれば []。"""
     if not lines:
-        return [], [f"{where} に見出し `| {' | '.join(INPUT_HEAD)} |` の表が無い"], False
-    if split(lines[0]) != INPUT_HEAD or not lines[0].startswith("|"):
-        return [], [f"{where} の表が読めない（1 行目が見出し `| {' | '.join(INPUT_HEAD)} |` でない）: {shown(0)}"], False
-    if len(lines) < 2 or not sep(lines[1]):
-        return [], [f"{where} の表が読めない（2 行目が区切りの行でない）: {shown(min(1, len(lines) - 1))}"], False
+        return [f"{where} に見出し `| {' | '.join(INPUT_HEAD)} |` の表が無い"]
+    if _split(lines[0]) != INPUT_HEAD or not lines[0].startswith("|"):
+        return [f"{where} の表が読めない（1 行目が見出し `| {' | '.join(INPUT_HEAD)} |` でない）: {_shown(lines, 0)}"]
+    if len(lines) < 2 or not _is_sep(lines[1]):
+        return [f"{where} の表が読めない（2 行目が区切りの行でない）: {_shown(lines, min(1, len(lines) - 1))}"]
+    return _outside_problems(lines, where)
+
+
+def _outside_problems(lines, where):
     # ファイルは表 1 つだけ。表の外の行（文・見出し・2 つ目の表・途中の空行）を見分けて読み飛ばさず、全部「読めない」で止める
     outside = [n for n in range(2, len(lines))
-               if not (lines[n].startswith("|") and lines[n].endswith("|")) or sep(lines[n]) or split(lines[n]) == INPUT_HEAD]
-    if outside:
-        why = "表の外の行がある。ファイルは表 1 つだけにし、前の巡の行は同じ表に足し、補足は表の欄に書く"
-        return [], [f"{where} の表が読めない（{why}）: {shown(n)}" for n in outside], False
-    rows = []
-    for x in lines[2:]:
-        c = [v.strip("`") if k == 4 else v for k, v in enumerate(split(x))]
-        rows.append(dict(zip(INPUT_HEAD, c + [""] * (5 - len(c)))) | {"raw": x, "n": len(c)})
+               if not (lines[n].startswith("|") and lines[n].endswith("|")) or _is_sep(lines[n]) or _split(lines[n]) == INPUT_HEAD]
+    why = "表の外の行がある。ファイルは表 1 つだけにし、前の巡の行は同じ表に足し、補足は表の欄に書く"
+    return [f"{where} の表が読めない（{why}）: {_shown(lines, n)}" for n in outside]
+
+
+def _row(x):
+    c = [v.strip("`") if k == 4 else v for k, v in enumerate(_split(x))]
+    return dict(zip(INPUT_HEAD, c + [""] * (5 - len(c)))) | {"raw": x, "n": len(c)}
+
+
+def _row_problem(r, where):
+    empty = [k for k in INPUT_HEAD[:3] if not r[k]]
+    if r["n"] != 5:
+        return f"{where} の行の欄が 5 つでない: {r['raw']}"
+    if empty:
+        return f"{where} の {'・'.join(empty)} が空の行: {r['raw']}"
+    if r["今の結果"] not in ("pass", "fail"):
+        return f"{where} の今の結果が pass・fail でない行: {r['raw']}"
+    return None
+
+
+def _row_problems(rows, where):
     problems = []
     if len(rows) < 2:
         problems.append(f"{where} のデータの行が {len(rows)} 行しかない（2 行以上、落ちた入力と同じ処理を通るほかの種類を書く）")
-    for r in rows:
-        empty = [k for k in INPUT_HEAD[:3] if not r[k]]
-        if r["n"] != 5:
-            problems.append(f"{where} の行の欄が 5 つでない: {r['raw']}")
-        elif empty:
-            problems.append(f"{where} の {'・'.join(empty)} が空の行: {r['raw']}")
-        elif r["今の結果"] not in ("pass", "fail"):
-            problems.append(f"{where} の今の結果が pass・fail でない行: {r['raw']}")
+    problems += [p for p in (_row_problem(r, where) for r in rows) if p]
     if rows and not any(r["今の結果"] == "fail" for r in rows):
         problems.append(f"{where} に今の結果が fail の行が 1 つも無い（落ちた入力の行は fail で書く）")
-    return rows, problems, False
+    return problems
+
+
+def input_kinds(d, rid):
+    """spec の inputs/<rid>.md を読む。(行のリスト, 問題のリスト, なしの行だけか)。行は 5 欄の辞書。"""
+    path = Path(d) / "inputs" / f"{rid}.md"
+    where = f"{path}"
+    lines, unreadable = _read_lines(path)
+    if unreadable:
+        return [], [unreadable], False
+    if len(lines) == 1 and (m := INPUT_NONE.match(lines[0])) and m.group(1).strip():
+        return [], [], True
+    shape = _shape_problems(lines, where)
+    if shape:
+        return [], shape, False
+    rows = [_row(x) for x in lines[2:]]
+    return rows, _row_problems(rows, where), False
 
 
 def input_fail_errors(d, s):

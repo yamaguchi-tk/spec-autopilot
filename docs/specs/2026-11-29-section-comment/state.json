@@ -1,0 +1,114 @@
+{
+  "phase": "building",
+  "slug": "section-comment",
+  "created_at": 1795960748.36666,
+  "existing": true,
+  "start": "8b27541317dca243da80e57e7fdaf51e3b7c0b0c",
+  "last_active_at": 1795962896.931345,
+  "consent": {
+    "sha256": "bd984e98af5d4a73611ee73614eda7905374a35785f829bca08348959428b407",
+    "full": "bd984e98af5d4a73611ee73614eda7905374a35785f829bca08348959428b407",
+    "at": 1795961057.355807,
+    "mtime": 1795961056.659767
+  },
+  "scope_sha256": "7af1d30fd0e54c965859fa3c571c49893fa06eab89fad2b7be3b929595364aa5",
+  "approved_at": 1795961124.949676,
+  "approved_by": "人が「OK」と承認（HTML コメントの中の見出しを節として読まない直し）",
+  "spec_sha256": "c3fcc7089e1439e5ac6cd95a5acaef3bc45377ba7f32ce2c006596019c3379bd",
+  "budget_min": 90,
+  "post_budget_min": 90,
+  "history": [],
+  "blocked": null,
+  "paused_sec": 0,
+  "reviews": [
+    {
+      "high": [
+        "R3"
+      ],
+      "at": 1795961855.1086311,
+      "sha": "b07617f8ea75617a4a3489fcc91c3090244efe6f"
+    },
+    {
+      "high": [],
+      "at": 1795962896.931332,
+      "sha": "a795931877389f1111a3f0e2920221133f8ed4ba"
+    }
+  ],
+  "fails": {
+    "R3": [
+      {
+        "from": "review",
+        "evidence": "最後のレビューの high",
+        "at": 1795961855.108629
+      }
+    ]
+  },
+  "streak": {
+    "R3": 1
+  },
+  "reworks": {},
+  "dispatches": [
+    {
+      "base": "8921317bd0bb68489786dceb2fd837f9402829fe",
+      "tasks": [
+        "T1",
+        "T2",
+        "T3"
+      ],
+      "reqs": [
+        "R1",
+        "R2",
+        "R3"
+      ],
+      "agent": "autopilot-implementer",
+      "at": 1795961135.730392,
+      "session": "7eb932bb-a040-4e16-a668-6f067ab1a0d6"
+    },
+    {
+      "base": "b07617f8ea75617a4a3489fcc91c3090244efe6f",
+      "tasks": [
+        "T2"
+      ],
+      "reqs": [
+        "R1",
+        "R2",
+        "R3"
+      ],
+      "agent": "autopilot-implementer",
+      "at": 1795961855.22888,
+      "session": "7eb932bb-a040-4e16-a668-6f067ab1a0d6"
+    }
+  ],
+  "handoffs": [
+    {
+      "tip": "b07617f8ea75617a4a3489fcc91c3090244efe6f",
+      "tasks": [
+        "T1",
+        "T2",
+        "T3"
+      ],
+      "dispatch": 0,
+      "at": 1795961412.2484858
+    },
+    {
+      "tip": "6345f7ebf4b62020f9b797411be0d8dd7a243aff",
+      "tasks": [
+        "T2"
+      ],
+      "dispatch": 1,
+      "at": 1795962091.659982
+    },
+    {
+      "tip": "a795931877389f1111a3f0e2920221133f8ed4ba",
+      "tasks": [
+        "T2"
+      ],
+      "dispatch": 1,
+      "at": 1795962397.3731961
+    }
+  ],
+  "review_launches": [
+    1795961417.695977,
+    1795962402.7833111
+  ]
+}

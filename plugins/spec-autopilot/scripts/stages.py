@@ -64,9 +64,38 @@ def repo_root(start):
     return Path(out.stdout.strip()) if out.returncode == 0 else Path(start)
 
 
+def comment_spans(text):
+    """HTML のコメントのブロック（行頭の COMMENT_OPEN から `-->` を含む行まで。閉じなければ文書の終わりまで）の (始まり, 終わり) の一覧。
+    行は改行（LF）だけで分ける（正規表現の `^` と同じ位置で数える）。"""
+    spans, pos, start = [], 0, None
+    for line in text.split("\n"):
+        if start is None and COMMENT_OPEN.match(line):
+            start = pos
+        if start is not None and "-->" in line:
+            spans.append((start, pos + len(line)))
+            start = None
+        pos += len(line) + 1
+    return spans + ([(start, len(text))] if start is not None else [])
+
+
+def headings(text, pattern, pos=0):
+    """text の pos 以降の pattern（`re.M` で `^## ` から始まるもの）の当たりのうち、コメントのブロックの外にある行だけを順に返す。"""
+    spans = comment_spans(text)
+    return [m for m in pattern.finditer(text, pos) if not any(a <= m.start() < b for a, b in spans)]
+
+
+def section_span(text, name):
+    """`## <name>` の節の本文の (始まり, 終わり) の位置（見出しの行の終わりから、次の見出しの始まり）。コメントのブロックの中の見出しは読まない。無ければ None。"""
+    first = next(iter(headings(text, re.compile(rf"^## {re.escape(name)}\s*$", re.M))), None)
+    if first is None:
+        return None
+    nxt = next(iter(headings(text, re.compile(r"^## ", re.M), first.end())), None)
+    return first.end(), nxt.start() if nxt else len(text)
+
+
 def section(text, name):
-    m = re.search(rf"^## {re.escape(name)}\s*$(.*?)(?=^## |\Z)", text, re.M | re.S)
-    return m.group(1) if m else None
+    span = section_span(text, name)
+    return None if span is None else text[span[0]:span[1]]
 
 
 def classify(text, kinds):
@@ -193,7 +222,7 @@ def method_table(text, reqs):
     body = section(text, "要件と作り方")
     if body is None:
         return ["「## 要件と作り方」の節が無い（`| 要件 | 作り方 | 満たすか |` の表に、要件ごとに 1 行書く）"], []
-    heads = len(re.findall(r"^## 要件と作り方\s*$", text, re.M))
+    heads = len(headings(text, re.compile(r"^## 要件と作り方\s*$", re.M)))
     rows, relax_lines, errors = method_lines(body)
     errors = ([f"「## 要件と作り方」の節が {heads} つある（1 つにまとめる）"] if heads > 1 else []) + errors
     notes, partial, seen = [], {}, set()
@@ -351,6 +380,36 @@ def checked_in_review(text, mtime, rid, reviews, approved_at, root):
         return False
 
 
+def _local_error(d, rid, reviews, approved_at, root):
+    """段が手元で実物の要件の証拠の検査。最初に当たったエラーの文か None。"""
+    f = d / "evidence" / f"{rid}.txt"
+    if not f.is_file() or f.stat().st_size == 0:
+        return f"{rid} は段が{LOCAL}なので、実行の出力を {d.name}/evidence/{rid}.txt に残す（空でないファイル）"
+    if not ran(read_head(f)):
+        return f"{rid} の {d.name}/evidence/{rid}.txt に、実行したコマンドの行（`$ <コマンド>`）とその出力が無い"
+    if not checked_in_review(read_head(f), f.stat().st_mtime, rid, list(reviews), approved_at, root):
+        return (f"{rid} の evidence/{rid}.txt の頭の `- commit:` が、{rid} を最後に確かめた評価役の巡の tip でない"
+                "（前の承認か fail の巡の出力。確かめ直して、渡された tip を頭に書いて書き直す）")
+    return None
+
+
+def _deployed_error(d, rid, deployed_at, merge_sha):
+    """段がデプロイ後の要件の証拠の検査（baseline〔R<n>.baseline.txt など〕と分けて R<n>.txt を見る）。最初に当たったエラーの文か None。"""
+    f = d / "evidence" / f"{rid}.txt"
+    if deployed_at is None:
+        return f"{rid} は段がデプロイ後なのに、最後のマージの commit のデプロイを確かめた記録が無い（pass にできない）"
+    if not f.is_file() or f.stat().st_size == 0:
+        return f"{rid} は段がデプロイ後なので、実環境の出力を {d.name}/evidence/{rid}.txt に残す（空でないファイル）"
+    if f.stat().st_mtime <= deployed_at:
+        return f"{rid} の evidence/{rid}.txt がデプロイの前のもの。デプロイの後に実環境で確かめ直して書き直す"
+    if not declared_for(read_head(f), merge_sha):
+        return (f"{rid} の evidence/{rid}.txt の頭に `- commit: <最後のマージの sha>` と `- 結果: Confirmed` が 1 本ずつ無い"
+                "（Insufficient は fail、Inconclusive は unverified にする）")
+    if not ran(read_head(f)):
+        return f"{rid} の evidence/{rid}.txt に、実行したコマンドの行（`$ <コマンド>`）とその出力が無い"
+    return None
+
+
 def check(d, rows, parked_reqs, deployed_at, stage="all", merge_sha=None, reviews=(), approved_at=0):
     """qa.md の行（{要件: (結果, 証拠)}）に段ごとの要求を当てる。deployed_at は最後のマージの commit のデプロイが通った時刻か None。
     stage が pr（PR の前）なら、デプロイ後の要件はまだ確かめられないので unverified を通し、pass を落とす。
@@ -372,26 +431,8 @@ def check(d, rows, parked_reqs, deployed_at, stage="all", merge_sha=None, review
                           f"その要件を積んだ park も無い（本物で確かめるか、積む）")
         if result != "pass" or stage_of not in (LOCAL, DEPLOYED):
             continue
-        if stage_of == LOCAL:
-            f = d / "evidence" / f"{rid}.txt"
-            if not f.is_file() or f.stat().st_size == 0:
-                errors.append(f"{rid} は段が{LOCAL}なので、実行の出力を {d.name}/evidence/{rid}.txt に残す（空でないファイル）")
-            elif not ran(read_head(f)):
-                errors.append(f"{rid} の {d.name}/evidence/{rid}.txt に、実行したコマンドの行（`$ <コマンド>`）とその出力が無い")
-            elif not checked_in_review(read_head(f), f.stat().st_mtime, rid, list(reviews), approved_at, root):
-                errors.append(f"{rid} の evidence/{rid}.txt の頭の `- commit:` が、{rid} を最後に確かめた評価役の巡の tip でない"
-                              "（前の承認か fail の巡の出力。確かめ直して、渡された tip を頭に書いて書き直す）")
-            continue
-        f = d / "evidence" / f"{rid}.txt"  # デプロイ後は baseline（R<n>.baseline.txt など）と分けて名前を決める
-        if deployed_at is None:
-            errors.append(f"{rid} は段がデプロイ後なのに、最後のマージの commit のデプロイを確かめた記録が無い（pass にできない）")
-        elif not f.is_file() or f.stat().st_size == 0:
-            errors.append(f"{rid} は段がデプロイ後なので、実環境の出力を {d.name}/evidence/{rid}.txt に残す（空でないファイル）")
-        elif f.stat().st_mtime <= deployed_at:
-            errors.append(f"{rid} の evidence/{rid}.txt がデプロイの前のもの。デプロイの後に実環境で確かめ直して書き直す")
-        elif not declared_for(read_head(f), merge_sha):
-            errors.append(f"{rid} の evidence/{rid}.txt の頭に `- commit: <最後のマージの sha>` と `- 結果: Confirmed` が 1 本ずつ無い"
-                          "（Insufficient は fail、Inconclusive は unverified にする）")
-        elif not ran(read_head(f)):
-            errors.append(f"{rid} の evidence/{rid}.txt に、実行したコマンドの行（`$ <コマンド>`）とその出力が無い")
+        error = (_local_error(d, rid, reviews, approved_at, root) if stage_of == LOCAL
+                 else _deployed_error(d, rid, deployed_at, merge_sha))
+        if error:
+            errors.append(error)
     return errors

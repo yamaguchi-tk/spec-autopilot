@@ -1,0 +1,32 @@
+- commit: fc1533da2c980d5e49c8a6a94137f03d8583e546
+
+origin/main を取り込んだ後の tip で、一時の git repo（.autopilot-qa/work/r1/repo）に手元の版の autopilot.py の lint・UserPromptSubmit hook・approve を打った。
+spec.md の中身が違う commit を持つ枝 x を作り、lint → 人の発言 → 1.1 秒待って `git switch x && git switch -` で mtime だけ進めてから approve。
+
+$ python3 .autopilot-qa/check.py
+R1 pass
+R2 pass
+R3 pass
+R4 pass
+(rc=0)
+
+（R1 の手順と出力。rc=0 だけの行は省いた）
+$ git add -A
+$ git commit -q -m A
+$ git switch -q -c x
+$ git commit -q -am B
+$ git switch -q main
+$ autopilot.py lint docs/specs/2026-11-29-game
+lint: OK
+# 人の発言を記録（transcript の origin=human の行 + UserPromptSubmit hook）
+# switch の前: spec.md の st_mtime=1795962138.779
+$ git switch -q x
+$ git switch -q -
+# switch して戻した後: spec.md の st_mtime=1795962141.204
+# 中身は lint の時点と同じ: True
+$ autopilot.py approve docs/specs/2026-11-29-game --by OK
+approved: 予算 30 分。ここから自走する
+# phase=building
+
+$ python3 -m pytest plugins/spec-autopilot/tests/ -q -n auto
+2055 passed in 391.88s (0:06:31)

@@ -1,0 +1,4106 @@
+{
+ "await_ci_checks_unreadable_is_error": {
+  "await_file_at_last_gh": {
+   "deadline": 1360.0,
+   "dir": "<TMP>/repo/docs/specs/x",
+   "kind": "ci",
+   "pid": "PID",
+   "pr": 5,
+   "started_at": 1000.0
+  },
+  "await_file_left": false,
+  "awaits": "{\"kind\": \"ci\", \"pr\": 5, \"sha\": \"h1\", \"result\": \"error\", \"started_at\": 1000.0, \"at\": 1000.0, \"detail\": [\"RuntimeError: gh pr checks 5 --json name,bucket,link が読めない（exit 0）: \"]}\n",
+  "gh": [
+   "pr view 5 --json headRefOid",
+   "pr checks 5 --json name,bucket,link"
+  ],
+  "ret": 1,
+  "sleeps": [],
+  "state": {
+   "approved_at": 0,
+   "phase": "building",
+   "spec_sha256": "19ceb5bde238438ba12bc3526201b31407f3bdc60b432980d5bba8102d159f90"
+  },
+  "stdout": "await ci: error\n- RuntimeError: gh pr checks 5 --json name,bucket,link が読めない（exit 0）: \n"
+ },
+ "await_ci_complete_awaits_log_kept": {
+  "await_file_at_last_gh": {
+   "deadline": 1360.0,
+   "dir": "<TMP>/repo/docs/specs/x",
+   "kind": "ci",
+   "pid": "PID",
+   "pr": 5,
+   "started_at": 1000.0
+  },
+  "await_file_left": false,
+  "awaits": "{\"kind\": \"ci\"}\n{\"kind\": \"ci\", \"pr\": 5, \"sha\": \"h1\", \"result\": \"success\", \"started_at\": 1000.0, \"at\": 1000.0, \"detail\": [\"job0\"]}\n",
+  "gh": [
+   "pr view 5 --json headRefOid",
+   "pr checks 5 --json name,bucket,link"
+  ],
+  "ret": 0,
+  "sleeps": [],
+  "state": {
+   "approved_at": 0,
+   "phase": "building",
+   "spec_sha256": "19ceb5bde238438ba12bc3526201b31407f3bdc60b432980d5bba8102d159f90"
+  },
+  "stdout": "await ci: success\n- job0\n"
+ },
+ "await_ci_cut_awaits_log_gets_newline": {
+  "await_file_at_last_gh": {
+   "deadline": 1360.0,
+   "dir": "<TMP>/repo/docs/specs/x",
+   "kind": "ci",
+   "pid": "PID",
+   "pr": 5,
+   "started_at": 1000.0
+  },
+  "await_file_left": false,
+  "awaits": "{\"kind\": \"ci\"}\n{\"kind\": \"ci\", \"pr\": 5, \"sha\": \"h1\", \"result\": \"success\", \"started_at\": 1000.0, \"at\": 1000.0, \"detail\": [\"job0\"]}\n",
+  "gh": [
+   "pr view 5 --json headRefOid",
+   "pr checks 5 --json name,bucket,link"
+  ],
+  "ret": 0,
+  "sleeps": [],
+  "state": {
+   "approved_at": 0,
+   "phase": "building",
+   "spec_sha256": "19ceb5bde238438ba12bc3526201b31407f3bdc60b432980d5bba8102d159f90"
+  },
+  "stdout": "await ci: success\n- job0\n"
+ },
+ "await_ci_default_timeout": {
+  "await_file_at_last_gh": {
+   "deadline": 6700.0,
+   "dir": "<TMP>/repo/docs/specs/x",
+   "kind": "ci",
+   "pid": "PID",
+   "pr": 5,
+   "started_at": 1000.0
+  },
+  "await_file_left": false,
+  "awaits": "{\"kind\": \"ci\", \"pr\": 5, \"sha\": \"h1\", \"result\": \"success\", \"started_at\": 1000.0, \"at\": 1000.0, \"detail\": [\"job0\"]}\n",
+  "gh": [
+   "pr view 5 --json headRefOid",
+   "pr checks 5 --json name,bucket,link"
+  ],
+  "ret": 0,
+  "sleeps": [],
+  "state": {
+   "approved_at": 0,
+   "phase": "building",
+   "spec_sha256": "19ceb5bde238438ba12bc3526201b31407f3bdc60b432980d5bba8102d159f90"
+  },
+  "stdout": "await ci: success\n- job0\n"
+ },
+ "await_ci_failure_attempt_unreadable": {
+  "await_file_at_last_gh": {
+   "deadline": 1360.0,
+   "dir": "<TMP>/repo/docs/specs/x",
+   "kind": "ci",
+   "pid": "PID",
+   "pr": 5,
+   "started_at": 1000.0
+  },
+  "await_file_left": false,
+  "awaits": "{\"kind\": \"ci\", \"pr\": 5, \"sha\": \"h1\", \"result\": \"failure\", \"started_at\": 1000.0, \"at\": 1000.0, \"detail\": [\"job0: 失敗（run 100）\"]}\n",
+  "gh": [
+   "pr view 5 --json headRefOid",
+   "pr checks 5 --json name,bucket,link",
+   "run view 100 --json attempt"
+  ],
+  "ret": 1,
+  "sleeps": [],
+  "state": {
+   "approved_at": 0,
+   "phase": "building",
+   "spec_sha256": "19ceb5bde238438ba12bc3526201b31407f3bdc60b432980d5bba8102d159f90"
+  },
+  "stdout": "await ci: failure\n- job0: 失敗（run 100）\n"
+ },
+ "await_ci_failure_second_attempt": {
+  "await_file_at_last_gh": {
+   "deadline": 1360.0,
+   "dir": "<TMP>/repo/docs/specs/x",
+   "kind": "ci",
+   "pid": "PID",
+   "pr": 5,
+   "started_at": 1000.0
+  },
+  "await_file_left": false,
+  "awaits": "{\"kind\": \"ci\", \"pr\": 5, \"sha\": \"h1\", \"result\": \"failure\", \"started_at\": 1000.0, \"at\": 1000.0, \"detail\": [\"job0: 失敗（run 100）\"]}\n",
+  "gh": [
+   "pr view 5 --json headRefOid",
+   "pr checks 5 --json name,bucket,link",
+   "run view 100 --json attempt"
+  ],
+  "ret": 1,
+  "sleeps": [],
+  "state": {
+   "approved_at": 0,
+   "phase": "building",
+   "spec_sha256": "19ceb5bde238438ba12bc3526201b31407f3bdc60b432980d5bba8102d159f90"
+  },
+  "stdout": "await ci: failure\n- job0: 失敗（run 100）\n"
+ },
+ "await_ci_failure_without_run_id": {
+  "await_file_at_last_gh": {
+   "deadline": 1360.0,
+   "dir": "<TMP>/repo/docs/specs/x",
+   "kind": "ci",
+   "pid": "PID",
+   "pr": 5,
+   "started_at": 1000.0
+  },
+  "await_file_left": false,
+  "awaits": "{\"kind\": \"ci\", \"pr\": 5, \"sha\": \"h1\", \"result\": \"failure\", \"started_at\": 1000.0, \"at\": 1000.0, \"detail\": [\"job0: 失敗（run None）\"]}\n",
+  "gh": [
+   "pr view 5 --json headRefOid",
+   "pr checks 5 --json name,bucket,link"
+  ],
+  "ret": 1,
+  "sleeps": [],
+  "state": {
+   "approved_at": 0,
+   "phase": "building",
+   "spec_sha256": "19ceb5bde238438ba12bc3526201b31407f3bdc60b432980d5bba8102d159f90"
+  },
+  "stdout": "await ci: failure\n- job0: 失敗（run None）\n"
+ },
+ "await_ci_first_attempt_but_not_flake": {
+  "await_file_at_last_gh": {
+   "deadline": 1360.0,
+   "dir": "<TMP>/repo/docs/specs/x",
+   "kind": "ci",
+   "pid": "PID",
+   "pr": 5,
+   "started_at": 1000.0
+  },
+  "await_file_left": false,
+  "awaits": "{\"kind\": \"ci\", \"pr\": 5, \"sha\": \"h1\", \"result\": \"failure\", \"started_at\": 1000.0, \"at\": 1000.0, \"detail\": [\"job0: 失敗（run 100）\"]}\n",
+  "gh": [
+   "pr view 5 --json headRefOid",
+   "pr checks 5 --json name,bucket,link",
+   "run view 100 --json attempt",
+   "run view 100 --log-failed"
+  ],
+  "ret": 1,
+  "sleeps": [],
+  "state": {
+   "approved_at": 0,
+   "phase": "building",
+   "spec_sha256": "19ceb5bde238438ba12bc3526201b31407f3bdc60b432980d5bba8102d159f90"
+  },
+  "stdout": "await ci: failure\n- job0: 失敗（run 100）\n"
+ },
+ "await_ci_flake": {
+  "await_file_at_last_gh": {
+   "deadline": 1360.0,
+   "dir": "<TMP>/repo/docs/specs/x",
+   "kind": "ci",
+   "pid": "PID",
+   "pr": 5,
+   "started_at": 1000.0
+  },
+  "await_file_left": false,
+  "awaits": "{\"kind\": \"ci\", \"pr\": 5, \"sha\": \"h1\", \"result\": \"flake\", \"started_at\": 1000.0, \"at\": 1000.0, \"detail\": [\"gh run rerun 100 --failed\"]}\n",
+  "gh": [
+   "pr view 5 --json headRefOid",
+   "pr checks 5 --json name,bucket,link",
+   "run view 100 --json attempt",
+   "run view 100 --log-failed"
+  ],
+  "ret": 3,
+  "sleeps": [],
+  "state": {
+   "approved_at": 0,
+   "phase": "building",
+   "spec_sha256": "19ceb5bde238438ba12bc3526201b31407f3bdc60b432980d5bba8102d159f90"
+  },
+  "stdout": "await ci: flake\n- gh run rerun 100 --failed\nflake の型（1 回目の実行）。上のコマンドを main の Bash で打ち、await を起動し直す（2 回目に落ちたら失敗として扱う）\n"
+ },
+ "await_ci_flake_and_real_failure": {
+  "await_file_at_last_gh": {
+   "deadline": 1360.0,
+   "dir": "<TMP>/repo/docs/specs/x",
+   "kind": "ci",
+   "pid": "PID",
+   "pr": 5,
+   "started_at": 1000.0
+  },
+  "await_file_left": false,
+  "awaits": "{\"kind\": \"ci\", \"pr\": 5, \"sha\": \"h1\", \"result\": \"failure\", \"started_at\": 1000.0, \"at\": 1000.0, \"detail\": [\"job1: 失敗（run 101）\"]}\n",
+  "gh": [
+   "pr view 5 --json headRefOid",
+   "pr checks 5 --json name,bucket,link",
+   "run view 100 --json attempt",
+   "run view 100 --log-failed",
+   "run view 101 --json attempt"
+  ],
+  "ret": 1,
+  "sleeps": [],
+  "state": {
+   "approved_at": 0,
+   "phase": "building",
+   "spec_sha256": "19ceb5bde238438ba12bc3526201b31407f3bdc60b432980d5bba8102d159f90"
+  },
+  "stdout": "await ci: failure\n- job1: 失敗（run 101）\n"
+ },
+ "await_ci_head_unreadable_raises": {
+  "await_file_at_last_gh": null,
+  "await_file_left": false,
+  "awaits": null,
+  "gh": [
+   "pr view 5 --json headRefOid"
+  ],
+  "raised": "RuntimeError: gh pr view 5 --json headRefOid が読めない（exit 1）: fake gh: no answer",
+  "sleeps": [],
+  "state": {
+   "approved_at": 0,
+   "phase": "building",
+   "spec_sha256": "19ceb5bde238438ba12bc3526201b31407f3bdc60b432980d5bba8102d159f90"
+  },
+  "stdout": ""
+ },
+ "await_ci_only_skips_is_not_success": {
+  "await_file_at_last_gh": {
+   "deadline": 1300.6,
+   "dir": "<TMP>/repo/docs/specs/x",
+   "kind": "ci",
+   "pid": "PID",
+   "pr": 5,
+   "started_at": 1000.0
+  },
+  "await_file_left": false,
+  "awaits": "{\"kind\": \"ci\", \"pr\": 5, \"sha\": \"h1\", \"result\": \"timeout\", \"started_at\": 1000.0, \"at\": 1001.0, \"detail\": [\"job0: skip\"]}\n",
+  "gh": [
+   "pr view 5 --json headRefOid",
+   "pr checks 5 --json name,bucket,link",
+   "pr checks 5 --json name,bucket,link"
+  ],
+  "ret": 2,
+  "sleeps": [
+   1
+  ],
+  "state": {
+   "approved_at": 0,
+   "phase": "building",
+   "spec_sha256": "19ceb5bde238438ba12bc3526201b31407f3bdc60b432980d5bba8102d159f90"
+  },
+  "stdout": "await ci: timeout\n- job0: skip\n"
+ },
+ "await_ci_pending_then_success": {
+  "await_file_at_last_gh": {
+   "deadline": 1360.0,
+   "dir": "<TMP>/repo/docs/specs/x",
+   "kind": "ci",
+   "pid": "PID",
+   "pr": 5,
+   "started_at": 1000.0
+  },
+  "await_file_left": false,
+  "awaits": "{\"kind\": \"ci\", \"pr\": 5, \"sha\": \"h1\", \"result\": \"success\", \"started_at\": 1000.0, \"at\": 1001.0, \"detail\": [\"job0\"]}\n",
+  "gh": [
+   "pr view 5 --json headRefOid",
+   "pr checks 5 --json name,bucket,link",
+   "pr checks 5 --json name,bucket,link"
+  ],
+  "ret": 0,
+  "sleeps": [
+   1
+  ],
+  "state": {
+   "approved_at": 0,
+   "phase": "building",
+   "spec_sha256": "19ceb5bde238438ba12bc3526201b31407f3bdc60b432980d5bba8102d159f90"
+  },
+  "stdout": "await ci: success\n- job0\n"
+ },
+ "await_ci_success": {
+  "await_file_at_last_gh": {
+   "deadline": 1360.0,
+   "dir": "<TMP>/repo/docs/specs/x",
+   "kind": "ci",
+   "pid": "PID",
+   "pr": 5,
+   "started_at": 1000.0
+  },
+  "await_file_left": false,
+  "awaits": "{\"kind\": \"ci\", \"pr\": 5, \"sha\": \"h1\", \"result\": \"success\", \"started_at\": 1000.0, \"at\": 1000.0, \"detail\": [\"job0\", \"job1\"]}\n",
+  "gh": [
+   "pr view 5 --json headRefOid",
+   "pr checks 5 --json name,bucket,link"
+  ],
+  "ret": 0,
+  "sleeps": [],
+  "state": {
+   "approved_at": 0,
+   "phase": "building",
+   "spec_sha256": "19ceb5bde238438ba12bc3526201b31407f3bdc60b432980d5bba8102d159f90"
+  },
+  "stdout": "await ci: success\n- job0\n- job1\n"
+ },
+ "await_ci_timeout_no_runs": {
+  "await_file_at_last_gh": {
+   "deadline": 1300.6,
+   "dir": "<TMP>/repo/docs/specs/x",
+   "kind": "ci",
+   "pid": "PID",
+   "pr": 5,
+   "started_at": 1000.0
+  },
+  "await_file_left": false,
+  "awaits": "{\"kind\": \"ci\", \"pr\": 5, \"sha\": \"h1\", \"result\": \"timeout\", \"started_at\": 1000.0, \"at\": 1001.0, \"detail\": [\"run がまだ 1 本も無い\"]}\n",
+  "gh": [
+   "pr view 5 --json headRefOid",
+   "pr checks 5 --json name,bucket,link",
+   "pr checks 5 --json name,bucket,link"
+  ],
+  "ret": 2,
+  "sleeps": [
+   1
+  ],
+  "state": {
+   "approved_at": 0,
+   "phase": "building",
+   "spec_sha256": "19ceb5bde238438ba12bc3526201b31407f3bdc60b432980d5bba8102d159f90"
+  },
+  "stdout": "await ci: timeout\n- run がまだ 1 本も無い\n"
+ },
+ "await_ci_timeout_pending": {
+  "await_file_at_last_gh": {
+   "deadline": 1300.6,
+   "dir": "<TMP>/repo/docs/specs/x",
+   "kind": "ci",
+   "pid": "PID",
+   "pr": 5,
+   "started_at": 1000.0
+  },
+  "await_file_left": false,
+  "awaits": "{\"kind\": \"ci\", \"pr\": 5, \"sha\": \"h1\", \"result\": \"timeout\", \"started_at\": 1000.0, \"at\": 1001.0, \"detail\": [\"job0: pending\", \"job1: ok\"]}\n",
+  "gh": [
+   "pr view 5 --json headRefOid",
+   "pr checks 5 --json name,bucket,link",
+   "pr checks 5 --json name,bucket,link"
+  ],
+  "ret": 2,
+  "sleeps": [
+   1
+  ],
+  "state": {
+   "approved_at": 0,
+   "phase": "building",
+   "spec_sha256": "19ceb5bde238438ba12bc3526201b31407f3bdc60b432980d5bba8102d159f90"
+  },
+  "stdout": "await ci: timeout\n- job0: pending\n- job1: ok\n"
+ },
+ "await_ci_without_pr": {
+  "await_file_at_last_gh": null,
+  "await_file_left": false,
+  "awaits": null,
+  "exit": "--kind ci には --pr が要る",
+  "gh": [],
+  "sleeps": [],
+  "state": {
+   "approved_at": 0,
+   "phase": "building",
+   "spec_sha256": "19ceb5bde238438ba12bc3526201b31407f3bdc60b432980d5bba8102d159f90"
+  },
+  "stdout": ""
+ },
+ "await_deploy_failure": {
+  "await_file_at_last_gh": {
+   "deadline": 1360.0,
+   "dir": "<TMP>/repo/docs/specs/x",
+   "kind": "deploy",
+   "pid": "PID",
+   "pr": null,
+   "started_at": 1000.0
+  },
+  "await_file_left": false,
+  "awaits": "{\"kind\": \"deploy\", \"pr\": null, \"sha\": \"m1\", \"result\": \"failure\", \"started_at\": 1000.0, \"at\": 1000.0, \"detail\": [\"Deploy: 失敗（run 7）\"]}\n",
+  "gh": [
+   "run list --commit m1 --json databaseId,workflowName,status,conclusion",
+   "run view 7 --json attempt"
+  ],
+  "ret": 1,
+  "sleeps": [],
+  "state": {
+   "approved_at": 0,
+   "merges": [
+    {
+     "at": 1,
+     "sha": "m1"
+    }
+   ],
+   "phase": "building",
+   "spec_sha256": "19ceb5bde238438ba12bc3526201b31407f3bdc60b432980d5bba8102d159f90"
+  },
+  "stdout": "await deploy: failure\n- Deploy: 失敗（run 7）\n"
+ },
+ "await_deploy_flake": {
+  "await_file_at_last_gh": {
+   "deadline": 1360.0,
+   "dir": "<TMP>/repo/docs/specs/x",
+   "kind": "deploy",
+   "pid": "PID",
+   "pr": null,
+   "started_at": 1000.0
+  },
+  "await_file_left": false,
+  "awaits": "{\"kind\": \"deploy\", \"pr\": null, \"sha\": \"m1\", \"result\": \"flake\", \"started_at\": 1000.0, \"at\": 1000.0, \"detail\": [\"gh run rerun 7 --failed\"]}\n",
+  "gh": [
+   "run list --commit m1 --json databaseId,workflowName,status,conclusion",
+   "run view 7 --json attempt",
+   "run view 7 --log-failed"
+  ],
+  "ret": 3,
+  "sleeps": [],
+  "state": {
+   "approved_at": 0,
+   "merges": [
+    {
+     "at": 1,
+     "sha": "m1"
+    }
+   ],
+   "phase": "building",
+   "spec_sha256": "19ceb5bde238438ba12bc3526201b31407f3bdc60b432980d5bba8102d159f90"
+  },
+  "stdout": "await deploy: flake\n- gh run rerun 7 --failed\nflake の型（1 回目の実行）。上のコマンドを main の Bash で打ち、await を起動し直す（2 回目に落ちたら失敗として扱う）\n"
+ },
+ "await_deploy_list_fails_is_error": {
+  "await_file_at_last_gh": {
+   "deadline": 1360.0,
+   "dir": "<TMP>/repo/docs/specs/x",
+   "kind": "deploy",
+   "pid": "PID",
+   "pr": null,
+   "started_at": 1000.0
+  },
+  "await_file_left": false,
+  "awaits": "{\"kind\": \"deploy\", \"pr\": null, \"sha\": \"m1\", \"result\": \"error\", \"started_at\": 1000.0, \"at\": 1000.0, \"detail\": [\"RuntimeError: gh run list --commit m1 --json databaseId,workflowName,status,conclusion が読めない（exit 1）: fake gh: no answer\"]}\n",
+  "gh": [
+   "run list --commit m1 --json databaseId,workflowName,status,conclusion"
+  ],
+  "ret": 1,
+  "sleeps": [],
+  "state": {
+   "approved_at": 0,
+   "merges": [
+    {
+     "at": 1,
+     "sha": "m1"
+    }
+   ],
+   "phase": "building",
+   "spec_sha256": "19ceb5bde238438ba12bc3526201b31407f3bdc60b432980d5bba8102d159f90"
+  },
+  "stdout": "await deploy: error\n- RuntimeError: gh run list --commit m1 --json databaseId,workflowName,status,conclusion が読めない（exit 1）: fake gh: no answer\n"
+ },
+ "await_deploy_merge_without_sha": {
+  "await_file_at_last_gh": null,
+  "await_file_left": false,
+  "awaits": null,
+  "exit": "マージの記録が無い。先に overnight.py merged <dir> --pr <n>",
+  "gh": [],
+  "sleeps": [],
+  "state": {
+   "approved_at": 0,
+   "merges": [
+    {
+     "at": 1
+    }
+   ],
+   "phase": "building",
+   "spec_sha256": "19ceb5bde238438ba12bc3526201b31407f3bdc60b432980d5bba8102d159f90"
+  },
+  "stdout": ""
+ },
+ "await_deploy_missing_workflow_times_out": {
+  "await_file_at_last_gh": {
+   "deadline": 1300.6,
+   "dir": "<TMP>/repo/docs/specs/x",
+   "kind": "deploy",
+   "pid": "PID",
+   "pr": null,
+   "started_at": 1000.0
+  },
+  "await_file_left": false,
+  "awaits": "{\"kind\": \"deploy\", \"pr\": null, \"sha\": \"m1\", \"result\": \"timeout\", \"started_at\": 1000.0, \"at\": 1001.0, \"detail\": [\"Deploy: ok\", \"Smoke: pending\"]}\n",
+  "gh": [
+   "run list --commit m1 --json databaseId,workflowName,status,conclusion",
+   "run list --commit m1 --json databaseId,workflowName,status,conclusion"
+  ],
+  "ret": 2,
+  "sleeps": [
+   1
+  ],
+  "state": {
+   "approved_at": 0,
+   "merges": [
+    {
+     "at": 1,
+     "sha": "m1"
+    }
+   ],
+   "phase": "building",
+   "spec_sha256": "19ceb5bde238438ba12bc3526201b31407f3bdc60b432980d5bba8102d159f90"
+  },
+  "stdout": "await deploy: timeout\n- Deploy: ok\n- Smoke: pending\n"
+ },
+ "await_deploy_no_merges": {
+  "await_file_at_last_gh": null,
+  "await_file_left": false,
+  "awaits": null,
+  "exit": "マージの記録が無い。先に overnight.py merged <dir> --pr <n>",
+  "gh": [],
+  "sleeps": [],
+  "state": {
+   "approved_at": 0,
+   "phase": "building",
+   "spec_sha256": "19ceb5bde238438ba12bc3526201b31407f3bdc60b432980d5bba8102d159f90"
+  },
+  "stdout": ""
+ },
+ "await_deploy_no_workflows": {
+  "await_file_at_last_gh": null,
+  "await_file_left": false,
+  "awaits": null,
+  "exit": "spec の `- デプロイの確かめ:` に待つ workflow の名前が無い（`、` で並べる）",
+  "gh": [],
+  "sleeps": [],
+  "state": {
+   "approved_at": 0,
+   "merges": [
+    {
+     "at": 1,
+     "sha": "m1"
+    }
+   ],
+   "phase": "building",
+   "spec_sha256": "c9cd445090bca2f7f517ddb007d720851120f7eb45e13fe0175dd560e602ddf9"
+  },
+  "stdout": ""
+ },
+ "await_deploy_spec_changed": {
+  "await_file_at_last_gh": null,
+  "await_file_left": false,
+  "awaits": null,
+  "exit": "spec.md が承認の後に変わっている。デプロイは承認した `- デプロイの確かめ:` でだけ待つ",
+  "gh": [],
+  "sleeps": [],
+  "state": {
+   "approved_at": 0,
+   "merges": [
+    {
+     "at": 1,
+     "sha": "m1"
+    }
+   ],
+   "phase": "building",
+   "spec_sha256": "stale"
+  },
+  "stdout": ""
+ },
+ "await_deploy_success": {
+  "await_file_at_last_gh": {
+   "deadline": 1360.0,
+   "dir": "<TMP>/repo/docs/specs/x",
+   "kind": "deploy",
+   "pid": "PID",
+   "pr": null,
+   "started_at": 1000.0
+  },
+  "await_file_left": false,
+  "awaits": "{\"kind\": \"deploy\", \"pr\": null, \"sha\": \"m1\", \"result\": \"success\", \"started_at\": 1000.0, \"at\": 1000.0, \"detail\": [\"Deploy\", \"Smoke\"]}\n",
+  "gh": [
+   "run list --commit m1 --json databaseId,workflowName,status,conclusion"
+  ],
+  "ret": 0,
+  "sleeps": [],
+  "state": {
+   "approved_at": 0,
+   "merges": [
+    {
+     "at": 1,
+     "sha": "m1"
+    }
+   ],
+   "phase": "building",
+   "spec_sha256": "19ceb5bde238438ba12bc3526201b31407f3bdc60b432980d5bba8102d159f90"
+  },
+  "stdout": "await deploy: success\n- Deploy\n- Smoke\n"
+ },
+ "await_deploy_with_workflow": {
+  "await_file_at_last_gh": null,
+  "await_file_left": false,
+  "awaits": null,
+  "exit": "--kind deploy は --workflow を受けない。spec の `- デプロイの確かめ:` に並べた workflow を全部待つ",
+  "gh": [],
+  "sleeps": [],
+  "state": {
+   "approved_at": 0,
+   "merges": [
+    {
+     "at": 1,
+     "sha": "m1"
+    }
+   ],
+   "phase": "building",
+   "spec_sha256": "19ceb5bde238438ba12bc3526201b31407f3bdc60b432980d5bba8102d159f90"
+  },
+  "stdout": ""
+ },
+ "await_done_phase": {
+  "await_file_at_last_gh": null,
+  "await_file_left": false,
+  "awaits": null,
+  "exit": "await は自走中（building）だけ受ける（phase=done）。done の後は Stop hook が止めないので、確認は wait を使わずにそのまま人に聞く。人に直しを頼まれたら、spec を直さずに済むなら tasks.md に直しのタスクを足して autopilot.py approve <dir> --by <返事の要約> で自走に戻る（spec を直すなら /autopilot の「done の後に直しを頼まれたとき」の手順に従う）",
+  "gh": [],
+  "sleeps": [],
+  "state": {
+   "approved_at": 0,
+   "phase": "done",
+   "spec_sha256": "19ceb5bde238438ba12bc3526201b31407f3bdc60b432980d5bba8102d159f90"
+  },
+  "stdout": ""
+ },
+ "await_not_building": {
+  "await_file_at_last_gh": null,
+  "await_file_left": false,
+  "awaits": null,
+  "exit": "await は自走中（building）だけ受ける（phase=discovery）",
+  "gh": [],
+  "sleeps": [],
+  "state": {
+   "approved_at": 0,
+   "phase": "discovery",
+   "spec_sha256": "19ceb5bde238438ba12bc3526201b31407f3bdc60b432980d5bba8102d159f90"
+  },
+  "stdout": ""
+ },
+ "await_relative_dir": {
+  "await_file_at_last_gh": null,
+  "await_file_left": false,
+  "awaits": null,
+  "exit": "<dir> は絶対パスで渡す（Stop hook は待ちのプロセスの引数に spec の絶対パスがあるかで確かめる）",
+  "gh": [],
+  "sleeps": [],
+  "state": {
+   "approved_at": 0,
+   "phase": "building",
+   "spec_sha256": "19ceb5bde238438ba12bc3526201b31407f3bdc60b432980d5bba8102d159f90"
+  },
+  "stdout": ""
+ },
+ "await_review_approved": {
+  "await_file_at_last_gh": {
+   "deadline": 1360.0,
+   "dir": "<TMP>/repo/docs/specs/x",
+   "kind": "review",
+   "pid": "PID",
+   "pr": 5,
+   "started_at": 1000.0
+  },
+  "await_file_left": false,
+  "awaits": "{\"kind\": \"review\", \"pr\": 5, \"sha\": null, \"result\": \"success\", \"started_at\": 1000.0, \"at\": 1000.0, \"detail\": [\"review\"]}\n",
+  "gh": [
+   "pr view 5 --json reviewDecision,headRefOid"
+  ],
+  "ret": 0,
+  "sleeps": [],
+  "state": {
+   "approved_at": 0,
+   "phase": "building",
+   "spec_sha256": "19ceb5bde238438ba12bc3526201b31407f3bdc60b432980d5bba8102d159f90"
+  },
+  "stdout": "await review: success\n- review\n"
+ },
+ "await_review_changes_requested": {
+  "await_file_at_last_gh": {
+   "deadline": 1360.0,
+   "dir": "<TMP>/repo/docs/specs/x",
+   "kind": "review",
+   "pid": "PID",
+   "pr": 5,
+   "started_at": 1000.0
+  },
+  "await_file_left": false,
+  "awaits": "{\"kind\": \"review\", \"pr\": 5, \"sha\": null, \"result\": \"failure\", \"started_at\": 1000.0, \"at\": 1000.0, \"detail\": [\"review: 失敗（run None）\"]}\n",
+  "gh": [
+   "pr view 5 --json reviewDecision,headRefOid"
+  ],
+  "ret": 1,
+  "sleeps": [],
+  "state": {
+   "approved_at": 0,
+   "phase": "building",
+   "spec_sha256": "19ceb5bde238438ba12bc3526201b31407f3bdc60b432980d5bba8102d159f90"
+  },
+  "stdout": "await review: failure\n- review: 失敗（run None）\n"
+ },
+ "await_review_not_required": {
+  "await_file_at_last_gh": {
+   "deadline": 1360.0,
+   "dir": "<TMP>/repo/docs/specs/x",
+   "kind": "review",
+   "pid": "PID",
+   "pr": 5,
+   "started_at": 1000.0
+  },
+  "await_file_left": false,
+  "awaits": "{\"kind\": \"review\", \"pr\": 5, \"sha\": null, \"result\": \"not_required\", \"started_at\": 1000.0, \"at\": 1000.0, \"detail\": [\"reviewDecision が「」。レビューの承認はこの PR の要件ではない（承認を待たずにマージを試す）\"]}\n",
+  "gh": [
+   "pr view 5 --json reviewDecision,headRefOid"
+  ],
+  "ret": 1,
+  "sleeps": [],
+  "state": {
+   "approved_at": 0,
+   "phase": "building",
+   "spec_sha256": "19ceb5bde238438ba12bc3526201b31407f3bdc60b432980d5bba8102d159f90"
+  },
+  "stdout": "await review: not_required\n- reviewDecision が「」。レビューの承認はこの PR の要件ではない（承認を待たずにマージを試す）\n"
+ },
+ "await_review_other_decision_not_required": {
+  "await_file_at_last_gh": {
+   "deadline": 1360.0,
+   "dir": "<TMP>/repo/docs/specs/x",
+   "kind": "review",
+   "pid": "PID",
+   "pr": 5,
+   "started_at": 1000.0
+  },
+  "await_file_left": false,
+  "awaits": "{\"kind\": \"review\", \"pr\": 5, \"sha\": null, \"result\": \"not_required\", \"started_at\": 1000.0, \"at\": 1000.0, \"detail\": [\"reviewDecision が「DISMISSED」。レビューの承認はこの PR の要件ではない（承認を待たずにマージを試す）\"]}\n",
+  "gh": [
+   "pr view 5 --json reviewDecision,headRefOid"
+  ],
+  "ret": 1,
+  "sleeps": [],
+  "state": {
+   "approved_at": 0,
+   "phase": "building",
+   "spec_sha256": "19ceb5bde238438ba12bc3526201b31407f3bdc60b432980d5bba8102d159f90"
+  },
+  "stdout": "await review: not_required\n- reviewDecision が「DISMISSED」。レビューの承認はこの PR の要件ではない（承認を待たずにマージを試す）\n"
+ },
+ "await_review_pending_then_timeout": {
+  "await_file_at_last_gh": {
+   "deadline": 1300.6,
+   "dir": "<TMP>/repo/docs/specs/x",
+   "kind": "review",
+   "pid": "PID",
+   "pr": 5,
+   "started_at": 1000.0
+  },
+  "await_file_left": false,
+  "awaits": "{\"kind\": \"review\", \"pr\": 5, \"sha\": null, \"result\": \"timeout\", \"started_at\": 1000.0, \"at\": 1001.0, \"detail\": [\"review: pending\"]}\n",
+  "gh": [
+   "pr view 5 --json reviewDecision,headRefOid",
+   "pr view 5 --json reviewDecision,headRefOid"
+  ],
+  "ret": 2,
+  "sleeps": [
+   1
+  ],
+  "state": {
+   "approved_at": 0,
+   "phase": "building",
+   "spec_sha256": "19ceb5bde238438ba12bc3526201b31407f3bdc60b432980d5bba8102d159f90"
+  },
+  "stdout": "await review: timeout\n- review: pending\n"
+ },
+ "await_review_without_pr": {
+  "await_file_at_last_gh": null,
+  "await_file_left": false,
+  "awaits": null,
+  "exit": "--kind review には --pr が要る",
+  "gh": [],
+  "sleeps": [],
+  "state": {
+   "approved_at": 0,
+   "phase": "building",
+   "spec_sha256": "19ceb5bde238438ba12bc3526201b31407f3bdc60b432980d5bba8102d159f90"
+  },
+  "stdout": ""
+ },
+ "handoff_closed_head_moved_by_main_code": {
+  "await_file_at_last_gh": null,
+  "await_file_left": false,
+  "awaits": null,
+  "gh": [],
+  "ret": 1,
+  "sleeps": [],
+  "state": {
+   "approved_at": 0,
+   "dispatches": [
+    {
+     "agent": "autopilot-implementer",
+     "at": 0,
+     "base": "<c0>",
+     "reqs": [
+      "R1"
+     ],
+     "session": "s1",
+     "tasks": [
+      "T1"
+     ]
+    }
+   ],
+   "handoffs": [
+    {
+     "at": 5,
+     "dispatch": 0,
+     "tasks": [
+      "T1"
+     ],
+     "tip": "<c1>"
+    }
+   ],
+   "phase": "building",
+   "spec_sha256": "19ceb5bde238438ba12bc3526201b31407f3bdc60b432980d5bba8102d159f90"
+  },
+  "stdout": "ERROR: 閉じた後に、統合先が変えていないコードが変わっている: src.py。閉じた tip（<c1:8>）に戻して commit するか、dispatch から実装役に直させる\n"
+ },
+ "handoff_closed_head_moved_dirty": {
+  "await_file_at_last_gh": null,
+  "await_file_left": false,
+  "awaits": null,
+  "gh": [],
+  "ret": 1,
+  "sleeps": [],
+  "state": {
+   "approved_at": 0,
+   "dispatches": [
+    {
+     "agent": "autopilot-implementer",
+     "at": 0,
+     "base": "<c0>",
+     "reqs": [
+      "R1"
+     ],
+     "session": "s1",
+     "tasks": [
+      "T1"
+     ]
+    }
+   ],
+   "handoffs": [
+    {
+     "at": 5,
+     "dispatch": 0,
+     "tasks": [
+      "T1"
+     ],
+     "tip": "<c1>"
+    }
+   ],
+   "phase": "building",
+   "spec_sha256": "19ceb5bde238438ba12bc3526201b31407f3bdc60b432980d5bba8102d159f90"
+  },
+  "stdout": "ERROR: commit していないコードがある: dirty.py\n"
+ },
+ "handoff_closed_head_moved_empty_commit": {
+  "await_file_at_last_gh": null,
+  "await_file_left": false,
+  "awaits": null,
+  "gh": [],
+  "ret": 0,
+  "sleeps": [],
+  "state": {
+   "approved_at": 0,
+   "dispatches": [
+    {
+     "agent": "autopilot-implementer",
+     "at": 0,
+     "base": "<c0>",
+     "reqs": [
+      "R1"
+     ],
+     "session": "s1",
+     "tasks": [
+      "T1"
+     ]
+    }
+   ],
+   "handoffs": [
+    {
+     "at": 5,
+     "dispatch": 0,
+     "tasks": [
+      "T1"
+     ],
+     "tip": "<c1>"
+    },
+    {
+     "at": 1000.0,
+     "dispatch": 0,
+     "tasks": [
+      "T1"
+     ],
+     "tip": "<c2>"
+    }
+   ],
+   "phase": "building",
+   "spec_sha256": "19ceb5bde238438ba12bc3526201b31407f3bdc60b432980d5bba8102d159f90"
+  },
+  "stdout": "handoff: OK。評価役に進む\n"
+ },
+ "handoff_closed_head_moved_inputs_missing": {
+  "await_file_at_last_gh": null,
+  "await_file_left": false,
+  "awaits": null,
+  "gh": [],
+  "ret": 1,
+  "sleeps": [],
+  "state": {
+   "approved_at": 0,
+   "dispatches": [
+    {
+     "agent": "autopilot-implementer",
+     "at": 0,
+     "base": "<c0>",
+     "reqs": [
+      "R1"
+     ],
+     "session": "s1",
+     "tasks": [
+      "T1"
+     ]
+    }
+   ],
+   "handoffs": [
+    {
+     "at": 5,
+     "dispatch": 0,
+     "tasks": [
+      "T1"
+     ],
+     "tip": "<c1>"
+    }
+   ],
+   "phase": "building",
+   "reviews": [
+    {
+     "at": 1,
+     "high": [
+      "R1"
+     ]
+    }
+   ],
+   "spec_sha256": "19ceb5bde238438ba12bc3526201b31407f3bdc60b432980d5bba8102d159f90"
+  },
+  "stdout": "ERROR: <TMP>/repo/docs/specs/x/inputs/R1.md が無い。`| 入力の種類 | 例 | 期待 | 今の結果 | テスト |` の表を書く\n"
+ },
+ "handoff_closed_head_moved_spec_only": {
+  "await_file_at_last_gh": null,
+  "await_file_left": false,
+  "awaits": null,
+  "gh": [],
+  "ret": 0,
+  "sleeps": [],
+  "state": {
+   "approved_at": 0,
+   "dispatches": [
+    {
+     "agent": "autopilot-implementer",
+     "at": 0,
+     "base": "<c0>",
+     "reqs": [
+      "R1"
+     ],
+     "session": "s1",
+     "tasks": [
+      "T1"
+     ]
+    }
+   ],
+   "handoffs": [
+    {
+     "at": 5,
+     "dispatch": 0,
+     "tasks": [
+      "T1"
+     ],
+     "tip": "<c1>"
+    },
+    {
+     "at": 1000.0,
+     "dispatch": 0,
+     "tasks": [
+      "T1"
+     ],
+     "tip": "<c2>"
+    }
+   ],
+   "phase": "building",
+   "spec_sha256": "19ceb5bde238438ba12bc3526201b31407f3bdc60b432980d5bba8102d159f90"
+  },
+  "stdout": "handoff: OK。評価役に進む\n"
+ },
+ "handoff_closed_same_tip": {
+  "await_file_at_last_gh": null,
+  "await_file_left": false,
+  "awaits": null,
+  "gh": [],
+  "ret": 0,
+  "sleeps": [],
+  "state": {
+   "approved_at": 0,
+   "dispatches": [
+    {
+     "agent": "autopilot-implementer",
+     "at": 0,
+     "base": "<c0>",
+     "reqs": [
+      "R1"
+     ],
+     "session": "s1",
+     "tasks": [
+      "T1"
+     ]
+    }
+   ],
+   "handoffs": [
+    {
+     "at": 5,
+     "dispatch": 0,
+     "tasks": [
+      "T1"
+     ],
+     "tip": "<c1>"
+    }
+   ],
+   "phase": "building",
+   "spec_sha256": "19ceb5bde238438ba12bc3526201b31407f3bdc60b432980d5bba8102d159f90"
+  },
+  "stdout": "handoff: 最後の dispatch は今の HEAD で記録済み。評価役に進む\n"
+ },
+ "handoff_closed_same_tip_inputs_missing": {
+  "await_file_at_last_gh": null,
+  "await_file_left": false,
+  "awaits": null,
+  "gh": [],
+  "ret": 0,
+  "sleeps": [],
+  "state": {
+   "approved_at": 0,
+   "dispatches": [
+    {
+     "agent": "autopilot-implementer",
+     "at": 0,
+     "base": "<c0>",
+     "reqs": [
+      "R1"
+     ],
+     "session": "s1",
+     "tasks": [
+      "T1"
+     ]
+    }
+   ],
+   "handoffs": [
+    {
+     "at": 5,
+     "dispatch": 0,
+     "tasks": [
+      "T1"
+     ],
+     "tip": "<c1>"
+    }
+   ],
+   "phase": "building",
+   "reviews": [
+    {
+     "at": 1,
+     "high": [
+      "R1"
+     ]
+    }
+   ],
+   "spec_sha256": "19ceb5bde238438ba12bc3526201b31407f3bdc60b432980d5bba8102d159f90"
+  },
+  "stdout": "handoff: 最後の dispatch は今の HEAD で記録済み。評価役に進む\n"
+ },
+ "handoff_closed_same_tip_last_task": {
+  "await_file_at_last_gh": null,
+  "await_file_left": false,
+  "awaits": null,
+  "gh": [],
+  "ret": 0,
+  "sleeps": [],
+  "state": {
+   "approved_at": 0,
+   "dispatches": [
+    {
+     "agent": "autopilot-implementer",
+     "at": 0,
+     "base": "<c0>",
+     "reqs": [
+      "R1"
+     ],
+     "session": "s1",
+     "tasks": [
+      "T1"
+     ]
+    }
+   ],
+   "handoffs": [
+    {
+     "at": 5,
+     "dispatch": 0,
+     "tasks": [
+      "T1"
+     ],
+     "tip": "<c1>"
+    }
+   ],
+   "phase": "building",
+   "spec_sha256": "19ceb5bde238438ba12bc3526201b31407f3bdc60b432980d5bba8102d159f90"
+  },
+  "stdout": "handoff: 最後の dispatch は今の HEAD で記録済み。評価役に進む\n最後のタスクを閉じた。触れるもの（ブラウザや CLI）なら、評価役を起動する前に「遊べます: <開き方>。評価を続けます」と 1 行だけ出す（問いではない）\n"
+ },
+ "handoff_closed_same_tip_task_not_dispatched": {
+  "await_file_at_last_gh": null,
+  "await_file_left": false,
+  "awaits": null,
+  "gh": [],
+  "ret": 1,
+  "sleeps": [],
+  "state": {
+   "approved_at": 0,
+   "dispatches": [
+    {
+     "agent": "autopilot-implementer",
+     "at": 0,
+     "base": "<c0>",
+     "reqs": [
+      "R1"
+     ],
+     "session": "s1",
+     "tasks": [
+      "T1"
+     ]
+    }
+   ],
+   "handoffs": [
+    {
+     "at": 5,
+     "dispatch": 0,
+     "tasks": [
+      "T1"
+     ],
+     "tip": "<c1>"
+    }
+   ],
+   "phase": "building",
+   "spec_sha256": "19ceb5bde238438ba12bc3526201b31407f3bdc60b432980d5bba8102d159f90"
+  },
+  "stdout": "ERROR: T9 は最後の dispatch で渡していない（渡すたびに dispatch する）\nERROR: T9 が tasks.md で [x] になっていない\n"
+ },
+ "handoff_closed_same_tip_unchecked": {
+  "await_file_at_last_gh": null,
+  "await_file_left": false,
+  "awaits": null,
+  "gh": [],
+  "ret": 0,
+  "sleeps": [],
+  "state": {
+   "approved_at": 0,
+   "dispatches": [
+    {
+     "agent": "autopilot-implementer",
+     "at": 0,
+     "base": "<c0>",
+     "reqs": [
+      "R1"
+     ],
+     "session": "s1",
+     "tasks": [
+      "T1"
+     ]
+    }
+   ],
+   "handoffs": [
+    {
+     "at": 5,
+     "dispatch": 0,
+     "tasks": [
+      "T1"
+     ],
+     "tip": "<c1>"
+    }
+   ],
+   "phase": "building",
+   "spec_sha256": "19ceb5bde238438ba12bc3526201b31407f3bdc60b432980d5bba8102d159f90"
+  },
+  "stdout": "handoff: 最後の dispatch は今の HEAD で記録済み。評価役に進む\n"
+ },
+ "handoff_closed_tip_unreadable": {
+  "await_file_at_last_gh": null,
+  "await_file_left": false,
+  "awaits": null,
+  "gh": [],
+  "ret": 1,
+  "sleeps": [],
+  "state": {
+   "approved_at": 0,
+   "dispatches": [
+    {
+     "agent": "autopilot-implementer",
+     "at": 0,
+     "base": "<c0>",
+     "reqs": [
+      "R1"
+     ],
+     "session": "s1",
+     "tasks": [
+      "T1"
+     ]
+    }
+   ],
+   "handoffs": [
+    {
+     "at": 5,
+     "dispatch": 0,
+     "tasks": [
+      "T1"
+     ],
+     "tip": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee"
+    }
+   ],
+   "phase": "building",
+   "spec_sha256": "19ceb5bde238438ba12bc3526201b31407f3bdc60b432980d5bba8102d159f90"
+  },
+  "stdout": "ERROR: 閉じたときの tip（eeeeeeee）が repo に無い（読めない）ので、閉じた後の変更を確かめられない\n"
+ },
+ "handoff_no_dispatches": {
+  "await_file_at_last_gh": null,
+  "await_file_left": false,
+  "awaits": null,
+  "gh": [],
+  "ret": 1,
+  "sleeps": [],
+  "state": {
+   "approved_at": 0,
+   "phase": "building",
+   "spec_sha256": "19ceb5bde238438ba12bc3526201b31407f3bdc60b432980d5bba8102d159f90"
+  },
+  "stdout": "ERROR: dispatch の記録が無い。実装役に渡す前に overnight.py dispatch <dir> --task T<n>\n"
+ },
+ "handoff_not_building": {
+  "await_file_at_last_gh": null,
+  "await_file_left": false,
+  "awaits": null,
+  "exit": "handoff は自走中（building）だけ受ける（phase=discovery）",
+  "gh": [],
+  "sleeps": [],
+  "state": {
+   "approved_at": 0,
+   "phase": "discovery",
+   "spec_sha256": "19ceb5bde238438ba12bc3526201b31407f3bdc60b432980d5bba8102d159f90"
+  },
+  "stdout": ""
+ },
+ "handoff_open_base_none": {
+  "await_file_at_last_gh": null,
+  "await_file_left": false,
+  "awaits": null,
+  "gh": [],
+  "ret": 0,
+  "sleeps": [],
+  "state": {
+   "approved_at": 0,
+   "dispatches": [
+    {
+     "agent": "autopilot-implementer",
+     "at": 0,
+     "base": null,
+     "reqs": [
+      "R1"
+     ],
+     "session": "s1",
+     "tasks": [
+      "T1"
+     ]
+    }
+   ],
+   "handoffs": [
+    {
+     "at": 1000.0,
+     "dispatch": 0,
+     "tasks": [
+      "T1"
+     ],
+     "tip": "<c1>"
+    }
+   ],
+   "phase": "building",
+   "spec_sha256": "19ceb5bde238438ba12bc3526201b31407f3bdc60b432980d5bba8102d159f90"
+  },
+  "stdout": "handoff: OK。評価役に進む\n"
+ },
+ "handoff_open_base_not_ancestor": {
+  "await_file_at_last_gh": null,
+  "await_file_left": false,
+  "awaits": null,
+  "gh": [],
+  "ret": 1,
+  "sleeps": [],
+  "state": {
+   "approved_at": 0,
+   "dispatches": [
+    {
+     "agent": "autopilot-implementer",
+     "at": 0,
+     "base": "dddddddddddddddddddddddddddddddddddddddd",
+     "reqs": [
+      "R1"
+     ],
+     "session": "s1",
+     "tasks": [
+      "T1"
+     ]
+    }
+   ],
+   "phase": "building",
+   "spec_sha256": "19ceb5bde238438ba12bc3526201b31407f3bdc60b432980d5bba8102d159f90"
+  },
+  "stdout": "ERROR: dispatch の時点（dddddddd）が今の HEAD の祖先でない。実装役に渡している間に履歴が書き換わった\n"
+ },
+ "handoff_open_dirty_code": {
+  "await_file_at_last_gh": null,
+  "await_file_left": false,
+  "awaits": null,
+  "gh": [],
+  "ret": 1,
+  "sleeps": [],
+  "state": {
+   "approved_at": 0,
+   "dispatches": [
+    {
+     "agent": "autopilot-implementer",
+     "at": 0,
+     "base": "<c0>",
+     "reqs": [
+      "R1"
+     ],
+     "session": "s1",
+     "tasks": [
+      "T1"
+     ]
+    }
+   ],
+   "phase": "building",
+   "spec_sha256": "19ceb5bde238438ba12bc3526201b31407f3bdc60b432980d5bba8102d159f90"
+  },
+  "stdout": "ERROR: commit していないコードがある: dirty.py\n"
+ },
+ "handoff_open_inputs_free_test": {
+  "await_file_at_last_gh": null,
+  "await_file_left": false,
+  "awaits": null,
+  "gh": [],
+  "ret": 1,
+  "sleeps": [],
+  "state": {
+   "approved_at": 0,
+   "dispatches": [
+    {
+     "agent": "autopilot-implementer",
+     "at": 0,
+     "base": "<c0>",
+     "reqs": [
+      "R1"
+     ],
+     "session": "s1",
+     "tasks": [
+      "T1"
+     ]
+    }
+   ],
+   "phase": "building",
+   "reviews": [
+    {
+     "at": 1,
+     "high": [
+      "R1"
+     ]
+    }
+   ],
+   "spec_sha256": "19ceb5bde238438ba12bc3526201b31407f3bdc60b432980d5bba8102d159f90"
+  },
+  "stdout": "ERROR: inputs/R1.md のテストの欄が使えない（形が読めない（テストの欄には `<path>::<テスト名>` だけを書く。複数は `・` で並べる。`-`・`cmd:`・`manual:`・文は書けない））: | a | b | c | fail | - |\nERROR: inputs/R1.md のテストの欄が使えない（形が読めない（テストの欄には `<path>::<テスト名>` だけを書く。複数は `・` で並べる。`-`・`cmd:`・`manual:`・文は書けない））: | e | f | g | pass | - |\n"
+ },
+ "handoff_open_inputs_good_test": {
+  "await_file_at_last_gh": null,
+  "await_file_left": false,
+  "awaits": null,
+  "gh": [],
+  "ret": 0,
+  "sleeps": [],
+  "state": {
+   "approved_at": 0,
+   "dispatches": [
+    {
+     "agent": "autopilot-implementer",
+     "at": 0,
+     "base": "<c0>",
+     "reqs": [
+      "R1"
+     ],
+     "session": "s1",
+     "tasks": [
+      "T1"
+     ]
+    }
+   ],
+   "handoffs": [
+    {
+     "at": 1000.0,
+     "dispatch": 0,
+     "tasks": [
+      "T1"
+     ],
+     "tip": "<c1>"
+    }
+   ],
+   "phase": "building",
+   "reviews": [
+    {
+     "at": 1,
+     "high": [
+      "R1"
+     ]
+    }
+   ],
+   "spec_sha256": "19ceb5bde238438ba12bc3526201b31407f3bdc60b432980d5bba8102d159f90"
+  },
+  "stdout": "handoff: OK。評価役に進む\n"
+ },
+ "handoff_open_inputs_missing_table": {
+  "await_file_at_last_gh": null,
+  "await_file_left": false,
+  "awaits": null,
+  "gh": [],
+  "ret": 1,
+  "sleeps": [],
+  "state": {
+   "approved_at": 0,
+   "dispatches": [
+    {
+     "agent": "autopilot-implementer",
+     "at": 0,
+     "base": "<c0>",
+     "reqs": [
+      "R1"
+     ],
+     "session": "s1",
+     "tasks": [
+      "T1"
+     ]
+    }
+   ],
+   "phase": "building",
+   "reviews": [
+    {
+     "at": 1,
+     "high": [
+      "R1"
+     ]
+    }
+   ],
+   "spec_sha256": "19ceb5bde238438ba12bc3526201b31407f3bdc60b432980d5bba8102d159f90"
+  },
+  "stdout": "ERROR: <TMP>/repo/docs/specs/x/inputs/R1.md が無い。`| 入力の種類 | 例 | 期待 | 今の結果 | テスト |` の表を書く\n"
+ },
+ "handoff_open_inputs_unknown_test": {
+  "await_file_at_last_gh": null,
+  "await_file_left": false,
+  "awaits": null,
+  "gh": [],
+  "ret": 1,
+  "sleeps": [],
+  "state": {
+   "approved_at": 0,
+   "dispatches": [
+    {
+     "agent": "autopilot-implementer",
+     "at": 0,
+     "base": "<c0>",
+     "reqs": [
+      "R1"
+     ],
+     "session": "s1",
+     "tasks": [
+      "T1"
+     ]
+    }
+   ],
+   "phase": "building",
+   "reviews": [
+    {
+     "at": 1,
+     "high": [
+      "R1"
+     ]
+    }
+   ],
+   "spec_sha256": "19ceb5bde238438ba12bc3526201b31407f3bdc60b432980d5bba8102d159f90"
+  },
+  "stdout": "ERROR: inputs/R1.md のテストの欄が使えない（tests/t.py に「test_zz」が無い）: | a | b | c | fail | tests/t.py::test_zz |\nERROR: inputs/R1.md のテストの欄が使えない（tests/t.py に「test_zz」が無い）: | e | f | g | pass | tests/t.py::test_zz |\n"
+ },
+ "handoff_open_model_differs": {
+  "await_file_at_last_gh": null,
+  "await_file_left": false,
+  "awaits": null,
+  "gh": [],
+  "ret": 1,
+  "sleeps": [],
+  "state": {
+   "approved_at": 0,
+   "dispatches": [
+    {
+     "agent": "autopilot-implementer",
+     "at": 0,
+     "base": "<c0>",
+     "reqs": [
+      "R1"
+     ],
+     "session": "s1",
+     "tasks": [
+      "T1"
+     ]
+    }
+   ],
+   "phase": "building",
+   "spec_sha256": "19ceb5bde238438ba12bc3526201b31407f3bdc60b432980d5bba8102d159f90"
+  },
+  "stdout": "ERROR: autopilot-implementer が model claude-opus-5-5 で動いた（定義は claude-sonnet-5-5）。起動のときに model を渡さない\n"
+ },
+ "handoff_open_no_agent_in_record": {
+  "await_file_at_last_gh": null,
+  "await_file_left": false,
+  "awaits": null,
+  "gh": [],
+  "ret": 1,
+  "sleeps": [],
+  "state": {
+   "approved_at": 0,
+   "dispatches": [
+    {
+     "agent": null,
+     "at": 0,
+     "base": "<c0>",
+     "reqs": [
+      "R1"
+     ],
+     "session": "s1",
+     "tasks": [
+      "T1"
+     ]
+    }
+   ],
+   "phase": "building",
+   "spec_sha256": "19ceb5bde238438ba12bc3526201b31407f3bdc60b432980d5bba8102d159f90"
+  },
+  "stdout": "ERROR: dispatch の記録に実装役の名前が無い（前の版の記録か、手で直した記録）。dispatch から打ち直す\n"
+ },
+ "handoff_open_no_new_commit": {
+  "await_file_at_last_gh": null,
+  "await_file_left": false,
+  "awaits": null,
+  "gh": [],
+  "ret": 1,
+  "sleeps": [],
+  "state": {
+   "approved_at": 0,
+   "dispatches": [
+    {
+     "agent": "autopilot-implementer",
+     "at": 0,
+     "base": "<c1>",
+     "reqs": [
+      "R1"
+     ],
+     "session": "s1",
+     "tasks": [
+      "T1"
+     ]
+    }
+   ],
+   "phase": "building",
+   "spec_sha256": "19ceb5bde238438ba12bc3526201b31407f3bdc60b432980d5bba8102d159f90"
+  },
+  "stdout": "ERROR: <c1:8> の後に commit が無い。実装役の「commit した」は事実と違う\n"
+ },
+ "handoff_open_not_launched": {
+  "await_file_at_last_gh": null,
+  "await_file_left": false,
+  "awaits": null,
+  "gh": [],
+  "ret": 1,
+  "sleeps": [],
+  "state": {
+   "approved_at": 0,
+   "dispatches": [
+    {
+     "agent": "autopilot-implementer",
+     "at": 0,
+     "base": "<c0>",
+     "reqs": [
+      "R1"
+     ],
+     "session": "s1",
+     "tasks": [
+      "T1"
+     ]
+    }
+   ],
+   "phase": "building",
+   "spec_sha256": "19ceb5bde238438ba12bc3526201b31407f3bdc60b432980d5bba8102d159f90"
+  },
+  "stdout": "ERROR: dispatch の後に autopilot-implementer を起動した記録が無い（main が書いた、または別の agent に書かせた）\n"
+ },
+ "handoff_open_ok": {
+  "await_file_at_last_gh": null,
+  "await_file_left": false,
+  "awaits": null,
+  "gh": [],
+  "ret": 0,
+  "sleeps": [],
+  "state": {
+   "approved_at": 0,
+   "dispatches": [
+    {
+     "agent": "autopilot-implementer",
+     "at": 0,
+     "base": "<c0>",
+     "reqs": [
+      "R1"
+     ],
+     "session": "s1",
+     "tasks": [
+      "T1"
+     ]
+    }
+   ],
+   "handoffs": [
+    {
+     "at": 1000.0,
+     "dispatch": 0,
+     "tasks": [
+      "T1"
+     ],
+     "tip": "<c1>"
+    }
+   ],
+   "phase": "building",
+   "spec_sha256": "19ceb5bde238438ba12bc3526201b31407f3bdc60b432980d5bba8102d159f90"
+  },
+  "stdout": "handoff: OK。評価役に進む\n"
+ },
+ "handoff_open_ok_last_task_closes": {
+  "await_file_at_last_gh": null,
+  "await_file_left": false,
+  "awaits": null,
+  "gh": [],
+  "ret": 0,
+  "sleeps": [],
+  "state": {
+   "approved_at": 0,
+   "dispatches": [
+    {
+     "agent": "autopilot-implementer",
+     "at": 0,
+     "base": "<c0>",
+     "reqs": [
+      "R1"
+     ],
+     "session": "s1",
+     "tasks": [
+      "T1"
+     ]
+    }
+   ],
+   "handoffs": [
+    {
+     "at": 1000.0,
+     "dispatch": 0,
+     "tasks": [
+      "T1"
+     ],
+     "tip": "<c1>"
+    }
+   ],
+   "phase": "building",
+   "spec_sha256": "19ceb5bde238438ba12bc3526201b31407f3bdc60b432980d5bba8102d159f90"
+  },
+  "stdout": "handoff: OK。評価役に進む\n最後のタスクを閉じた。触れるもの（ブラウザや CLI）なら、評価役を起動する前に「遊べます: <開き方>。評価を続けます」と 1 行だけ出す（問いではない）\n"
+ },
+ "handoff_open_second_dispatch_after_closed": {
+  "await_file_at_last_gh": null,
+  "await_file_left": false,
+  "awaits": null,
+  "gh": [],
+  "ret": 0,
+  "sleeps": [],
+  "state": {
+   "approved_at": 0,
+   "dispatches": [
+    {
+     "agent": "autopilot-implementer",
+     "at": 0,
+     "base": "<c0>",
+     "reqs": [
+      "R1"
+     ],
+     "session": "s1",
+     "tasks": [
+      "T1"
+     ]
+    },
+    {
+     "agent": "autopilot-implementer",
+     "at": 0,
+     "base": "<c1>",
+     "reqs": [
+      "R1"
+     ],
+     "session": "s1",
+     "tasks": [
+      "T1"
+     ]
+    }
+   ],
+   "handoffs": [
+    {
+     "at": 5,
+     "dispatch": 0,
+     "tip": "x"
+    },
+    {
+     "at": 1000.0,
+     "dispatch": 1,
+     "tasks": [
+      "T1"
+     ],
+     "tip": "<c2>"
+    }
+   ],
+   "phase": "building",
+   "spec_sha256": "19ceb5bde238438ba12bc3526201b31407f3bdc60b432980d5bba8102d159f90"
+  },
+  "stdout": "handoff: OK。評価役に進む\n"
+ },
+ "handoff_open_task_not_checked": {
+  "await_file_at_last_gh": null,
+  "await_file_left": false,
+  "awaits": null,
+  "gh": [],
+  "ret": 1,
+  "sleeps": [],
+  "state": {
+   "approved_at": 0,
+   "dispatches": [
+    {
+     "agent": "autopilot-implementer",
+     "at": 0,
+     "base": "<c0>",
+     "reqs": [
+      "R1"
+     ],
+     "session": "s1",
+     "tasks": [
+      "T1"
+     ]
+    }
+   ],
+   "phase": "building",
+   "spec_sha256": "19ceb5bde238438ba12bc3526201b31407f3bdc60b432980d5bba8102d159f90"
+  },
+  "stdout": "ERROR: T1 が tasks.md で [x] になっていない\n"
+ },
+ "handoff_open_task_not_dispatched": {
+  "await_file_at_last_gh": null,
+  "await_file_left": false,
+  "awaits": null,
+  "gh": [],
+  "ret": 1,
+  "sleeps": [],
+  "state": {
+   "approved_at": 0,
+   "dispatches": [
+    {
+     "agent": "autopilot-implementer",
+     "at": 0,
+     "base": "<c0>",
+     "reqs": [
+      "R1"
+     ],
+     "session": "s1",
+     "tasks": [
+      "T1"
+     ]
+    }
+   ],
+   "phase": "building",
+   "spec_sha256": "19ceb5bde238438ba12bc3526201b31407f3bdc60b432980d5bba8102d159f90"
+  },
+  "stdout": "ERROR: T9 は最後の dispatch で渡していない（渡すたびに dispatch する）\nERROR: T9 が tasks.md で [x] になっていない\n"
+ },
+ "handoff_session_from_env": {
+  "await_file_at_last_gh": null,
+  "await_file_left": false,
+  "awaits": null,
+  "gh": [],
+  "ret": 0,
+  "sleeps": [],
+  "state": {
+   "approved_at": 0,
+   "dispatches": [
+    {
+     "agent": "autopilot-implementer",
+     "at": 0,
+     "base": "<c0>",
+     "reqs": [
+      "R1"
+     ],
+     "session": null,
+     "tasks": [
+      "T1"
+     ]
+    }
+   ],
+   "handoffs": [
+    {
+     "at": 1000.0,
+     "dispatch": 0,
+     "tasks": [
+      "T1"
+     ],
+     "tip": "<c1>"
+    }
+   ],
+   "phase": "building",
+   "spec_sha256": "19ceb5bde238438ba12bc3526201b31407f3bdc60b432980d5bba8102d159f90"
+  },
+  "stdout": "handoff: OK。評価役に進む\n"
+ },
+ "impl_1_raises": {
+  "await_file_at_last_gh": null,
+  "await_file_left": false,
+  "awaits": null,
+  "gh": [],
+  "ret": [
+   "autopilot-implementer-opus",
+   [
+    "R1"
+   ],
+   null
+  ],
+  "sleeps": [],
+  "state": {
+   "approved_at": 0,
+   "phase": "building",
+   "raises": [
+    {
+     "at": 0,
+     "reason": "r",
+     "req": "R1",
+     "role": "impl"
+    }
+   ],
+   "spec_sha256": "19ceb5bde238438ba12bc3526201b31407f3bdc60b432980d5bba8102d159f90"
+  },
+  "stdout": ""
+ },
+ "impl_2_raises": {
+  "await_file_at_last_gh": null,
+  "await_file_left": false,
+  "awaits": null,
+  "gh": [],
+  "ret": [
+   "autopilot-implementer-opus-xhigh",
+   [
+    "R1"
+   ],
+   null
+  ],
+  "sleeps": [],
+  "state": {
+   "approved_at": 0,
+   "phase": "building",
+   "raises": [
+    {
+     "at": 0,
+     "reason": "r",
+     "req": "R1",
+     "role": "impl"
+    },
+    {
+     "at": 1,
+     "reason": "r",
+     "req": "R1",
+     "role": "impl"
+    }
+   ],
+   "spec_sha256": "19ceb5bde238438ba12bc3526201b31407f3bdc60b432980d5bba8102d159f90"
+  },
+  "stdout": ""
+ },
+ "impl_3_raises": {
+  "await_file_at_last_gh": null,
+  "await_file_left": false,
+  "awaits": null,
+  "gh": [],
+  "ret": [
+   "autopilot-implementer-opus-xhigh",
+   [
+    "R1"
+   ],
+   null
+  ],
+  "sleeps": [],
+  "state": {
+   "approved_at": 0,
+   "phase": "building",
+   "raises": [
+    {
+     "at": 0,
+     "reason": "r",
+     "req": "R1",
+     "role": "impl"
+    },
+    {
+     "at": 1,
+     "reason": "r",
+     "req": "R1",
+     "role": "impl"
+    },
+    {
+     "at": 2,
+     "reason": "r",
+     "req": "R1",
+     "role": "impl"
+    }
+   ],
+   "spec_sha256": "19ceb5bde238438ba12bc3526201b31407f3bdc60b432980d5bba8102d159f90"
+  },
+  "stdout": ""
+ },
+ "impl_4_raises": {
+  "await_file_at_last_gh": null,
+  "await_file_left": false,
+  "awaits": null,
+  "gh": [],
+  "ret": [
+   "autopilot-implementer-fable",
+   [
+    "R1"
+   ],
+   null
+  ],
+  "sleeps": [],
+  "state": {
+   "approved_at": 0,
+   "phase": "building",
+   "raises": [
+    {
+     "at": 0,
+     "reason": "r",
+     "req": "R1",
+     "role": "impl"
+    },
+    {
+     "at": 1,
+     "reason": "r",
+     "req": "R1",
+     "role": "impl"
+    },
+    {
+     "at": 2,
+     "reason": "r",
+     "req": "R1",
+     "role": "impl"
+    },
+    {
+     "at": 3,
+     "reason": "r",
+     "req": "R1",
+     "role": "impl"
+    }
+   ],
+   "spec_sha256": "19ceb5bde238438ba12bc3526201b31407f3bdc60b432980d5bba8102d159f90"
+  },
+  "stdout": ""
+ },
+ "impl_5_raises": {
+  "await_file_at_last_gh": null,
+  "await_file_left": false,
+  "awaits": null,
+  "gh": [],
+  "ret": [
+   null,
+   [],
+   "一番上の段でも通らない。R1 を park に積む（overnight.py park <dir> --kind other --req R<n> ...）"
+  ],
+  "sleeps": [],
+  "state": {
+   "approved_at": 0,
+   "phase": "building",
+   "raises": [
+    {
+     "at": 0,
+     "reason": "r",
+     "req": "R1",
+     "role": "impl"
+    },
+    {
+     "at": 1,
+     "reason": "r",
+     "req": "R1",
+     "role": "impl"
+    },
+    {
+     "at": 2,
+     "reason": "r",
+     "req": "R1",
+     "role": "impl"
+    },
+    {
+     "at": 3,
+     "reason": "r",
+     "req": "R1",
+     "role": "impl"
+    },
+    {
+     "at": 4,
+     "reason": "r",
+     "req": "R1",
+     "role": "impl"
+    }
+   ],
+   "spec_sha256": "19ceb5bde238438ba12bc3526201b31407f3bdc60b432980d5bba8102d159f90"
+  },
+  "stdout": ""
+ },
+ "impl_6_raises": {
+  "await_file_at_last_gh": null,
+  "await_file_left": false,
+  "awaits": null,
+  "gh": [],
+  "ret": [
+   null,
+   [],
+   "一番上の段でも通らない。R1 を park に積む（overnight.py park <dir> --kind other --req R<n> ...）"
+  ],
+  "sleeps": [],
+  "state": {
+   "approved_at": 0,
+   "phase": "building",
+   "raises": [
+    {
+     "at": 0,
+     "reason": "r",
+     "req": "R1",
+     "role": "impl"
+    },
+    {
+     "at": 1,
+     "reason": "r",
+     "req": "R1",
+     "role": "impl"
+    },
+    {
+     "at": 2,
+     "reason": "r",
+     "req": "R1",
+     "role": "impl"
+    },
+    {
+     "at": 3,
+     "reason": "r",
+     "req": "R1",
+     "role": "impl"
+    },
+    {
+     "at": 4,
+     "reason": "r",
+     "req": "R1",
+     "role": "impl"
+    },
+    {
+     "at": 5,
+     "reason": "r",
+     "req": "R1",
+     "role": "impl"
+    }
+   ],
+   "spec_sha256": "19ceb5bde238438ba12bc3526201b31407f3bdc60b432980d5bba8102d159f90"
+  },
+  "stdout": ""
+ },
+ "impl_7_raises": {
+  "await_file_at_last_gh": null,
+  "await_file_left": false,
+  "awaits": null,
+  "gh": [],
+  "ret": [
+   null,
+   [],
+   "一番上の段でも通らない。R1 を park に積む（overnight.py park <dir> --kind other --req R<n> ...）"
+  ],
+  "sleeps": [],
+  "state": {
+   "approved_at": 0,
+   "phase": "building",
+   "raises": [
+    {
+     "at": 0,
+     "reason": "r",
+     "req": "R1",
+     "role": "impl"
+    },
+    {
+     "at": 1,
+     "reason": "r",
+     "req": "R1",
+     "role": "impl"
+    },
+    {
+     "at": 2,
+     "reason": "r",
+     "req": "R1",
+     "role": "impl"
+    },
+    {
+     "at": 3,
+     "reason": "r",
+     "req": "R1",
+     "role": "impl"
+    },
+    {
+     "at": 4,
+     "reason": "r",
+     "req": "R1",
+     "role": "impl"
+    },
+    {
+     "at": 5,
+     "reason": "r",
+     "req": "R1",
+     "role": "impl"
+    },
+    {
+     "at": 6,
+     "reason": "r",
+     "req": "R1",
+     "role": "impl"
+    }
+   ],
+   "spec_sha256": "19ceb5bde238438ba12bc3526201b31407f3bdc60b432980d5bba8102d159f90"
+  },
+  "stdout": ""
+ },
+ "impl_both_past_both_parked": {
+  "await_file_at_last_gh": null,
+  "await_file_left": false,
+  "awaits": null,
+  "gh": [],
+  "ret": [
+   null,
+   [],
+   "このタスクの要件は全部、一番上を超えて park に積んである。渡すものが無い"
+  ],
+  "sleeps": [],
+  "state": {
+   "approved_at": 0,
+   "parked": [
+    {
+     "at": 1,
+     "kind": "other",
+     "merges": 0,
+     "req": "R1"
+    },
+    {
+     "at": 1,
+     "kind": "other",
+     "merges": 0,
+     "req": "R2"
+    }
+   ],
+   "phase": "building",
+   "raises": [
+    {
+     "at": 0,
+     "reason": "r",
+     "req": "R1",
+     "role": "impl"
+    },
+    {
+     "at": 1,
+     "reason": "r",
+     "req": "R1",
+     "role": "impl"
+    },
+    {
+     "at": 2,
+     "reason": "r",
+     "req": "R1",
+     "role": "impl"
+    },
+    {
+     "at": 3,
+     "reason": "r",
+     "req": "R1",
+     "role": "impl"
+    },
+    {
+     "at": 4,
+     "reason": "r",
+     "req": "R1",
+     "role": "impl"
+    },
+    {
+     "at": 5,
+     "reason": "r",
+     "req": "R1",
+     "role": "impl"
+    },
+    {
+     "at": 6,
+     "reason": "r",
+     "req": "R1",
+     "role": "impl"
+    },
+    {
+     "at": 0,
+     "reason": "r",
+     "req": "R2",
+     "role": "impl"
+    },
+    {
+     "at": 1,
+     "reason": "r",
+     "req": "R2",
+     "role": "impl"
+    },
+    {
+     "at": 2,
+     "reason": "r",
+     "req": "R2",
+     "role": "impl"
+    },
+    {
+     "at": 3,
+     "reason": "r",
+     "req": "R2",
+     "role": "impl"
+    },
+    {
+     "at": 4,
+     "reason": "r",
+     "req": "R2",
+     "role": "impl"
+    },
+    {
+     "at": 5,
+     "reason": "r",
+     "req": "R2",
+     "role": "impl"
+    },
+    {
+     "at": 6,
+     "reason": "r",
+     "req": "R2",
+     "role": "impl"
+    }
+   ],
+   "spec_sha256": "19ceb5bde238438ba12bc3526201b31407f3bdc60b432980d5bba8102d159f90"
+  },
+  "stdout": ""
+ },
+ "impl_both_past_one_parked": {
+  "await_file_at_last_gh": null,
+  "await_file_left": false,
+  "awaits": null,
+  "gh": [],
+  "ret": [
+   null,
+   [],
+   "一番上の段でも通らない。R2 を park に積む（overnight.py park <dir> --kind other --req R<n> ...）"
+  ],
+  "sleeps": [],
+  "state": {
+   "approved_at": 0,
+   "parked": [
+    {
+     "at": 1,
+     "kind": "other",
+     "merges": 0,
+     "req": "R1"
+    }
+   ],
+   "phase": "building",
+   "raises": [
+    {
+     "at": 0,
+     "reason": "r",
+     "req": "R1",
+     "role": "impl"
+    },
+    {
+     "at": 1,
+     "reason": "r",
+     "req": "R1",
+     "role": "impl"
+    },
+    {
+     "at": 2,
+     "reason": "r",
+     "req": "R1",
+     "role": "impl"
+    },
+    {
+     "at": 3,
+     "reason": "r",
+     "req": "R1",
+     "role": "impl"
+    },
+    {
+     "at": 4,
+     "reason": "r",
+     "req": "R1",
+     "role": "impl"
+    },
+    {
+     "at": 5,
+     "reason": "r",
+     "req": "R1",
+     "role": "impl"
+    },
+    {
+     "at": 6,
+     "reason": "r",
+     "req": "R1",
+     "role": "impl"
+    },
+    {
+     "at": 0,
+     "reason": "r",
+     "req": "R2",
+     "role": "impl"
+    },
+    {
+     "at": 1,
+     "reason": "r",
+     "req": "R2",
+     "role": "impl"
+    },
+    {
+     "at": 2,
+     "reason": "r",
+     "req": "R2",
+     "role": "impl"
+    },
+    {
+     "at": 3,
+     "reason": "r",
+     "req": "R2",
+     "role": "impl"
+    },
+    {
+     "at": 4,
+     "reason": "r",
+     "req": "R2",
+     "role": "impl"
+    },
+    {
+     "at": 5,
+     "reason": "r",
+     "req": "R2",
+     "role": "impl"
+    },
+    {
+     "at": 6,
+     "reason": "r",
+     "req": "R2",
+     "role": "impl"
+    }
+   ],
+   "spec_sha256": "19ceb5bde238438ba12bc3526201b31407f3bdc60b432980d5bba8102d159f90"
+  },
+  "stdout": ""
+ },
+ "impl_default": {
+  "await_file_at_last_gh": null,
+  "await_file_left": false,
+  "awaits": null,
+  "gh": [],
+  "ret": [
+   "autopilot-implementer",
+   [
+    "R1"
+   ],
+   null
+  ],
+  "sleeps": [],
+  "state": {
+   "approved_at": 0,
+   "phase": "building",
+   "spec_sha256": "19ceb5bde238438ba12bc3526201b31407f3bdc60b432980d5bba8102d159f90"
+  },
+  "stdout": ""
+ },
+ "impl_fable_dispatch_without_reqs": {
+  "await_file_at_last_gh": null,
+  "await_file_left": false,
+  "awaits": null,
+  "gh": [],
+  "ret": [
+   "autopilot-implementer",
+   [
+    "R1"
+   ],
+   null
+  ],
+  "sleeps": [],
+  "state": {
+   "approved_at": 0,
+   "dispatches": [
+    {
+     "agent": "autopilot-implementer-fable",
+     "at": 1
+    }
+   ],
+   "fails": {
+    "R1": [
+     {
+      "at": 2
+     }
+    ]
+   },
+   "phase": "building",
+   "spec_sha256": "19ceb5bde238438ba12bc3526201b31407f3bdc60b432980d5bba8102d159f90"
+  },
+  "stdout": ""
+ },
+ "impl_fable_fail_before_dispatch": {
+  "await_file_at_last_gh": null,
+  "await_file_left": false,
+  "awaits": null,
+  "gh": [],
+  "ret": [
+   "autopilot-implementer",
+   [
+    "R1"
+   ],
+   null
+  ],
+  "sleeps": [],
+  "state": {
+   "approved_at": 0,
+   "dispatches": [
+    {
+     "agent": "autopilot-implementer-fable",
+     "at": 5,
+     "reqs": [
+      "R1"
+     ]
+    }
+   ],
+   "fails": {
+    "R1": [
+     {
+      "at": 2
+     }
+    ]
+   },
+   "phase": "building",
+   "spec_sha256": "19ceb5bde238438ba12bc3526201b31407f3bdc60b432980d5bba8102d159f90"
+  },
+  "stdout": ""
+ },
+ "impl_fable_tried_and_failed_after": {
+  "await_file_at_last_gh": null,
+  "await_file_left": false,
+  "awaits": null,
+  "gh": [],
+  "ret": [
+   null,
+   [],
+   "一番上の段でも通らない。R1 を park に積む（overnight.py park <dir> --kind other --req R<n> ...）"
+  ],
+  "sleeps": [],
+  "state": {
+   "approved_at": 0,
+   "dispatches": [
+    {
+     "agent": "autopilot-implementer-fable",
+     "at": 1,
+     "reqs": [
+      "R1"
+     ]
+    }
+   ],
+   "fails": {
+    "R1": [
+     {
+      "at": 2
+     }
+    ]
+   },
+   "phase": "building",
+   "spec_sha256": "19ceb5bde238438ba12bc3526201b31407f3bdc60b432980d5bba8102d159f90"
+  },
+  "stdout": ""
+ },
+ "impl_fable_tried_and_parked": {
+  "await_file_at_last_gh": null,
+  "await_file_left": false,
+  "awaits": null,
+  "gh": [],
+  "ret": [
+   null,
+   [],
+   "このタスクの要件は全部、一番上を超えて park に積んである。渡すものが無い"
+  ],
+  "sleeps": [],
+  "state": {
+   "approved_at": 0,
+   "dispatches": [
+    {
+     "agent": "autopilot-implementer-fable",
+     "at": 1,
+     "reqs": [
+      "R1"
+     ]
+    }
+   ],
+   "fails": {
+    "R1": [
+     {
+      "at": 2
+     }
+    ]
+   },
+   "parked": [
+    {
+     "at": 1,
+     "kind": "other",
+     "merges": 0,
+     "req": "R1"
+    }
+   ],
+   "phase": "building",
+   "spec_sha256": "19ceb5bde238438ba12bc3526201b31407f3bdc60b432980d5bba8102d159f90"
+  },
+  "stdout": ""
+ },
+ "impl_fable_tried_no_fails": {
+  "await_file_at_last_gh": null,
+  "await_file_left": false,
+  "awaits": null,
+  "gh": [],
+  "ret": [
+   "autopilot-implementer",
+   [
+    "R1"
+   ],
+   null
+  ],
+  "sleeps": [],
+  "state": {
+   "approved_at": 0,
+   "dispatches": [
+    {
+     "agent": "autopilot-implementer-fable",
+     "at": 1,
+     "reqs": [
+      "R1"
+     ]
+    }
+   ],
+   "phase": "building",
+   "spec_sha256": "19ceb5bde238438ba12bc3526201b31407f3bdc60b432980d5bba8102d159f90"
+  },
+  "stdout": ""
+ },
+ "impl_fable_tried_one_of_two": {
+  "await_file_at_last_gh": null,
+  "await_file_left": false,
+  "awaits": null,
+  "gh": [],
+  "ret": [
+   null,
+   [],
+   "一番上の段でも通らない。R1 を park に積む（overnight.py park <dir> --kind other --req R<n> ...）"
+  ],
+  "sleeps": [],
+  "state": {
+   "approved_at": 0,
+   "dispatches": [
+    {
+     "agent": "autopilot-implementer-fable",
+     "at": 1,
+     "reqs": [
+      "R1"
+     ]
+    }
+   ],
+   "fails": {
+    "R1": [
+     {
+      "at": 2
+     }
+    ]
+   },
+   "phase": "building",
+   "spec_sha256": "19ceb5bde238438ba12bc3526201b31407f3bdc60b432980d5bba8102d159f90"
+  },
+  "stdout": ""
+ },
+ "impl_model_section_fable_start": {
+  "await_file_at_last_gh": null,
+  "await_file_left": false,
+  "awaits": null,
+  "gh": [],
+  "ret": [
+   null,
+   [],
+   "一番上の段でも通らない。R1 を park に積む（overnight.py park <dir> --kind other --req R<n> ...）"
+  ],
+  "sleeps": [],
+  "state": {
+   "approved_at": 0,
+   "phase": "building",
+   "raises": [
+    {
+     "at": 0,
+     "reason": "r",
+     "req": "R1",
+     "role": "impl"
+    }
+   ],
+   "spec_sha256": "8f49bd7e9171a329d44d7204834e399342dc2049c3ddb2a70189f4d87ab4f650"
+  },
+  "stdout": ""
+ },
+ "impl_model_section_starts_at_opus": {
+  "await_file_at_last_gh": null,
+  "await_file_left": false,
+  "awaits": null,
+  "gh": [],
+  "ret": [
+   "autopilot-implementer-opus",
+   [
+    "R1"
+   ],
+   null
+  ],
+  "sleeps": [],
+  "state": {
+   "approved_at": 0,
+   "phase": "building",
+   "spec_sha256": "385c06dd01f35ca789d94ccdadb509befdb0ba1a04b1f8a6d9a6adbea538f12b"
+  },
+  "stdout": ""
+ },
+ "impl_no_spec_fable_dispatch_without_at_raises": {
+  "await_file_at_last_gh": null,
+  "await_file_left": false,
+  "awaits": null,
+  "gh": [],
+  "raised": "KeyError: 'at'",
+  "sleeps": [],
+  "state": {
+   "approved_at": 0,
+   "dispatches": [
+    {
+     "agent": "autopilot-implementer-fable",
+     "reqs": [
+      "R1"
+     ]
+    }
+   ],
+   "fails": {
+    "R1": [
+     {
+      "at": 2
+     }
+    ]
+   },
+   "phase": "building",
+   "spec_sha256": "19ceb5bde238438ba12bc3526201b31407f3bdc60b432980d5bba8102d159f90"
+  },
+  "stdout": ""
+ },
+ "impl_no_spec_no_fable_dispatch_raises": {
+  "await_file_at_last_gh": null,
+  "await_file_left": false,
+  "awaits": null,
+  "gh": [],
+  "raised": "FileNotFoundError: [Errno 2] No such file or directory: '<TMP>/repo/docs/specs/x/spec.md'",
+  "sleeps": [],
+  "state": {
+   "approved_at": 0,
+   "phase": "building",
+   "spec_sha256": "19ceb5bde238438ba12bc3526201b31407f3bdc60b432980d5bba8102d159f90"
+  },
+  "stdout": ""
+ },
+ "impl_no_tasks_md": {
+  "await_file_at_last_gh": null,
+  "await_file_left": false,
+  "awaits": null,
+  "gh": [],
+  "ret": [
+   null,
+   [],
+   "T1 は tasks.md に無い（読めない行も無いものとして扱う）"
+  ],
+  "sleeps": [],
+  "state": {
+   "approved_at": 0,
+   "phase": "building",
+   "spec_sha256": "19ceb5bde238438ba12bc3526201b31407f3bdc60b432980d5bba8102d159f90"
+  },
+  "stdout": ""
+ },
+ "impl_one_missing_one_present": {
+  "await_file_at_last_gh": null,
+  "await_file_left": false,
+  "awaits": null,
+  "gh": [],
+  "ret": [
+   null,
+   [],
+   "T9 は tasks.md に無い（読めない行も無いものとして扱う）"
+  ],
+  "sleeps": [],
+  "state": {
+   "approved_at": 0,
+   "phase": "building",
+   "spec_sha256": "19ceb5bde238438ba12bc3526201b31407f3bdc60b432980d5bba8102d159f90"
+  },
+  "stdout": ""
+ },
+ "impl_one_past_one_left": {
+  "await_file_at_last_gh": null,
+  "await_file_left": false,
+  "awaits": null,
+  "gh": [],
+  "ret": [
+   null,
+   [],
+   "一番上の段でも通らない。R1 を park に積む（overnight.py park <dir> --kind other --req R<n> ...）"
+  ],
+  "sleeps": [],
+  "state": {
+   "approved_at": 0,
+   "phase": "building",
+   "raises": [
+    {
+     "at": 0,
+     "reason": "r",
+     "req": "R1",
+     "role": "impl"
+    },
+    {
+     "at": 1,
+     "reason": "r",
+     "req": "R1",
+     "role": "impl"
+    },
+    {
+     "at": 2,
+     "reason": "r",
+     "req": "R1",
+     "role": "impl"
+    },
+    {
+     "at": 3,
+     "reason": "r",
+     "req": "R1",
+     "role": "impl"
+    },
+    {
+     "at": 4,
+     "reason": "r",
+     "req": "R1",
+     "role": "impl"
+    },
+    {
+     "at": 5,
+     "reason": "r",
+     "req": "R1",
+     "role": "impl"
+    },
+    {
+     "at": 6,
+     "reason": "r",
+     "req": "R1",
+     "role": "impl"
+    }
+   ],
+   "spec_sha256": "19ceb5bde238438ba12bc3526201b31407f3bdc60b432980d5bba8102d159f90"
+  },
+  "stdout": ""
+ },
+ "impl_one_past_one_left_past_parked": {
+  "await_file_at_last_gh": null,
+  "await_file_left": false,
+  "awaits": null,
+  "gh": [],
+  "ret": [
+   "autopilot-implementer",
+   [
+    "R2"
+   ],
+   null
+  ],
+  "sleeps": [],
+  "state": {
+   "approved_at": 0,
+   "parked": [
+    {
+     "at": 1,
+     "kind": "other",
+     "merges": 0,
+     "req": "R1"
+    }
+   ],
+   "phase": "building",
+   "raises": [
+    {
+     "at": 0,
+     "reason": "r",
+     "req": "R1",
+     "role": "impl"
+    },
+    {
+     "at": 1,
+     "reason": "r",
+     "req": "R1",
+     "role": "impl"
+    },
+    {
+     "at": 2,
+     "reason": "r",
+     "req": "R1",
+     "role": "impl"
+    },
+    {
+     "at": 3,
+     "reason": "r",
+     "req": "R1",
+     "role": "impl"
+    },
+    {
+     "at": 4,
+     "reason": "r",
+     "req": "R1",
+     "role": "impl"
+    },
+    {
+     "at": 5,
+     "reason": "r",
+     "req": "R1",
+     "role": "impl"
+    },
+    {
+     "at": 6,
+     "reason": "r",
+     "req": "R1",
+     "role": "impl"
+    }
+   ],
+   "spec_sha256": "19ceb5bde238438ba12bc3526201b31407f3bdc60b432980d5bba8102d159f90"
+  },
+  "stdout": ""
+ },
+ "impl_other_agent_dispatch_with_fails": {
+  "await_file_at_last_gh": null,
+  "await_file_left": false,
+  "awaits": null,
+  "gh": [],
+  "ret": [
+   "autopilot-implementer",
+   [
+    "R1"
+   ],
+   null
+  ],
+  "sleeps": [],
+  "state": {
+   "approved_at": 0,
+   "dispatches": [
+    {
+     "agent": "autopilot-implementer",
+     "at": 1,
+     "reqs": [
+      "R1"
+     ]
+    }
+   ],
+   "fails": {
+    "R1": [
+     {
+      "at": 2
+     }
+    ]
+   },
+   "phase": "building",
+   "spec_sha256": "19ceb5bde238438ba12bc3526201b31407f3bdc60b432980d5bba8102d159f90"
+  },
+  "stdout": ""
+ },
+ "impl_past_and_parked": {
+  "await_file_at_last_gh": null,
+  "await_file_left": false,
+  "awaits": null,
+  "gh": [],
+  "ret": [
+   null,
+   [],
+   "このタスクの要件は全部、一番上を超えて park に積んである。渡すものが無い"
+  ],
+  "sleeps": [],
+  "state": {
+   "approved_at": 0,
+   "parked": [
+    {
+     "at": 1,
+     "kind": "other",
+     "merges": 0,
+     "req": "R1"
+    }
+   ],
+   "phase": "building",
+   "raises": [
+    {
+     "at": 0,
+     "reason": "r",
+     "req": "R1",
+     "role": "impl"
+    },
+    {
+     "at": 1,
+     "reason": "r",
+     "req": "R1",
+     "role": "impl"
+    },
+    {
+     "at": 2,
+     "reason": "r",
+     "req": "R1",
+     "role": "impl"
+    },
+    {
+     "at": 3,
+     "reason": "r",
+     "req": "R1",
+     "role": "impl"
+    },
+    {
+     "at": 4,
+     "reason": "r",
+     "req": "R1",
+     "role": "impl"
+    },
+    {
+     "at": 5,
+     "reason": "r",
+     "req": "R1",
+     "role": "impl"
+    },
+    {
+     "at": 6,
+     "reason": "r",
+     "req": "R1",
+     "role": "impl"
+    }
+   ],
+   "spec_sha256": "19ceb5bde238438ba12bc3526201b31407f3bdc60b432980d5bba8102d159f90"
+  },
+  "stdout": ""
+ },
+ "impl_past_parked_other_req_still_waits": {
+  "await_file_at_last_gh": null,
+  "await_file_left": false,
+  "awaits": null,
+  "gh": [],
+  "ret": [
+   null,
+   [],
+   "一番上の段でも通らない。R1 を park に積む（overnight.py park <dir> --kind other --req R<n> ...）"
+  ],
+  "sleeps": [],
+  "state": {
+   "approved_at": 0,
+   "parked": [
+    {
+     "at": 1,
+     "kind": "other",
+     "merges": 0,
+     "req": "R2"
+    }
+   ],
+   "phase": "building",
+   "raises": [
+    {
+     "at": 0,
+     "reason": "r",
+     "req": "R1",
+     "role": "impl"
+    },
+    {
+     "at": 1,
+     "reason": "r",
+     "req": "R1",
+     "role": "impl"
+    },
+    {
+     "at": 2,
+     "reason": "r",
+     "req": "R1",
+     "role": "impl"
+    },
+    {
+     "at": 3,
+     "reason": "r",
+     "req": "R1",
+     "role": "impl"
+    },
+    {
+     "at": 4,
+     "reason": "r",
+     "req": "R1",
+     "role": "impl"
+    },
+    {
+     "at": 5,
+     "reason": "r",
+     "req": "R1",
+     "role": "impl"
+    },
+    {
+     "at": 6,
+     "reason": "r",
+     "req": "R1",
+     "role": "impl"
+    }
+   ],
+   "spec_sha256": "19ceb5bde238438ba12bc3526201b31407f3bdc60b432980d5bba8102d159f90"
+  },
+  "stdout": ""
+ },
+ "impl_raise_of_other_req_ignored": {
+  "await_file_at_last_gh": null,
+  "await_file_left": false,
+  "awaits": null,
+  "gh": [],
+  "ret": [
+   "autopilot-implementer",
+   [
+    "R1"
+   ],
+   null
+  ],
+  "sleeps": [],
+  "state": {
+   "approved_at": 0,
+   "phase": "building",
+   "raises": [
+    {
+     "at": 0,
+     "reason": "r",
+     "req": "R2",
+     "role": "impl"
+    },
+    {
+     "at": 1,
+     "reason": "r",
+     "req": "R2",
+     "role": "impl"
+    }
+   ],
+   "spec_sha256": "19ceb5bde238438ba12bc3526201b31407f3bdc60b432980d5bba8102d159f90"
+  },
+  "stdout": ""
+ },
+ "impl_raise_of_review_role_ignored": {
+  "await_file_at_last_gh": null,
+  "await_file_left": false,
+  "awaits": null,
+  "gh": [],
+  "ret": [
+   "autopilot-implementer",
+   [
+    "R1"
+   ],
+   null
+  ],
+  "sleeps": [],
+  "state": {
+   "approved_at": 0,
+   "phase": "building",
+   "raises": [
+    {
+     "at": 1,
+     "req": "R1",
+     "role": "review"
+    }
+   ],
+   "spec_sha256": "19ceb5bde238438ba12bc3526201b31407f3bdc60b432980d5bba8102d159f90"
+  },
+  "stdout": ""
+ },
+ "impl_spec_fable_dispatch_without_at_raises": {
+  "await_file_at_last_gh": null,
+  "await_file_left": false,
+  "awaits": null,
+  "gh": [],
+  "raised": "KeyError: 'at'",
+  "sleeps": [],
+  "state": {
+   "approved_at": 0,
+   "dispatches": [
+    {
+     "agent": "autopilot-implementer-fable",
+     "reqs": [
+      "R1"
+     ]
+    }
+   ],
+   "fails": {
+    "R1": [
+     {
+      "at": 2
+     }
+    ]
+   },
+   "phase": "building",
+   "spec_sha256": "19ceb5bde238438ba12bc3526201b31407f3bdc60b432980d5bba8102d159f90"
+  },
+  "stdout": ""
+ },
+ "impl_task_missing": {
+  "await_file_at_last_gh": null,
+  "await_file_left": false,
+  "awaits": null,
+  "gh": [],
+  "ret": [
+   null,
+   [],
+   "T9 は tasks.md に無い（読めない行も無いものとして扱う）"
+  ],
+  "sleeps": [],
+  "state": {
+   "approved_at": 0,
+   "phase": "building",
+   "spec_sha256": "19ceb5bde238438ba12bc3526201b31407f3bdc60b432980d5bba8102d159f90"
+  },
+  "stdout": ""
+ },
+ "impl_task_without_reqs": {
+  "await_file_at_last_gh": null,
+  "await_file_left": false,
+  "awaits": null,
+  "gh": [],
+  "ret": [
+   "autopilot-implementer",
+   [],
+   null
+  ],
+  "sleeps": [],
+  "state": {
+   "approved_at": 0,
+   "phase": "building",
+   "spec_sha256": "19ceb5bde238438ba12bc3526201b31407f3bdc60b432980d5bba8102d159f90"
+  },
+  "stdout": ""
+ },
+ "impl_two_reqs": {
+  "await_file_at_last_gh": null,
+  "await_file_left": false,
+  "awaits": null,
+  "gh": [],
+  "ret": [
+   "autopilot-implementer",
+   [
+    "R1",
+    "R2"
+   ],
+   null
+  ],
+  "sleeps": [],
+  "state": {
+   "approved_at": 0,
+   "phase": "building",
+   "spec_sha256": "19ceb5bde238438ba12bc3526201b31407f3bdc60b432980d5bba8102d159f90"
+  },
+  "stdout": ""
+ },
+ "impl_two_tasks_union": {
+  "await_file_at_last_gh": null,
+  "await_file_left": false,
+  "awaits": null,
+  "gh": [],
+  "ret": [
+   "autopilot-implementer",
+   [
+    "R1",
+    "R2"
+   ],
+   null
+  ],
+  "sleeps": [],
+  "state": {
+   "approved_at": 0,
+   "phase": "building",
+   "spec_sha256": "19ceb5bde238438ba12bc3526201b31407f3bdc60b432980d5bba8102d159f90"
+  },
+  "stdout": ""
+ },
+ "launch_alias_model_matches": {
+  "await_file_at_last_gh": null,
+  "await_file_left": false,
+  "awaits": null,
+  "gh": [],
+  "ret": [],
+  "sleeps": [],
+  "state": {
+   "approved_at": 0,
+   "phase": "building",
+   "spec_sha256": "19ceb5bde238438ba12bc3526201b31407f3bdc60b432980d5bba8102d159f90"
+  },
+  "stdout": ""
+ },
+ "launch_bad_session_form": {
+  "await_file_at_last_gh": null,
+  "await_file_left": false,
+  "awaits": null,
+  "gh": [],
+  "ret": [
+   "dispatch したセッションが分からない（CLAUDE_CODE_SESSION_ID が無い）ので、実装役の起動の記録を確かめられない"
+  ],
+  "sleeps": [],
+  "state": {
+   "approved_at": 0,
+   "phase": "building",
+   "spec_sha256": "19ceb5bde238438ba12bc3526201b31407f3bdc60b432980d5bba8102d159f90"
+  },
+  "stdout": ""
+ },
+ "launch_before_dispatch_is_ignored": {
+  "await_file_at_last_gh": null,
+  "await_file_left": false,
+  "awaits": null,
+  "gh": [],
+  "ret": [
+   "dispatch の後に autopilot-implementer を起動した記録が無い（main が書いた、または別の agent に書かせた）"
+  ],
+  "sleeps": [],
+  "state": {
+   "approved_at": 0,
+   "phase": "building",
+   "spec_sha256": "19ceb5bde238438ba12bc3526201b31407f3bdc60b432980d5bba8102d159f90"
+  },
+  "stdout": ""
+ },
+ "launch_effort_differs": {
+  "await_file_at_last_gh": null,
+  "await_file_left": false,
+  "awaits": null,
+  "gh": [],
+  "ret": [
+   "autopilot-implementer が effort xhigh で動いた（定義は high）"
+  ],
+  "sleeps": [],
+  "state": {
+   "approved_at": 0,
+   "phase": "building",
+   "spec_sha256": "19ceb5bde238438ba12bc3526201b31407f3bdc60b432980d5bba8102d159f90"
+  },
+  "stdout": ""
+ },
+ "launch_effort_missing": {
+  "await_file_at_last_gh": null,
+  "await_file_left": false,
+  "awaits": null,
+  "gh": [],
+  "ret": [
+   "autopilot-implementer が effort None で動いた（定義は high）"
+  ],
+  "sleeps": [],
+  "state": {
+   "approved_at": 0,
+   "phase": "building",
+   "spec_sha256": "19ceb5bde238438ba12bc3526201b31407f3bdc60b432980d5bba8102d159f90"
+  },
+  "stdout": ""
+ },
+ "launch_missing_at_counts_from_zero": {
+  "await_file_at_last_gh": null,
+  "await_file_left": false,
+  "awaits": null,
+  "gh": [],
+  "ret": [],
+  "sleeps": [],
+  "state": {
+   "approved_at": 0,
+   "phase": "building",
+   "spec_sha256": "19ceb5bde238438ba12bc3526201b31407f3bdc60b432980d5bba8102d159f90"
+  },
+  "stdout": ""
+ },
+ "launch_model_and_effort_differ": {
+  "await_file_at_last_gh": null,
+  "await_file_left": false,
+  "awaits": null,
+  "gh": [],
+  "ret": [
+   "autopilot-implementer が model claude-haiku-5-1 で動いた（定義は claude-sonnet-5-5）。起動のときに model を渡さない",
+   "autopilot-implementer が effort low で動いた（定義は high）"
+  ],
+  "sleeps": [],
+  "state": {
+   "approved_at": 0,
+   "phase": "building",
+   "spec_sha256": "19ceb5bde238438ba12bc3526201b31407f3bdc60b432980d5bba8102d159f90"
+  },
+  "stdout": ""
+ },
+ "launch_model_differs": {
+  "await_file_at_last_gh": null,
+  "await_file_left": false,
+  "awaits": null,
+  "gh": [],
+  "ret": [
+   "autopilot-implementer が model claude-opus-5-5 で動いた（定義は claude-sonnet-5-5）。起動のときに model を渡さない"
+  ],
+  "sleeps": [],
+  "state": {
+   "approved_at": 0,
+   "phase": "building",
+   "spec_sha256": "19ceb5bde238438ba12bc3526201b31407f3bdc60b432980d5bba8102d159f90"
+  },
+  "stdout": ""
+ },
+ "launch_no_name": {
+  "await_file_at_last_gh": null,
+  "await_file_left": false,
+  "awaits": null,
+  "gh": [],
+  "ret": [
+   "dispatch の記録に実装役の名前が無い（前の版の記録か、手で直した記録）。dispatch から打ち直す"
+  ],
+  "sleeps": [],
+  "state": {
+   "approved_at": 0,
+   "phase": "building",
+   "spec_sha256": "19ceb5bde238438ba12bc3526201b31407f3bdc60b432980d5bba8102d159f90"
+  },
+  "stdout": ""
+ },
+ "launch_no_record": {
+  "await_file_at_last_gh": null,
+  "await_file_left": false,
+  "awaits": null,
+  "gh": [],
+  "ret": [
+   "dispatch の後に autopilot-implementer を起動した記録が無い（main が書いた、または別の agent に書かせた）"
+  ],
+  "sleeps": [],
+  "state": {
+   "approved_at": 0,
+   "phase": "building",
+   "spec_sha256": "19ceb5bde238438ba12bc3526201b31407f3bdc60b432980d5bba8102d159f90"
+  },
+  "stdout": ""
+ },
+ "launch_ok": {
+  "await_file_at_last_gh": null,
+  "await_file_left": false,
+  "awaits": null,
+  "gh": [],
+  "ret": [],
+  "sleeps": [],
+  "state": {
+   "approved_at": 0,
+   "phase": "building",
+   "spec_sha256": "19ceb5bde238438ba12bc3526201b31407f3bdc60b432980d5bba8102d159f90"
+  },
+  "stdout": ""
+ },
+ "launch_other_agent_only_is_ignored": {
+  "await_file_at_last_gh": null,
+  "await_file_left": false,
+  "awaits": null,
+  "gh": [],
+  "ret": [
+   "dispatch の後に autopilot-implementer を起動した記録が無い（main が書いた、または別の agent に書かせた）"
+  ],
+  "sleeps": [],
+  "state": {
+   "approved_at": 0,
+   "phase": "building",
+   "spec_sha256": "19ceb5bde238438ba12bc3526201b31407f3bdc60b432980d5bba8102d159f90"
+  },
+  "stdout": ""
+ },
+ "launch_session_from_env": {
+  "await_file_at_last_gh": null,
+  "await_file_left": false,
+  "awaits": null,
+  "gh": [],
+  "ret": [],
+  "sleeps": [],
+  "state": {
+   "approved_at": 0,
+   "phase": "building",
+   "spec_sha256": "19ceb5bde238438ba12bc3526201b31407f3bdc60b432980d5bba8102d159f90"
+  },
+  "stdout": ""
+ },
+ "launch_transcript_without_model": {
+  "await_file_at_last_gh": null,
+  "await_file_left": false,
+  "awaits": null,
+  "gh": [],
+  "ret": [
+   "autopilot-implementer の起動の記録 agent-a1 が読めない（照合できない）"
+  ],
+  "sleeps": [],
+  "state": {
+   "approved_at": 0,
+   "phase": "building",
+   "spec_sha256": "19ceb5bde238438ba12bc3526201b31407f3bdc60b432980d5bba8102d159f90"
+  },
+  "stdout": ""
+ },
+ "launch_two_launches_one_bad": {
+  "await_file_at_last_gh": null,
+  "await_file_left": false,
+  "awaits": null,
+  "gh": [],
+  "ret": [
+   "autopilot-implementer が model claude-opus-5-5 で動いた（定義は claude-sonnet-5-5）。起動のときに model を渡さない"
+  ],
+  "sleeps": [],
+  "state": {
+   "approved_at": 0,
+   "phase": "building",
+   "spec_sha256": "19ceb5bde238438ba12bc3526201b31407f3bdc60b432980d5bba8102d159f90"
+  },
+  "stdout": ""
+ },
+ "launch_unknown_session": {
+  "await_file_at_last_gh": null,
+  "await_file_left": false,
+  "awaits": null,
+  "gh": [],
+  "ret": [
+   "dispatch したセッションが分からない（CLAUDE_CODE_SESSION_ID が無い）ので、実装役の起動の記録を確かめられない"
+  ],
+  "sleeps": [],
+  "state": {
+   "approved_at": 0,
+   "phase": "building",
+   "spec_sha256": "19ceb5bde238438ba12bc3526201b31407f3bdc60b432980d5bba8102d159f90"
+  },
+  "stdout": ""
+ },
+ "launch_unreadable_and_wrong_tier": {
+  "await_file_at_last_gh": null,
+  "await_file_left": false,
+  "awaits": null,
+  "gh": [],
+  "ret": [
+   "autopilot-implementer の起動の記録 agent-a1 が読めない（照合できない）",
+   "dispatch は autopilot-implementer を指したが、autopilot-implementer-opus を起動した"
+  ],
+  "sleeps": [],
+  "state": {
+   "approved_at": 0,
+   "phase": "building",
+   "spec_sha256": "19ceb5bde238438ba12bc3526201b31407f3bdc60b432980d5bba8102d159f90"
+  },
+  "stdout": ""
+ },
+ "launch_unreadable_transcript": {
+  "await_file_at_last_gh": null,
+  "await_file_left": false,
+  "awaits": null,
+  "gh": [],
+  "ret": [
+   "autopilot-implementer の起動の記録 agent-a1 が読めない（照合できない）"
+  ],
+  "sleeps": [],
+  "state": {
+   "approved_at": 0,
+   "phase": "building",
+   "spec_sha256": "19ceb5bde238438ba12bc3526201b31407f3bdc60b432980d5bba8102d159f90"
+  },
+  "stdout": ""
+ },
+ "launch_wrong_tier": {
+  "await_file_at_last_gh": null,
+  "await_file_left": false,
+  "awaits": null,
+  "gh": [],
+  "ret": [
+   "dispatch は autopilot-implementer を指したが、autopilot-implementer-opus を起動した"
+  ],
+  "sleeps": [],
+  "state": {
+   "approved_at": 0,
+   "phase": "building",
+   "spec_sha256": "19ceb5bde238438ba12bc3526201b31407f3bdc60b432980d5bba8102d159f90"
+  },
+  "stdout": ""
+ },
+ "launch_wrong_tier_and_right": {
+  "await_file_at_last_gh": null,
+  "await_file_left": false,
+  "awaits": null,
+  "gh": [],
+  "ret": [
+   "dispatch は autopilot-implementer を指したが、autopilot-implementer-opus を起動した"
+  ],
+  "sleeps": [],
+  "state": {
+   "approved_at": 0,
+   "phase": "building",
+   "spec_sha256": "19ceb5bde238438ba12bc3526201b31407f3bdc60b432980d5bba8102d159f90"
+  },
+  "stdout": ""
+ },
+ "rolled_after_deploy": {
+  "await_file_at_last_gh": null,
+  "await_file_left": false,
+  "awaits": "{\"kind\": \"deploy\", \"sha\": \"m1\", \"result\": \"success\", \"at\": 6000.0}\n",
+  "gh": [],
+  "ret": 0,
+  "sleeps": [],
+  "state": {
+   "approved_at": 0,
+   "merges": [
+    {
+     "at": 100.0,
+     "sha": "m1"
+    }
+   ],
+   "phase": "building",
+   "rolled_back": [
+    {
+     "at": 1000.0,
+     "evidence": "<TMP>/ev.txt",
+     "mtime": 7000.0,
+     "reason": "戻した"
+    }
+   ],
+   "spec_sha256": "107678c905e27c0470e32aad253fd4c26e21c2ab20d388bb7b1c6e80ceadd9bf"
+  },
+  "stdout": "rolled-back: 記録した。smoke を確かめ直して overnight.py qa --smoke で記録する\n"
+ },
+ "rolled_after_smoke_fail": {
+  "await_file_at_last_gh": null,
+  "await_file_left": false,
+  "awaits": null,
+  "gh": [],
+  "ret": 0,
+  "sleeps": [],
+  "state": {
+   "approved_at": 0,
+   "merges": [
+    {
+     "at": 100.0,
+     "sha": "m1"
+    }
+   ],
+   "phase": "building",
+   "qa_runs": [
+    {
+     "at": 6000.0,
+     "smoke": "fail"
+    }
+   ],
+   "rolled_back": [
+    {
+     "at": 1000.0,
+     "evidence": "<TMP>/ev.txt",
+     "mtime": 7000.0,
+     "reason": "戻した"
+    }
+   ],
+   "spec_sha256": "107678c905e27c0470e32aad253fd4c26e21c2ab20d388bb7b1c6e80ceadd9bf"
+  },
+  "stdout": "rolled-back: 記録した。smoke を確かめ直して overnight.py qa --smoke で記録する\n"
+ },
+ "rolled_already_recorded": {
+  "await_file_at_last_gh": null,
+  "await_file_left": false,
+  "awaits": null,
+  "exit": "証拠のファイルが、最後のマージ・デプロイ・smoke の fail より後に書かれていないか、記録済み。戻した後の出力で記録する",
+  "gh": [],
+  "sleeps": [],
+  "state": {
+   "approved_at": 0,
+   "merges": [
+    {
+     "at": 100.0,
+     "sha": "m1"
+    }
+   ],
+   "phase": "building",
+   "rolled_back": [
+    {
+     "at": 1,
+     "evidence": "<TMP>/ev.txt",
+     "mtime": 5000.0,
+     "reason": "r"
+    }
+   ],
+   "spec_sha256": "107678c905e27c0470e32aad253fd4c26e21c2ab20d388bb7b1c6e80ceadd9bf"
+  },
+  "stdout": ""
+ },
+ "rolled_before_deploy": {
+  "await_file_at_last_gh": null,
+  "await_file_left": false,
+  "awaits": "{\"kind\": \"deploy\", \"sha\": \"m1\", \"result\": \"success\", \"at\": 6000.0}\n",
+  "exit": "証拠のファイルが、最後のマージ・デプロイ・smoke の fail より後に書かれていないか、記録済み。戻した後の出力で記録する",
+  "gh": [],
+  "sleeps": [],
+  "state": {
+   "approved_at": 0,
+   "merges": [
+    {
+     "at": 100.0,
+     "sha": "m1"
+    }
+   ],
+   "phase": "building",
+   "rolled_back": [],
+   "spec_sha256": "107678c905e27c0470e32aad253fd4c26e21c2ab20d388bb7b1c6e80ceadd9bf"
+  },
+  "stdout": ""
+ },
+ "rolled_before_smoke_fail": {
+  "await_file_at_last_gh": null,
+  "await_file_left": false,
+  "awaits": null,
+  "exit": "証拠のファイルが、最後のマージ・デプロイ・smoke の fail より後に書かれていないか、記録済み。戻した後の出力で記録する",
+  "gh": [],
+  "sleeps": [],
+  "state": {
+   "approved_at": 0,
+   "merges": [
+    {
+     "at": 100.0,
+     "sha": "m1"
+    }
+   ],
+   "phase": "building",
+   "qa_runs": [
+    {
+     "at": 6000.0,
+     "smoke": "fail"
+    }
+   ],
+   "rolled_back": [],
+   "spec_sha256": "107678c905e27c0470e32aad253fd4c26e21c2ab20d388bb7b1c6e80ceadd9bf"
+  },
+  "stdout": ""
+ },
+ "rolled_command_twice_second_has_output": {
+  "await_file_at_last_gh": null,
+  "await_file_left": false,
+  "awaits": null,
+  "gh": [],
+  "ret": 0,
+  "sleeps": [],
+  "state": {
+   "approved_at": 0,
+   "merges": [
+    {
+     "at": 100.0,
+     "sha": "m1"
+    }
+   ],
+   "phase": "building",
+   "rolled_back": [
+    {
+     "at": 1000.0,
+     "evidence": "<TMP>/ev.txt",
+     "mtime": 5000.0,
+     "reason": "戻した"
+    }
+   ],
+   "spec_sha256": "107678c905e27c0470e32aad253fd4c26e21c2ab20d388bb7b1c6e80ceadd9bf"
+  },
+  "stdout": "rolled-back: 記録した。smoke を確かめ直して overnight.py qa --smoke で記録する\n"
+ },
+ "rolled_command_without_output": {
+  "await_file_at_last_gh": null,
+  "await_file_left": false,
+  "awaits": null,
+  "exit": "証拠のファイルに、宣言したコマンドの `$ ./rollback.sh` の行とその出力が無い: <TMP>/ev.txt",
+  "gh": [],
+  "sleeps": [],
+  "state": {
+   "approved_at": 0,
+   "merges": [
+    {
+     "at": 100.0,
+     "sha": "m1"
+    }
+   ],
+   "phase": "building",
+   "rolled_back": [],
+   "spec_sha256": "107678c905e27c0470e32aad253fd4c26e21c2ab20d388bb7b1c6e80ceadd9bf"
+  },
+  "stdout": ""
+ },
+ "rolled_empty_reason": {
+  "await_file_at_last_gh": null,
+  "await_file_left": false,
+  "awaits": null,
+  "exit": "--reason は空にできない",
+  "gh": [],
+  "sleeps": [],
+  "state": {
+   "approved_at": 0,
+   "merges": [
+    {
+     "at": 100.0,
+     "sha": "m1"
+    }
+   ],
+   "phase": "building",
+   "rolled_back": [],
+   "spec_sha256": "107678c905e27c0470e32aad253fd4c26e21c2ab20d388bb7b1c6e80ceadd9bf"
+  },
+  "stdout": ""
+ },
+ "rolled_evidence_missing": {
+  "await_file_at_last_gh": null,
+  "await_file_left": false,
+  "awaits": null,
+  "exit": "証拠のファイルに、宣言したコマンドの `$ ./rollback.sh` の行とその出力が無い: <TMP>/nope.txt",
+  "gh": [],
+  "sleeps": [],
+  "state": {
+   "approved_at": 0,
+   "merges": [
+    {
+     "at": 100.0,
+     "sha": "m1"
+    }
+   ],
+   "phase": "building",
+   "rolled_back": [],
+   "spec_sha256": "107678c905e27c0470e32aad253fd4c26e21c2ab20d388bb7b1c6e80ceadd9bf"
+  },
+  "stdout": ""
+ },
+ "rolled_evidence_without_command_line": {
+  "await_file_at_last_gh": null,
+  "await_file_left": false,
+  "awaits": null,
+  "exit": "証拠のファイルに、宣言したコマンドの `$ ./rollback.sh` の行とその出力が無い: <TMP>/ev.txt",
+  "gh": [],
+  "sleeps": [],
+  "state": {
+   "approved_at": 0,
+   "merges": [
+    {
+     "at": 100.0,
+     "sha": "m1"
+    }
+   ],
+   "phase": "building",
+   "rolled_back": [],
+   "spec_sha256": "107678c905e27c0470e32aad253fd4c26e21c2ab20d388bb7b1c6e80ceadd9bf"
+  },
+  "stdout": ""
+ },
+ "rolled_not_building": {
+  "await_file_at_last_gh": null,
+  "await_file_left": false,
+  "awaits": null,
+  "exit": "rolled-back は自走中（building）だけ受ける（phase=discovery）",
+  "gh": [],
+  "sleeps": [],
+  "state": {
+   "approved_at": 0,
+   "phase": "discovery",
+   "spec_sha256": "19ceb5bde238438ba12bc3526201b31407f3bdc60b432980d5bba8102d159f90"
+  },
+  "stdout": ""
+ },
+ "rolled_ok": {
+  "await_file_at_last_gh": null,
+  "await_file_left": false,
+  "awaits": null,
+  "gh": [],
+  "ret": 0,
+  "sleeps": [],
+  "state": {
+   "approved_at": 0,
+   "merges": [
+    {
+     "at": 100.0,
+     "sha": "m1"
+    }
+   ],
+   "phase": "building",
+   "rolled_back": [
+    {
+     "at": 1000.0,
+     "evidence": "<TMP>/ev.txt",
+     "mtime": 5000.0,
+     "reason": "戻した"
+    }
+   ],
+   "spec_sha256": "107678c905e27c0470e32aad253fd4c26e21c2ab20d388bb7b1c6e80ceadd9bf"
+  },
+  "stdout": "rolled-back: 記録した。smoke を確かめ直して overnight.py qa --smoke で記録する\n"
+ },
+ "rolled_ok_no_merges": {
+  "await_file_at_last_gh": null,
+  "await_file_left": false,
+  "awaits": null,
+  "gh": [],
+  "ret": 0,
+  "sleeps": [],
+  "state": {
+   "approved_at": 0,
+   "merges": [],
+   "phase": "building",
+   "rolled_back": [
+    {
+     "at": 1000.0,
+     "evidence": "<TMP>/ev.txt",
+     "mtime": 5000.0,
+     "reason": "戻した"
+    }
+   ],
+   "spec_sha256": "107678c905e27c0470e32aad253fd4c26e21c2ab20d388bb7b1c6e80ceadd9bf"
+  },
+  "stdout": "rolled-back: 記録した。smoke を確かめ直して overnight.py qa --smoke で記録する\n"
+ },
+ "rolled_old_evidence_before_merge": {
+  "await_file_at_last_gh": null,
+  "await_file_left": false,
+  "awaits": null,
+  "exit": "証拠のファイルが、最後のマージ・デプロイ・smoke の fail より後に書かれていないか、記録済み。戻した後の出力で記録する",
+  "gh": [],
+  "sleeps": [],
+  "state": {
+   "approved_at": 0,
+   "merges": [
+    {
+     "at": 100.0,
+     "sha": "m1"
+    }
+   ],
+   "phase": "building",
+   "rolled_back": [],
+   "spec_sha256": "107678c905e27c0470e32aad253fd4c26e21c2ab20d388bb7b1c6e80ceadd9bf"
+  },
+  "stdout": ""
+ },
+ "rolled_other_evidence_recorded": {
+  "await_file_at_last_gh": null,
+  "await_file_left": false,
+  "awaits": null,
+  "gh": [],
+  "ret": 0,
+  "sleeps": [],
+  "state": {
+   "approved_at": 0,
+   "merges": [
+    {
+     "at": 100.0,
+     "sha": "m1"
+    }
+   ],
+   "phase": "building",
+   "rolled_back": [
+    {
+     "at": 1,
+     "evidence": "/else",
+     "mtime": 5000.0,
+     "reason": "r"
+    },
+    {
+     "at": 1000.0,
+     "evidence": "<TMP>/ev.txt",
+     "mtime": 5000.0,
+     "reason": "戻した"
+    }
+   ],
+   "spec_sha256": "107678c905e27c0470e32aad253fd4c26e21c2ab20d388bb7b1c6e80ceadd9bf"
+  },
+  "stdout": "rolled-back: 記録した。smoke を確かめ直して overnight.py qa --smoke で記録する\n"
+ },
+ "rolled_revert_declaration": {
+  "await_file_at_last_gh": null,
+  "await_file_left": false,
+  "awaits": null,
+  "exit": "spec の `- ロールバック:` が revert の PR なので、rolled-back は受けない。overnight.py ready --rollback と merged --rollback で戻す",
+  "gh": [],
+  "sleeps": [],
+  "state": {
+   "approved_at": 0,
+   "phase": "building",
+   "spec_sha256": "19ceb5bde238438ba12bc3526201b31407f3bdc60b432980d5bba8102d159f90"
+  },
+  "stdout": ""
+ },
+ "rolled_same_evidence_new_mtime": {
+  "await_file_at_last_gh": null,
+  "await_file_left": false,
+  "awaits": null,
+  "gh": [],
+  "ret": 0,
+  "sleeps": [],
+  "state": {
+   "approved_at": 0,
+   "merges": [
+    {
+     "at": 100.0,
+     "sha": "m1"
+    }
+   ],
+   "phase": "building",
+   "rolled_back": [
+    {
+     "at": 1,
+     "evidence": "<TMP>/ev.txt",
+     "mtime": 4999.0,
+     "reason": "r"
+    },
+    {
+     "at": 1000.0,
+     "evidence": "<TMP>/ev.txt",
+     "mtime": 5000.0,
+     "reason": "戻した"
+    }
+   ],
+   "spec_sha256": "107678c905e27c0470e32aad253fd4c26e21c2ab20d388bb7b1c6e80ceadd9bf"
+  },
+  "stdout": "rolled-back: 記録した。smoke を確かめ直して overnight.py qa --smoke で記録する\n"
+ },
+ "rolled_same_mtime_as_merge": {
+  "await_file_at_last_gh": null,
+  "await_file_left": false,
+  "awaits": null,
+  "exit": "証拠のファイルが、最後のマージ・デプロイ・smoke の fail より後に書かれていないか、記録済み。戻した後の出力で記録する",
+  "gh": [],
+  "sleeps": [],
+  "state": {
+   "approved_at": 0,
+   "merges": [
+    {
+     "at": 100.0,
+     "sha": "m1"
+    }
+   ],
+   "phase": "building",
+   "rolled_back": [],
+   "spec_sha256": "107678c905e27c0470e32aad253fd4c26e21c2ab20d388bb7b1c6e80ceadd9bf"
+  },
+  "stdout": ""
+ },
+ "rolled_smoke_pass_is_not_a_floor": {
+  "await_file_at_last_gh": null,
+  "await_file_left": false,
+  "awaits": null,
+  "gh": [],
+  "ret": 0,
+  "sleeps": [],
+  "state": {
+   "approved_at": 0,
+   "merges": [
+    {
+     "at": 100.0,
+     "sha": "m1"
+    }
+   ],
+   "phase": "building",
+   "qa_runs": [
+    {
+     "at": 6000.0,
+     "smoke": "pass"
+    }
+   ],
+   "rolled_back": [
+    {
+     "at": 1000.0,
+     "evidence": "<TMP>/ev.txt",
+     "mtime": 5000.0,
+     "reason": "戻した"
+    }
+   ],
+   "spec_sha256": "107678c905e27c0470e32aad253fd4c26e21c2ab20d388bb7b1c6e80ceadd9bf"
+  },
+  "stdout": "rolled-back: 記録した。smoke を確かめ直して overnight.py qa --smoke で記録する\n"
+ },
+ "rolled_smoke_unknown_floor": {
+  "await_file_at_last_gh": null,
+  "await_file_left": false,
+  "awaits": null,
+  "exit": "証拠のファイルが、最後のマージ・デプロイ・smoke の fail より後に書かれていないか、記録済み。戻した後の出力で記録する",
+  "gh": [],
+  "sleeps": [],
+  "state": {
+   "approved_at": 0,
+   "merges": [
+    {
+     "at": 100.0,
+     "sha": "m1"
+    }
+   ],
+   "phase": "building",
+   "qa_runs": [
+    {
+     "at": 6000.0,
+     "smoke": "unknown"
+    }
+   ],
+   "rolled_back": [],
+   "spec_sha256": "107678c905e27c0470e32aad253fd4c26e21c2ab20d388bb7b1c6e80ceadd9bf"
+  },
+  "stdout": ""
+ },
+ "rolled_spec_changed": {
+  "await_file_at_last_gh": null,
+  "await_file_left": false,
+  "awaits": null,
+  "exit": "spec.md が承認の後に変わっている。rolled-back は承認した宣言でだけ受ける",
+  "gh": [],
+  "sleeps": [],
+  "state": {
+   "approved_at": 0,
+   "merges": [
+    {
+     "at": 100.0,
+     "sha": "m1"
+    }
+   ],
+   "phase": "building",
+   "rolled_back": [],
+   "spec_sha256": "stale"
+  },
+  "stdout": ""
+ }
+}
