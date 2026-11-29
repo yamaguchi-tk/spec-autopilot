@@ -66,7 +66,7 @@
   - path: plugins/spec-autopilot/tests/test_ladder.py:214-233
 
 ## 作り方
-新しい `scripts/said.py` を単独のスクリプトにする（`python3 "${CLAUDE_PLUGIN_ROOT}/scripts/said.py" <dir>`）。autopilot.py の prompt_record から、このセッションの transcript のパスを取り、origin が human の行の本文を順に集め、SPEC_AUTOPILOT_HOME（無ければ `~/.claude/spec-autopilot`）の下の `said/<spec のディレクトリ名>.md` に書いてパスを出す。記録・transcript が無い、origin の無い transcript で人の発言を見分けられないときは、理由を 1 行出して rc=0 で終わる。照合役の 2 つの agent に項目 13（渡された発言のファイルの条件が、要件・非目標・制約・前提のどれかに写っているか。写っていなければその発言を引いて ng。ファイルが渡されないか読めない理由が渡されたら該当なし）を足す。`/autopilot` の B の 3 と `/spec` の 5 の 4 に、said.py を実行して出力を照合役に渡すと書く。退けた案と理由はこの spec の ADR。
+新しい `scripts/said.py` を単独のスクリプトにする（`python3 "${CLAUDE_PLUGIN_ROOT}/scripts/said.py" <dir>`）。autopilot.py の prompt_record から、このセッションの transcript のパスを取り、origin が human の行の本文を順に集め、SPEC_AUTOPILOT_HOME（無ければ `~/.claude/spec-autopilot`）の下の `said/<spec のディレクトリ名>.<session id>.md` に書いてパスを出す（別のセッションの同じ名前の spec と上書きし合わないよう、session id を名前に入れる）。記録・transcript が無い、origin の無い transcript で人の発言を見分けられないときは、理由を 1 行出して rc=0 で終わる。照合役の 2 つの agent に項目 13（渡された発言のファイルの条件が、要件・非目標・制約・前提のどれかに写っているか。写っていなければその発言を引いて ng。ファイルが渡されないか読めない理由が渡されたら該当なし）を足す。`/autopilot` の B の 3 と `/spec` の 5 の 4 に、said.py を実行して出力を照合役に渡すと書く。退けた案と理由はこの spec の ADR。
 
 ## 要件と作り方
 | 要件 | 作り方 | 満たすか |

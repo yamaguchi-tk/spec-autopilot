@@ -1,0 +1,44 @@
+- commit: 37c1414
+
+$ python3 .autopilot-qa/check.py
+case: mixed transcript
+  $ said.py <spec>  -> rc=0 stdout='said: <qa>/r1/home/said/2026-11-29-demo.qa-r1.md' stderr_tail=''
+  file: <qa>/r1/home/said/2026-11-29-demo.qa-r1.md
+  body: "## 発言 1\n\nチームの誰でも使えるようにしたい\n\n## 発言 2\n\n途中で足した条件\n  インデントと 2 行目 `code` | 表\n\n## 発言 3\n\n最後の発言\n\n"
+case: no record
+  $ said.py <spec>  -> rc=0 stdout='said: 人の発言を読めない（このセッションの発言の記録か transcript のパスが無い）' stderr_tail=''
+case: record without transcript_path
+  $ said.py <spec>  -> rc=0 stdout='said: 人の発言を読めない（このセッションの発言の記録か transcript のパスが無い）' stderr_tail=''
+case: transcript without origin
+  $ said.py <spec>  -> rc=0 stdout='said: 人の発言を読めない（transcript に origin が無く、人の発言を見分けられない）' stderr_tail=''
+case: transcript missing
+  $ said.py <spec>  -> rc=0 stdout='said: 人の発言を読めない（transcript を読めない: FileNotFoundError）' stderr_tail=''
+case: human row whose message is not a dict
+  $ said.py <spec>  -> rc=0 stdout='said: <qa>/r1/home/said/2026-11-29-demo.qa-r1.md' stderr_tail=''
+case: broken line that contains origin
+  $ said.py <spec>  -> rc=0 stdout='said: <qa>/r1/home/said/2026-11-29-demo.qa-r1.md（壊れた行 1 本を読み飛ばした）' stderr_tail=''
+case: existing said file kept on unreadable, rewritten on readable
+  $ said.py <spec>  -> rc=0 stdout='said: <qa>/r1/home/said/2026-11-29-demo.qa-r1.md' stderr_tail=''
+case: relative dir with trailing slash
+  $ said.py <spec>  -> rc=0 stdout='said: <qa>/r1/home/said/2026-11-29-demo.qa-r1.md' stderr_tail=''
+case: broken human line keeps the rest
+  $ said.py <spec>  -> rc=0 stdout='said: <qa>/r1/home/said/2026-11-29-demo.qa-r1.md（壊れた行 1 本を読み飛ばした）' stderr_tail=''
+case: odd message / prompt shapes
+  $ said.py <spec>  -> rc=0 stdout='said: <qa>/r1/home/said/2026-11-29-demo.qa-r1.md' stderr_tail=''
+case: session ids
+  $ said.py <spec>  -> rc=0 stdout='said: <qa>/r1/home/said/2026-11-29-demo.qa-r1.md' stderr_tail=''
+  $ said.py <spec>  -> rc=0 stdout='said: <qa>/r1/home/said/2026-11-29-demo.s2.md' stderr_tail=''
+  $ said.py <spec>  -> rc=0 stdout='said: 人の発言を読めない（このセッションの発言の記録か transcript のパスが無い）' stderr_tail=''
+R1 pass
+rc=0
+
+$ python3 plugins/spec-autopilot/scripts/said.py docs/specs/2026-11-29-said-checker   # このセッションの本物の transcript（原文はここに写さない）
+rc=0 out=said: ~/.claude/spec-autopilot/said/2026-11-29-said-checker.<session>.md
+$ grep -c '^## 発言 ' <そのファイル>
+33
+（パスは repo の外。git status --short に said のファイルは出ない）
+
+$ python3 -m pytest plugins/spec-autopilot/tests/test_said.py::test_writes_only_origin_human_prompts_verbatim_in_order_outside_the_repo -q   # 変異 .autopilot-qa/mut-R1-3.patch（home = d）を当てて
+E       AssertionError: assert PosixPath('<tmp>/repo/docs/specs/2026-11-29-demo/said/2026-11-29-demo.s1.md') == PosixPath('<tmp>/home/said/2026-11-29-demo.s1.md')
+1 failed
+（変異の前は 1 passed。git apply -R で戻し、git diff --quiet HEAD -- plugins が通った）
