@@ -3159,15 +3159,16 @@ def test_lint_reports_instead_of_crashing_when_git_fails_on_a_premise_path(repo,
     """git が失敗しても lint 全体が落ちずに ERROR として返す（例外で guard が落ちる経路を閉じる）。path ごとの git の呼び出し 2 つの両方で。"""
     sys.path.insert(0, str(PLUGIN / "scripts"))
     import autopilot
+    import premises
     d = premise_spec(repo, PREMISES)
-    real = autopilot.at_start
+    real = premises.at_start
 
     def broken(root, start, *args):
         if args[0] == "cat-file" and "board.js" in args[-1] and args[-1].endswith("/") == (call == "is_dir"):
             raise RuntimeError("git が壊れた")
         return real(root, start, *args)
 
-    monkeypatch.setattr(autopilot, "at_start", broken)
+    monkeypatch.setattr(premises, "at_start", broken)
     errors, _ = autopilot.lint(d)
     assert any("前提" in e and "git が壊れた" in e for e in errors), errors
 

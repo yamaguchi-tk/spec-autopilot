@@ -23,6 +23,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 import autopilot as ap  # noqa: E402
+import consent  # noqa: E402
 import out  # noqa: E402
 import stages  # noqa: E402
 import state  # noqa: E402
@@ -38,7 +39,7 @@ def cmd_approve(a):
     if not a.source.strip():
         sys.exit("--source（Issue の URL か依頼文の要約）は空にできない")
     errs, warnings = ap.lint(d, at_approve=True)
-    adr = ap.adr_error(d)
+    adr = consent.adr_error(d)
     if adr:
         errs.append(adr)
     if lineup.after_name(d):

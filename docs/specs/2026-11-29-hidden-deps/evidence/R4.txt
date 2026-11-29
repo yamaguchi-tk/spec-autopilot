@@ -1,0 +1,31 @@
+- commit: b01d498ec8d2902f68af3499629f7a42cb4085e9
+
+$ python3 -m pytest plugins/spec-autopilot/tests/test_autopilot.py plugins/spec-autopilot/tests/test_consent.py plugins/spec-autopilot/tests/test_consent_adr.py plugins/spec-autopilot/tests/test_import_layers.py plugins/spec-autopilot/tests/test_rootcause.py plugins/spec-autopilot/tests/test_goal.py plugins/spec-autopilot/tests/test_goal_command.py plugins/spec-autopilot/tests/test_light.py plugins/spec-autopilot/tests/test_size.py plugins/spec-autopilot/tests/test_spec_command.py -q -n auto
+732 passed in 66.30s (0:01:06)
+
+$ python3 -m pytest plugins/spec-autopilot/tests/test_goal_done.py plugins/spec-autopilot/tests/test_goal_child.py plugins/spec-autopilot/tests/test_goal_merged.py plugins/spec-autopilot/tests/test_main_progress.py plugins/spec-autopilot/tests/test_lineup.py plugins/spec-autopilot/tests/test_overnight.py plugins/spec-autopilot/tests/test_watch.py plugins/spec-autopilot/tests/test_stages.py -q -n auto
+410 passed in 54.05s
+
+$ python3 .autopilot-qa/check.py
+R1 pass
+R2 pass
+R4 pass
+cases=20
+（R4: base（0b45261）と tip（b01d498）の git archive の写しで、各写しの tests の helper で同じ repo を作り、一時の SPEC_AUTOPILOT_HOME で 20 の呼び出し〔前提の節の誤りの lint・approve・light approve、ADR の段の行の誤りの lint 4 通り・approve・light approve、ADR の NOTE の lint・approve、ADR の行が無い・ファイルが無いときの lint・approve・light approve、goal の表（子が done でない・ディレクトリが無い・全部 done・2 回目）〕を回し、時刻と作業パスを除いた stdout・stderr・終了コードが全部同じ。前提の ERROR・NOTE、ADR の ERROR・NOTE、goal の表の語が出ていることも確かめた）
+
+$ TMPDIR="$PWD/.autopilot-qa/tmp" uv run --with lizard python <refactor-metrics の skill>/scripts/measure.py plugins/spec-autopilot/scripts --base 0b45261bcb5729d9481b5a1d2ac278904411486b
+前: 関数 375・CC の平均 6.85・目安を超えた関数 ccn 70・nloc 3・nesting 1・params 5・循環の組 0・重複の塊 2（0.84%）
+後: 関数 375・CC の平均 6.85・目安を超えた関数 ccn 70・nloc 3・nesting 1・params 5・循環の組 0・重複の塊 2（0.84%）
+
+## 悪化（1）
+- autopilot.py の lcom4 が 8 → 9（高）
+
+## 改善（0）
+- なし
+exit=1
+（「移しただけ」の行は出ない。悪化は親の R5 のただし書きで除く autopilot.py の LCOM4 8 → 9 だけ）
+
+$ python3 .autopilot-qa/metrics.py <refactor-metrics の skill>/scripts/measure.py
+base autopilot.py: lcom4=8 fan_out=20 fan_in=5
+tip autopilot.py: lcom4=9 fan_out=20 fan_in=5
+（除いた 2 つの値: autopilot.py の LCOM4 8 → 9、fan-out 20 → 20）

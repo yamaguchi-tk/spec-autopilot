@@ -1,0 +1,11 @@
+- commit: b01d498ec8d2902f68af3499629f7a42cb4085e9
+
+$ python3 -m pytest "plugins/spec-autopilot/tests/test_import_layers.py::test_premises_rootcause_consent_import_no_entry_module_and_take_no_module_argument" "plugins/spec-autopilot/tests/test_import_layers.py::test_premise_grammar_and_at_start_live_in_premises_and_adr_error_in_consent_and_are_not_redefined_in_autopilot" -q
+5 passed in 2.22s   （R1 の 3 本と同じ実行）
+
+$ python3 .autopilot-qa/check.py
+R1 pass
+R2 pass
+R4 pass
+cases=20
+（R2: premises.py・rootcause.py・consent.py の AST に lineup・overnight・autopilot・light・goal・importlib の import、__import__、sys.modules、ap・autopilot・mod・module の引数が無い）

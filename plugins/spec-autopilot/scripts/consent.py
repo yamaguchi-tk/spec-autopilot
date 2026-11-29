@@ -21,10 +21,22 @@ import re
 import time
 from pathlib import Path
 
+from stages import repo_root
+
 ADR_LINE = re.compile(r"^- ADR:\s*(\S+)\s*$", re.M)
 OWN_ADR = "\0ADR\0"  # 本文に素では書けない置き換え記号
 ADR_NUMBER = re.compile(r"(?!\d{4}-\d{2}-\d{2}-)(\d+)-")  # 連番の ADR のファイル名の番号。日付の名前は番号と読まない
 GATED = ("discovery", "blocked", "done")  # approve が受ける phase。ほかの phase の state.json は書かない
+
+
+def adr_error(d):
+    """spec の先頭の `- ADR:` 行と、それが指すファイルを確かめ、足りなければ理由を返す。"""
+    adr = ADR_LINE.search((d / "spec.md").read_text(encoding="utf-8").split("\n## ", 1)[0])
+    if not adr:
+        return "spec.md の先頭に `- ADR: docs/adr/<file>.md` が無い"
+    if not (repo_root(d) / adr.group(1)).is_file():
+        return f"ADR {adr.group(1)} が無い"
+    return None
 
 
 def numberless(head):

@@ -1,0 +1,30 @@
+- commit: b01d498ec8d2902f68af3499629f7a42cb4085e9
+
+$ git archive 0b45261 plugins/spec-autopilot | tar -x -C .autopilot-qa/base && git archive b01d498 plugins/spec-autopilot | tar -x -C .autopilot-qa/tip
+$ python3 .autopilot-qa/metrics.py <refactor-metrics の skill>/scripts/measure.py
+base autopilot.py: lcom4=8 fan_out=20 fan_in=5
+base premises.py: lcom4=None fan_out=0 fan_in=1
+base consent.py: lcom4=1 fan_out=0 fan_in=2
+base rootcause.py: lcom4=1 fan_out=0 fan_in=1
+base light.py: lcom4=1 fan_out=6 fan_in=0
+base goal.py: lcom4=2 fan_out=7 fan_in=1
+base cycles: []
+tip autopilot.py: lcom4=9 fan_out=20 fan_in=5
+tip premises.py: lcom4=1 fan_out=1 fan_in=1
+tip consent.py: lcom4=1 fan_out=1 fan_in=4
+tip rootcause.py: lcom4=1 fan_out=2 fan_in=1
+tip light.py: lcom4=1 fan_out=7 fan_in=0
+tip goal.py: lcom4=2 fan_out=7 fan_in=1
+tip cycles: []
+R3 pass
+
+$ TMPDIR="$PWD/.autopilot-qa/tmp" uv run --with lizard python <refactor-metrics の skill>/scripts/measure.py plugins/spec-autopilot/scripts --base 0b45261bcb5729d9481b5a1d2ac278904411486b
+前: 関数 375・CC の平均 6.85・目安を超えた関数 ccn 70・nloc 3・nesting 1・params 5・循環の組 0・重複の塊 2（0.84%）
+後: 関数 375・CC の平均 6.85・目安を超えた関数 ccn 70・nloc 3・nesting 1・params 5・循環の組 0・重複の塊 2（0.84%）
+
+## 悪化（1）
+- autopilot.py の lcom4 が 8 → 9（高）
+
+## 改善（0）
+- なし
+exit=1
