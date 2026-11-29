@@ -1,0 +1,9 @@
+- commit: e9c87e5
+
+$ uv run -q --with lizard python <refactor-metrics の skill>/scripts/measure.py .autopilot-qa/base/plugins/spec-autopilot/scripts --json   # 着手の commit f0c8ca4 を git archive で取り出したもの
+before: ladder.py の report_lines 25・cmd_setup 28。ladder.py で 20 を超える関数 ['report_lines', 'cmd_setup']。scripts 全体で 20 を超える関数 15 本
+
+$ python3 .autopilot-qa/check.py   # 中で uv run -q --with lizard python <refactor-metrics の skill>/scripts/measure.py plugins/spec-autopilot/scripts --json を回す
+ladder.py ccn: {'parse': 5, 'spec_rows': 1, 'lint': 10, 'climb': 7, 'impl_agent': 12, 'review_agent': 7, 'unrecorded_review': 5, 'raise_reason': 3, 'passed_reqs': 8, 'group_by_task': 10, 'report_lines': 9, 'home_path': 2, 'config_path': 1, 'session_path': 3, 'read_config': 7, 'resolve': 6, 'render': 3, 'edit': 6, '_edit_locked': 7, 'write_spec': 14, 'accepted_lines': 2, 'swap_line': 2, 'cmd_show': 12, 'setup_path': 3, 'setup_reset': 9, 'check_given': 8, 'print_session_notes': 6, 'cmd_setup': 6, 'main': 2}
+R1 pass
+after: scripts 全体で 20 を超える関数 13 本

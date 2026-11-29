@@ -1,0 +1,14 @@
+- commit: e9c87e5
+
+$ uv run -q --no-project --with pytest==9.1.1 --with pytest-xdist==3.8.0 --with execnet==2.1.2 python -m pytest plugins/spec-autopilot/tests/ -q -n auto -p no:cacheprovider
+2043 passed in 177.52s (0:02:57)
+
+$ diff <(git show f0c8ca4:plugins/spec-autopilot/scripts/ladder.py) plugins/spec-autopilot/tests/ladder_before.py
+0a1
+> # 複雑度を下げる前（着手の commit f0c8ca4）の ladder.py の写し。test_ladder_equivalence.py が今の ladder.py と戻り値・出力を突き合わせる。直さない
+
+$ git diff f0c8ca4..e9c87e5 -- plugins/spec-autopilot/tests | grep -E '^-[^-]'
+（出力なし。テストの削除・緩和なし）
+
+$ python3 .autopilot-qa/check.py   # report_lines を乱数の入力 5000 件で今の ladder.py と ladder_before.py に渡し、戻り値か例外の型を突き合わせる
+R3 pass
