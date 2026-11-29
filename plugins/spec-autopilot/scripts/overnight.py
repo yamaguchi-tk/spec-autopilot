@@ -58,9 +58,14 @@ from morning import notify, report, task_rows  # noqa: E402（朝の報告と通
 from review_rules import dirty_code, input_kinds  # noqa: E402
 
 
+def got(s, key, empty):
+    """記録 s の key の値。無いか空（None・空のリスト・0・空の文字列）なら empty。"""
+    return s.get(key) or empty
+
+
 def high_reqs(s, reqs):
     """最後のレビューで high を受けた要件のうち、reqs にあるもの。"""
-    last = (s.get("reviews") or [{}])[-1].get("high") or []
+    last = got(got(s, "reviews", [{}])[-1], "high", [])
     return [q for q in reqs if q in last]
 
 
@@ -143,7 +148,7 @@ def poll(kind, pr, sha, workflows):
 
 def deploy_target(d, s, a):
     """--kind deploy の (待つ commit, 待つ workflow)。マージの記録・引数・spec が待てる形かを確かめて、足りなければ止める。"""
-    merges = s.get("merges") or []
+    merges = got(s, "merges", [])
     if not merges or not merges[-1].get("sha"):
         sys.exit("マージの記録が無い。先に overnight.py merged <dir> --pr <n>")
     if a.workflow:
@@ -464,12 +469,12 @@ def cmd_handoff(a):
         out.refuse(s, "handoff は自走中（building）だけ受ける")
     root = stages.repo_root(d)
     now, errors = head(root), []
-    dispatches = s.get("dispatches") or []
+    dispatches = got(s, "dispatches", [])
     if not dispatches:
         return out.report(["dispatch の記録が無い。実装役に渡す前に overnight.py dispatch <dir> --task T<n>"], [], "")
     n = len(dispatches) - 1
-    closed = [h for h in s.get("handoffs") or [] if h.get("dispatch") == n]
-    missing = [t for t in a.task if t not in (dispatches[-1].get("tasks") or [])]
+    closed = [h for h in got(s, "handoffs", []) if h.get("dispatch") == n]
+    missing = [t for t in a.task if t not in got(dispatches[-1], "tasks", [])]
     if missing:
         errors.append(f"{', '.join(missing)} は最後の dispatch で渡していない（渡すたびに dispatch する）")
     if closed and closed[-1].get("tip") == now and not missing:
@@ -479,7 +484,7 @@ def cmd_handoff(a):
         errors += open_dispatch_errors(root, dispatches[-1], now)
     elif closed[-1].get("tip") != now:  # 閉じた後に HEAD が動いた: main が書いたコードを見分ける
         errors += after_close_errors(root, closed[-1].get("tip"), now)
-    errors += every_handoff_errors(d, s, a.task, dispatches[-1].get("reqs") or [], root)
+    errors += every_handoff_errors(d, s, a.task, got(dispatches[-1], "reqs", []), root)
     if not errors:
         s.setdefault("handoffs", []).append({"tip": now, "tasks": a.task, "dispatch": n, "at": time.time()})
         state.save_state(d, s)
@@ -519,7 +524,7 @@ def cmd_ready(a):
         print(f"ERROR: デプロイの失敗を直す PR が {MAX_DEPLOY_FIXES} 回とも通らなかった（上限）。この PR はマージせず、"
               "overnight.py park --kind deploy で積む")
         return 1
-    reviews = s.get("reviews") or []
+    reviews = got(s, "reviews", [])
     reviewed = reviews[-1].get("sha") if reviews else None
     pr_head = gh_json("pr", "view", str(a.pr), "--json", "state,headRefOid").get("headRefOid")
     if not reviewed or (pr_head != reviewed and not only_tests_and_docs(stages.repo_root(d), reviewed, pr_head)):
@@ -566,7 +571,7 @@ def cmd_merged(a):
     if v.get("state") != "MERGED" or not v.get("mergedAt"):
         print(f"ERROR: PR {a.pr} はマージされていない（state={v.get('state')}）。branch protection に断られたら回避せず park する")
         return 1
-    sha = (v.get("mergeCommit") or {}).get("oid")
+    sha = got(v, "mergeCommit", {}).get("oid")
     entry = {"pr": a.pr, "at": time.time(), "sha": sha, "head": v.get("headRefOid")}
     if a.rollback:
         if not (a.reason or "").strip():
@@ -593,14 +598,14 @@ def cmd_qa(a):
     if not f.is_file() or f.stat().st_size == 0:
         sys.exit(f"証拠のファイルが無いか空: {f}")
     deployed = deploy_floor(d, s)
-    deployed += [float(r["at"]) for r in s.get("rolled_back") or []]
+    deployed += [float(r["at"]) for r in got(s, "rolled_back", [])]
     if no_deploy(d):
-        deployed += [float(m.get("at", 0)) for m in s.get("merges") or []]
+        deployed += [float(m.get("at", 0)) for m in got(s, "merges", [])]
     if not deployed or f.stat().st_mtime <= max(deployed):
         sys.exit("証拠のファイルが、最後に終わったデプロイの待ち（デプロイの起動が「なし」なら最後のマージ）より後に"
                  "書かれていない。デプロイ（なしならマージ）の後に QA を回す")
     mtime = f.stat().st_mtime
-    if any(q.get("evidence") == str(f) and q.get("mtime") == mtime for q in s.get("qa_runs") or []):
+    if any(q.get("evidence") == str(f) and q.get("mtime") == mtime for q in got(s, "qa_runs", [])):
         print("qa: 記録済み")
         return 0
     s.setdefault("qa_runs", []).append({"evidence": str(f), "mtime": mtime, "smoke": a.smoke, "at": time.time()})
@@ -653,14 +658,14 @@ def require_command_output(f, cmd):
 
 def rolled_back_already(s, f, mtime):
     """同じ証拠のファイルを同じ更新の時刻で、もう記録したか。"""
-    return any(r.get("evidence") == str(f) and r.get("mtime") == mtime for r in s.get("rolled_back") or [])
+    return any(r.get("evidence") == str(f) and r.get("mtime") == mtime for r in got(s, "rolled_back", []))
 
 
 def fresh_evidence_mtime(d, s, f):
     """証拠のファイルの更新の時刻。最後のマージ・デプロイ・smoke の fail より後で、記録済みでないときだけ返し、でなければ止める。"""
-    since = [float(m.get("at", 0)) for m in s.get("merges") or []]
+    since = [float(m.get("at", 0)) for m in got(s, "merges", [])]
     since += deploy_floor(d, s)
-    since += [float(q["at"]) for q in s.get("qa_runs") or [] if q.get("smoke") in ("fail", "unknown")]
+    since += [float(q["at"]) for q in got(s, "qa_runs", []) if q.get("smoke") in ("fail", "unknown")]
     mtime = f.stat().st_mtime
     if mtime <= max(since, default=0) or rolled_back_already(s, f, mtime):
         sys.exit("証拠のファイルが、最後のマージ・デプロイ・smoke の fail より後に書かれていないか、記録済み。戻した後の出力で記録する")
@@ -676,9 +681,9 @@ def cmd_park(a):
         sys.exit("--op と --reason は空にできない")
     if a.req and a.req not in stages.requirements((d / "spec.md").read_text(encoding="utf-8")):
         sys.exit(f"{a.req} は spec.md の要件に無い")
-    n = len(s.get("merges") or [])
+    n = len(got(s, "merges", []))
     if any((p.get("kind"), p.get("op"), p.get("req"), p.get("merges", 0)) == (a.kind, a.op, a.req, n)
-           for p in s.get("parked") or []):
+           for p in got(s, "parked", [])):
         print(f"parked: {a.op} は記録済み")
         return 0
     s.setdefault("parked", []).append({"kind": a.kind, "op": a.op, "reason": a.reason, "req": a.req, "merges": n,
@@ -695,8 +700,8 @@ def model_section(d):
 def fable_tried(s):
     """Fable で渡した後に、その要件の失敗が記録された要件（一番上を超えたとみなす）。"""
     fable = ladder.RUNGS["impl"]["fable"][0]
-    fails = s.get("fails") or {}
-    return {q for x in s.get("dispatches") or [] if x.get("agent") == fable for q in x.get("reqs") or []
+    fails = got(s, "fails", {})
+    return {q for x in got(s, "dispatches", []) if x.get("agent") == fable for q in got(x, "reqs", [])
             if any(float(f["at"]) > float(x["at"]) for f in fails.get(q, []))}
 
 
@@ -711,7 +716,7 @@ def impl_name(d, s, tasks):
     reqs = sorted({q for t in tasks for q in rows[t]})
     parked = {p.get("req") for p in parked_ops(d, s) if p.get("req")}
     tried = fable_tried(s)
-    name, past = ladder.impl_agent(model_section(d), s.get("raises") or [], reqs, tried)
+    name, past = ladder.impl_agent(model_section(d), got(s, "raises", []), reqs, tried)
     waiting = [q for q in past if q and q not in parked]
     if waiting:
         return None, [], park_line(waiting)
@@ -729,7 +734,7 @@ def cmd_agent(a):
     d = Path(a.dir)
     s = state.load_state(d)
     if a.role == "review":
-        print(ladder.review_agent(model_section(d), s.get("raises") or [], s.get("reviews") or []))
+        print(ladder.review_agent(model_section(d), got(s, "raises", []), got(s, "reviews", [])))
         return 0
     if not a.task:
         sys.exit("--role impl には --task T<n> が要る")
@@ -747,11 +752,11 @@ def cmd_raise(a):
     if a.reason != ladder.REVIEW_REASON:
         sys.exit(f"--reason は「{ladder.REVIEW_REASON}」だけ（実装役の段は review の巡で自動で上がる）")
     s = state.load_state(d)
-    raises = s.get("raises") or []
+    raises = got(s, "raises", [])
     sec = model_section(d)
-    before = ladder.review_agent(sec, raises, s.get("reviews") or [])
+    before = ladder.review_agent(sec, raises, got(s, "reviews", []))
     raises = raises + [{"role": "review", "reason": a.reason, "at": time.time()}]
-    after = ladder.review_agent(sec, raises, s.get("reviews") or [])
+    after = ladder.review_agent(sec, raises, got(s, "reviews", []))
     raises[-1].update({"from": before, "to": after})
     s["raises"] = raises
     state.save_state(d, s)
