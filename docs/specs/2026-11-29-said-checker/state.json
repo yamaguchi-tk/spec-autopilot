@@ -1,10 +1,10 @@
 {
-  "phase": "building",
+  "phase": "done",
   "slug": "said-checker",
   "created_at": 1795878398.4301848,
   "existing": true,
   "start": "423b45f6a168c21e3c58ef7d533179f7c8128729",
-  "last_active_at": 1795914159.725048,
+  "last_active_at": 1795914733.89714,
   "consent": {
     "sha256": "f8fc5a2f38ead22e1a419f8f4b7e82a6d71b88a83dc756237cec64deae1976fa",
     "full": "f8fc5a2f38ead22e1a419f8f4b7e82a6d71b88a83dc756237cec64deae1976fa",
@@ -154,5 +154,22 @@
       "merges": 0,
       "at": 1795913716.893999
     }
-  ]
+  ],
+  "merges": [
+    {
+      "pr": 149,
+      "at": 1795914733.490751,
+      "sha": "97c249c95922e2c0abe8b614872bdc244894e78c",
+      "head": "722ab8ba14b9ea2a0f4b0f482a4ce82346093b9e"
+    }
+  ],
+  "merged_at": 1795914733.4907641,
+  "paused_at_merge": 0.0,
+  "done_at": 1795914733.849943,
+  "anomalies": {
+    "空の turn の block": 0,
+    "裏で走った agent": 0,
+    "承認後に人へ問い": 0,
+    "待ちの poll": 0
+  }
 }
