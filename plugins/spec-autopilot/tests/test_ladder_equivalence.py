@@ -130,13 +130,12 @@ def test_cmd_setup_matches_the_original(name, tmp_path, monkeypatch, capsys):
     a, session, before = SETUP[name]
     new = run_setup(ladder, tmp_path / "home", monkeypatch, capsys, a, session, before)
     old = run_setup(ladder_before, tmp_path / "home_old", monkeypatch, capsys, a, session, before)
-    # 置き場の path は伏せて比べる（tmp_path の下で home と home_old が違うだけ）
     assert new == old
 
 
 def test_cmd_setup_pins_the_session_swap_lines(tmp_path, monkeypatch, capsys):
     got = run_setup(ladder, tmp_path / "h", monkeypatch, capsys, args(advisor="fable-high", impl="fable", session=True), SESSION, {})
-    assert got[0] == ("return", 0)
+    assert got[0] == "('return', 0)"
     assert "読み替え（相談）: fable-advisor → spec-autopilot:fable-advisor-high" in got[1]
     assert "実装・評価の上書きは、このセッションで後から init する spec にだけ効く" in got[1]
     assert got[3][OVER] == "- 実装: fable\n- 相談: fable-high\n"
