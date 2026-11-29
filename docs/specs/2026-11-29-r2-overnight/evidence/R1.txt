@@ -1,0 +1,20 @@
+- commit: 70e296a0ca3feaf6450ab66aa0e343c445c53c4d
+
+$ uv run -q --with lizard python <refactor-metrics の skill>/scripts/measure.py plugins/spec-autopilot/scripts --base 88b99971598ae2b29c90600e045d71957359a109
+前: 関数 375・CC の平均 6.85・目安を超えた関数 ccn 70・nloc 3・nesting 1・params 5・循環の組 0・重複の塊 2（0.84%）
+後: 関数 391・CC の平均 6.61・目安を超えた関数 ccn 68・nloc 2・nesting 1・params 5・循環の組 0・重複の塊 2（0.84%）
+
+## 悪化（0）
+- なし
+
+## 改善（6）
+- overnight.py:221 cmd_await の ccn が 41 → 6
+- overnight.py:221 cmd_await の nloc が 64 → 24
+- overnight.py:366 launch_errors の ccn が 25 → 16
+- overnight.py:455 cmd_handoff の ccn が 25 → 18
+- overnight.py:616 cmd_rolled_back の ccn が 22 → 2
+- overnight.py:703 impl_name の ccn が 24 → 16
+
+$ .venv/bin/python .autopilot-qa/check.py   （tip の --json を読む。R1 の行）
+R1 値: {'cmd_await': 6, 'launch_errors': 16, 'cmd_handoff': 18, 'impl_name': 16, 'cmd_rolled_back': 2} overnight.py の最大: (19, 'after_close_errors')
+R1 pass

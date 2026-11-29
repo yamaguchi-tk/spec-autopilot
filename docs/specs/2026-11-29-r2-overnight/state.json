@@ -4,7 +4,7 @@
   "created_at": 1795958752.613968,
   "existing": true,
   "start": "f0c8ca45b21b4f924b146c2c974ca530b977eff6",
-  "last_active_at": 1795959066.086853,
+  "last_active_at": 1795960884.2943091,
   "consent": {
     "sha256": "4a33f645bbc8c80f9224fb6ceb23054bc5b03ba7d046746b8d21ae81737ec305",
     "full": "4a33f645bbc8c80f9224fb6ceb23054bc5b03ba7d046746b8d21ae81737ec305",
@@ -20,8 +20,101 @@
   "history": [],
   "blocked": null,
   "paused_sec": 0,
-  "reviews": [],
-  "fails": {},
-  "streak": {},
-  "reworks": {}
+  "reviews": [
+    {
+      "high": [
+        "R3"
+      ],
+      "at": 1795960458.626315,
+      "sha": "70e296a0ca3feaf6450ab66aa0e343c445c53c4d"
+    },
+    {
+      "high": [],
+      "at": 1795960884.2942982,
+      "sha": "9d2711b243df735152c4c481a05181b256c57431"
+    }
+  ],
+  "fails": {
+    "R3": [
+      {
+        "from": "review",
+        "evidence": "最後のレビューの high",
+        "at": 1795960458.6263099
+      }
+    ]
+  },
+  "streak": {
+    "R3": 1
+  },
+  "reworks": {},
+  "dispatches": [
+    {
+      "base": "88b99971598ae2b29c90600e045d71957359a109",
+      "tasks": [
+        "T1",
+        "T2",
+        "T3"
+      ],
+      "reqs": [
+        "R1",
+        "R2",
+        "R3"
+      ],
+      "agent": "autopilot-implementer",
+      "at": 1795959077.154295,
+      "session": "273a6dc9-94c1-4e3f-941b-f87ed3007795"
+    },
+    {
+      "base": "70e296a0ca3feaf6450ab66aa0e343c445c53c4d",
+      "tasks": [
+        "T2"
+      ],
+      "reqs": [
+        "R1",
+        "R3"
+      ],
+      "agent": "autopilot-implementer",
+      "at": 1795960469.999786,
+      "session": "273a6dc9-94c1-4e3f-941b-f87ed3007795"
+    }
+  ],
+  "handoffs": [
+    {
+      "tip": "70e296a0ca3feaf6450ab66aa0e343c445c53c4d",
+      "tasks": [
+        "T1",
+        "T2",
+        "T3"
+      ],
+      "dispatch": 0,
+      "at": 1795959817.3671958
+    },
+    {
+      "tip": "9d2711b243df735152c4c481a05181b256c57431",
+      "tasks": [
+        "T2"
+      ],
+      "dispatch": 1,
+      "at": 1795960726.054635
+    }
+  ],
+  "review_launches": [
+    1795959830.963221
+  ],
+  "lenses": [
+    {
+      "name": "移しただけで複雑さが変わっていないか",
+      "found": 1,
+      "reproduced": 1,
+      "fixed": 0,
+      "at": 1795960458.7137458
+    },
+    {
+      "name": "狙わなかった指標が悪化していないか",
+      "found": 0,
+      "reproduced": 0,
+      "fixed": 0,
+      "at": 1795960458.799233
+    }
+  ]
 }
