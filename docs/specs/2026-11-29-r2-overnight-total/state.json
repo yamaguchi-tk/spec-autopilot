@@ -1,0 +1,27 @@
+{
+  "phase": "building",
+  "slug": "r2-overnight-total",
+  "created_at": 1795962210.79202,
+  "existing": true,
+  "start": "8f3a67d88b895787628f810a8f94de4edbbaba21",
+  "last_active_at": 1795962663.175667,
+  "consent": {
+    "sha256": "7f9d9867c5db0a431c6c6ab169dafe2ec315dfdbd6daa53277c5eddf3bab5a77",
+    "full": "7f9d9867c5db0a431c6c6ab169dafe2ec315dfdbd6daa53277c5eddf3bab5a77",
+    "at": 1795962423.7302132,
+    "mtime": 1795962421.4021044
+  },
+  "scope_sha256": "1a9c028a687024056a498af0a42e9744633c44fbccccd24a2a9929cd4d7d3d1e",
+  "approved_at": 1795962663.173583,
+  "approved_by": "承認する",
+  "spec_sha256": "61fb5d1d03a81f3dfef0f4a44d5dadaa20eb96870f9c347f7ddc6a102643633d",
+  "budget_min": 45,
+  "post_budget_min": 45,
+  "history": [],
+  "blocked": null,
+  "paused_sec": 0,
+  "reviews": [],
+  "fails": {},
+  "streak": {},
+  "reworks": {}
+}
