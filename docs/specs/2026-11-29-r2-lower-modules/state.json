@@ -4,7 +4,7 @@
   "created_at": 1795958780.4201658,
   "existing": true,
   "start": "f0c8ca45b21b4f924b146c2c974ca530b977eff6",
-  "last_active_at": 1795961241.204779,
+  "last_active_at": 1795962450.387509,
   "consent": {
     "sha256": "d82fadc75c9635b7dd3c5b97d22b9fb188746b0b345898a24216eeeebc2a4ee8",
     "full": "d82fadc75c9635b7dd3c5b97d22b9fb188746b0b345898a24216eeeebc2a4ee8",
@@ -20,7 +20,13 @@
   "history": [],
   "blocked": null,
   "paused_sec": 0,
-  "reviews": [],
+  "reviews": [
+    {
+      "high": [],
+      "at": 1795962450.075614,
+      "sha": "886d7e4fcf131c79dc94d930ed1f6956cb4b918d"
+    }
+  ],
   "fails": {},
   "streak": {},
   "reworks": {},
@@ -37,6 +43,33 @@
       "agent": "autopilot-implementer",
       "at": 1795961169.392305,
       "session": "adfa94b9-8786-4f33-b969-64c311669824"
+    },
+    {
+      "base": "af7fd51c821dc43c9f0475af28b738220e15c93a",
+      "tasks": [
+        "T2"
+      ],
+      "reqs": [
+        "R1",
+        "R2",
+        "R3"
+      ],
+      "agent": "autopilot-implementer",
+      "at": 1795961251.545124,
+      "session": "adfa94b9-8786-4f33-b969-64c311669824"
+    },
+    {
+      "base": "fe540e0909423cc0b791b8132faf061b390b52b4",
+      "tasks": [
+        "T3"
+      ],
+      "reqs": [
+        "R1",
+        "R2"
+      ],
+      "agent": "autopilot-implementer",
+      "at": 1795961805.9382222,
+      "session": "adfa94b9-8786-4f33-b969-64c311669824"
     }
   ],
   "handoffs": [
@@ -47,6 +80,41 @@
       ],
       "dispatch": 0,
       "at": 1795961241.204777
+    },
+    {
+      "tip": "fe540e0909423cc0b791b8132faf061b390b52b4",
+      "tasks": [
+        "T2"
+      ],
+      "dispatch": 1,
+      "at": 1795961805.6679301
+    },
+    {
+      "tip": "886d7e4fcf131c79dc94d930ed1f6956cb4b918d",
+      "tasks": [
+        "T3"
+      ],
+      "dispatch": 2,
+      "at": 1795961866.283766
+    }
+  ],
+  "review_launches": [
+    1795961873.0471108
+  ],
+  "lenses": [
+    {
+      "name": "移しただけ",
+      "found": 1,
+      "reproduced": 0,
+      "fixed": 0,
+      "at": 1795962450.23339
+    },
+    {
+      "name": "狙わなかった指標の悪化",
+      "found": 0,
+      "reproduced": 0,
+      "fixed": 0,
+      "at": 1795962450.3875048
     }
   ]
 }
