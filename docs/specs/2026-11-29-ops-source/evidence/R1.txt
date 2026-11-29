@@ -1,0 +1,101 @@
+- commit: 65e0887
+$ python3 .autopilot-qa/check.py
+（一時 repo を .autopilot-qa/work/repo<n> に git init し、本物の CLI の init で spec を作り、前提の節を差し替えて本物の CLI の lint を回す。前提の節は、変えた行のほかは「目的に届く・普通のやり方・過去・前提（path: src/board.js:1）」で共通。全文は .autopilot-qa/log-R1.txt。「前提の行の形が読めない」の ERROR は括弧の中の文法の説明を「…」に略した）
+
+# 出どころが無い運用
+$ (cd .autopilot-qa/work/repo1 && python3 ../../../plugins/spec-autopilot/scripts/autopilot.py lint docs/specs/2026-11-29-game)
+ERROR: `- 運用:` に出どころの行が無い（下に `  - 人の発言: 「<原文>」`・`  - path:`・`  - コマンド:`・`  - URL:`・`  - 未確認:` を書く）: - 運用: repo の持ち主が `/autopilot` の承認のときに見る
+rc=1
+
+# 出どころ 人の発言（  - 人の発言: 「Slack から権限を付与したい」）
+$ (cd .autopilot-qa/work/repo2 && python3 ../../../plugins/spec-autopilot/scripts/autopilot.py lint docs/specs/2026-11-29-game)
+lint: OK
+rc=0
+
+# 出どころ path（  - path: src/board.js:1）
+$ (cd .autopilot-qa/work/repo3 && python3 ../../../plugins/spec-autopilot/scripts/autopilot.py lint docs/specs/2026-11-29-game)
+lint: OK
+rc=0
+
+# 出どころ 未確認（  - 未確認: 誰が使うかは main の推測）
+$ (cd .autopilot-qa/work/repo4 && python3 ../../../plugins/spec-autopilot/scripts/autopilot.py lint docs/specs/2026-11-29-game)
+NOTE: - 運用: repo の持ち主が `/autopilot` の承認のときに見る の出どころが未確認（誰が使うかは main の推測）。人は承認のときに、この運用が合っているかを返す
+lint: OK
+rc=0
+
+# なし（理由）
+$ (cd .autopilot-qa/work/repo5 && python3 ../../../plugins/spec-autopilot/scripts/autopilot.py lint docs/specs/2026-11-29-game)
+lint: OK
+rc=0
+
+# 節の最後の行が出どころの無い運用
+$ (cd .autopilot-qa/work/repo6 && python3 ../../../plugins/spec-autopilot/scripts/autopilot.py lint docs/specs/2026-11-29-game)
+ERROR: `- 運用:` に出どころの行が無い（…）: - 運用: repo の持ち主が `/autopilot` の承認のときに見る
+rc=1
+
+# メモだけの運用
+$ (cd .autopilot-qa/work/repo7 && python3 ../../../plugins/spec-autopilot/scripts/autopilot.py lint docs/specs/2026-11-29-game)
+ERROR: `- 運用:` に出どころの行が無い（…）: - 運用: repo の持ち主が `/autopilot` の承認のときに見る
+rc=1
+
+# 2 本目だけ出どころのある運用
+$ (cd .autopilot-qa/work/repo8 && python3 ../../../plugins/spec-autopilot/scripts/autopilot.py lint docs/specs/2026-11-29-game)
+ERROR: `- 運用:` に出どころの行が無い（…）: - 運用: repo の持ち主が `/autopilot` の承認のときに見る
+rc=1
+
+# 入れ子の鉤括弧の人の発言（  - 人の発言: 「彼は「はい」と言った」）
+$ (cd .autopilot-qa/work/repo9 && python3 ../../../plugins/spec-autopilot/scripts/autopilot.py lint docs/specs/2026-11-29-game)
+lint: OK
+rc=0
+
+# 読めない出どころ 鉤括弧の後に文が続く
+$ (cd .autopilot-qa/work/repo10 && python3 ../../../plugins/spec-autopilot/scripts/autopilot.py lint docs/specs/2026-11-29-game)
+ERROR: 前提の行の形が読めない（…）: - 人の発言: 「はい」と言った
+ERROR: `- 運用:` に出どころの行が無い（…）: - 運用: repo の持ち主が `/autopilot` の承認のときに見る
+rc=1
+
+# 読めない出どころ 全角コロン
+$ (cd .autopilot-qa/work/repo11 && python3 ../../../plugins/spec-autopilot/scripts/autopilot.py lint docs/specs/2026-11-29-game)
+ERROR: 前提の行の形が読めない（…）: - 人の発言：「配らない」
+ERROR: `- 運用:` に出どころの行が無い（…）: - 運用: repo の持ち主が `/autopilot` の承認のときに見る
+rc=1
+
+# 読めない出どころ 鉤括弧なし
+$ (cd .autopilot-qa/work/repo12 && python3 ../../../plugins/spec-autopilot/scripts/autopilot.py lint docs/specs/2026-11-29-game)
+ERROR: 前提の行の形が読めない（…）: - 人の発言: 配らない
+ERROR: `- 運用:` に出どころの行が無い（…）: - 運用: repo の持ち主が `/autopilot` の承認のときに見る
+rc=1
+
+# なしの運用の下の出どころ
+$ (cd .autopilot-qa/work/repo13 && python3 ../../../plugins/spec-autopilot/scripts/autopilot.py lint docs/specs/2026-11-29-game)
+ERROR: 確かめ方の行が `- 前提:` の下に無い（`- 前提: <言い切り>` か、なしでない `- 運用: <値>` の下に字下げして書く）: - 人の発言: 「配らない」
+rc=1
+
+# 人の発言だけの前提（非目標「`- 前提:` は今の確かめ方の行のまま」）
+$ (cd .autopilot-qa/work/repo14 && python3 ../../../plugins/spec-autopilot/scripts/autopilot.py lint docs/specs/2026-11-29-game)
+ERROR: `- 前提:` の下の人の発言は、運用の出どころだけ（`- 前提:` は path・コマンド・URL・未確認で確かめる）: - 人の発言: 「clearLines だけにある」
+ERROR: `- 前提:` に確かめ方の行が無い（下に `  - path:`・`  - コマンド:`・`  - URL:`・`  - 未確認:` を書く）: - 前提: 列を消す処理は clearLines だけにある
+rc=1
+
+# 人の発言と path の前提
+$ (cd .autopilot-qa/work/repo15 && python3 ../../../plugins/spec-autopilot/scripts/autopilot.py lint docs/specs/2026-11-29-game)
+ERROR: `- 前提:` の下の人の発言は、運用の出どころだけ（`- 前提:` は path・コマンド・URL・未確認で確かめる）: - 人の発言: 「clearLines だけにある」
+rc=1
+
+# path の前提の後に、人の発言だけの 2 本目の前提
+$ (cd .autopilot-qa/work/repo16 && python3 ../../../plugins/spec-autopilot/scripts/autopilot.py lint docs/specs/2026-11-29-game)
+ERROR: `- 前提:` の下の人の発言は、運用の出どころだけ（`- 前提:` は path・コマンド・URL・未確認で確かめる）: - 人の発言: 「配らない」
+ERROR: `- 前提:` に確かめ方の行が無い（下に `  - path:`・`  - コマンド:`・`  - URL:`・`  - 未確認:` を書く）: - 前提: 2 本目
+rc=1
+
+# 変異（.autopilot-qa/mut-R1-2.patch: premises.py の `owner == "前提"` を `owner == "前提の外"` にし、前提の下の人の発言の ERROR を外す）
+$ python3 -m pytest plugins/spec-autopilot/tests/test_autopilot.py::test_lint_refuses_a_human_quote_under_a_premise -q -p no:xdist
+2 passed in 5.50s
+$ git apply .autopilot-qa/mut-R1-2.patch && python3 -m pytest plugins/spec-autopilot/tests/test_autopilot.py::test_lint_refuses_a_human_quote_under_a_premise -q -p no:xdist
+>       assert r.returncode == 1
+E       AssertionError: assert 0 == 1
+>       assert r.returncode == 1
+E       AssertionError: assert 0 == 1
+2 failed in 5.69s
+$ git apply -R .autopilot-qa/mut-R1-2.patch && git diff --quiet HEAD -- plugins/spec-autopilot/scripts/premises.py
+（戻した。印 .autopilot-qa/mut-R1-2.applied は消えた）
