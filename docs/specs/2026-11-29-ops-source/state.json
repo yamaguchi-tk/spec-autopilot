@@ -1,10 +1,10 @@
 {
-  "phase": "queued",
+  "phase": "building",
   "slug": "ops-source",
   "created_at": 1795878345.233429,
   "existing": true,
-  "start": "076ebbd6f505600c4eac9870e41642d9b3370aac",
-  "last_active_at": 1795907474.759249,
+  "start": "cea3329b2c9eb20736657722332a0fccb5611aa9",
+  "last_active_at": 1795911000.707408,
   "consent": {
     "sha256": "8d985f8a7aefdf853ea14057ab9fa0861f3bcbcbef8d571c08257776333d8cdb",
     "full": "8d985f8a7aefdf853ea14057ab9fa0861f3bcbcbef8d571c08257776333d8cdb",
@@ -12,9 +12,18 @@
     "mtime": 1795878375.8593524
   },
   "scope_sha256": "7af1d30fd0e54c965859fa3c571c49893fa06eab89fad2b7be3b929595364aa5",
-  "queued_from": "discovery",
   "queued_at": 1795907474.758584,
   "approved_by": "OK（運用の出どころ・人の発言の照合の 2 本を、示した中身のまま、この順でまとめて承認）",
   "spec_sha256": "80d254fedbf287904e7dcba24cbd0306fd2f2288f281d7cab2d29cf4dc87ea43",
-  "after": "2026-11-28-req-method-table"
+  "after": "2026-11-28-req-method-table",
+  "approved_at": 1795911000.70715,
+  "budget_min": 90,
+  "post_budget_min": 90,
+  "history": [],
+  "blocked": null,
+  "paused_sec": 0,
+  "reviews": [],
+  "fails": {},
+  "streak": {},
+  "reworks": {}
 }
