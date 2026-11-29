@@ -5,6 +5,11 @@ import time
 from test_overnight import FULL, checks, ci_await, deploy_ok, full_spec, gh, git_head, merged_pr, night, scoped  # noqa: F401
 
 
+def prod_line(out):
+    """朝の報告の「本番: …」の行（承認の前後で行の番号が変わるので、先頭の語で探す）。"""
+    return next(ln for ln in out.splitlines() if ln.startswith("本番: "))
+
+
 def local_spec(repo):
     """要件が全部手元で確かめられる（デプロイ後の要件が無い）、範囲が「マージ・デプロイ・QA まで」の spec。"""
     d = init_spec(repo)
@@ -36,14 +41,14 @@ def test_a_parked_failed_deploy_needs_a_smoke_and_the_report_tells_it(repo, gh, 
     assert night(repo, "park", str(d), "--kind", "deploy", "--op", "deploy", "--reason", "差分の外").returncode == 0
     r = run(repo, "check", str(d))
     assert r.returncode == 1 and "smoke" in r.stdout, r.stdout
-    line = night(repo, "report", str(d)).stdout.splitlines()[1]
+    line = prod_line(night(repo, "report", str(d)).stdout)
     assert "デプロイが失敗したまま" in line, line
     time.sleep(0.02)
     ev = tmp_path / "smoke.txt"
     ev.write_text("checked the unchanged behaviour in production\n", encoding="utf-8")
     assert night(repo, "qa", str(d), "--evidence", str(ev), "--smoke", "fail").returncode == 0
     assert run(repo, "check", str(d)).returncode == 0  # fail でも戻さずに積む
-    line = night(repo, "report", str(d)).stdout.splitlines()[1]
+    line = prod_line(night(repo, "report", str(d)).stdout)
     assert "デプロイが失敗したまま" in line and "smoke: fail" in line, line
 
 
@@ -137,10 +142,10 @@ def test_lint_requires_the_deploy_check_without_deployed_requirements(repo):
 def test_the_morning_report_tells_a_failed_deploy_without_deployed_requirements(repo, gh):
     d = local_spec(repo)
     deploy(repo, gh, d, 1, "m1", "failure")
-    line = night(repo, "report", str(d)).stdout.splitlines()[1]
+    line = prod_line(night(repo, "report", str(d)).stdout)
     assert "デプロイが失敗したまま" in line and "確かめていない" in line, line
     deploy(repo, gh, d, 2, "m2", "success")
-    line = night(repo, "report", str(d)).stdout.splitlines()[1]
+    line = prod_line(night(repo, "report", str(d)).stdout)
     assert "デプロイした" in line, line
 
 
@@ -154,7 +159,7 @@ def test_a_command_start_without_deployed_requirements_is_done_at_the_merge(repo
     merge(repo, gh, d)
     r = run(repo, "check", str(d))
     assert r.returncode == 0, r.stdout  # 夜の間にデプロイのコマンドを新しく打たない
-    assert "この夜はデプロイしていない" in night(repo, "report", str(d)).stdout.splitlines()[1]
+    assert "この夜はデプロイしていない" in prod_line(night(repo, "report", str(d)).stdout)
 
 
 def capped_with_deployed_requirements(repo, gh, tmp_path, smoke):
@@ -193,7 +198,7 @@ def test_a_capped_park_after_a_rollback_whose_deploy_failed_does_not_restore_pro
     deploy(repo, gh, d, 10, "m10", "failure")  # 壊れた後の 3 本とも落ちて上限に当たる（本番は壊れた最初のマージのまま）
     assert night(repo, "park", str(d), "--kind", "deploy", "--op", "deploy", "--reason", "直しの上限").returncode == 0
     assert smoke(repo, d, tmp_path, "pass", "smoke2.txt").returncode == 0
-    assert "確かめた" not in night(repo, "report", str(d)).stdout.splitlines()[1]
+    assert "確かめた" not in prod_line(night(repo, "report", str(d)).stdout)
     r = run(repo, "check", str(d))
     assert r.returncode == 1 and "ロールバック" in r.stdout, r.stdout
 
@@ -225,7 +230,7 @@ def test_a_deploy_that_failed_and_was_fixed_still_needs_a_smoke(repo, gh, tmp_pa
     assert r.returncode == 1 and "smoke" in r.stdout, r.stdout
     record_smoke(repo, d, tmp_path, "pass")
     assert run(repo, "check", str(d)).returncode == 0
-    assert "smoke: pass" in night(repo, "report", str(d)).stdout.splitlines()[1]
+    assert "smoke: pass" in prod_line(night(repo, "report", str(d)).stdout)
 
 
 def test_a_failed_deploy_followed_by_a_timed_out_fix_still_needs_a_smoke(repo, gh, tmp_path):
