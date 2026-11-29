@@ -1811,6 +1811,26 @@ def test_status_shows_phase_budget_and_what_is_left(repo):
     assert "done" in r.stdout
 
 
+APPROVERS = [("OK", "承認者: 人"), ("相談役（fable-advisor・advice-checker 反証なし）: OK", "承認者: 相談役（人は承認していない）"),
+             ("軽量フロー（人の承認なし）: 誤字を直す", "承認者: 軽量フロー（人の承認なし）")]
+
+
+@pytest.mark.parametrize("by,line", APPROVERS)
+def test_status_shows_the_approver_kind_right_after_the_phase_line(repo, by, line):
+    d = approved(repo)
+    s = state(d)
+    s["approved_by"] = by
+    (d / "state.json").write_text(json.dumps(s, ensure_ascii=False), encoding="utf-8")
+    lines = run(repo, "status", str(d)).stdout.splitlines()
+    assert lines[1] == line
+
+
+def test_status_shows_no_approver_line_before_approval(repo):
+    d = init_spec(repo)
+    r = run(repo, "status", str(d))
+    assert "承認者" not in r.stdout and len(r.stdout.splitlines()) == 2
+
+
 # --- Stop hook: background の agent を待つ間は止めない ---
 
 def transcript(tmp_path, *lines, session="sess"):

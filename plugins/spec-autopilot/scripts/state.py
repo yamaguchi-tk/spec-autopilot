@@ -3,6 +3,18 @@ import json
 import os
 import time
 
+ADVISOR_MARK = "相談役（"  # advisor_approval.BY_PREFIX の頭（approved_by が相談役の承認か見分ける。テストが BY_PREFIX と突き合わせる）
+LIGHT_MARK = "軽量フロー（人の承認なし）"  # light.py が approved_by の頭に書く文（同上）
+APPROVER = {ADVISOR_MARK: "相談役（人は承認していない）", LIGHT_MARK: "軽量フロー（人の承認なし）"}
+
+
+def approver_line(s):
+    """承認者の行（人・相談役・軽量フロー）。承認の前（approved_by が無い）は None。相談役が通した M の軽量フローは頭が相談役の印なので相談役。"""
+    by = s.get("approved_by")
+    if not by or not isinstance(by, str):
+        return None
+    return "承認者: " + next((v for k, v in APPROVER.items() if by.startswith(k)), "人")
+
 
 def load_state(d):
     return json.loads((d / "state.json").read_text(encoding="utf-8"))

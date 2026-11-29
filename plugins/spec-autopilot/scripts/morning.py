@@ -10,7 +10,7 @@ from deploy import (
     scope_of, scope_rows, _awaits,
 )
 from stages import QA_ROW, TASK, requirements
-from state import load_state
+from state import approver_line, load_state
 
 WORD = {"pass": "done", "fail": "失敗", "unverified": "確かめていない"}
 
@@ -45,11 +45,11 @@ def _waiting(s, parked, rollbacks, unreadable):
 
 
 def _head_lines(d, s, parked, strict, unreadable):
-    """朝の報告の頭の 3 行（見出し・本番・人の判断を待つもの）。"""
+    """朝の報告の頭の行（見出し・承認者〔承認の後だけ。見出しの外に置き、DM にも届ける〕・本番・人の判断を待つもの）。"""
     rollbacks = _rollbacks(s)
     waiting = _waiting(s, parked, rollbacks, unreadable)
     prod = (production_label(d, s) or deploy_view(d, s)) if strict else UNREADABLE_PROD
-    return [f"## 朝の報告: {d.name}",
+    return [f"## 朝の報告: {d.name}", *([a] if (a := approver_line(s)) else []),
             f"本番: {prod or 'この夜はデプロイしていない'}" + (f"。戻した: {'、'.join(rollbacks)}" if rollbacks else ""),
             ("人の判断を待つもの: " + "、".join(waiting)) if waiting else "人の判断を待つものは無い"]
 

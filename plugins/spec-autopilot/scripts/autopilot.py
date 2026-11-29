@@ -56,7 +56,7 @@ import morning  # noqa: E402（overnight.py から出した朝の報告と通知
 import review_rules  # noqa: E402（overnight.py から出した review の前提の判定。stages・deploy だけを import する下の層）
 from out import AFTER_DONE, refuse, report  # noqa: E402（goal.py が autopilot に依らないよう下の層に移した名前。ほかのモジュールは autopilot.<名前> で使い続ける）
 from session import recorded_specs, release, session_file  # noqa: E402
-from state import load_state, save_state  # noqa: E402
+from state import approver_line, load_state, save_state  # noqa: E402
 from transcript import _iso_epoch, anomalies, anomaly_line, transcript_lines  # noqa: E402
 
 TEMPLATES = Path(__file__).resolve().parents[1] / "templates"
@@ -1047,7 +1047,7 @@ def status(d):
     """再開のときに読む状態（phase・予算・梯子・残り・続け方）を行で返す。読めなければ例外を投げる。"""
     s = load_state(d)
     phase = s.get("phase")
-    lines = [f"{d}: phase={phase}"]
+    lines = [f"{d}: phase={phase}", *([a] if (a := approver_line(s)) else [])]
     if phase == "building":
         import deploy
         elapsed, budget, label = deploy.budget_view(d, s)
