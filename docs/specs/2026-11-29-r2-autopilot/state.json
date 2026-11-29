@@ -1,10 +1,10 @@
 {
-  "phase": "queued",
+  "phase": "building",
   "slug": "r2-autopilot",
   "created_at": 1795961174.552475,
   "existing": true,
   "start": "659e91a54dcad3039dfc7b2417774edcbab16ee7",
-  "last_active_at": 1795961849.158161,
+  "last_active_at": 1795961850.2805078,
   "consent": {
     "sha256": "2c62621964e75bedfce5cf70676f053b74560200ebc379b7b5b1133e6ad1fc90",
     "full": "2c62621964e75bedfce5cf70676f053b74560200ebc379b7b5b1133e6ad1fc90",
@@ -12,9 +12,18 @@
     "mtime": 1795961351.4025486
   },
   "scope_sha256": "1a9c028a687024056a498af0a42e9744633c44fbccccd24a2a9929cd4d7d3d1e",
-  "queued_from": "discovery",
   "queued_at": 1795961849.1573608,
   "approved_by": "承認する（r2-autopilot）",
   "spec_sha256": "48af2bc82f63aa7b09d7cb3fd60b3284d721299b7cee79304197b48bc6020c07",
-  "after": null
+  "after": null,
+  "approved_at": 1795961850.28018,
+  "budget_min": 60,
+  "post_budget_min": 60,
+  "history": [],
+  "blocked": null,
+  "paused_sec": 0,
+  "reviews": [],
+  "fails": {},
+  "streak": {},
+  "reworks": {}
 }
