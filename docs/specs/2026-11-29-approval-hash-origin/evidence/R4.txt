@@ -1,40 +1,75 @@
-- commit: 4fa9fd9a8fa5f67b59642c4346a9ba1fefdfedd4
+- commit: fc1533da2c980d5e49c8a6a94137f03d8583e546
 
-一時の git repo の起点の commit にこの repo の .spec-autopilot/protected-paths を写し、light.py approve で軽量フローにし、
+origin/main を取り込んだ後の tip で、一時の git repo の起点の commit にこの repo の .spec-autopilot/protected-paths を写し、light.py approve で軽量フローにし、
 門のコード（scripts の 7 本、hooks の全ファイルと新しいファイル、agents の fable-advisor*・opus-advisor*・advice-checker* の全部）に
-1 本ずつ触れて `autopilot.py check --stage pr` を打った。追跡中のファイルの変更と大文字の path も試した。
+1 本ずつ触れて `autopilot.py check --stage pr` を打った。追跡中のファイルの変更と大文字の path、門の外の 2 本も試した。
 
-$ python3 .autopilot-qa/check.py R4
-  [R4] ok 新しく足す plugins/spec-autopilot/scripts/autopilot.py → check rc=1
-  [R4] ok 新しく足す plugins/spec-autopilot/scripts/consent.py → check rc=1
-  [R4] ok 新しく足す plugins/spec-autopilot/scripts/advisor_approval.py → check rc=1
-  [R4] ok 新しく足す plugins/spec-autopilot/scripts/goal.py → check rc=1
-  [R4] ok 新しく足す plugins/spec-autopilot/scripts/ladder.py → check rc=1
-  [R4] ok 新しく足す plugins/spec-autopilot/scripts/light.py → check rc=1
-  [R4] ok 新しく足す plugins/spec-autopilot/scripts/light_rules.py → check rc=1
-  [R4] ok 新しく足す plugins/spec-autopilot/hooks/agent_gate.py → check rc=1
-  [R4] ok 新しく足す plugins/spec-autopilot/hooks/hooks.json → check rc=1
-  [R4] ok 新しく足す plugins/spec-autopilot/hooks/session_start.py → check rc=1
-  [R4] ok 新しく足す plugins/spec-autopilot/hooks/stop.py → check rc=1
-  [R4] ok 新しく足す plugins/spec-autopilot/hooks/stop.sh → check rc=1
-  [R4] ok 新しく足す plugins/spec-autopilot/hooks/user_prompt.py → check rc=1
-  [R4] ok 新しく足す plugins/spec-autopilot/hooks/new_gate.py → check rc=1
-  [R4] ok 新しく足す plugins/spec-autopilot/agents/advice-checker-fable.md → check rc=1
-  [R4] ok 新しく足す plugins/spec-autopilot/agents/advice-checker.md → check rc=1
-  [R4] ok 新しく足す plugins/spec-autopilot/agents/fable-advisor-high.md → check rc=1
-  [R4] ok 新しく足す plugins/spec-autopilot/agents/fable-advisor-opus.md → check rc=1
-  [R4] ok 新しく足す plugins/spec-autopilot/agents/fable-advisor.md → check rc=1
-  [R4] ok 新しく足す plugins/spec-autopilot/agents/opus-advisor.md → check rc=1
-  [R4] ok 追跡中の変更 plugins/spec-autopilot/scripts/consent.py → check rc=1
-  [R4] ok 追跡中の変更 plugins/spec-autopilot/hooks/agent_gate.py → check rc=1
-  [R4] ok 新しく足す Plugins/Spec-Autopilot/Scripts/Consent.py → check rc=1
-  [R4] ok 門の外 plugins/spec-autopilot/scripts/overnight.py → check rc=0（止めない）
+$ python3 .autopilot-qa/check.py
+R1 pass
+R2 pass
+R3 pass
 R4 pass
+(rc=0)
 
-変異（.autopilot-qa/mut-R4-1.patch: .spec-autopilot/protected-paths から consent.py の行を消す）を当てて戻した:
-$ python3 -m pytest 'plugins/spec-autopilot/tests/test_light.py::test_repo_protected_paths_stop_a_light_run_touching_the_approval_gate_code' -q -p no:cacheprovider
-（変異の前）6 passed in 17.12s
-（変異の後）
-E       AssertionError: assert (0 != 0)
+# 設定の pattern: plugins/spec-autopilot/scripts/{autopilot,consent,advisor_approval,goal,ladder,light,light_rules}.py, plugins/spec-autopilot/hooks, plugins/spec-autopilot/agents/{fable-advisor*,opus-advisor*,advice-checker*}
+# 足りない scripts: []; 当たる agents: fable-advisor-high.md, fable-advisor-opus.md, fable-advisor.md, opus-advisor.md, advice-checker-fable.md, advice-checker.md
+（ERROR の文の後半「。軽量フローでは進めない。…」は省いた）
+$ autopilot.py check <spec> --stage pr   # 触れた: plugins/spec-autopilot/scripts/autopilot.py
+rc=1 ERROR: 保護された path に触れた: plugins/spec-autopilot/scripts/autopilot.py
+$ autopilot.py check <spec> --stage pr   # 触れた: plugins/spec-autopilot/scripts/consent.py
+rc=1 ERROR: 保護された path に触れた: plugins/spec-autopilot/scripts/consent.py
+$ autopilot.py check <spec> --stage pr   # 触れた: plugins/spec-autopilot/scripts/advisor_approval.py
+rc=1 ERROR: 保護された path に触れた: plugins/spec-autopilot/scripts/advisor_approval.py
+$ autopilot.py check <spec> --stage pr   # 触れた: plugins/spec-autopilot/scripts/goal.py
+rc=1 ERROR: 保護された path に触れた: plugins/spec-autopilot/scripts/goal.py
+$ autopilot.py check <spec> --stage pr   # 触れた: plugins/spec-autopilot/scripts/ladder.py
+rc=1 ERROR: 保護された path に触れた: plugins/spec-autopilot/scripts/ladder.py
+$ autopilot.py check <spec> --stage pr   # 触れた: plugins/spec-autopilot/scripts/light.py
+rc=1 ERROR: 保護された path に触れた: plugins/spec-autopilot/scripts/light.py
+$ autopilot.py check <spec> --stage pr   # 触れた: plugins/spec-autopilot/scripts/light_rules.py
+rc=1 ERROR: 保護された path に触れた: plugins/spec-autopilot/scripts/light_rules.py
+$ autopilot.py check <spec> --stage pr   # 触れた: plugins/spec-autopilot/hooks/agent_gate.py
+rc=1 ERROR: 保護された path に触れた: plugins/spec-autopilot/hooks/agent_gate.py
+$ autopilot.py check <spec> --stage pr   # 触れた: plugins/spec-autopilot/hooks/hooks.json
+rc=1 ERROR: 保護された path に触れた: plugins/spec-autopilot/hooks/hooks.json
+$ autopilot.py check <spec> --stage pr   # 触れた: plugins/spec-autopilot/hooks/session_start.py
+rc=1 ERROR: 保護された path に触れた: plugins/spec-autopilot/hooks/session_start.py
+$ autopilot.py check <spec> --stage pr   # 触れた: plugins/spec-autopilot/hooks/stop.py
+rc=1 ERROR: 保護された path に触れた: plugins/spec-autopilot/hooks/stop.py
+$ autopilot.py check <spec> --stage pr   # 触れた: plugins/spec-autopilot/hooks/stop.sh
+rc=1 ERROR: 保護された path に触れた: plugins/spec-autopilot/hooks/stop.sh
+$ autopilot.py check <spec> --stage pr   # 触れた: plugins/spec-autopilot/hooks/user_prompt.py
+rc=1 ERROR: 保護された path に触れた: plugins/spec-autopilot/hooks/user_prompt.py
+$ autopilot.py check <spec> --stage pr   # 触れた: plugins/spec-autopilot/hooks/new_hook.py
+rc=1 ERROR: 保護された path に触れた: plugins/spec-autopilot/hooks/new_hook.py
+$ autopilot.py check <spec> --stage pr   # 触れた: plugins/spec-autopilot/agents/fable-advisor-high.md
+rc=1 ERROR: 保護された path に触れた: plugins/spec-autopilot/agents/fable-advisor-high.md
+$ autopilot.py check <spec> --stage pr   # 触れた: plugins/spec-autopilot/agents/fable-advisor-opus.md
+rc=1 ERROR: 保護された path に触れた: plugins/spec-autopilot/agents/fable-advisor-opus.md
+$ autopilot.py check <spec> --stage pr   # 触れた: plugins/spec-autopilot/agents/fable-advisor.md
+rc=1 ERROR: 保護された path に触れた: plugins/spec-autopilot/agents/fable-advisor.md
+$ autopilot.py check <spec> --stage pr   # 触れた: plugins/spec-autopilot/agents/opus-advisor.md
+rc=1 ERROR: 保護された path に触れた: plugins/spec-autopilot/agents/opus-advisor.md
+$ autopilot.py check <spec> --stage pr   # 触れた: plugins/spec-autopilot/agents/advice-checker-fable.md
+rc=1 ERROR: 保護された path に触れた: plugins/spec-autopilot/agents/advice-checker-fable.md
+$ autopilot.py check <spec> --stage pr   # 触れた: plugins/spec-autopilot/agents/advice-checker.md
+rc=1 ERROR: 保護された path に触れた: plugins/spec-autopilot/agents/advice-checker.md
+$ autopilot.py check <spec> --stage pr   # 触れた: plugins/spec-autopilot/scripts/consent.py（追跡中を変更）
+rc=1 ERROR: 保護された path に触れた: plugins/spec-autopilot/scripts/consent.py
+$ autopilot.py check <spec> --stage pr   # 触れた: plugins/spec-autopilot/hooks/stop.py（追跡中を変更）
+rc=1 ERROR: 保護された path に触れた: plugins/spec-autopilot/hooks/stop.py
+$ autopilot.py check <spec> --stage pr   # 触れた: PLUGINS/spec-autopilot/scripts/consent.py
+rc=1 ERROR: 保護された path に触れた: PLUGINS/spec-autopilot/scripts/consent.py
+$ autopilot.py check <spec> --stage pr   # 触れた: plugins/spec-autopilot/scripts/overnight.py
+rc=0 check: OK
+$ autopilot.py check <spec> --stage pr   # 触れた: plugins/spec-autopilot/agents/autopilot-implementer.md
+rc=0 check: OK
+
+（変異 .autopilot-qa/mut-R4-1.patch: .spec-autopilot/protected-paths から consent.py の行を消す）
+$ python3 -m pytest plugins/spec-autopilot/tests/test_light.py::test_repo_protected_paths_stop_a_light_run_touching_the_approval_gate_code -q   # 変異の前
+6 passed in 15.15s
+$ git apply .autopilot-qa/mut-R4-1.patch && python3 -m pytest （同じテスト） -q
 FAILED plugins/spec-autopilot/tests/test_light.py::test_repo_protected_paths_stop_a_light_run_touching_the_approval_gate_code[plugins/spec-autopilot/scripts/consent.py]
-1 failed, 5 passed in 12.29s
+1 failed, 5 passed in 24.24s
+$ git apply -R .autopilot-qa/mut-R4-1.patch && git diff --quiet HEAD -- .spec-autopilot/protected-paths
+(rc=0)
