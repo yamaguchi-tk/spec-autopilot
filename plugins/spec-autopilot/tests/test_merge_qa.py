@@ -4,6 +4,7 @@ import json
 import time
 
 from test_autopilot import GOOD_SPEC, init_spec, make_done, repo, run, state, user_says  # noqa: F401（repo は fixture）
+from test_deploy_failure import prod_line
 from test_light import light
 from test_overnight import FULL, deployed, git_head, gh, merged_pr, night, scoped  # noqa: F401（gh は fixture）
 
@@ -142,14 +143,14 @@ def test_a_revert_merge_restores_production_without_a_deploy(repo, gh, tmp_path,
     assert night(repo, "qa", str(d), "--evidence", str(evidence(tmp_path, "smoke2.txt")), "--smoke", "pass").returncode == 0
     r = run(repo, "block", str(d), "--req", "R2", "--reason", "戻した。直しは朝に", "--evidence", "smoke2.txt")
     assert r.returncode == 0, r.stdout + r.stderr  # 戻して確かめたので、戻せない理由なしで block できる
-    line = night(repo, "report", str(d)).stdout.splitlines()[1]
+    line = prod_line(night(repo, "report", str(d)).stdout)
     assert "本番: 戻して確かめた" in line and "デプロイは無い" in line
 
 
 def test_the_report_says_production_is_the_merged_commit(repo, gh, tmp_path):
     d = agreed(repo)
     merge_then_qa(repo, gh, tmp_path, d)
-    line = night(repo, "report", str(d)).stdout.splitlines()[1]
+    line = prod_line(night(repo, "report", str(d)).stdout)
     assert "本番: 確かめた" in line and "デプロイは無い" in line
 
 

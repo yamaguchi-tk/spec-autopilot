@@ -690,6 +690,27 @@ def test_the_morning_report_says_when_nothing_waits(repo):
     assert r.returncode == 0 and "人の判断を待つものは無い" in r.stdout
 
 
+@pytest.mark.parametrize("by,line", [
+    ("OK", "承認者: 人"),
+    ("相談役（fable-advisor・advice-checker 反証なし）: OK", "承認者: 相談役（人は承認していない）"),
+    ("軽量フロー（人の承認なし）: 誤字を直す", "承認者: 軽量フロー（人の承認なし）")])
+def test_the_morning_report_puts_the_approver_line_outside_the_heading_and_the_dm_carries_it(repo, by, line):
+    d = full_spec(repo, "PR まで", **{"通知": "Slack の DM"})
+    s = state(d)
+    s["approved_by"] = by
+    (d / "state.json").write_text(json.dumps(s, ensure_ascii=False), encoding="utf-8")
+    lines = night(repo, "report", str(d)).stdout.splitlines()
+    assert lines[0].startswith("## 朝の報告") and line not in lines[0] and lines[1] == line
+    assert line in night(repo, "notify", str(d)).stdout
+
+
+def test_the_morning_report_has_no_approver_line_before_approval(repo):
+    d = init_spec(repo)
+    (d / "spec.md").write_text(scoped("PR まで"), encoding="utf-8")
+    r = night(repo, "report", str(d))
+    assert "承認者" not in r.stdout
+
+
 # --- 独立レビュー 1 巡目の指摘（承認し直し・park の範囲・rebase・冪等・朝の報告） ---
 
 def block_and_reapprove(repo, d, *extra):

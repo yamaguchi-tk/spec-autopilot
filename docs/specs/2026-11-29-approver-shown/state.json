@@ -1,10 +1,10 @@
 {
-  "phase": "queued",
+  "phase": "building",
   "slug": "approver-shown",
   "created_at": 1795959057.218834,
   "existing": true,
-  "start": "c8c4e0dca8ca744bbebd2d5e3f82cb611155b43d",
-  "last_active_at": 1795959650.0658371,
+  "start": "81367188a07e0fab17a0b07757456c52e0dcd775",
+  "last_active_at": 1795964767.5410979,
   "consent": {
     "sha256": "0de8ebb98ff0b12cdb0fdd8da926c6dd78b1251fbb9dbb656229811de0c5c735",
     "full": "0de8ebb98ff0b12cdb0fdd8da926c6dd78b1251fbb9dbb656229811de0c5c735",
@@ -12,9 +12,92 @@
     "mtime": 1795959246.2991586
   },
   "scope_sha256": "1a9c028a687024056a498af0a42e9744633c44fbccccd24a2a9929cd4d7d3d1e",
-  "queued_from": "discovery",
   "queued_at": 1795959650.064825,
   "approved_by": "相談役（fable-advisor・advice-checker 反証なし）: 目的の spec の子 4（fable-advisor 承認: 可、advice-checker 反証なし 0/13）",
   "spec_sha256": "05c775d69aeed3ce1a6aef378a387e215dfb9742a7c17184674b9feed86c90d0",
-  "after": "2026-11-29-approval-hash-origin"
+  "after": "2026-11-29-approval-hash-origin",
+  "approved_at": 1795963039.7665842,
+  "budget_min": 45,
+  "post_budget_min": 45,
+  "history": [],
+  "blocked": null,
+  "paused_sec": 0,
+  "reviews": [
+    {
+      "high": [
+        "R2"
+      ],
+      "at": 1795964128.460588,
+      "sha": "83a4bdf5aad976bc8506b793a4b6441631ada579"
+    },
+    {
+      "high": [],
+      "at": 1795964767.541088,
+      "sha": "fa28f16243a0afc092631f2f062b909182c9f34e"
+    }
+  ],
+  "fails": {
+    "R2": [
+      {
+        "from": "review",
+        "evidence": "最後のレビューの high",
+        "at": 1795964128.460586
+      }
+    ]
+  },
+  "streak": {
+    "R2": 1
+  },
+  "reworks": {},
+  "dispatches": [
+    {
+      "base": "44e119d14e6be671c40534a1374d4383340209f1",
+      "tasks": [
+        "T1"
+      ],
+      "reqs": [
+        "R1",
+        "R2",
+        "R3"
+      ],
+      "agent": "autopilot-implementer",
+      "at": 1795963078.96352,
+      "session": "3d62efec-ddf9-4653-b2d3-111ebfbe938c"
+    },
+    {
+      "base": "83a4bdf5aad976bc8506b793a4b6441631ada579",
+      "tasks": [
+        "T1"
+      ],
+      "reqs": [
+        "R1",
+        "R2",
+        "R3"
+      ],
+      "agent": "autopilot-implementer",
+      "at": 1795964128.8905542,
+      "session": "3d62efec-ddf9-4653-b2d3-111ebfbe938c"
+    }
+  ],
+  "handoffs": [
+    {
+      "tip": "83a4bdf5aad976bc8506b793a4b6441631ada579",
+      "tasks": [
+        "T1"
+      ],
+      "dispatch": 0,
+      "at": 1795963511.37078
+    },
+    {
+      "tip": "fa28f16243a0afc092631f2f062b909182c9f34e",
+      "tasks": [
+        "T1"
+      ],
+      "dispatch": 1,
+      "at": 1795964564.7103019
+    }
+  ],
+  "review_launches": [
+    1795963520.815468
+  ]
 }

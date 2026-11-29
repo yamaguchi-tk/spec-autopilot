@@ -66,7 +66,7 @@ def test_a_failed_or_unknown_smoke_leaves_production_broken_and_check_demands_a_
     r = run(repo, "check", str(d))
     assert r.returncode == 1 and "ロールバック" in r.stdout
     out = night(repo, "report", str(d)).stdout
-    assert "本番: 壊れたまま" in out.splitlines()[1]
+    assert "本番: 壊れたまま" in out.splitlines()[2]
 
 
 def test_a_failed_deploy_does_not_confirm_production(repo, gh, tmp_path):
@@ -154,7 +154,7 @@ def test_a_confirmed_rollback_ends_the_night_with_production_restored(repo, gh, 
     r = run(repo, "block", str(d), "--req", "R2", "--reason", "戻した。直しは朝に", "--evidence", "smoke2.txt")
     assert r.returncode == 0, r.stdout + r.stderr  # 戻した夜は、直しを続けないなら block で人に渡す
     out = night(repo, "report", str(d)).stdout
-    assert "本番: 戻して確かめた" in out.splitlines()[1] and "smoke が落ちた" in out
+    assert "本番: 戻して確かめた" in out.splitlines()[2] and "smoke が落ちた" in out
 
 
 def test_merged_rollback_refuses_a_merge_that_does_not_restore(repo, gh, tmp_path):
@@ -326,7 +326,7 @@ def test_a_passing_smoke_after_a_failed_one_does_not_leave_broken(repo, gh, tmp_
     assert smoke(repo, d, tmp_path, "pass", "again.txt").returncode == 0
     r = run(repo, "check", str(d))
     assert r.returncode == 1 and "ロールバック" in r.stdout
-    assert "本番: 壊れたまま" in night(repo, "report", str(d)).stdout.splitlines()[1]
+    assert "本番: 壊れたまま" in night(repo, "report", str(d)).stdout.splitlines()[2]
 
 
 def test_a_smoke_before_the_rollback_deploy_does_not_restore(repo, gh, tmp_path):
@@ -336,7 +336,7 @@ def test_a_smoke_before_the_rollback_deploy_does_not_restore(repo, gh, tmp_path)
     gh.answers("pr view", [merged_pr(head, head)])
     assert night(repo, "merged", str(d), "--pr", "8", "--rollback", "--reason", "smoke").returncode == 0
     assert smoke(repo, d, tmp_path, "pass", "early.txt").returncode == 0  # 戻したデプロイを待つ前
-    assert "戻して確かめた" not in night(repo, "report", str(d)).stdout.splitlines()[1]
+    assert "戻して確かめた" not in night(repo, "report", str(d)).stdout.splitlines()[2]
 
 
 def test_a_deployed_production_without_a_smoke_is_not_done_even_with_the_qa_parked(repo, gh, tmp_path):
@@ -358,7 +358,7 @@ def test_a_deploy_wait_that_times_out_leaves_production_unknown(repo, gh, tmp_pa
     assert night(repo, "merged", str(d), "--pr", "7").returncode == 0
     gh.answers("run list", [{"out": []}])
     assert night(repo, "await", str(d), "--kind", "deploy", "--interval", "0", "--timeout-min", "0").returncode == 2
-    assert "本番: 分からない" in night(repo, "report", str(d)).stdout.splitlines()[1]
+    assert "本番: 分からない" in night(repo, "report", str(d)).stdout.splitlines()[2]
     r = run(repo, "check", str(d))
     assert r.returncode == 1 and "smoke" in r.stdout
 
@@ -412,7 +412,7 @@ def test_block_while_broken_needs_a_declared_reason_not_to_roll_back(repo, gh, t
     assert r.returncode != 0 and "ロールバック" in (r.stdout + r.stderr)
     r = run(repo, "block", str(d), "--req", "R2", "--reason", "x", "--evidence", "y", "--no-rollback", "revert が衝突する")
     assert r.returncode == 0, r.stdout + r.stderr
-    head = "\n".join(night(repo, "report", str(d)).stdout.splitlines()[:3])
+    head = "\n".join(night(repo, "report", str(d)).stdout.splitlines()[:4])
     assert "戻していない: revert が衝突する" in head
 
 
@@ -430,7 +430,7 @@ def test_a_rollback_by_command_restores_after_a_passing_smoke(repo, gh, tmp_path
     ev.write_text("$ ./rollback.sh\nok\n", encoding="utf-8")
     assert night(repo, "rolled-back", str(d), "--evidence", str(ev), "--reason", "smoke が落ちた").returncode == 0
     assert smoke(repo, d, tmp_path, "pass", "after.txt").returncode == 0
-    assert "本番: 戻して確かめた" in night(repo, "report", str(d)).stdout.splitlines()[1]
+    assert "本番: 戻して確かめた" in night(repo, "report", str(d)).stdout.splitlines()[2]
 
 
 def test_a_deployed_requirement_out_of_reworks_after_the_merge_demands_a_rollback(repo, gh, tmp_path):
@@ -771,7 +771,7 @@ def test_a_fix_after_a_rollback_on_a_command_deploy_spec_is_still_rolled_back_wh
     gh.answers("run list", [deploy_ok()])
     assert night(repo, "await", str(d), "--kind", "deploy", "--interval", "0").returncode == 0
     assert smoke(repo, d, tmp_path, "pass", "fixed.txt").returncode == 0
-    assert "戻して確かめた" not in night(repo, "report", str(d)).stdout.splitlines()[1]  # 載っているのは直し
+    assert "戻して確かめた" not in night(repo, "report", str(d)).stdout.splitlines()[2]  # 載っているのは直し
     s = state(d)
     s["reworks"] = {"R2": ["a", "b"]}
     (d / "state.json").write_text(json.dumps(s), encoding="utf-8")
@@ -799,7 +799,7 @@ def test_a_demanded_rollback_by_command_is_recorded_even_while_the_smoke_passes(
     r = night(repo, "rolled-back", str(d), "--evidence", str(ev), "--reason", "作り直しが尽きた")
     assert r.returncode == 0, r.stdout + r.stderr
     assert smoke(repo, d, tmp_path, "pass", "after.txt").returncode == 0
-    assert "本番: 戻して確かめた" in night(repo, "report", str(d)).stdout.splitlines()[1]
+    assert "本番: 戻して確かめた" in night(repo, "report", str(d)).stdout.splitlines()[2]
 
 
 def with_budget(text, budget, post=None):
@@ -938,7 +938,7 @@ def test_a_command_deploy_parked_after_the_merge_does_not_leave_production_uncon
     make_done(repo, d)
     merged_only(repo, gh, d)
     assert night(repo, "park", str(d), "--kind", "deploy", "--op", "./deploy.sh", "--reason", "1 操作ごとの確認").returncode == 0
-    assert "本番: この夜はデプロイしていない" in night(repo, "report", str(d)).stdout.splitlines()[1]
+    assert "本番: この夜はデプロイしていない" in night(repo, "report", str(d)).stdout.splitlines()[2]
     r = run(repo, "check", str(d))
     assert "smoke" not in r.stdout and "ロールバック" not in r.stdout, r.stdout
 
@@ -950,7 +950,7 @@ def test_a_command_deploy_that_ran_leaves_production_to_be_confirmed_by_a_smoke(
     merged_only(repo, gh, d)
     gh.answers("run list", [deploy_ok()])
     assert night(repo, "await", str(d), "--kind", "deploy", "--interval", "0").returncode == 0
-    assert "本番: 分からない" in night(repo, "report", str(d)).stdout.splitlines()[1]
+    assert "本番: 分からない" in night(repo, "report", str(d)).stdout.splitlines()[2]
     r = run(repo, "check", str(d))
     assert r.returncode == 1 and "smoke" in r.stdout
 
@@ -960,7 +960,7 @@ def test_an_auto_deploy_merge_still_counts_as_a_change_to_production(repo, gh, t
     base_commit(repo)
     make_done(repo, d)
     merged_only(repo, gh, d)
-    assert "本番: 分からない" in night(repo, "report", str(d)).stdout.splitlines()[1]
+    assert "本番: 分からない" in night(repo, "report", str(d)).stdout.splitlines()[2]
 
 
 def park_deploy(repo, d):
@@ -980,7 +980,7 @@ def test_a_command_deploy_merge_without_a_park_still_counts(repo, gh, tmp_path):
     base_commit(repo)
     make_done(repo, d)
     merged_only(repo, gh, d)  # 打ったかもしれないが、待ちの記録も park も無い
-    assert "本番: 分からない" in night(repo, "report", str(d)).stdout.splitlines()[1]
+    assert "本番: 分からない" in night(repo, "report", str(d)).stdout.splitlines()[2]
 
 
 def test_an_unreadable_await_row_still_lets_the_rollback_run_to_the_end(repo, gh, tmp_path):

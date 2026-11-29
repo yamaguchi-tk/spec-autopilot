@@ -466,3 +466,12 @@ def test_watch_uses_no_name_autopilot_imported_from_the_lower_modules_and_import
         assert attr not in reexported, f"watch.py:{line} {attr}"
     owned = {(n.module, a.name) for n in tree("watch.py").body if isinstance(n, ast.ImportFrom) for a in n.names}
     assert {("session", "recorded_specs"), ("session", "session_file"), ("state", "load_state"), ("stages", "repo_root")} <= owned
+
+
+def test_state_approver_marks_match_the_advisor_prefix_and_the_light_flow_sentence():
+    import sys
+    sys.path.insert(0, str(SCRIPTS))
+    import advisor_approval
+    import state
+    assert advisor_approval.BY_PREFIX.startswith(state.ADVISOR_MARK)
+    assert f"{state.LIGHT_MARK}: " in (SCRIPTS / "light.py").read_text(encoding="utf-8")

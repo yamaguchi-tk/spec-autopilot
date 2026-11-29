@@ -1,0 +1,42 @@
+- commit: 83a4bdf5aad976bc8506b793a4b6441631ada579
+壁打ち中（discovery）の spec で、base（81367188a07e0fab17a0b07757456c52e0dcd775 を git archive で .autopilot-qa/base に出したもの）と tip の scripts で status・report・notify を打ち、終了コード・stdout・stderr を比べた（.autopilot-qa/check.py）。パスは <worktree> に伏せた。
+
+$ python3 autopilot.py status <worktree>/.autopilot-qa/tmp/discovery/repo/docs/specs/2026-11-29-game   # scripts=base
+<worktree>/.autopilot-qa/tmp/discovery/repo/docs/specs/2026-11-29-game: phase=discovery
+壁打ち中: /autopilot の A・B の手順で spec を詰める
+$ python3 autopilot.py status <worktree>/.autopilot-qa/tmp/discovery/repo/docs/specs/2026-11-29-game   # scripts=tip
+<worktree>/.autopilot-qa/tmp/discovery/repo/docs/specs/2026-11-29-game: phase=discovery
+壁打ち中: /autopilot の A・B の手順で spec を詰める
+
+$ python3 overnight.py report <worktree>/.autopilot-qa/tmp/discovery/repo/docs/specs/2026-11-29-game   # scripts=base
+## 朝の報告: 2026-11-29-game
+本番: この夜はデプロイしていない
+人の判断を待つものは無い
+- R1: まだ動いている。マージ: なし。直した欠陥 0。積んだ操作: なし
+- R2: まだ動いている。マージ: なし。直した欠陥 0。積んだ操作: なし
+- 範囲: PR まで。マージ: なし
+- 待ち: 0 回（通らなかった 0 回）
+- 積んだ操作: 0 件。異常: なし
+$ python3 overnight.py report <worktree>/.autopilot-qa/tmp/discovery/repo/docs/specs/2026-11-29-game   # scripts=tip
+## 朝の報告: 2026-11-29-game
+本番: この夜はデプロイしていない
+人の判断を待つものは無い
+- R1: まだ動いている。マージ: なし。直した欠陥 0。積んだ操作: なし
+- R2: まだ動いている。マージ: なし。直した欠陥 0。積んだ操作: なし
+- 範囲: PR まで。マージ: なし
+- 待ち: 0 回（通らなかった 0 回）
+- 積んだ操作: 0 件。異常: なし
+
+$ python3 overnight.py notify <worktree>/.autopilot-qa/tmp/discovery/repo/docs/specs/2026-11-29-game   # scripts=base
+NOTE: Slack の MCP で自分宛ての DM に送る: 2026-11-29-game: discovery
+本番: この夜はデプロイしていない
+人の判断を待つものは無い
+（以下略。tip と同じ）
+$ python3 overnight.py notify <worktree>/.autopilot-qa/tmp/discovery/repo/docs/specs/2026-11-29-game   # scripts=tip
+NOTE: Slack の MCP で自分宛ての DM に送る: 2026-11-29-game: discovery
+本番: この夜はデプロイしていない
+人の判断を待つものは無い
+（以下略。base と同じ）
+
+$ python3 .autopilot-qa/check.py
+R3 pass

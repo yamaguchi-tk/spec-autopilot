@@ -1,0 +1,194 @@
+- commit: fa28f16243a0afc092631f2f062b909182c9f34e
+$ python3 .autopilot-qa/check.py
+
+### human
+$ python3 autopilot.py status /Users/takashi-yamaguchi/repository/other/spec-autopilot/.claude/worktrees/values-driven-main-88c1c3/.autopilot-qa/tmp/human/repo/docs/specs/2026-11-30-game   # scripts=tip
+/Users/takashi-yamaguchi/repository/other/spec-autopilot/.claude/worktrees/values-driven-main-88c1c3/.autopilot-qa/tmp/human/repo/docs/specs/2026-11-30-game: phase=building
+承認者: 人
+承認から 0 分 / 予算 30 分（確認待ち・機械の待ちを除く）
+残り: tasks.md にタスクが無い（`- [ ] T1: ... [R1]` の形で書く）
+残り: R1 を受け持つタスクが tasks.md に無い
+残り: R2 を受け持つタスクが tasks.md に無い
+残り: R1 の QA の結果が qa.md に無い
+残り: R2 の QA の結果が qa.md に無い
+残り: 最後のレビューが記録されていない（autopilot-reviewer を回し、autopilot.py review で記録する）
+続け方: /autopilot の C の手順を、上の残りを消す段から人に聞かずに続ける
+$ python3 overnight.py report /Users/takashi-yamaguchi/repository/other/spec-autopilot/.claude/worktrees/values-driven-main-88c1c3/.autopilot-qa/tmp/human/repo/docs/specs/2026-11-30-game   # scripts=tip
+## 朝の報告: 2026-11-30-game
+承認者: 人
+本番: この夜はデプロイしていない
+人の判断を待つものは無い
+- R1: まだ動いている。マージ: なし。直した欠陥 0。積んだ操作: なし
+- R2: まだ動いている。マージ: なし。直した欠陥 0。積んだ操作: なし
+- 範囲: PR まで。マージ: なし
+- 待ち: 0 回（通らなかった 0 回）
+- 積んだ操作: 0 件。異常: なし
+$ python3 overnight.py notify /Users/takashi-yamaguchi/repository/other/spec-autopilot/.claude/worktrees/values-driven-main-88c1c3/.autopilot-qa/tmp/human/repo/docs/specs/2026-11-30-game   # scripts=tip
+NOTE: Slack の MCP で自分宛ての DM に送る: 2026-11-30-game: building
+承認者: 人
+本番: この夜はデプロイしていない
+人の判断を待つものは無い
+- R1: まだ動いている。マージ: なし。直した欠陥 0。積んだ操作: なし
+- R2: まだ動いている。マージ: なし。直した欠陥 0。積んだ操作: なし
+- 範囲: PR まで。マージ: なし
+- 待ち: 0 回（通らなかった 0 回）
+- 積んだ操作: 0 件。異常: なし
+2026-11-30-game: building
+承認者: 人
+本番: この夜はデプロイしていない
+人の判断を待つものは無い
+- R1: まだ動いている。マージ: なし。直した欠陥 0。積んだ操作: なし
+- R2: まだ動いている。マージ: なし。直した欠陥 0。積んだ操作: なし
+- 範囲: PR まで。マージ: なし
+- 待ち: 0 回（通らなかった 0 回）
+- 積んだ操作: 0 件。異常: なし
+
+### advisor
+$ python3 autopilot.py status /Users/takashi-yamaguchi/repository/other/spec-autopilot/.claude/worktrees/values-driven-main-88c1c3/.autopilot-qa/tmp/advisor/repo/docs/specs/2026-11-30-game   # scripts=tip
+/Users/takashi-yamaguchi/repository/other/spec-autopilot/.claude/worktrees/values-driven-main-88c1c3/.autopilot-qa/tmp/advisor/repo/docs/specs/2026-11-30-game: phase=building
+承認者: 相談役（人は承認していない）
+承認から 0 分 / 予算 30 分（確認待ち・機械の待ちを除く）
+残り: tasks.md にタスクが無い（`- [ ] T1: ... [R1]` の形で書く）
+残り: R1 を受け持つタスクが tasks.md に無い
+残り: R2 を受け持つタスクが tasks.md に無い
+残り: R1 の QA の結果が qa.md に無い
+残り: R2 の QA の結果が qa.md に無い
+残り: 最後のレビューが記録されていない（autopilot-reviewer を回し、autopilot.py review で記録する）
+続け方: /autopilot の C の手順を、上の残りを消す段から人に聞かずに続ける
+$ python3 overnight.py report /Users/takashi-yamaguchi/repository/other/spec-autopilot/.claude/worktrees/values-driven-main-88c1c3/.autopilot-qa/tmp/advisor/repo/docs/specs/2026-11-30-game   # scripts=tip
+## 朝の報告: 2026-11-30-game
+承認者: 相談役（人は承認していない）
+本番: この夜はデプロイしていない
+人の判断を待つものは無い
+- R1: まだ動いている。マージ: なし。直した欠陥 0。積んだ操作: なし
+- R2: まだ動いている。マージ: なし。直した欠陥 0。積んだ操作: なし
+- 範囲: PR まで。マージ: なし
+- 待ち: 0 回（通らなかった 0 回）
+- 積んだ操作: 0 件。異常: なし
+$ python3 overnight.py notify /Users/takashi-yamaguchi/repository/other/spec-autopilot/.claude/worktrees/values-driven-main-88c1c3/.autopilot-qa/tmp/advisor/repo/docs/specs/2026-11-30-game   # scripts=tip
+NOTE: Slack の MCP で自分宛ての DM に送る: 2026-11-30-game: building
+承認者: 相談役（人は承認していない）
+本番: この夜はデプロイしていない
+人の判断を待つものは無い
+- R1: まだ動いている。マージ: なし。直した欠陥 0。積んだ操作: なし
+- R2: まだ動いている。マージ: なし。直した欠陥 0。積んだ操作: なし
+- 範囲: PR まで。マージ: なし
+- 待ち: 0 回（通らなかった 0 回）
+- 積んだ操作: 0 件。異常: なし
+2026-11-30-game: building
+承認者: 相談役（人は承認していない）
+本番: この夜はデプロイしていない
+人の判断を待つものは無い
+- R1: まだ動いている。マージ: なし。直した欠陥 0。積んだ操作: なし
+- R2: まだ動いている。マージ: なし。直した欠陥 0。積んだ操作: なし
+- 範囲: PR まで。マージ: なし
+- 待ち: 0 回（通らなかった 0 回）
+- 積んだ操作: 0 件。異常: なし
+
+### light
+$ python3 autopilot.py status /Users/takashi-yamaguchi/repository/other/spec-autopilot/.claude/worktrees/values-driven-main-88c1c3/.autopilot-qa/tmp/light/repo/docs/specs/2026-11-30-game   # scripts=tip
+/Users/takashi-yamaguchi/repository/other/spec-autopilot/.claude/worktrees/values-driven-main-88c1c3/.autopilot-qa/tmp/light/repo/docs/specs/2026-11-30-game: phase=building
+承認者: 軽量フロー（人の承認なし）
+承認から 0 分 / 予算 30 分（確認待ち・機械の待ちを除く）
+残り: tasks.md にタスクが無い（`- [ ] T1: ... [R1]` の形で書く）
+残り: R1 を受け持つタスクが tasks.md に無い
+残り: R2 を受け持つタスクが tasks.md に無い
+残り: R1 の QA の結果が qa.md に無い
+残り: R2 の QA の結果が qa.md に無い
+残り: 最後のレビューが記録されていない（autopilot-reviewer を回し、autopilot.py review で記録する）
+残り: 範囲がマージを含むのに、今の HEAD を含むマージを確かめていない（references/after-pr.md。マージしたら overnight.py merged <dir> --pr <n>、できないなら overnight.py park --kind merge）
+続け方: /autopilot の C の手順を、上の残りを消す段から人に聞かずに続ける
+$ python3 overnight.py report /Users/takashi-yamaguchi/repository/other/spec-autopilot/.claude/worktrees/values-driven-main-88c1c3/.autopilot-qa/tmp/light/repo/docs/specs/2026-11-30-game   # scripts=tip
+## 朝の報告: 2026-11-30-game
+承認者: 軽量フロー（人の承認なし）
+本番: この夜はデプロイしていない
+人の判断を待つものは無い
+- R1: まだ動いている。マージ: なし。直した欠陥 0。積んだ操作: なし
+- R2: まだ動いている。マージ: なし。直した欠陥 0。積んだ操作: なし
+- 範囲: マージ・デプロイ・QA まで。マージ: なし
+- 待ち: 0 回（通らなかった 0 回）
+- 積んだ操作: 0 件。異常: なし
+$ python3 overnight.py notify /Users/takashi-yamaguchi/repository/other/spec-autopilot/.claude/worktrees/values-driven-main-88c1c3/.autopilot-qa/tmp/light/repo/docs/specs/2026-11-30-game   # scripts=tip
+NOTE: Slack の MCP で自分宛ての DM に送る: 2026-11-30-game: building
+承認者: 軽量フロー（人の承認なし）
+本番: この夜はデプロイしていない
+人の判断を待つものは無い
+- R1: まだ動いている。マージ: なし。直した欠陥 0。積んだ操作: なし
+- R2: まだ動いている。マージ: なし。直した欠陥 0。積んだ操作: なし
+- 範囲: マージ・デプロイ・QA まで。マージ: なし
+- 待ち: 0 回（通らなかった 0 回）
+- 積んだ操作: 0 件。異常: なし
+2026-11-30-game: building
+承認者: 軽量フロー（人の承認なし）
+本番: この夜はデプロイしていない
+人の判断を待つものは無い
+- R1: まだ動いている。マージ: なし。直した欠陥 0。積んだ操作: なし
+- R2: まだ動いている。マージ: なし。直した欠陥 0。積んだ操作: なし
+- 範囲: マージ・デプロイ・QA まで。マージ: なし
+- 待ち: 0 回（通らなかった 0 回）
+- 積んだ操作: 0 件。異常: なし
+R1 pass
+R2 pass
+
+### discovery（承認の前）
+$ python3 autopilot.py status /Users/takashi-yamaguchi/repository/other/spec-autopilot/.claude/worktrees/values-driven-main-88c1c3/.autopilot-qa/tmp/discovery/repo/docs/specs/2026-11-30-game   # scripts=base
+/Users/takashi-yamaguchi/repository/other/spec-autopilot/.claude/worktrees/values-driven-main-88c1c3/.autopilot-qa/tmp/discovery/repo/docs/specs/2026-11-30-game: phase=discovery
+壁打ち中: /autopilot の A・B の手順で spec を詰める
+$ python3 autopilot.py status /Users/takashi-yamaguchi/repository/other/spec-autopilot/.claude/worktrees/values-driven-main-88c1c3/.autopilot-qa/tmp/discovery/repo/docs/specs/2026-11-30-game   # scripts=tip
+/Users/takashi-yamaguchi/repository/other/spec-autopilot/.claude/worktrees/values-driven-main-88c1c3/.autopilot-qa/tmp/discovery/repo/docs/specs/2026-11-30-game: phase=discovery
+壁打ち中: /autopilot の A・B の手順で spec を詰める
+$ python3 overnight.py report /Users/takashi-yamaguchi/repository/other/spec-autopilot/.claude/worktrees/values-driven-main-88c1c3/.autopilot-qa/tmp/discovery/repo/docs/specs/2026-11-30-game   # scripts=base
+## 朝の報告: 2026-11-30-game
+本番: この夜はデプロイしていない
+人の判断を待つものは無い
+- R1: まだ動いている。マージ: なし。直した欠陥 0。積んだ操作: なし
+- R2: まだ動いている。マージ: なし。直した欠陥 0。積んだ操作: なし
+- 範囲: PR まで。マージ: なし
+- 待ち: 0 回（通らなかった 0 回）
+- 積んだ操作: 0 件。異常: なし
+$ python3 overnight.py report /Users/takashi-yamaguchi/repository/other/spec-autopilot/.claude/worktrees/values-driven-main-88c1c3/.autopilot-qa/tmp/discovery/repo/docs/specs/2026-11-30-game   # scripts=tip
+## 朝の報告: 2026-11-30-game
+本番: この夜はデプロイしていない
+人の判断を待つものは無い
+- R1: まだ動いている。マージ: なし。直した欠陥 0。積んだ操作: なし
+- R2: まだ動いている。マージ: なし。直した欠陥 0。積んだ操作: なし
+- 範囲: PR まで。マージ: なし
+- 待ち: 0 回（通らなかった 0 回）
+- 積んだ操作: 0 件。異常: なし
+$ python3 overnight.py notify /Users/takashi-yamaguchi/repository/other/spec-autopilot/.claude/worktrees/values-driven-main-88c1c3/.autopilot-qa/tmp/discovery/repo/docs/specs/2026-11-30-game   # scripts=base
+NOTE: Slack の MCP で自分宛ての DM に送る: 2026-11-30-game: discovery
+本番: この夜はデプロイしていない
+人の判断を待つものは無い
+- R1: まだ動いている。マージ: なし。直した欠陥 0。積んだ操作: なし
+- R2: まだ動いている。マージ: なし。直した欠陥 0。積んだ操作: なし
+- 範囲: PR まで。マージ: なし
+- 待ち: 0 回（通らなかった 0 回）
+- 積んだ操作: 0 件。異常: なし
+2026-11-30-game: discovery
+本番: この夜はデプロイしていない
+人の判断を待つものは無い
+- R1: まだ動いている。マージ: なし。直した欠陥 0。積んだ操作: なし
+- R2: まだ動いている。マージ: なし。直した欠陥 0。積んだ操作: なし
+- 範囲: PR まで。マージ: なし
+- 待ち: 0 回（通らなかった 0 回）
+- 積んだ操作: 0 件。異常: なし
+$ python3 overnight.py notify /Users/takashi-yamaguchi/repository/other/spec-autopilot/.claude/worktrees/values-driven-main-88c1c3/.autopilot-qa/tmp/discovery/repo/docs/specs/2026-11-30-game   # scripts=tip
+NOTE: Slack の MCP で自分宛ての DM に送る: 2026-11-30-game: discovery
+本番: この夜はデプロイしていない
+人の判断を待つものは無い
+- R1: まだ動いている。マージ: なし。直した欠陥 0。積んだ操作: なし
+- R2: まだ動いている。マージ: なし。直した欠陥 0。積んだ操作: なし
+- 範囲: PR まで。マージ: なし
+- 待ち: 0 回（通らなかった 0 回）
+- 積んだ操作: 0 件。異常: なし
+2026-11-30-game: discovery
+本番: この夜はデプロイしていない
+人の判断を待つものは無い
+- R1: まだ動いている。マージ: なし。直した欠陥 0。積んだ操作: なし
+- R2: まだ動いている。マージ: なし。直した欠陥 0。積んだ操作: なし
+- 範囲: PR まで。マージ: なし
+- 待ち: 0 回（通らなかった 0 回）
+- 積んだ操作: 0 件。異常: なし
+R3 pass
+$ python3 -m pytest plugins/spec-autopilot/tests/test_deploy_failure.py plugins/spec-autopilot/tests/test_merge_qa.py -q -n auto
+28 passed in 14.07s
