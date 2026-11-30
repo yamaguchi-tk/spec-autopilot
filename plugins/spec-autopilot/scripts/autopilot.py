@@ -52,7 +52,7 @@ from stages import (  # noqa: E402（deploy.py・stages.py が autopilot に依�
     BUDGET, COMMENT, COMMENT_BLOCK, MAX_REWORKS, NOT_CODE, QA_ROW, REQ, SESSION_ID, SPEC_FILES, TASK, TEST_PATH, classify, git_lines, repo_root, requirement_lines, requirements, section, stated_size,
 )
 from light_rules import errors as light_errors  # noqa: E402（light.py の判定を下の層に出した。light.py は autopilot.py の上に立つ入口）
-import morning  # noqa: E402（overnight.py から出した朝の報告と通知。deploy・ladder・transcript・stages・state だけを import する下の層。`from morning import report` は out.report とぶつかるので使わない）
+import morning  # noqa: E402（overnight.py から出した朝の報告と通知。deploy・transcript・stages・state だけを import する下の層。`from morning import report` は out.report とぶつかるので使わない）
 import review_rules  # noqa: E402（overnight.py から出した review の前提の判定。stages・deploy だけを import する下の層）
 from out import AFTER_DONE, refuse, report  # noqa: E402（goal.py が autopilot に依らないよう下の層に移した名前。ほかのモジュールは autopilot.<名前> で使い続ける）
 from session import recorded_specs, release, session_file  # noqa: E402
@@ -1277,6 +1277,15 @@ def raise_impl(d, s, rid, reason, since, at=None):
             f"{rid}: 一番上の段（{before}）でも通らない。その要件を park に積む（overnight.py park <dir> --kind other --req {rid} ...）")
 
 
+def raise_reason(streak_now, investigate, rework):
+    """review の巡で、その要件を 1 段上げる合図。無ければ None（実装役の失敗は fail の記録の時点で上げる）。"""
+    if streak_now == rework:
+        return "作り直し"
+    if streak_now == investigate:
+        return "原因調査"
+    return None
+
+
 def cmd_review(a):
     d = Path(a.dir)
     s, reqs = building_state(d)
@@ -1295,13 +1304,12 @@ def cmd_review(a):
         add_fail(s, rid, "review", "最後のレビューの high")
     reviews.append({"high": high, "at": time.time(), "sha": tip})
     streak, msgs = s.setdefault("streak", {}), []
-    import ladder
     for rid in reqs:  # 巡ごとに数える: この巡に high か失敗があれば +1（無ければそのまま。戻すのは rework だけ）
         new = [f for f in (s.get("fails") or {}).get(rid, []) if float(f["at"]) > since]
         if new:
             streak[rid] = streak.get(rid, 0) + 1
             msgs.append(ladder_message(rid, streak[rid]))
-            reason = ladder.raise_reason(streak[rid], LADDER_INVESTIGATE, LADDER_REWORK)
+            reason = raise_reason(streak[rid], LADDER_INVESTIGATE, LADDER_REWORK)
             line = reason and raise_impl(d, s, rid, reason, since, reviews[-1]["at"])  # この要件について 1 巡に 1 段、上げた段を渡した後ならもう 1 段（main は何も呼ばない）
             if line:
                 msgs.append(line)

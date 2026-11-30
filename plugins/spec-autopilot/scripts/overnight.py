@@ -266,6 +266,14 @@ def prototype_ok(d, s):
         return False, f"spec.md が読めない（{type(e).__name__}）"
 
 
+def unrecorded_review(d, s):
+    """最後の評価役の起動（hook が記録した review_launches）より後に review の記録が無ければ、その旨の文。あれば None。"""
+    reviews = s.get("reviews") or []
+    if (s.get("review_launches") or [0])[-1] > (reviews[-1]["at"] if reviews else 0):
+        return f"{d} は評価役を起動したのに結果が記録されていない。評価役の結果を `autopilot.py review {d} --high ...` で記録してから進む"
+    return None
+
+
 def cmd_dispatch(a):
     """実装役に渡す時点の HEAD を記録する（handoff はここから commit が増えたかを見る）。"""
     d = Path(a.dir)
@@ -274,7 +282,7 @@ def cmd_dispatch(a):
     if not (s.get("phase") == "building" or small):
         out.refuse(s, "dispatch は自走中（building）か、承認の前の試作（大きさ S、または新しく作る repo の M）だけ受ける" + (f"。{why}" if why else ""))
     name, reqs, stop = impl_name(d, s, a.task)
-    stop = stop or ladder.unrecorded_review(d, s)  # 評価役の結果を記録しないまま直しへ進まない（開いた dispatch の後では review を記録できない）
+    stop = stop or unrecorded_review(d, s)  # 評価役の結果を記録しないまま直しへ進まない（開いた dispatch の後では review を記録できない）
     if stop:
         print(stop)
         return 1

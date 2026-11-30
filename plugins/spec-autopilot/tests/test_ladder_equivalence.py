@@ -10,6 +10,7 @@ import pytest
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import ladder  # noqa: E402
+import morning  # noqa: E402
 import ladder_before  # noqa: E402
 
 SESSION = "11111111-2222-3333-4444-555555555555"
@@ -46,12 +47,12 @@ REPORT = {
 @pytest.mark.parametrize("name", REPORT)
 def test_report_lines_match_the_original(name):
     raises, reviews, rows = REPORT[name]
-    assert ladder.report_lines(raises, reviews, rows) == ladder_before.report_lines(raises, reviews, rows)
+    assert morning.report_lines(raises, reviews, rows) == ladder_before.report_lines(raises, reviews, rows)
 
 
 def test_report_lines_pin_the_shape():
     raises, reviews, rows = REPORT["two_reqs_one_task_one_high"]
-    assert ladder.report_lines(raises, reviews, rows) == [
+    assert morning.report_lines(raises, reviews, rows) == [
         "- 段を上げたタスク: 1（上げた後のレビューで通った割合 0%）",
         "  - R1 sonnet-high→opus-medium（作り直し）",
         "  - R2 sonnet-high→opus-medium（作り直し）",

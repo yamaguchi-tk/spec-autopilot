@@ -131,55 +131,6 @@ def review_agent(section_text, raises, reviews):
     return RUNGS["review"][names[i]][0]
 
 
-def unrecorded_review(d, s):
-    """最後の評価役の起動（hook が記録した review_launches）より後に review の記録が無ければ、その旨の文。あれば None。"""
-    reviews = s.get("reviews") or []
-    if (s.get("review_launches") or [0])[-1] > (reviews[-1]["at"] if reviews else 0):
-        return f"{d} は評価役を起動したのに結果が記録されていない。評価役の結果を `autopilot.py review {d} --high ...` で記録してから進む"
-    return None
-
-
-def raise_reason(streak_now, investigate, rework):
-    """review の巡で、その要件を 1 段上げる合図。無ければ None（実装役の失敗は fail の記録の時点で上げる）。"""
-    if streak_now == rework:
-        return "作り直し"
-    if streak_now == investigate:
-        return "原因調査"
-    return None
-
-
-def passed_reqs(impl, reviews):
-    """段を上げた要件ごとに、上げた後の最後のレビューに high が無いか。"""
-    ok = {}
-    for q in {r["req"] for r in impl}:
-        last = max(float(r["at"]) for r in impl if r["req"] == q)
-        after = [v for v in reviews if float(v["at"]) > last]
-        ok[q] = bool(after) and q not in after[-1].get("high", [])
-    return ok
-
-
-def group_by_task(ok, rows):
-    """段を上げた要件を、タスクの行ごとに束ねる。タスクに無い要件はそれだけで 1 本。"""
-    tasks = {t: [q for q in qs if q in ok] for t, qs in (rows or {}).items() if any(q in ok for q in qs)}
-    tasks.update({q: [q] for q in ok if not any(q in qs for qs in tasks.values())})
-    return tasks
-
-
-def report_lines(raises, reviews, rows=None):
-    """朝の報告の行。段を上げたタスクの数と、上げた後の最後のレビューで、そのタスクの上げた要件に high が無かった割合。"""
-    impl = [r for r in raises if r.get("role") == "impl"]
-    if not raises:
-        return []
-    ok = passed_reqs(impl, reviews)
-    tasks = group_by_task(ok, rows)
-    passed = sum(all(ok[q] for q in qs) for qs in tasks.values())
-    lines = [f"- 段を上げたタスク: {len(tasks)}（上げた後のレビューで通った割合 {round(100 * passed / len(tasks)) if tasks else 0}%）"]
-    for r in raises:
-        who = r["req"] if r.get("role") == "impl" else "評価"
-        lines.append(f"  - {who} {r['from']}→{r['to']}（{r['reason']}）")
-    return lines
-
-
 def home_path():
     return Path(os.environ.get("SPEC_AUTOPILOT_HOME") or Path.home() / ".claude" / "spec-autopilot")
 
