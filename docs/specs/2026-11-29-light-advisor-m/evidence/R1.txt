@@ -1,0 +1,28 @@
+- commit: 6f3c03192e2326de19ec4d4436d53dca7beecd04
+
+$ .venv/bin/python .autopilot-qa/check_light_m.py   （R1 の行。相談役の記録は test_advisor_approval.subagent_ran の組み立てで .autopilot-qa/work/ の下に作り、light.py approve を入口から打つ）
+  ok  R1 記録なし: rc=1 phase=discovery out='ERROR: fable-advisor の起動の記録が、承認の起点（…）より後に無い / ERROR: advice-checker の起動の記録が…より後に無い / ERROR: 相談役 2 段が通せないときは、合意ありで人に示す'
+  ok  R1 検証役なし: rc=1 phase=discovery out='ERROR: advice-checker の起動の記録が…より後に無い / ERROR: 相談役 2 段が通せないときは、合意ありで人に示す'
+  ok  R1 順が逆: rc=1 phase=discovery out='ERROR: advice-checker の起動が fable-advisor の起動より前（…） / ERROR: 相談役 2 段が通せないときは、合意ありで人に示す'
+  ok  R1 承認: 否: rc=1 phase=discovery out='ERROR: fable-advisor の最後の返答に `承認: 可` の行が無い（承認: 否） / …'
+  ok  R1 承認の行が 2 本: rc=1 phase=discovery out='ERROR: fable-advisor の最後の返答の `承認:` の行が 2 本（ちょうど 1 本の `承認: 可` が要る） / …'
+  ok  R1 反証あり: rc=1 phase=discovery out='ERROR: advice-checker の判定が反証あり / …'
+  ok  R1 確かめられない 1: rc=1 phase=discovery out='ERROR: advice-checker の判定が `判定: 反証なし（確かめられない 0 / <n>）` の形でない（…: 判定: 反証なし（確かめられない 1 / 3）） / …'
+  ok  R1 起点より前の記録: rc=1 phase=discovery out='ERROR: fable-advisor の起動の記録が、承認の起点（…）より後に無い / …'
+  ok  R1 別のセッションの記録: rc=1 phase=discovery out='ERROR: fable-advisor の起動の記録が、承認の起点（…）より後に無い / …'
+  ok  R1 セッションの id なし: rc=1 phase=discovery out='ERROR: セッションの id（CLAUDE_CODE_SESSION_ID）が無いので、このセッションの相談役の記録を探せない / …'
+  ok  R1 両方そろう（lint の後・handback）: lint rc=0 rc=0 phase=building light=True approved_by='相談役（fable-advisor・advice-checker 反証なし）: 軽量フロー（人の承認なし）: 依頼文 A'
+  ok  R1 両方そろう: rc=0 phase=building approved_by='相談役（fable-advisor・advice-checker 反証なし）: 軽量フロー（人の承認なし）: 依頼文 B' out='approved（軽量フロー）: 予算 30 分'
+R1 pass
+
+$ .venv/bin/python -m pytest plugins/spec-autopilot/tests/test_light.py plugins/spec-autopilot/tests/test_advisor_approval.py plugins/spec-autopilot/tests/test_advisors.py plugins/spec-autopilot/tests/test_import_layers.py plugins/spec-autopilot/tests/test_autopilot.py -q -n auto
+711 passed in 79.04s (0:01:19)
+
+$ bash .autopilot-qa/mut.sh R1 2 6f3c03192e2326de19ec4d4436d53dca7beecd04 plugins/spec-autopilot/scripts/light.py plugins/spec-autopilot/tests/test_light.py::test_m_approve_refuses_without_a_passing_advisor_record plugins/spec-autopilot/tests/test_light.py::test_m_approve_refuses_when_the_checker_ran_before_the_advisor plugins/spec-autopilot/tests/test_light.py::test_m_approve_refuses_records_from_before_the_spec_was_last_changed
+（変異: m_errors の reply_errors の呼び出しを `errs += []` にする）
+変異の前: 通った
+FAILED plugins/spec-autopilot/tests/test_light.py::test_m_approve_refuses_without_a_passing_advisor_record[確かめられない 1-…]
+FAILED plugins/spec-autopilot/tests/test_light.py::test_m_approve_refuses_when_the_checker_ran_before_the_advisor
+FAILED plugins/spec-autopilot/tests/test_light.py::test_m_approve_refuses_records_from_before_the_spec_was_last_changed
+7 failed in 5.44s
+変異の後の終了コード: 1

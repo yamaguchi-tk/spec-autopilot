@@ -1696,11 +1696,13 @@ def test_session_start_advisor_rule_asks_the_human_only_about_facts_permissions_
     assert "(c) 目的を変える決定（要件を落とす・狭める・非目標を広げる。" in text and "の 3 つだけ" in text
 
 
-def test_session_start_advisor_rule_runs_the_first_stage_advisor_in_the_four_scenes_only(tmp_path):
+def test_session_start_advisor_rule_runs_the_first_stage_advisor_in_the_five_scenes_only(tmp_path):
     text = context(session_start(tmp_path))
     assert ("1 段目の相談役（spec-autopilot:fable-advisor）を回すのは、目的の spec の子の承認（`approve --queue --by-advisor`）、"
-            "block の後の承認し直し（`approve --by-advisor`）、人が相談役を名指ししたとき、IaC の初回の apply を含む spec の 4 つだけ") in text
-    assert text.count("1 段目は spec-autopilot:fable-advisor を 1 本") == 1  # 4 つの場面の 2 段の手順は 1 か所
+            "block の後の承認し直し（`approve --by-advisor`）、軽量フローの M の承認（`light.py approve`）、"
+            "人が相談役を名指ししたとき、IaC の初回の apply を含む spec の 5 つだけ") in text
+    assert "この 5 つは次の 2 段の相談で決める" in text
+    assert text.count("1 段目は spec-autopilot:fable-advisor を 1 本") == 1  # 5 つの場面の 2 段の手順は 1 か所
     # 2 段の相談の指し先（autopilot.md の承認し直しが名指しする語）
     assert "2 段の相談" in text and "2 段目は、その推奨の `推奨:`・`理由:`・`引いた決定:` の欄だけ" in text
     assert "main の案と相談役の推奨が同じで advice-checker が `判定: 反証なし` なら人に問わず進む" in text

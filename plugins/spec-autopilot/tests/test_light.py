@@ -5,10 +5,12 @@
 import os
 import subprocess
 import sys
+import time
 from pathlib import Path
 
 import pytest
 
+from test_advisor_approval import OK_ADVISOR, OK_CHECKER, PREFIX, both_ran, subagent_ran  # noqa: F401
 from test_autopilot import GOOD_SPEC, PLUGIN, existing_spec, init_spec, write_files, make_done, repo, run, state, user_says  # noqa: F401（repo は fixture）
 
 LIGHT = PLUGIN / "scripts" / "light.py"
@@ -97,14 +99,39 @@ def test_human_approval_after_a_light_block_keeps_the_light_mark(repo):
     assert r.returncode != 0 and "CLAUDE.md" in r.stdout
 
 
-def test_block_and_status_of_a_light_approved_spec_ask_the_human_without_by_advisor(repo):
-    """軽量フローで承認した spec は承認し直し（--by-advisor）の道に乗せず、人に 1 通で示して返事を待つ。"""
+def test_block_and_status_of_a_light_approved_spec_show_the_advisor_reapproval(repo):
+    """軽量フローの approve も scope_sha256 を残すので、block・status は相談役 2 段の承認し直しを示す。"""
     d = light_approved(repo)
+    assert state(d)["scope_sha256"]
     r = run(repo, "block", str(d), "--req", "R1", "--reason", "R2 の文を直す必要", "--evidence", "test log")
     assert r.returncode == 0 and state(d)["phase"] == "blocked"
-    assert "--by-advisor" not in r.stdout and "人に 1 通" in r.stdout
+    assert "--by-advisor" in r.stdout
     st = run(repo, "status", str(d))
-    assert "--by-advisor" not in st.stdout and "人の返事" in st.stdout
+    assert "--by-advisor" in st.stdout
+
+
+def test_light_block_reapproved_by_advisor_keeps_the_light_mark(repo):
+    d = light_approved(repo)
+    assert run(repo, "block", str(d), "--req", "R1", "--reason", "R2 の文を直す必要", "--evidence", "x").returncode == 0
+    time.sleep(0.02)
+    (d / "spec.md").write_text((d / "spec.md").read_text(encoding="utf-8").replace("休憩中に遊べる", "休憩中に手軽に遊べる"), encoding="utf-8")
+    time.sleep(0.02)
+    both_ran()
+    r = run(repo, "approve", str(d), "--by", "文を直した", "--by-advisor")
+    assert r.returncode == 0, r.stdout + r.stderr
+    s = state(d)
+    assert s["phase"] == "building" and s["light"] is True and s["approved_by"].startswith(PREFIX)
+
+
+def test_light_block_with_a_changed_scope_section_asks_the_human(repo):
+    d = light_approved(repo)
+    assert run(repo, "block", str(d), "--req", "R1", "--reason", "x", "--evidence", "x").returncode == 0
+    time.sleep(0.02)
+    (d / "spec.md").write_text((d / "spec.md").read_text(encoding="utf-8").replace("- 範囲: PR まで", "- 範囲: マージまで"), encoding="utf-8")
+    time.sleep(0.02)
+    both_ran()
+    r = run(repo, "approve", str(d), "--by", "範囲を広げた", "--by-advisor")
+    assert r.returncode == 1 and "人の返事" in r.stdout and state(d)["phase"] == "blocked"
 
 
 # --- 既存の repo（init の前に commit がある）---
@@ -228,9 +255,13 @@ def test_light_approve_refuses_a_dependent_spec(repo):
     assert r.returncode != 0 and state(d)["phase"] == "discovery"
 
 
-def test_light_approve_refuses_a_size_above_s(repo):
+@pytest.mark.parametrize("size", ["L", "XL", "s", None])  # None は「- 大きさ:」の行そのものを消す（新しい repo）
+def test_light_approve_refuses_a_size_other_than_s_or_m(repo, size):
     d = init_spec(repo)
-    (d / "spec.md").write_text(GOOD_SPEC.replace("- 大きさ: S", "- 大きさ: M"), encoding="utf-8")
+    spec = GOOD_SPEC.replace("- 大きさ: S\n", "") if size is None else GOOD_SPEC.replace("- 大きさ: S", f"- 大きさ: {size}")
+    assert size is not None or "大きさ:" not in spec
+    (d / "spec.md").write_text(spec, encoding="utf-8")
+    both_ran()
     r = light(repo, "approve", str(d), "--source", "依頼文")
     assert r.returncode != 0 and state(d)["phase"] == "discovery"
 
@@ -543,3 +574,83 @@ def test_repo_protected_paths_do_not_stop_other_plugin_scripts(repo):
     make_done(repo, d)
     r = check_pr(repo, d)
     assert r.returncode == 0, r.stdout + r.stderr
+
+
+# --- 大きさ M: 相談役 2 段の記録で通す ---
+
+def m_spec(repo, edit=lambda t: t):
+    """大きさ M の spec を書いた直後（承認の起点はこの書き込み）。"""
+    d = init_spec(repo)
+    (d / "spec.md").write_text(edit(GOOD_SPEC.replace("- 大きさ: S", "- 大きさ: M")), encoding="utf-8")
+    time.sleep(0.02)
+    return d
+
+
+def approve_m(repo, d):
+    return light(repo, "approve", str(d), "--source", "依頼文")
+
+
+def test_m_approve_passes_with_both_advisor_records_and_records_the_advisor_mark(repo):
+    d = m_spec(repo)
+    both_ran()
+    r = approve_m(repo, d)
+    assert r.returncode == 0, r.stdout + r.stderr
+    s = state(d)
+    assert s["phase"] == "building" and s["light"] is True
+    assert s["approved_by"].startswith(PREFIX) and "依頼文" in s["approved_by"]
+    assert s["scope_sha256"]
+
+
+@pytest.mark.parametrize("name, advisor, checker, word", [
+    ("記録なし", None, None, "fable-advisor"),
+    ("検証役なし", OK_ADVISOR, None, "advice-checker"),
+    ("承認: 否", "承認: 否\n", OK_CHECKER, "承認: 可"),
+    ("反証あり", OK_ADVISOR, "判定: 反証あり（確かめられない 0 / 3）\n", "反証あり"),
+    ("確かめられない 1", OK_ADVISOR, "判定: 反証なし（確かめられない 1 / 3）\n", "確かめられない"),
+])
+def test_m_approve_refuses_without_a_passing_advisor_record(repo, name, advisor, checker, word):
+    d = m_spec(repo)
+    if advisor is not None:
+        subagent_ran("fable-advisor", advisor)
+    if checker is not None:
+        subagent_ran("advice-checker", checker)
+    r = approve_m(repo, d)
+    assert r.returncode == 1 and r.stdout.startswith("ERROR") and word in r.stdout and "合意ありで人に示す" in r.stdout, r.stdout + r.stderr
+    assert state(d)["phase"] == "discovery"
+
+
+def test_m_approve_refuses_when_the_checker_ran_before_the_advisor(repo):
+    d = m_spec(repo)
+    subagent_ran("advice-checker", OK_CHECKER)
+    subagent_ran("fable-advisor", OK_ADVISOR)
+    r = approve_m(repo, d)
+    assert r.returncode == 1 and "より前" in r.stdout and state(d)["phase"] == "discovery"
+
+
+def test_m_approve_refuses_records_from_before_the_spec_was_last_changed(repo):
+    d = m_spec(repo)
+    both_ran()
+    time.sleep(0.02)
+    (d / "spec.md").write_text((d / "spec.md").read_text(encoding="utf-8") + "\n", encoding="utf-8")
+    r = approve_m(repo, d)
+    assert r.returncode == 1 and "起動の記録" in r.stdout and state(d)["phase"] == "discovery"
+
+
+def test_m_approve_refuses_a_qa_write_target_and_shows_the_row(repo):
+    d = m_spec(repo, lambda t: t.replace("- QA の書き込み先:\n", "- QA の書き込み先: dev の DB\n"))
+    both_ran()
+    r = approve_m(repo, d)
+    assert r.returncode == 1 and "QA の書き込み先: dev の DB" in r.stdout and state(d)["phase"] == "discovery"
+
+
+def test_m_approve_refuses_an_unconfirmed_premise_and_shows_the_row(repo):
+    d = m_spec(repo, lambda t: t.replace("- 前提: なし（新しく作るので、頼る既存の振る舞いが無い）", "- 前提: 外の挙動に頼る\n  - 未確認: 確かめていない"))
+    both_ran()
+    r = approve_m(repo, d)
+    assert r.returncode == 1 and "- 未確認: 確かめていない" in r.stdout and state(d)["phase"] == "discovery"
+
+
+def test_s_approve_needs_no_advisor_record_and_keeps_the_scope_hash(repo):
+    d = light_approved(repo)  # 相談役の記録なし
+    s = state(d)
+    assert s["phase"] == "building" and "人の承認なし" in s["approved_by"] and s["scope_sha256"]
