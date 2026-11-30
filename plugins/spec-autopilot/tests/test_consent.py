@@ -345,3 +345,16 @@ def test_lint_notes_and_exits_0_when_the_spec_directory_is_not_writable_and_leav
         assert [p.name for p in d.iterdir() if p.name.startswith(".state.json.")] == []
     finally:
         d.chmod(0o755)
+
+
+def test_lint_notes_and_exits_0_when_the_spec_directory_is_not_readable(repo):
+    """R4: ディレクトリを開く os.open が PermissionError でも、NOTE を出して rc=0 で終わり、traceback を出さない。"""
+    d = init_spec(repo)
+    d.chmod(0o311)
+    try:
+        r = run(repo, "lint", str(d))
+        assert r.returncode == 0, out(r)
+        assert "lint: OK" in r.stdout and "NOTE:" in r.stdout and "Traceback" not in r.stdout + r.stderr, out(r)
+    finally:
+        d.chmod(0o755)
+    assert "consent" not in state(d)

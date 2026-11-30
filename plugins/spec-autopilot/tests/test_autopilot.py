@@ -2764,6 +2764,67 @@ def test_approve_refuses_when_the_transcript_cannot_be_read(repo, broken):
     assert state(d)["phase"] == "discovery"
 
 
+def moved_transcript(project, session="s1"):
+    """EnterWorktree で別の worktree に移った後の置き場（設定の置き場の projects/<project>/<session>.jsonl）。"""
+    return Path(os.environ["CLAUDE_CONFIG_DIR"]) / "projects" / project / f"{session}.jsonl"
+
+
+def move_transcript(project, session="s1"):
+    """hook の記録の transcript_path のファイルを、設定の置き場の別の project のディレクトリへ移す（記録は古いまま）。"""
+    dest = moved_transcript(project, session)
+    dest.parent.mkdir(parents=True, exist_ok=True)
+    transcript_of(session).rename(dest)
+    return dest
+
+
+def test_approve_passes_when_the_recorded_transcript_moved_to_another_project_directory(repo):
+    """R1: 記録のパスにファイルが無く、同じ session id の transcript が設定の置き場にちょうど 1 つ。"""
+    d = init_spec(repo)
+    user_says(repo)
+    move_transcript("-moved-worktree")
+    r = run(repo, "approve", str(d), "--by", "OK")
+    assert r.returncode == 0, r.stdout + r.stderr
+    assert state(d)["phase"] == "building"
+
+
+def test_approve_still_requires_a_human_prompt_after_the_start_in_the_moved_transcript(repo):
+    """R1: 引き直した transcript でも、承認の起点より後の人の発言が無ければ（知らせだけなら）通さない。"""
+    d = init_spec(repo)
+    user_says(repo, prompt="前の発言")
+    time.sleep(0.01)
+    (d / "spec.md").write_text(GOOD_SPEC + "\n<!-- 直した -->\n", encoding="utf-8")
+    assert run(repo, "lint", str(d)).returncode == 0
+    time.sleep(0.01)
+    host_writes(NOT_HUMAN_ROWS["task-notification"])
+    prompt_hook(repo)
+    move_transcript("-moved-worktree")
+    r = run(repo, "approve", str(d), "--by", "OK")
+    assert r.returncode != 0 and "Traceback" not in r.stderr
+    assert "届いたのは知らせ・subagent の報告だけ" in r.stderr, r.stderr
+    assert state(d)["phase"] == "discovery"
+
+
+@pytest.mark.parametrize("found", ["none", "two", "other-session-only"])
+def test_approve_refuses_with_the_same_message_unless_exactly_one_transcript_has_the_session_id(repo, found):
+    """R2: 0 個・2 個以上・別の session id だけのとき、今と同じ文で止まり、別の session id の transcript は読まない。"""
+    d = init_spec(repo)
+    user_says(repo)
+    if found == "two":
+        moved_transcript("-second").parent.mkdir(parents=True)
+        shutil.copy(transcript_of(), moved_transcript("-second"))
+        move_transcript("-first")
+    elif found == "other-session-only":
+        user_says(repo, session="s2")  # s2 の transcript には人の発言があるが、s1 の承認には使わない
+        move_transcript("-other", session="s2")
+        transcript_of().unlink()
+    else:
+        transcript_of().unlink()
+    r = run(repo, "approve", str(d), "--by", "OK")
+    assert r.returncode != 0 and "Traceback" not in r.stderr
+    assert "人の発言を transcript で確かめられない（FileNotFoundError）" in r.stderr, r.stderr
+    assert state(d)["phase"] == "discovery"
+
+
 TRUST = "SPEC_AUTOPILOT_TRUST_PROMPT_RECORD"
 
 
