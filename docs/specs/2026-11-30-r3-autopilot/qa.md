@@ -1,0 +1,8 @@
+# QA の結果
+
+<!-- 結果は pass / unverified / fail。pass の証拠は `<path>::<テスト名>`（pytest の node id `<path>::<クラス>::<テスト名>` も可。複数は `・` で並べ、同じファイルの続きは `::<テスト名>`。続けて ` と cmd: ...` を書ける。末尾の 1 組の（…）は注記）・`cmd: <実行したことと結果>`・`manual: <操作と結果>`。並べたテストが 1 つでも無ければ check が落ちる。spec の段が手元で実物の要件の pass は `evidence/R<n>.*` に、デプロイ後の pass は `evidence/R<n>.txt` に、`$ <コマンド>` の行とその出力を残す（デプロイ後はデプロイの後に書き、頭に `- commit: <マージの sha>` と `- 結果: Confirmed` を 1 本ずつ）。unverified は spec の `- unverified の承認:` か、その要件を積んだ park があるときだけ通る -->
+| 要件 | 結果 | 証拠 |
+|---|---|---|
+| R1 | pass | plugins/spec-autopilot/tests/test_import_layers.py::test_impact_and_main_only_call_top_level_functions_instead_of_nested_ones::test_autopilot_main_names_every_cmd_function_instead_of_looking_them_up_through_globals と cmd: 着手の commit 2c4887d と tip で measure.py を回し、autopilot.py の LCOM4 は 9→1、advisor_approval.py は 4→1。親の R3 のほかの対象は deploy.py 2・ladder.py 1（evidence/R1.txt） |
+| R2 | pass | cmd: measure.py を `--base 2c4887d` で回し、終了コード 0・悪化 0・改善 2（LCOM4 の 2 本）、「移しただけ」と出ない。cycles は []、light.py の fan_out は 9→9、autopilot.py は 1,426→1,468 行。移した 3 本と変えた関数の ccn は前と同じ（evidence/R2.txt） |
+| R3 | pass | plugins/spec-autopilot/tests/test_autopilot_r3_equivalence.py::test_main_dispatches_each_subcommand_like_before::test_main_looks_the_cmd_function_up_when_it_is_called::test_since_of_matches_the_one_in_advisor_approval_before::test_scope_sha_matches_the_one_in_advisor_approval_before::test_human_errors_matches_the_one_in_advisor_approval_before・plugins/spec-autopilot/tests/test_advisor_approval.py::test_human_approval_records_the_scope_section_hash と cmd: 評価役が全量 2811 passed。17 の subcommand と light.py approve を 160 通り、着手の commit と tip で回し、出力・終了コード・state.json の違いは 0（evidence/R3.txt） |

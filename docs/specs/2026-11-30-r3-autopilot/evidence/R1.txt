@@ -1,0 +1,13 @@
+- commit: 37cf4990fc5165402497bb9766a3409d8059ece5
+
+$ uv run -q --with lizard python ~/.claude/skills/refactor-metrics/scripts/measure.py plugins/spec-autopilot/scripts --json
+modules: advisor_approval.py lcom4 1 fan_out 1 / autopilot.py lcom4 1 fan_out 20 / deploy.py lcom4 2 / ladder.py lcom4 1 / light.py lcom4 1 fan_out 9
+cycles []
+
+$ python3 .autopilot-qa/check.py   （着手の commit 2c4887d の plugins/spec-autopilot を git archive で .autopilot-qa/base に写し、同じ道具で前と後を測る）
+[metrics]
+  autopilot.py: lcom4 9 -> 1
+  advisor_approval.py: lcom4 4 -> 1
+  変化: advisor_approval.py lcom4 4 -> 1
+  変化: autopilot.py lcom4 9 -> 1
+R1 pass

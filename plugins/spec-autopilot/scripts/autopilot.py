@@ -31,6 +31,8 @@ approve と resume は、その時刻が spec.md（block・done の後はその�
 import argparse
 import datetime
 import fcntl
+import functools
+import hashlib
 import json
 import os
 import re
@@ -339,11 +341,15 @@ def _impact_gaps(rows, decl, none_said):
     return errors + _input_gaps(rows, none_said) + _caller_gaps(rows)
 
 
+def found_at(root, start, commit, *args):
+    """start の commit の中の git の問い合わせ（at_start）。commit が偽なら突き合わせを外して None。"""
+    return at_start(root, start, *args) if commit else None
+
+
 def impact(root, start, text, commit=True):
     """影響範囲の行を許可リストで読み、init の時点（start）の commit と突き合わせる。(書いたもの, ERROR の一覧) を返す。
     commit が偽なら突き合わせを外し、行の形と必須の行だけを見る（依る spec の承認。着手のときに当て直す）。"""
-    def found(*args):
-        return at_start(root, start, *args) if commit else None
+    found = functools.partial(found_at, root, start, commit)
     rows, bad = classify(text, IMPACT_KINDS)
     errors = [f"影響範囲の行の形が読めない（`- 変える: <path>:<行>（<名前>、…）` か `（全体）`、`- 新規: <path>`、"
               f"`- 呼び出し元: <path>:<行>` か `なし`、`- 別の実装: <path>:<行>`、`- 同じ入力: <名前>、…` か `なし`、`- 手本:`、`- 回帰テスト:`、`  - メモ:` の形で 1 行に 1 つ）: {line}"
@@ -362,22 +368,25 @@ def impact(root, start, text, commit=True):
     return decl, errors + _impact_gaps(rows, decl, none_said)
 
 
+def git_out(root, *args):
+    """git の標準出力（前後の空白を除く）。失敗したら空。"""
+    out = subprocess.run(["git", *args], cwd=root, capture_output=True, text=True)
+    return out.stdout.strip() if out.returncode == 0 else ""
+
+
 def main_only(root, start, tip):
     """統合先（origin/HEAD）だけが変え、今の中身（tip か作業ツリー）が統合先と同じファイルの集合。統合先を取り込んだ・載せ替えた分を数えないために使う。
     統合先を引けないときは空（init の時点からの差分を全部数える側に倒す）。この branch がもう統合先に入った後は自分の変更も外れるが、
     それは手順の外（マージ済みの PR の直しは CLI init で新しい spec にする）で、早送りの取り込みと見分けられない（見分けずに承認の門を止める側に置く）。"""
-    def rev(*args):
-        out = subprocess.run(["git", *args], cwd=root, capture_output=True, text=True)
-        return out.stdout.strip() if out.returncode == 0 else ""
     here = tip or "HEAD"
-    ref = rev("rev-parse", "--verify", "--quiet", "refs/remotes/origin/HEAD^{commit}")
+    ref = git_out(root, "rev-parse", "--verify", "--quiet", "refs/remotes/origin/HEAD^{commit}")
     if not ref:
         return set()
-    base0 = rev("merge-base", start, ref)  # 統合先の線の上で、init の時点より前の点（stacked なら前の spec の分岐点）
+    base0 = git_out(root, "merge-base", start, ref)  # 統合先の線の上で、init の時点より前の点（stacked なら前の spec の分岐点）
     if not base0:
         return set()
     out = set()
-    for merged in {rev("merge-base", here, ref), ref} - {""}:  # 取り込んだ点と、統合先の先端（取り込みの途中や squash の形）
+    for merged in {git_out(root, "merge-base", here, ref), ref} - {""}:  # 取り込んだ点と、統合先の先端（取り込みの途中や squash の形）
         mine = set(git_lines(root, "diff", "--name-only", merged, *([tip] if tip else [])))
         out |= set(git_lines(root, "diff", "--name-only", base0, merged)) - mine
     return out
@@ -1011,6 +1020,36 @@ def enqueue(d, s, by, session, warnings):
     return report([], warnings, f"queued: 承認した。{NEXT} で承認した順に着手する（人の発言は要らない）")
 
 
+def since_of(s, spec_mtime):  # spec_mtime は承認の起点（consent.origin）
+    """承認の門が「いつより後」を見るか。(時刻, 何の後か)。承認の起点（consent.origin）を、block・done の時刻が超えればそれ。"""
+    since, what = spec_mtime, "承認の起点（lint が中身を初めて見た時刻か、lint を通していなければ spec.md の最後の変更）"
+    if s.get("phase") == "blocked" and float((s.get("blocked") or {}).get("at", 0)) > since:
+        since, what = float(s["blocked"]["at"]), "block"
+    if s.get("phase") == "done":  # done の前の発言では戻さない。done の時刻が読めなければ戻さない
+        done_at = s.get("done_at")
+        if isinstance(done_at, bool) or not isinstance(done_at, (int, float)):
+            sys.exit("done の時刻（state.json の done_at）が読めないので approve しない")
+        if done_at > since:
+            since, what = float(done_at), "done"
+    return since, what
+
+
+def scope_sha(text):
+    """`## 自走の範囲` の節の中身のハッシュ。コメントと前後の空白は外す。"""
+    return hashlib.sha256(COMMENT_BLOCK.sub("", text or "").strip().encode("utf-8")).hexdigest()
+
+
+def human_errors(s, scope):
+    """相談役では承認し直せない形（人の返事が要る）の ERROR。phase と自走の範囲だけを見る（相談役の条件は advisor_approval.reply_errors）。"""
+    if s.get("phase") != "blocked":
+        return [f"相談役で承認し直せるのは、人が承認した spec の block の後だけ（phase={s.get('phase')}）。人の返事が要る"]
+    if not s.get("scope_sha256"):
+        return ["最後の承認のときの自走の範囲の節の記録が無い（この版より前に承認した spec）。人の返事が要る"]
+    if s["scope_sha256"] != scope:
+        return ["`## 自走の範囲` の節が最後の承認のときと違う（範囲を変える承認し直し）。人の返事が要る"]
+    return []
+
+
 def cmd_approve(a):
     d = Path(a.dir)
     import advisor_approval, goal  # noqa: E401
@@ -1021,15 +1060,15 @@ def cmd_approve(a):
     if errors:
         return report(errors, warnings, "")
     s = load_state(d)
-    scope = advisor_approval.scope_sha(section((d / "spec.md").read_text(encoding="utf-8"), "自走の範囲"))
+    scope = scope_sha(section((d / "spec.md").read_text(encoding="utf-8"), "自走の範囲"))
     child = a.by_advisor and a.queue and s.get("phase") == "discovery"  # 目的の spec の子の承認（親の記録と相談役 2 本で通す）
-    if a.by_advisor and not child and (errors := advisor_approval.human_errors(s, scope)):
+    if a.by_advisor and not child and (errors := human_errors(s, scope)):
         return report(errors, warnings, "")
     if s.get("phase") not in ("discovery", "blocked", "done"):
         sys.exit(f"approve は壁打ち中（discovery）・block の後・done の後だけ受ける（phase={s.get('phase')}）")
     if adr := adr_error(d):
         sys.exit(f"{adr}。作り方の選択を ADR に書いてから承認する")
-    since, what = advisor_approval.since_of(s, consent.origin(d, s))
+    since, what = since_of(s, consent.origin(d, s))
     session = os.environ.get("CLAUDE_CODE_SESSION_ID") if a.by_advisor else require_user_after(d, since, what)
     if a.by_advisor and (errors := goal.child_errors(d, scope, session, since) if child else advisor_approval.reply_errors(session, since)):
         return report(errors, warnings, "")
@@ -1110,7 +1149,7 @@ def cmd_block(a):
     save_state(d, s)
     release(d)
     __import__("runlog").record(d, s, "block", s["blocked"]["at"], top_end=wait_at or s["blocked"]["at"])
-    print(f"blocked: {a.req}。" + ("人に示す前に、spec を直し、fable-advisor → advice-checker を起動して `approve --by-advisor` で承認し直すのを試す（数えられるのは spec を直した後に起動した相談役だけ）。通らなければ `lineup.py next` で次に進み、人に 1 通で示す" if not __import__("advisor_approval").human_errors(s, __import__("advisor_approval").scope_sha(section((d / "spec.md").read_text(encoding="utf-8"), "自走の範囲"))) else "人に 1 通で示して返事を待つ（この spec は相談役で承認し直せない）"))
+    print(f"blocked: {a.req}。" + ("人に示す前に、spec を直し、fable-advisor → advice-checker を起動して `approve --by-advisor` で承認し直すのを試す（数えられるのは spec を直した後に起動した相談役だけ）。通らなければ `lineup.py next` で次に進み、人に 1 通で示す" if not human_errors(s, scope_sha(section((d / "spec.md").read_text(encoding="utf-8"), "自走の範囲"))) else "人に 1 通で示して返事を待つ（この spec は相談役で承認し直せない）"))
     morning.notify(d)
     return 0
 
@@ -1183,7 +1222,7 @@ def status(d):
         lines.append("承認済みで着手待ち: lineup.py next で承認した順に着手する（人の発言は要らない）")
     elif phase == "blocked":
         b = s.get("blocked") or {}
-        lines.append(f"人に戻した: {b.get('req')}（{b.get('reason')}）。" + ("まず spec を直して approve --by-advisor の承認し直しを試し、通らなければ人に 1 通で示して人の返事を待ち、/autopilot の「人に戻るとき」の手順に従う" if not __import__("advisor_approval").human_errors(s, __import__("advisor_approval").scope_sha(section((d / "spec.md").read_text(encoding="utf-8"), "自走の範囲"))) else "人の返事を待ち、返事を受けたら /autopilot の「人に戻るとき」の手順に従う"))
+        lines.append(f"人に戻した: {b.get('req')}（{b.get('reason')}）。" + ("まず spec を直して approve --by-advisor の承認し直しを試し、通らなければ人に 1 通で示して人の返事を待ち、/autopilot の「人に戻るとき」の手順に従う" if not human_errors(s, scope_sha(section((d / "spec.md").read_text(encoding="utf-8"), "自走の範囲"))) else "人の返事を待ち、返事を受けたら /autopilot の「人に戻るとき」の手順に従う"))
     elif phase == "discovery":
         lines.append("壁打ち中: /autopilot の A・B の手順で spec を詰める")
     elif phase == "done":
@@ -1419,7 +1458,10 @@ def main(argv=None):
     sub.add_parser("active")
     sub.add_parser("anomalies").add_argument("paths", nargs="+")
     a = p.parse_args(argv)
-    return (goal.cmd if a.cmd == "goal" else globals()[f"cmd_{a.cmd}"])(a)  # cmd_ の無い subcommand は goal だけ
+    cmds = {"init": cmd_init, "lint": cmd_lint, "done": cmd_done, "status": cmd_status, "goal": goal.cmd, "check": cmd_check,  # main が呼ばれたときに名前で引く（テストの差し替えが効く）
+            "approve": cmd_approve, "block": cmd_block, "wait": cmd_wait, "resume": cmd_resume, "adopt": cmd_adopt, "fail": cmd_fail,
+            "review": cmd_review, "rework": cmd_rework, "size": cmd_size, "active": cmd_active, "anomalies": cmd_anomalies}
+    return cmds[a.cmd](a)
 
 
 if __name__ == "__main__":

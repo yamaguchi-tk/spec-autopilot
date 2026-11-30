@@ -1,0 +1,22 @@
+- commit: 37cf4990fc5165402497bb9766a3409d8059ece5
+
+$ python3 -m pytest plugins/spec-autopilot/tests/test_autopilot.py plugins/spec-autopilot/tests/test_advisor_approval.py plugins/spec-autopilot/tests/test_light.py plugins/spec-autopilot/tests/test_spec_command.py plugins/spec-autopilot/tests/test_goal_command.py plugins/spec-autopilot/tests/test_import_layers.py plugins/spec-autopilot/tests/test_size.py plugins/spec-autopilot/tests/test_autopilot_r3_equivalence.py -q -n auto
+820 passed in 74.60s (0:01:14)
+
+$ python3 -m pytest plugins/spec-autopilot/tests/ -q -n auto
+2811 passed in 241.46s (0:04:01)
+
+$ python3 .autopilot-qa/check.py   （着手の commit 2c4887d の plugin を .autopilot-qa/base に写し、前と後を並べて回す）
+[functions]
+  since_of: 66 件の入力を突き合わせ、違い 0
+  scope_sha: 13 件の入力を突き合わせ、違い 0
+  human_errors: 30 件の入力を突き合わせ、違い 0
+[subcommands]
+  subcommand を 160 通り（8 状態）で突き合わせた。名前: init・lint・done・status・goal・check・approve・block・wait・resume・adopt・fail・review・rework・size・active・anomalies・未知の名前・引数なし、と light.py approve
+  （状態: discovery・blocked で範囲の記録が同じ／違う／無い・done で done_at が無い／bool／数・building。出力・終了コード・エラー文・state.json を、パスと時刻を伏せて突き合わせ、違い 0。変える前から traceback で落ちる 2 通り〔status に無い dir、building の status〕は最後の例外の行で突き合わせた）
+R3 pass
+
+$ CLAUDE_CODE_SESSION_ID=s1 python3 plugins/spec-autopilot/scripts/autopilot.py approve <spec> --by OK --by-advisor   （blocked で範囲の記録が違う写し・無い写し・done_at の無い写しで、動かした分岐を見た）
+ERROR: `## 自走の範囲` の節が最後の承認のときと違う（範囲を変える承認し直し）。人の返事が要る
+ERROR: 最後の承認のときの自走の範囲の節の記録が無い（この版より前に承認した spec）。人の返事が要る
+done の時刻（state.json の done_at）が読めないので approve しない

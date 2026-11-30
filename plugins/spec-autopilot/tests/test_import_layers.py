@@ -93,6 +93,22 @@ def test_diff_size_calls_a_top_level_grep_instead_of_a_nested_function():
     assert any(isinstance(n, ast.FunctionDef) and n.name == "grep" for n in t.body)
 
 
+def test_impact_and_main_only_call_top_level_functions_instead_of_nested_ones():
+    t = tree("autopilot.py")
+    for name in ("impact", "main_only"):
+        fn = next(n for n in t.body if isinstance(n, ast.FunctionDef) and n.name == name)
+        assert not [n for n in ast.walk(fn) if isinstance(n, ast.FunctionDef) and n is not fn], name
+
+
+def test_autopilot_main_names_every_cmd_function_instead_of_looking_them_up_through_globals():
+    t = tree("autopilot.py")
+    main = next(n for n in t.body if isinstance(n, ast.FunctionDef) and n.name == "main")
+    named = {n.id for n in ast.walk(main) if isinstance(n, ast.Name)}
+    cmds = {n.name for n in t.body if isinstance(n, ast.FunctionDef) and n.name.startswith("cmd_")}
+    assert cmds <= named, sorted(cmds - named)
+    assert "globals" not in named
+
+
 def test_runlog_does_not_import_autopilot_even_inside_functions():
     t = tree("runlog.py")
     assert "autopilot" not in imported(t)
