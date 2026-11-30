@@ -708,3 +708,16 @@ def test_agreed_block_resized_to_l_is_still_reapproved_by_the_advisor(repo):
     r = run(repo, "approve", str(d), "--by", "直した", "--by-advisor")
     assert r.returncode == 0 and "approved" in r.stdout, r.stdout + r.stderr
     assert not state(d).get("light")
+
+
+def test_light_block_resized_to_l_is_refused_by_the_advisor_reapproval_with_queue(repo):
+    """同じ門を通る別の入口（--queue --by-advisor の承認し直し）にも、大きさの判定が当たる（phase は blocked のまま）。"""
+    d = light_approved(repo)
+    assert run(repo, "block", str(d), "--req", "R1", "--reason", "x", "--evidence", "x").returncode == 0
+    time.sleep(0.02)
+    (d / "spec.md").write_text((d / "spec.md").read_text(encoding="utf-8").replace("- 大きさ: S", "- 大きさ: L"), encoding="utf-8")
+    time.sleep(0.02)
+    both_ran()
+    r = run(repo, "approve", str(d), "--by", "直した", "--queue", "--by-advisor")
+    assert r.returncode == 1 and "大きさ" in r.stdout and "人の返事" in r.stdout, r.stdout + r.stderr
+    assert state(d)["phase"] == "blocked"
