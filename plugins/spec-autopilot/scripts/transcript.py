@@ -3,6 +3,7 @@ import datetime
 import json
 import re
 import time
+from pathlib import Path
 
 # 自走の異常: 手順（commands/autopilot.md）の約束から外れた動きを、main の transcript から型ごとに数える。
 # 止める・放すには使わず、Stop hook の知らせ・done の報告・過去の transcript の集計にだけ使う
@@ -18,8 +19,13 @@ _LOOP_SLEEP = re.compile(r"\bsleep\s+\d")  # _LOOP の後ろから探す（間�
 _SLEEP_SEC = re.compile(r"(?:^|[;&|(]\s*|\bdo\s+)sleep\s+(\d+)")
 _LONE_SLEEP = re.compile(r"[ \t]*sleep[ \t]+[0-9]+[ \t]*")
 _NOT_HUMAN = ("<", "Stop hook feedback", "This session is being continued", "[Request interrupted")
-_FINISHED = re.compile(r"^<task-notification>.*?<tool-use-id>([^<]+)</tool-use-id>", re.S)  # 裏で走った agent の終わりの知らせ
-_HANDED_BACK = re.compile(r'^<agent-message from="([^"]+)">')  # agent からの hand-back（from が agentId）
+# 裏で走った agent の終わりの知らせ。読み方は hooks/stop.py の scan と同じにする（本文のどこにあっても、何件あっても拾う）
+_AGENT_ID = re.compile(r"[A-Za-z0-9_-]+")
+_NOTIFICATION = re.compile(r"<task-notification>(.*?)</task-notification>", re.S)
+_TASK_ID = re.compile(r"<task-id>\s*([A-Za-z0-9_-]+)\s*</task-id>")  # agent の知らせでは agentId
+_SUMMARY = re.compile(r"<summary>(.*?)</summary>", re.S)
+_HAND_BACK = re.compile(r'<agent-message from="([A-Za-z0-9_-]+)">')
+INTERIM_SUMMARY = "is waiting on its own background work"  # 途中の完了（agent は自分の裏の作業を待っていて、まだ走っている）
 
 
 def _iso_epoch(ts):
@@ -136,35 +142,57 @@ def _tool_results(st, r, content, since):
     for tid, body in _results(content):
         if _ran_in_background(st, r, res.get("status"), tid):
             st["counts"]["裏で走った agent"] += 1
-        if st["on"] and tid in st["agents"] and res.get("status") == "async_launched":
-            st["running"][tid] = res.get("agentId")  # 終わりの知らせまでは、main が待って turn を終えてよい
+        agent = res.get("agentId") if tid in st["agents"] and res.get("status") == "async_launched" else (
+            res.get("resumedAgentId") if res.get("success") is True else None)
+        if st["on"] and isinstance(agent, str) and _AGENT_ID.fullmatch(agent):
+            st["running"].add(agent)  # 終わりの知らせまでは、main が待って turn を終えてよい
         if st["own"].get(tid) and _own_output(st, body, since):
             return True
     return False
 
 
 def _finish(st, r):
-    """裏で走った agent の終わりを読む。知らせは user の行・queue-operation の行（content）・attachment の行（prompt）の
-    どれかで届き、<task-notification>（tool-use-id）か、hand-back（<agent-message from> か origin の peer の from が agentId）の形をとる。
+    """裏で走った agent の終わりを読む。知らせは user の行の本文か queued_command の attachment の prompt で届き、
+    task-notification（task-id が agentId。途中の完了を除く）か hand-back（<agent-message from> か origin の peer の from）の形をとる。
     範囲: 承認後に人へ問い の数え方だけ（裏の agent が走る間の人の発言を数えない）。
     想定する脅威: 事故だけ（transcript は手元の Claude Code が書く。敵対的に作った行は考えない）。
-    やらないこと: ほかの異常の型の数え方は変えない。"""
+    やらないこと: ほかの異常の型の数え方と、hooks/stop.py の判定は変えない。"""
     if not st["running"]:
         return
     m = r.get("message") if isinstance(r.get("message"), dict) else {}
     att = r.get("attachment") if isinstance(r.get("attachment"), dict) else {}
     origin = r.get("origin") if isinstance(r.get("origin"), dict) else {}
-    texts = [x for x in (_text(m.get("content")), r.get("content"), att.get("prompt")) if isinstance(x, str)]
-    agents = {origin["from"]} if origin.get("kind") == "peer" and origin.get("from") else set()
-    for text in (x.strip() for x in texts):
-        done = _FINISHED.match(text)
-        if done:
-            st["running"].pop(done.group(1).strip(), None)
-        back = _HANDED_BACK.match(text)
-        if back:
-            agents.add(back.group(1))
-    for tid in [k for k, v in st["running"].items() if v in agents]:
-        del st["running"][tid]
+    text = _text(m.get("content")) if r.get("type") == "user" else (
+        att.get("prompt") if att.get("type") == "queued_command" and isinstance(att.get("prompt"), str) else "")
+    ended = set(_HAND_BACK.findall(text))
+    if origin.get("kind") == "peer" and isinstance(origin.get("from"), str):
+        ended.add(origin["from"])
+    for note in _NOTIFICATION.findall(text):
+        task, summary = _TASK_ID.search(note), _SUMMARY.search(note)
+        if task and not (summary and summary.group(1).strip().endswith(INTERIM_SUMMARY)):
+            ended.add(task.group(1))
+    st["running"] -= ended
+
+
+def _alive(st, r):
+    """人の発言の時点で走っていた agent があるか。subagent の transcript がその時点より後に書かれたものだけを数える
+    （終わりの知らせを残さずに消えた agent・transcript の無い agent は走っていない）。"""
+    at = _iso_epoch(r.get("timestamp"))
+    if at is None or not st["running"]:
+        return False
+    for agent in st["running"]:
+        try:
+            if (st["subagents"] / f"agent-{agent}.jsonl").stat().st_mtime >= at:
+                return True
+        except OSError:
+            continue
+    return False
+
+
+def _from_human(r):
+    """isMeta でなく、origin があれば kind が human の行（origin の無い transcript は headless などで、今までどおり人に数える）。"""
+    origin = r.get("origin")
+    return not r.get("isMeta") and (not isinstance(origin, dict) or origin.get("kind") == "human")
 
 
 def _human(st, r, content):
@@ -174,7 +202,7 @@ def _human(st, r, content):
         st["streak"] = st["streak"] + 1 if st["tools"] == 0 else 0
         if st["streak"] == EMPTY_BLOCKS:
             st["counts"]["空の turn の block"] += 1
-    elif text and not r.get("isMeta") and not text.startswith(_NOT_HUMAN) and st["ended"] and not st["waiting"] and not st["running"]:
+    elif text and _from_human(r) and not text.startswith(_NOT_HUMAN) and st["ended"] and not st["waiting"] and not _alive(st, r):
         st["counts"]["承認後に人へ問い"] += 1
     if text:
         st["tools"], st["ended"] = 0, False
@@ -187,7 +215,7 @@ def anomalies(path, since=None, deadline=None):
     st = {"counts": dict.fromkeys(ANOMALY_KINDS, 0), "on": False, "own": {}, "agents": {},
           "tools": 0, "streak": 0,
           "waiting": False,  # wait（1 操作ごとの確認）から resume までの人の返事は、問いに数えない
-          "running": {},  # 裏で走っていて、終わりの知らせがまだの agent。その間の人の発言は問いへの返事ではない
+          "running": set(), "subagents": Path(path).parent / Path(path).stem / "subagents",  # 裏で走っていて、終わりの知らせがまだの agent。その間の人の発言は問いへの返事ではない
           "ended": False}  # 直前の assistant が turn を終えたか
     for line in transcript_lines(path, deadline):
         r = _record(line)
