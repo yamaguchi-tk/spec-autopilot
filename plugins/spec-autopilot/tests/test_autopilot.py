@@ -1830,7 +1830,8 @@ def test_status_does_not_call_an_unreadable_spec_dir_missing(repo, tmp_path):
         r = run(repo, "status", str(d))
     finally:
         os.chmod(d, mode)
-    assert r.returncode != 0 and "が無い" not in r.stderr and "PermissionError" in r.stderr
+    assert r.returncode != 0 and "ERROR:" not in r.stderr  # 「無い」の 1 行の案内（ERROR: で始まる）を出さない
+    assert r.stderr.splitlines()[-1].startswith("PermissionError")
 
 
 def test_status_shows_phase_budget_and_what_is_left(repo):
