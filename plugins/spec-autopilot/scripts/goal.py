@@ -158,7 +158,10 @@ def cmd(a):
     d = Path(a.dir)
     if not d.is_dir():
         return report([f"{d} が無い（spec のディレクトリではない）"], [], "")
-    fd = os.open(d, os.O_RDONLY)  # ロックは spec のディレクトリ自身に掛ける（隣にロックファイルを残さない）
+    try:
+        fd = os.open(d, os.O_RDONLY)  # ロックは spec のディレクトリ自身に掛ける（隣にロックファイルを残さない）
+    except OSError as e:
+        return report([f"{d.name} を開けない（{type(e).__name__}）。読み取り権を確かめる"], [], "")
     try:
         fcntl.flock(fd, fcntl.LOCK_EX)
         try:

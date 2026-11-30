@@ -968,7 +968,10 @@ def exclude_check_scripts(root):
 
 
 def cmd_lint(a):
-    errors, warnings = lint(Path(a.dir), preflight=True, goal=a.goal)
+    try:
+        errors, warnings = lint(Path(a.dir), preflight=True, goal=a.goal)
+    except OSError as e:  # spec.md や state.json を開けない（読み取り権が無い）。traceback にせず、lint を通せないと返す
+        return report([f"spec.md を読めない（{type(e).__name__}）。{a.dir} の権限を確かめる"], [], "")
     code = report(errors, warnings, "lint: OK")
     if not errors:
         for note in consent.record(Path(a.dir)):  # 通った中身を、承認の門の起点に使えるよう残す（approve の中の lint は残さない）

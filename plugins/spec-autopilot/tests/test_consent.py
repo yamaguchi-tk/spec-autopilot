@@ -358,3 +358,28 @@ def test_lint_notes_and_exits_0_when_the_spec_directory_is_not_readable(repo):
     finally:
         d.chmod(0o755)
     assert "consent" not in state(d)
+
+
+def test_goal_reports_an_error_without_traceback_when_the_spec_directory_is_not_readable(repo):
+    """R4: goal.py の os.open も、読み取り権の無い spec のディレクトリ（0o311）で traceback を出さず、開けないことを ERROR で返す。"""
+    parent = parent_goal(repo)
+    parent.chmod(0o311)
+    try:
+        r = run(repo, "goal", str(parent))
+    finally:
+        parent.chmod(0o755)
+    assert r.returncode == 1 and "ERROR" in r.stdout and "PermissionError" in r.stdout, out(r)
+    assert "Traceback" not in r.stdout + r.stderr, out(r)
+    assert state(parent)["phase"] == "discovery"
+
+
+def test_lint_reports_an_error_without_traceback_when_spec_md_cannot_be_read(repo):
+    """R4: r も x も無い spec のディレクトリ（0o000）では、lint は spec.md を読めないことを ERROR で返し、traceback を出さない。"""
+    d = init_spec(repo)
+    d.chmod(0)
+    try:
+        r = run(repo, "lint", str(d))
+    finally:
+        d.chmod(0o755)
+    assert r.returncode == 1 and "ERROR" in r.stdout and "spec.md を読めない" in r.stdout and "PermissionError" in r.stdout, out(r)
+    assert "Traceback" not in r.stdout + r.stderr, out(r)

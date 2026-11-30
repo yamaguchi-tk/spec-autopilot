@@ -8,4 +8,4 @@
 - [x] T3: 同じ種類の箇所を洗い出し、同じ直しを当てる（当てないなら理由をメモに書く） [R1, R4]
   - メモ: session_transcript と said.py も、記録の transcript_path が無いときに同じ引き直しを当てる
 - [x] T4: 評価役の high を直す（同等性のテストの lint の比べ方に goal を入れる） [R3]
-- [ ] T5: 評価役の high を直す（goal.py:161 の os.open と、lint が読めない spec.md を開くところで traceback を出さない） [R4]
+- [x] T5: 評価役の high を直す（goal.py:161 の os.open と、lint が読めない spec.md を開くところで traceback を出さない） [R4]
