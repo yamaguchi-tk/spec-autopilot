@@ -54,7 +54,7 @@ argument-hint: <やりたいこと>
 
 人が「固めて」と言ったら、次を順に 1 回ずつ行う。
 
-1. `commands/autopilot.md` の「## 0. 準備」を済ませる（worktree で始める・既存の repo の下調べ・GDD の確かめ・verify skill の用意・Issue の重複の確かめ。済んでいる分は繰り返さない）。そのあと `CLI init <slug>` を実行する（この会話で init していなければ。init 済みならそのまま使う）
+1. `commands/autopilot.md` の「## 0. 準備」を済ませる（worktree で始める・既存の repo の下調べ・GDD の確かめ・verify skill の用意・Issue の重複の確かめ。済んでいる分は繰り返さないが、Issue の重複の確かめは壁打ちの間に別のセッションが進めうるので、init の直前にもう一度回す）。そのあと `CLI init <slug>` を実行する（この会話で init していなければ。init 済みならそのまま使う）
 2. playbook を選んで読み（`commands/autopilot.md` の A の 0）、spec.md と ADR を書く（`commands/autopilot.md` の B の 1・2）。たたき台の完了条件を要件の `〜とき、〜になる` にし、QA の方向性に `- 目的の確かめ: R<n>`（目的に届いたかをその要件の QA で確かめる）か `- 目的の確かめ: マージ後（<確かめ方>）` の行を 1 本書く
 3. `CLI lint <dir>` を通す。ERROR は直す
 4. 先に `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/said.py" <dir>` を実行し、`autopilot-spec-checker` agent を前景で 1 回起動する（`commands/autopilot.md` の B の 3 と同じ。渡すのは spec のディレクトリと said.py の出力〔ファイルのパスか、読めない理由〕の行）。`ng` は直し、直したら `CLI lint <dir>` だけを通し直す（照合役は回し直さない）
