@@ -8,7 +8,7 @@ from deploy import (
     FULL, MERGE, UNREADABLE_PROD, UnreadableAwaits, awaits, deploy_view, exempt_kinds, parked_ops, production_label,
     scope_of, scope_rows, _awaits,
 )
-from stages import QA_ROW, TASK, requirements
+from stages import COMMENT_BLOCK, QA_ROW, TASK, requirements
 from state import approver_line, load_state
 
 WORD = {"pass": "done", "fail": "失敗", "unverified": "確かめていない"}
@@ -154,10 +154,10 @@ def report(d):
 
 
 def task_rows(d):
-    """tasks.md の {タスク: [要件]}。check と同じ読み手（stages.TASK）で行ごとに読む。"""
+    """tasks.md の {タスク: [要件]}。コメント（複数行も）を外してから、check と同じ読み手（stages.TASK）で行ごとに読む。"""
     t = d / "tasks.md"
     rows = {}
-    for line in (t.read_text(encoding="utf-8") if t.exists() else "").splitlines():
+    for line in COMMENT_BLOCK.sub("", t.read_text(encoding="utf-8") if t.exists() else "").splitlines():
         m = TASK.match(line)
         if m:
             rows[m.group(2)] = [r.strip() for r in m.group(3).split(",") if r.strip()]
