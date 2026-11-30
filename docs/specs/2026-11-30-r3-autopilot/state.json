@@ -1,10 +1,10 @@
 {
-  "phase": "building",
+  "phase": "done",
   "slug": "r3-autopilot",
   "created_at": 1796002999.376287,
   "existing": true,
   "start": "bb40406d72af13d4b0cb8381c9e858b3c06dd81a",
-  "last_active_at": 1796005737.3978791,
+  "last_active_at": 1796006412.611382,
   "consent": {
     "sha256": "7bb0af4977f4d0ed6fdde9db4936b47152a764da256807dccdf265f1b0d41754",
     "at": 1796003289.5179431
@@ -140,5 +140,22 @@
   ],
   "review_launches": [
     1796004794.748422
-  ]
+  ],
+  "merges": [
+    {
+      "pr": 177,
+      "at": 1796006412.105259,
+      "sha": "b4c2158c673c6dbd062f4d2119610be65af760fa",
+      "head": "70f4af259ecea18dbbd25c84e4298f50ba2f1f8c"
+    }
+  ],
+  "merged_at": 1796006412.105263,
+  "paused_at_merge": 0.0,
+  "done_at": 1796006412.39839,
+  "anomalies": {
+    "空の turn の block": 0,
+    "裏で走った agent": 0,
+    "承認後に人へ問い": 0,
+    "待ちの poll": 0
+  }
 }
