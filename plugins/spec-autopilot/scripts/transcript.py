@@ -18,7 +18,7 @@ _LOOP = re.compile(r"\b(until|while)\b")
 _LOOP_SLEEP = re.compile(r"\bsleep\s+\d")  # _LOOP の後ろから探す（間を正規表現でつなぐと command の長さの 2 乗の時間がかかる）
 _SLEEP_SEC = re.compile(r"(?:^|[;&|(]\s*|\bdo\s+)sleep\s+(\d+)")
 _LONE_SLEEP = re.compile(r"[ \t]*sleep[ \t]+[0-9]+[ \t]*")
-_QUESTION_TAIL = " \t\n*_`)）」』"  # 問いの末尾の ？・? の後ろに付く強調・括弧（選択肢の箇条書きが続く問いは拾わない）
+_QUESTION_TAIL = " \t\n\u3000*_)）」』"  # 問いの末尾の ？・? の後ろに付く空白・強調・括弧（選択肢の箇条書きが続く問い・code block で終わる本文は拾わない）
 _NOT_HUMAN = ("<", "Stop hook feedback", "This session is being continued", "[Request interrupted",
               "Another Claude session sent a message")
 # 裏で走った agent の終わりの知らせ。正規表現と定数の値は hooks/stop.py（scan・_running）と同じ。読み方は、本文のどこにあっても
@@ -123,7 +123,7 @@ def _assistant(st, m, content):
         if isinstance(b, dict) and b.get("type") == "tool_use":
             _tool_use(st, b)
     st["ended"] = m.get("stop_reason") == "end_turn"
-    if st["ended"] and _text(content).strip().rstrip(_QUESTION_TAIL).endswith(("？", "?")):
+    if st["on"] and st["ended"] and _text(content).rstrip(_QUESTION_TAIL).endswith(("？", "?")):
         st["asked"] = True  # 本文の問いで turn を終えた。次の人の発言を読むまで残す（Stop hook の押し返し・知らせでは消えない）
 
 
