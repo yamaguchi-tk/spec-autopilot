@@ -65,13 +65,14 @@ def base_of(dep, ds):
 def put_on(d, base):
     """spec の repo の HEAD を base の上に載せる。誤りの文か None。"""
     root = stages.repo_root(d)
-    if git(root, "cat-file", "-e", f"{base}^{{commit}}").returncode != 0:
+    has_base = lambda: git(root, "cat-file", "-e", f"{base}^{{commit}}").returncode == 0  # noqa: E731
+    if not has_base():
         try:  # 設定の prune も効かせない（merged_child.py が消えたブランチの refs/remotes を読む）
-            out = git(root, "fetch", "--quiet", "--no-prune")
+            git(root, "fetch", "--quiet", "--no-prune")
         except subprocess.TimeoutExpired:
-            return f"依る spec の先端 {base[:8]} を fetch できない（timeout）"
-        if out.returncode != 0:
-            return f"依る spec の先端 {base[:8]} を fetch できない（{out.stderr.strip()[:200]}）"
+            pass
+        if not has_base():  # ref の書き換えだけが失敗しても base は届きうるので、終了コードでなく base の有無で決める
+            return f"依る spec の先端 {base[:8]} を fetch できない"  # stderr は手元のパスを含みうるので、commit する state に残さない
     if git(root, "merge-base", "--is-ancestor", base, "HEAD").returncode == 0:
         return None
     out = git(root, "rebase", base)
