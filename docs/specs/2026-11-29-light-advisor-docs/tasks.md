@@ -1,5 +1,5 @@
 # タスク
 
-<!-- `- [x] T1: <やること> [R1, R2]` の形。終えたら [x]。すべての要件をどれかのタスクが受け持つ -->
-- [ ] T1: commands/autopilot.md の L（冒頭の小さい修正・L の 5）・B の 3 の場面の数・block の後の承認し直しの節、README の軽量フローの節・相談役の場面の数・agent の表、opus-advisor の description を、軽量フローの M を相談役 2 段で受ける今のコードと SessionStart の規則に合わせる [R1, R2, R3, R4, R5]
+<!-- `- [ ] T1: <やること> [R1, R2]` の形。終えたら [x]。すべての要件をどれかのタスクが受け持つ -->
+- [x] T1: commands/autopilot.md の L（冒頭の小さい修正・L の 5）・B の 3 の場面の数・block の後の承認し直しの節、README の軽量フローの節・相談役の場面の数・agent の表、opus-advisor の description を、軽量フローの M を相談役 2 段で受ける今のコードと SessionStart の規則に合わせる [R1, R2, R3, R4, R5]
   - メモ: どれも同じ事実（M の道と 5 つの場面）の写しなので、タスクを分けない
