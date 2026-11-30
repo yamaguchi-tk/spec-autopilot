@@ -646,7 +646,18 @@ def test_handoff_reports_the_errors_for_a_task_name_with_regex_characters_next_t
     assert night(repo, "dispatch", str(d), "--task", "T1").returncode == 0
     implementer_ran()
     r = night(repo, "handoff", str(d), "--task", "T1(")
-    assert r.returncode == 1 and "Traceback" not in r.stderr and "T1(" in r.stdout
+    assert r.returncode == 1 and "Traceback" not in r.stderr
+    assert "T1( が tasks.md で [x] になっていない" in r.stdout and "コメント" not in r.stdout
+
+
+def test_handoff_does_not_name_the_example_of_another_task_for_a_task_name_with_a_regex_dot(repo):
+    d = full_spec(repo)
+    (d / "tasks.md").write_text("<!-- - [x] T1: 例 [R1] -->\n\n- [ ] T1: 規則 [R1, R2]\n", encoding="utf-8")
+    subprocess.run([*GIT, "commit", "-q", "--allow-empty", "-m", "base"], cwd=repo, check=True)
+    assert night(repo, "dispatch", str(d), "--task", "T1").returncode == 0
+    implementer_ran()
+    r = night(repo, "handoff", str(d), "--task", "T.")
+    assert r.returncode == 1 and "T. が tasks.md で [x] になっていない" in r.stdout and "コメント" not in r.stdout
 
 
 def test_handoff_prompts_the_playable_line_only_when_every_task_is_checked(repo):
