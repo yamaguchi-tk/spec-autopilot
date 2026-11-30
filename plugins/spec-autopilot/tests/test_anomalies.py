@@ -223,6 +223,7 @@ NOTICE_ROWS = {
     "attachment の行の hand-back": lambda: [{"type": "attachment", "timestamp": iso(30),
                                             "attachment": {"type": "queued_command", "prompt": HAND_BACK}}],
     "origin が peer の user の行の hand-back": lambda: [{**say(HAND_BACK), "origin": {"kind": "peer", "from": "a1"}}],
+    "origin の無い user の行の hand-back": lambda: [say(HAND_BACK)],
 }
 
 
@@ -399,5 +400,6 @@ def test_anomalies_reads_agent_notices_with_the_same_values_as_the_stop_hook():
 def test_anomalies_reads_a_tool_id_that_is_not_a_string(tmp_path, bad):
     """tool_use の id・tool_result の tool_use_id が文字列でない行は、その id を読まずに数え続ける。"""
     path = transcript(tmp_path, *approve_rows(), tool("Agent", {"prompt": "T1"}, tid=bad), result(bad),
-                      tool("Bash", {"command": "ls"}, tid=bad), result(bad), reply("どちらにしますか？"), say("A で"))
+                      tool("Bash", {"command": "python3 autopilot.py done docs/specs/x"}, tid=bad),
+                      result(bad, "done: 承認から 5.0 分（確認待ちを除く）"), reply("どちらにしますか？"), say("A で"))
     assert tr.anomalies(path)["承認後に人へ問い"] == 1

@@ -207,7 +207,7 @@ def _human(st, r, content):
         st["streak"] = st["streak"] + 1 if st["tools"] == 0 else 0
         if st["streak"] == EMPTY_BLOCKS:
             st["counts"]["空の turn の block"] += 1
-    elif text and _from_human(r) and not text.startswith(_NOT_HUMAN) and st["ended"] and not st["waiting"] and not _alive(st, r):
+    elif text and _from_human(r) and not text.startswith(_NOT_HUMAN) and not _HAND_BACK.search(text) and st["ended"] and not st["waiting"] and not _alive(st, r):
         st["counts"]["承認後に人へ問い"] += 1
     if text:
         st["tools"], st["ended"] = 0, False
