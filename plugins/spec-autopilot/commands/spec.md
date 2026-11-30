@@ -14,7 +14,7 @@ argument-hint: <やりたいこと>
 依頼に、**要件**（何を作る・変えるか）と**完了条件**（何が見えたら満たしたと言えるか。Issue の受入条件を指すのでもよい）の両方が明示されているかを判断する。迷ったら明示されていないとして扱う。
 
 - 両方明示されている: 壁打ちに入らず、まず `commands/autopilot.md` の「## 0. 準備」（worktree で始める・既存の repo の下調べ・GDD の確かめ・verify skill・Issue の重複の確かめ）を済ませ、A の 0 から B の手順（最初の返事から lint を通した草案を示す）で進める。
-- どちらかが無い: 下の壁打ちに入る。`commands/autopilot.md` の「## 0. 準備」は、壁打ちの間は Read・Grep・Glob で読むだけにし（5（Issue の重複の確かめ）だけは最初の返事の前に Bash で回す）、worktree と verify skill は「固めて」の前に用意する（5 の 1）。
+- どちらかが無い: 下の壁打ちに入る。`commands/autopilot.md` の「## 0. 準備」は、壁打ちの間は Read・Grep・Glob で読むだけにし（その 5 の Issue の重複の確かめだけは、最初の返事の前に Bash で回す）、worktree と verify skill は「固めて」の前に用意する（この文書の 5 の 1）。
 
 ## 1. 壁打ちの間は速く返す
 
