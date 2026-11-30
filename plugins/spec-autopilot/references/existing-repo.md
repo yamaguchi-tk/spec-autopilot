@@ -1,4 +1,4 @@
-# 既存の repo（docs/specs・docs/adr の外に git が追っているファイルがある repo）
+# 既存の repo（docs/specs・docs/adr の外に git が追っているファイル〔git の外では、ファイル〕がある repo）
 
 既存の repo の spec では、playbook の選びによらずこのファイルに従う（`commands/autopilot.md` の A の 0・3 と B の 1 から読む。新しく作る repo では読まない）。
 

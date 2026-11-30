@@ -1,10 +1,10 @@
 {
-  "phase": "building",
+  "phase": "done",
   "slug": "tasks-comment-rows",
   "created_at": 1796031506.612341,
   "existing": true,
   "start": "bb9c5d07a06457e69749c551cf646623985497e4",
-  "last_active_at": 1796040893.528988,
+  "last_active_at": 1796041419.5137012,
   "consent": {
     "sha256": "c6f1dea17355a74e2945e70d4048fe5cf0ba066c3e3815d56e021c9c925a9779",
     "at": 1796031684.018139
@@ -247,5 +247,16 @@
     "裏で走った agent": 4,
     "承認後に人へ問い": 0,
     "待ちの poll": 0
-  }
+  },
+  "merges": [
+    {
+      "pr": 200,
+      "at": 1796041418.431045,
+      "sha": "c0f0df9a7522be2c527d55f511294f39267ba000",
+      "head": "71d9bcbd4c9f537e98d735c14dff167615947f41"
+    }
+  ],
+  "merged_at": 1796041418.431048,
+  "paused_at_merge": 0.0,
+  "done_at": 1796041419.109217
 }
