@@ -18,7 +18,8 @@ _LOOP = re.compile(r"\b(until|while)\b")
 _LOOP_SLEEP = re.compile(r"\bsleep\s+\d")  # _LOOP の後ろから探す（間を正規表現でつなぐと command の長さの 2 乗の時間がかかる）
 _SLEEP_SEC = re.compile(r"(?:^|[;&|(]\s*|\bdo\s+)sleep\s+(\d+)")
 _LONE_SLEEP = re.compile(r"[ \t]*sleep[ \t]+[0-9]+[ \t]*")
-_NOT_HUMAN = ("<", "Stop hook feedback", "This session is being continued", "[Request interrupted")
+_NOT_HUMAN = ("<", "Stop hook feedback", "This session is being continued", "[Request interrupted",
+              "Another Claude session sent a message")
 # 裏で走った agent の終わりの知らせ。正規表現と定数の値は hooks/stop.py（scan・_running）と同じ。読み方は、本文のどこにあっても
 # 何件あっても拾う点は同じで、次の点が違う: summary の無い task-notification も終わりとみなす、起動は Agent・Task の
 # tool_use の結果だけを読む、meta.json の finished は読まない（終わりの知らせを読みそこねた agent は、最後に書いてから

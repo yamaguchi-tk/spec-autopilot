@@ -403,3 +403,9 @@ def test_anomalies_reads_a_tool_id_that_is_not_a_string(tmp_path, bad):
                       tool("Bash", {"command": "python3 autopilot.py done docs/specs/x"}, tid=bad),
                       result(bad, "done: 承認から 5.0 分（確認待ちを除く）"), reply("どちらにしますか？"), say("A で"))
     assert tr.anomalies(path)["承認後に人へ問い"] == 1
+
+
+def test_cli_does_not_count_a_peer_message_without_origin_as_the_human(repo, tmp_path):
+    """origin の無い、印も無い peer の連絡（host が書く `Another Claude session sent a message:` で始まる行）は、人の発言に数えない。"""
+    path = transcript(tmp_path, *approve_rows(), reply("どちらにしますか？"), say("Another Claude session sent a message: 途中です"))
+    assert "承認後に人へ問い 0" in anomalies(repo, path)
