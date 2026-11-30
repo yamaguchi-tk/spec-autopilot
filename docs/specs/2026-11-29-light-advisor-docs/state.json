@@ -1,10 +1,10 @@
 {
-  "phase": "queued",
+  "phase": "building",
   "slug": "light-advisor-docs",
   "created_at": 1795958480.2617931,
   "existing": true,
-  "start": "5337238874ad21b69cfbe229abea7a2a0004e5e9",
-  "last_active_at": 1795998065.601803,
+  "start": "e28dc15f83bf4d63bc4f2535bd6e46ad4a55cab9",
+  "last_active_at": 1796001086.067842,
   "consent": {
     "sha256": "d76dde4711e4b1c3840d21cb0ce815023615732e73a5f1f599a530b5f81d2547",
     "full": "d76dde4711e4b1c3840d21cb0ce815023615732e73a5f1f599a530b5f81d2547",
@@ -12,9 +12,36 @@
     "mtime": 1795997847.8604963
   },
   "scope_sha256": "1a9c028a687024056a498af0a42e9744633c44fbccccd24a2a9929cd4d7d3d1e",
-  "queued_from": "discovery",
   "queued_at": 1795998065.5993311,
   "approved_by": "相談役（fable-advisor・advice-checker 反証なし）: 相談役 2 段（fable-advisor 承認: 可、advice-checker 反証なし）が、目的の spec の子としてそのまま承認した",
   "spec_sha256": "02cd9fbb45a54afb5bc89688fcb5591a52d0fb3dcc9d7bc32d429d0a98f8b4aa",
-  "after": "2026-11-29-light-advisor-m"
+  "after": "2026-11-29-light-advisor-m",
+  "approved_at": 1796001055.777505,
+  "budget_min": 30,
+  "post_budget_min": 30,
+  "history": [],
+  "blocked": null,
+  "paused_sec": 0,
+  "reviews": [],
+  "fails": {},
+  "streak": {},
+  "reworks": {},
+  "dispatches": [
+    {
+      "base": "e5ad5532826dbd70018e78983e41bcec26e628a4",
+      "tasks": [
+        "T1"
+      ],
+      "reqs": [
+        "R1",
+        "R2",
+        "R3",
+        "R4",
+        "R5"
+      ],
+      "agent": "autopilot-implementer",
+      "at": 1796001074.1523972,
+      "session": "3d62efec-ddf9-4653-b2d3-111ebfbe938c"
+    }
+  ]
 }
