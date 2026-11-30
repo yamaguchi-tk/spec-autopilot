@@ -34,6 +34,7 @@ argument-hint: <やりたいこと>
 **最初に分ける**: 最初の返事の前に、依頼に要件と完了条件（何を作る・変えるかと、何が見えたら満たしたか）が明示されているかを判断する。明示されていなければ、下の 0〜5 に入らず `commands/spec.md` の壁打ち（速い往復と具体例で完了条件に熟成させ、「固めて」の 1 回だけ lint と照合役を回す）に従う（迷ったら明示されていないとして扱う）。明示されていれば、下の 0〜5 のまま進める。
 
 0. 何を作るかの見当が付いたら、すぐに `CLI init <slug>` を実行する（壁打ちの時間も `done` が「着手から」で測るため）
+   - 依頼が Issue の番号を名指ししたら、init の前に `gh pr list --state all --search "<番号>"` と `git grep -l -i -E '(#|issue ?#?|issues/)<番号>([^0-9]|$)' $(git for-each-ref --format='%(refname:short)' refs/heads) -- 'docs/specs/*/spec.md'` で、同じ Issue を直す PR・spec が無いかを確かめ、あれば着手せずに人に伝える（番号だけで探すと state.json の時刻や hash に当たる。非目標・過去に挙げただけの spec は止めない。git grep の rc=1 は 0 件。gh が使えなければ git grep だけで決め、gh で確かめられなかったと最初の返事に書く。worktree は refs/heads を共有するので、push していない別の worktree のブランチの spec も見えるが、commit 前の spec と、docs/specs を追っていない repo の spec は見えない。事例では、別の worktree のブランチにだけあった spec が同じ Issue を先に直してマージし、こちらの承認から約 30 分の作業が重複で閉じられた）
    - 作業の種類が分かったら、最初の草案より前に playbook を選んで読み、草案の「## 制約」に `- playbook: <名前>[、<名前>]` と書く（`CLI lint` が求める。当たるものが無ければ `- playbook: なし（<理由>）`）。種類に固有の書き方・タスク・評価役の観点は playbook にあり、選んだものだけを読む
 
      | 名前 | 選ぶとき |
