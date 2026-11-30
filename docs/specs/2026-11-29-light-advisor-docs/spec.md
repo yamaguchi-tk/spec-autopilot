@@ -10,14 +10,14 @@
 できあがったら、main は手順どおりに、依頼で要件と完了が決まる M を相談役 2 段で軽量フローに入れ、通らなければ人に示す。
 
 ## 要件
-- R1: commands/autopilot.md の L は、L の 5 の「`- 大きさ:` が S でない spec は断る」と、冒頭（10 行目）と工程の表（17 行目）の「小さい修正」を、S と、相談役 2 段が通した M を受ける文に直し、M の道（照合役 → fable-advisor → advice-checker → `light.py approve`。通らなければ B の 4 で人に示す）と、M で `- QA の書き込み先:` が埋まっているか `  - 未確認:` の前提があれば approve が断ることを書く。
+- R1: commands/autopilot.md の L は、L の 5 の「`- 大きさ:` が S でない spec は断る」と、冒頭（10 行目）の「小さい修正」を、S と、相談役 2 段が通した M を受ける文に直し、M の道（照合役 → fable-advisor → advice-checker → `light.py approve`。通らなければ B の 4 で人に示す）と、M で `- QA の書き込み先:` が埋まっているか `  - 未確認:` の前提があれば approve が断ることを書く。
 - R2: commands/autopilot.md の B の 3 が挙げる SessionStart の相談役の規則の場面の数を、前の子の規則と同じ 5 つにする。
 - R3: commands/autopilot.md の block の後の承認し直しの節から、軽量フローの spec をその手順から外す文を消す。
 - R4: plugins/spec-autopilot/README.md の軽量フローの節は、M を相談役 2 段で受けることを書き、相談役の節が挙げる 1 段目の相談役の場面（「4 つだけ」）を 5 つに直し、agent の表の fable-advisor の行の場面にも足す。
 - R5: opus-advisor の description の場面の並びに、軽量フローの M の承認を足す（前の子が直す fable-advisor の description と同じ並びにする）。
 
 ## 非目標
-- light.py・SessionStart の規則・agent の定義を変えること（前の子が扱う）
+- light.py・SessionStart の規則と、agent の定義のうち R5 の opus-advisor の description を除く部分を変えること（前の子が扱う）
 - 版数を上げること
 
 ## 影響範囲
