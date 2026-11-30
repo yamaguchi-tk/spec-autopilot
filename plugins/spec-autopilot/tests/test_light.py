@@ -654,3 +654,58 @@ def test_s_approve_needs_no_advisor_record_and_keeps_the_scope_hash(repo):
     d = light_approved(repo)  # 相談役の記録なし
     s = state(d)
     assert s["phase"] == "building" and "人の承認なし" in s["approved_by"] and s["scope_sha256"]
+
+
+# --- 承認し直し（--by-advisor）にも入口と同じ形の判定を当てる（Issue #181）---
+
+def reapprove_by_advisor(repo, d, edit, *flags):
+    """軽量フローで承認した spec を block し、spec.md を edit で変えて、相談役 2 本の記録を作り直し `approve --by-advisor` を打つ。"""
+    assert run(repo, "block", str(d), "--req", "R1", "--reason", "文を直す必要", "--evidence", "x").returncode == 0
+    time.sleep(0.02)
+    (d / "spec.md").write_text(edit((d / "spec.md").read_text(encoding="utf-8")), encoding="utf-8")
+    time.sleep(0.02)
+    both_ran()
+    return run(repo, "approve", str(d), "--by", "直した", "--by-advisor", *flags)
+
+
+def test_light_block_reapproved_by_advisor_with_size_l_asks_the_human(repo):
+    d = light_approved(repo)
+    r = reapprove_by_advisor(repo, d, lambda t: t.replace("- 大きさ: S", "- 大きさ: L"))
+    assert r.returncode == 1 and r.stdout.startswith("ERROR") and "人の返事" in r.stdout, r.stdout + r.stderr
+    assert state(d)["phase"] == "blocked"
+
+
+def test_light_m_block_reapproved_by_advisor_with_an_unconfirmed_premise_asks_the_human(repo):
+    d = m_spec(repo)
+    both_ran()
+    assert approve_m(repo, d).returncode == 0
+    r = reapprove_by_advisor(repo, d, lambda t: t.replace("- 前提: なし（新しく作るので、頼る既存の振る舞いが無い）", "- 前提: 外の挙動に頼る\n  - 未確認: 確かめていない"))
+    assert r.returncode == 1 and "人の返事" in r.stdout and "- 未確認: 確かめていない" in r.stdout, r.stdout + r.stderr
+    assert state(d)["phase"] == "blocked"
+
+
+def test_light_m_block_reapproved_by_advisor_with_a_qa_write_target_asks_the_human(repo):
+    d = m_spec(repo)
+    both_ran()
+    assert approve_m(repo, d).returncode == 0
+    r = reapprove_by_advisor(repo, d, lambda t: t.replace("- QA の書き込み先:\n", "- QA の書き込み先: dev の DB\n"))
+    assert r.returncode == 1 and "人の返事" in r.stdout, r.stdout + r.stderr  # 節の変更でも止まる（どちらの文でも人の返事を求める）
+    assert state(d)["phase"] == "blocked"
+
+
+def test_light_m_block_reapproved_by_advisor_with_queue_and_a_qa_write_target_asks_the_human(repo):
+    d = m_spec(repo)
+    both_ran()
+    assert approve_m(repo, d).returncode == 0
+    r = reapprove_by_advisor(repo, d, lambda t: t.replace("- QA の書き込み先:\n", "- QA の書き込み先: dev の DB\n"), "--queue")
+    assert r.returncode == 1 and "人の返事" in r.stdout, r.stdout + r.stderr
+    assert state(d)["phase"] == "blocked"
+
+
+def test_light_m_block_with_only_a_wording_change_is_reapproved_by_advisor(repo):
+    d = m_spec(repo)
+    both_ran()
+    assert approve_m(repo, d).returncode == 0
+    r = reapprove_by_advisor(repo, d, lambda t: t.replace("休憩中に遊べる", "休憩中に手軽に遊べる"))
+    assert r.returncode == 0, r.stdout + r.stderr
+    assert state(d)["phase"] == "building" and state(d)["light"] is True
