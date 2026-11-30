@@ -1,0 +1,12 @@
+{
+  "phase": "discovery",
+  "slug": "tasks-comment-rows",
+  "created_at": 1796031506.612341,
+  "existing": true,
+  "start": "5a2ae6c5972c1457735bdb33ff20da16a5c5b93f",
+  "last_active_at": 1796031506.652103,
+  "consent": {
+    "sha256": "c6f1dea17355a74e2945e70d4048fe5cf0ba066c3e3815d56e021c9c925a9779",
+    "at": 1796031684.018139
+  }
+}
