@@ -1,10 +1,10 @@
 {
-  "phase": "building",
+  "phase": "done",
   "slug": "new-repo-m-one-implementer",
   "created_at": 1795751662.8324249,
   "existing": true,
   "start": "c5fb95633b157d8e8365e4c7f9c85582bc60fd68",
-  "last_active_at": 1795753612.698049,
+  "last_active_at": 1795754127.116208,
   "scope_sha256": "1a9c028a687024056a498af0a42e9744633c44fbccccd24a2a9929cd4d7d3d1e",
   "queued_at": 1795752992.4365828,
   "approved_by": "人: OK、承認（2 本まとめて）",
@@ -57,5 +57,22 @@
       "dispatch": 0,
       "at": 1795753127.321398
     }
-  ]
+  ],
+  "merges": [
+    {
+      "pr": 79,
+      "at": 1795754120.373266,
+      "sha": "0dc10f418111bc0aa45d5dc6d96088b5fc41947b",
+      "head": "40edb9d835fb1ca3e7df1242166d02e94ee06229"
+    }
+  ],
+  "merged_at": 1795754120.373268,
+  "paused_at_merge": 0.0,
+  "done_at": 1795754127.071977,
+  "anomalies": {
+    "空の turn の block": 0,
+    "裏で走った agent": 0,
+    "承認後に人へ問い": 0,
+    "待ちの poll": 1
+  }
 }

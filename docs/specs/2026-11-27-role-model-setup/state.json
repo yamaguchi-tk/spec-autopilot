@@ -1,10 +1,10 @@
 {
-  "phase": "building",
+  "phase": "done",
   "slug": "role-model-setup",
   "created_at": 1795739013.467732,
   "existing": true,
   "start": "1416cb843a5dd25001a438e53d7b4f8f5aa05d76",
-  "last_active_at": 1795741454.4101,
+  "last_active_at": 1795742021.386833,
   "scope_sha256": "1a9c028a687024056a498af0a42e9744633c44fbccccd24a2a9929cd4d7d3d1e",
   "approved_at": 1795739411.491934,
   "approved_by": "推奨のまま OK、承認",
@@ -139,5 +139,22 @@
       "dispatch": 3,
       "at": 1795741137.2641459
     }
-  ]
+  ],
+  "merges": [
+    {
+      "pr": 72,
+      "at": 1795742020.793511,
+      "sha": "69fc5456bc89c13cde00e23b47ab5cf369c57ac6",
+      "head": "d05eaaa7c2bc231b8a7246eecd1c4db3b5661903"
+    }
+  ],
+  "merged_at": 1795742020.793514,
+  "paused_at_merge": 0.0,
+  "done_at": 1795742021.373961,
+  "anomalies": {
+    "空の turn の block": 0,
+    "裏で走った agent": 0,
+    "承認後に人へ問い": 0,
+    "待ちの poll": 0
+  }
 }

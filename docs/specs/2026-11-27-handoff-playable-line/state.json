@@ -1,10 +1,10 @@
 {
-  "phase": "building",
+  "phase": "done",
   "slug": "handoff-playable-line",
   "created_at": 1795751942.877262,
   "existing": true,
   "start": "0dc10f418111bc0aa45d5dc6d96088b5fc41947b",
-  "last_active_at": 1795764693.627189,
+  "last_active_at": 1795765731.694047,
   "scope_sha256": "faa5a88a501205a6cdace729ac73daab1bb1173c769d4eb6655253e960b90df1",
   "queued_at": 1795752992.710474,
   "approved_by": "人: OK、承認（2 本まとめて）",
@@ -109,5 +109,22 @@
       "merges": 0,
       "at": 1795763676.430539
     }
-  ]
+  ],
+  "merges": [
+    {
+      "pr": 86,
+      "at": 1795765729.673283,
+      "sha": "a52175cc646f614c05a0e5530cd4cdfd48e3473a",
+      "head": "3cd922bf920525e554aa780004181d5ccd02db9d"
+    }
+  ],
+  "merged_at": 1795765729.673286,
+  "paused_at_merge": 9063.4431245327,
+  "done_at": 1795765731.005356,
+  "anomalies": {
+    "空の turn の block": 0,
+    "裏で走った agent": 0,
+    "承認後に人へ問い": 0,
+    "待ちの poll": 0
+  }
 }

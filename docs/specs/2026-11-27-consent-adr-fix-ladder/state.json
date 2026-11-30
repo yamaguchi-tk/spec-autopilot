@@ -1,5 +1,5 @@
 {
-  "phase": "building",
+  "phase": "done",
   "slug": "consent-adr-fix-ladder",
   "created_at": 1795742422.260009,
   "existing": true,
@@ -273,5 +273,6 @@
     "裏で走った agent": 0,
     "承認後に人へ問い": 1,
     "待ちの poll": 0
-  }
+  },
+  "done_at": 1795757417.0
 }

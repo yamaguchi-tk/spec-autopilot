@@ -1,10 +1,10 @@
 {
-  "phase": "building",
+  "phase": "done",
   "slug": "reapproval-carry-dispatch",
   "created_at": 1795793351.926902,
   "existing": true,
   "start": "34de8ecf6737ff9738f6b80fee98c72e72cb13e9",
-  "last_active_at": 1795797879.9297202,
+  "last_active_at": 1795798275.776799,
   "scope_sha256": "1a9c028a687024056a498af0a42e9744633c44fbccccd24a2a9929cd4d7d3d1e",
   "queued_at": 1795796820.690033,
   "approved_by": "相談役（fable-advisor・advice-checker 反証なし）: 相談役が承認: 可、検証役が反証なし（確かめられない 0 / 14）。人は目的の spec を「まとめて承認」「夜なのでできるだけ確認せずに自走して」で承認済み",
@@ -51,5 +51,22 @@
       "dispatch": 0,
       "at": 1795797392.819304
     }
-  ]
+  ],
+  "merges": [
+    {
+      "pr": 105,
+      "at": 1795798275.534131,
+      "sha": "542d70eca70e71ebad7686a7cc66689ceb1b5586",
+      "head": "1a9dc6efdb5726a322811cdd5617b01e69d0be98"
+    }
+  ],
+  "merged_at": 1795798275.534133,
+  "paused_at_merge": 0.0,
+  "done_at": 1795798275.746258,
+  "anomalies": {
+    "空の turn の block": 0,
+    "裏で走った agent": 0,
+    "承認後に人へ問い": 0,
+    "待ちの poll": 0
+  }
 }
