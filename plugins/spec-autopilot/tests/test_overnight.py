@@ -429,10 +429,12 @@ def start_await(repo, d, gh):
     gh.answers("pr checks", [checks("pending")])
     p = subprocess.Popen([sys.executable, str(OVERNIGHT), "await", str(d), "--kind", "ci", "--pr", "7", "--interval", "0.2"],
                          cwd=repo, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-    for _ in range(100):
-        if (d / "await.json").exists():
+    for _ in range(200):
+        try:  # 書いている途中の空のファイルを読まないよう、JSON として読めるまで待つ
+            json.loads((d / "await.json").read_text())
             return p
-        time.sleep(0.05)
+        except (OSError, ValueError):
+            time.sleep(0.05)
     p.kill()
     raise AssertionError("await が await.json を書かなかった")
 

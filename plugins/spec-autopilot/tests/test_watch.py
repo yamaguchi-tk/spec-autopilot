@@ -14,7 +14,7 @@ from test_autopilot import PLUGIN, approved, init_spec, make_done, repo, run, st
 WATCH = PLUGIN / "scripts" / "watch.py"
 START = PLUGIN / "hooks" / "session_start.py"
 FAKE = """#!/bin/sh
-printf '%s\\n' "$(pwd)" "$@" > "{log}/{name}.$$.log"
+printf '%s\\n' "$(pwd)" "$@" > "{log}/{name}.$$.tmp" && mv "{log}/{name}.$$.tmp" "{log}/{name}.$$.log"
 {tail}
 """
 
@@ -35,12 +35,23 @@ def home():
     return Path(os.environ["SPEC_AUTOPILOT_HOME"])
 
 
-def calls(bin_dir, name):
-    time.sleep(0.3)  # 起こした claude は新しい process group で動く
-    out = []
-    for f in sorted((bin_dir.parent / "calls").glob(f"{name}.*.log")):
-        out.append(f.read_text(encoding="utf-8").splitlines())
-    return out
+def calls(bin_dir, name, want=0):
+    """偽のコマンドの呼び出しの記録（偽のコマンドは書き終えてから .log に mv する）。起こした claude は新しい
+    process group で動き、記録が後から書かれる。want 本がそろうまで期限つきで待ち（負荷で遅れても落ちないように）、
+    その後に 0.3 秒の窓を置いて読み直す（余分な呼び出しを拾う。want が 0 なら、この窓だけを待つ）。"""
+    def read():
+        return [f.read_text(encoding="utf-8").splitlines() for f in sorted((bin_dir.parent / "calls").glob(f"{name}.*.log"))]
+    end = time.time() + 10
+    while want and len(read()) < want and time.time() < end:
+        time.sleep(0.05)
+    time.sleep(0.3)
+    return read()
+
+
+def woken():
+    """watch.py の wake() が起こしたセッション（claude を起動する前に、同期で記録の log を作る）。偽の claude の記録は
+    非同期に書かれるので、起こさないことはこちらで決める。"""
+    return sorted(p.stem for p in (home() / "watch").glob("*.log"))
 
 
 def watch(bin_dir, *args):
@@ -91,7 +102,7 @@ def test_wakes_a_session_whose_host_died_while_a_spec_is_building(repo, bin_dir)
     host(repo)
     r = watch(bin_dir)
     assert r.returncode == 0, r.stdout + r.stderr
-    [c] = calls(bin_dir, "claude")
+    [c] = calls(bin_dir, "claude", 1)
     assert c[0] == str(repo.resolve()) or c[0] == str(repo)
     assert c[1:3] == ["-p", "--resume=s1"] and "autopilot.py status" in c[3]
     assert c[c.index("--permission-mode") + 1] == "auto"
@@ -104,7 +115,7 @@ def test_wakes_a_session_with_queued_specs_and_nothing_building(repo, bin_dir):
     assert run(repo, "approve", str(a), "--by", "OK", "--queue").returncode == 0
     host(repo)
     watch(bin_dir)
-    assert len(calls(bin_dir, "claude")) == 1
+    assert len(calls(bin_dir, "claude", 1)) == 1 and woken() == ["s1"]
 
 
 @pytest.mark.parametrize("session", ["--dangerously-skip-permissions", "-x", ".hidden", "a b"])
@@ -115,6 +126,7 @@ def test_does_not_wake_a_session_whose_id_is_not_a_plain_name(repo, bin_dir, ses
     host(repo, session=session)
     r = watch(bin_dir)
     assert r.returncode == 0, r.stderr
+    assert woken() == []
     assert all(f"--resume={session}" not in c and session not in c for c in calls(bin_dir, "claude"))
 
 
@@ -132,7 +144,7 @@ def test_reports_a_stopped_session_whose_host_was_never_recorded(repo, bin_dir):
     age_spec(d, 40 * 60)
     r = watch(bin_dir)
     assert r.returncode == 0, r.stderr
-    assert calls(bin_dir, "claude") == []
+    assert woken() == [] and calls(bin_dir, "claude") == []
     assert "host の記録が無い" in (d / "watch-report.md").read_text(encoding="utf-8")
 
 
@@ -149,7 +161,7 @@ def test_reports_without_waking_a_session_whose_host_is_alive_but_silent(repo, b
     host(repo, pid=os.getpid(), started=started_of(os.getpid()), age=40 * 60)
     r = watch(bin_dir)
     assert r.returncode == 0, r.stderr
-    assert calls(bin_dir, "claude") == []
+    assert woken() == [] and calls(bin_dir, "claude") == []
     assert "動いていない" in (d / "watch-report.md").read_text(encoding="utf-8")
 
 
@@ -170,14 +182,14 @@ def test_does_not_wake_while_the_host_is_alive(repo, bin_dir):
     approved(repo)
     host(repo, pid=os.getpid(), started=started_of(os.getpid()))
     watch(bin_dir)
-    assert calls(bin_dir, "claude") == []
+    assert woken() == [] and calls(bin_dir, "claude") == []
 
 
 def test_does_not_wake_a_session_written_recently(repo, bin_dir):
     approved(repo)
     host(repo, age=60)
     watch(bin_dir)
-    assert calls(bin_dir, "claude") == []
+    assert woken() == [] and calls(bin_dir, "claude") == []
 
 
 @pytest.mark.parametrize("phase", ["done", "blocked", "wait"])
@@ -186,7 +198,7 @@ def test_does_not_wake_a_session_the_stop_hook_would_let_go(repo, bin_dir, phase
     set_state(d, phase=phase, wait={"reason": "確認", "at": time.time()} if phase == "wait" else None)
     host(repo)
     watch(bin_dir)
-    assert calls(bin_dir, "claude") == []
+    assert woken() == [] and calls(bin_dir, "claude") == []
 
 
 def test_does_not_wake_a_spec_past_twice_its_budget(repo, bin_dir):
@@ -194,7 +206,7 @@ def test_does_not_wake_a_spec_past_twice_its_budget(repo, bin_dir):
     set_state(d, approved_at=time.time() - 6 * 3600)
     host(repo)
     watch(bin_dir)
-    assert calls(bin_dir, "claude") == []
+    assert woken() == [] and calls(bin_dir, "claude") == []
 
 
 def test_does_not_wake_a_spec_that_passes_its_check(repo, bin_dir):
@@ -202,7 +214,7 @@ def test_does_not_wake_a_spec_that_passes_its_check(repo, bin_dir):
     make_done(repo, d)
     host(repo)
     watch(bin_dir)
-    assert calls(bin_dir, "claude") == []
+    assert woken() == [] and calls(bin_dir, "claude") == []
 
 
 def test_does_not_wake_while_a_machine_wait_is_alive(repo, bin_dir):
@@ -213,7 +225,7 @@ def test_does_not_wake_while_a_machine_wait_is_alive(repo, bin_dir):
                                                    "dir": str(d)}), encoding="utf-8")
         host(repo)
         watch(bin_dir)
-        assert calls(bin_dir, "claude") == []
+        assert woken() == [] and calls(bin_dir, "claude") == []
     finally:
         p.kill()
 
@@ -225,7 +237,7 @@ def test_does_not_wake_when_another_session_with_the_spec_is_alive(repo, bin_dir
     other.write_text(json.dumps([str(d.resolve())]), encoding="utf-8")
     host(repo, session="s2", pid=os.getpid(), started=started_of(os.getpid()))
     watch(bin_dir)
-    assert calls(bin_dir, "claude") == []
+    assert woken() == [] and calls(bin_dir, "claude") == []
 
 
 @pytest.mark.parametrize("mode", ["default", "plan", None, "bypassPermissions"])
@@ -233,9 +245,9 @@ def test_reports_instead_of_waking_when_the_mode_is_not_one_to_pass(repo, bin_di
     d = approved(repo)
     host(repo, mode=mode)
     watch(bin_dir)
-    assert calls(bin_dir, "claude") == []
+    assert woken() == [] and calls(bin_dir, "claude") == []
     assert "権限" in (d / "watch-report.md").read_text(encoding="utf-8")
-    assert len(calls(bin_dir, "osascript")) == 1
+    assert len(calls(bin_dir, "osascript", 1)) == 1
 
 
 def test_reports_after_three_wakes_without_progress(repo, bin_dir):
@@ -243,22 +255,28 @@ def test_reports_after_three_wakes_without_progress(repo, bin_dir):
     for _ in range(4):
         host(repo)
         watch(bin_dir)
-    assert len(calls(bin_dir, "claude")) == 3
+    assert len(calls(bin_dir, "claude", 3)) == 3
     assert "3 回" in (d / "watch-report.md").read_text(encoding="utf-8")
-    host(repo)
+    rec = host(repo)
+    (home() / "watch" / "s1.log").unlink()  # 次の tick で起こせば、wake() がまた作る
     watch(bin_dir)  # 報告の後は、進むまで起こさず、知らせも繰り返さない
-    assert len(calls(bin_dir, "claude")) == 3 and len(calls(bin_dir, "osascript")) == 1
+    assert woken() == []
+    assert json.loads((home() / "sessions" / "s1.host.json").read_text(encoding="utf-8"))["pid"] == rec["pid"]
+    assert len(calls(bin_dir, "claude", 3)) == 3 and len(calls(bin_dir, "osascript", 1)) == 1
 
 
 def test_a_wake_that_hit_the_usage_limit_is_not_counted(repo, bin_dir):
     approved(repo)
     (bin_dir / "claude").write_text((bin_dir / "claude").read_text(encoding="utf-8").replace(
         '"is_error":false', '"is_error":true,"api_error_status":429'), encoding="utf-8")
+    log = home() / "watch" / "s1.log"
     for _ in range(5):
         host(repo)
         watch(bin_dir)
-        time.sleep(0.3)
-    assert len(calls(bin_dir, "claude")) == 5
+        end = time.time() + 10  # 次の見回りが読む前に、起こした claude が上限の応答を書き終えるまで待つ
+        while "api_error_status" not in (log.read_text(encoding="utf-8") if log.exists() else "") and time.time() < end:
+            time.sleep(0.05)
+    assert len(calls(bin_dir, "claude", 5)) == 5
 
 
 def test_progress_resets_the_count(repo, bin_dir):
@@ -269,7 +287,7 @@ def test_progress_resets_the_count(repo, bin_dir):
         (repo / f"f{i}").write_text("x", encoding="utf-8")
         subprocess.run(["git", "add", "-A"], cwd=repo, check=True)
         subprocess.run(["git", "-c", "user.name=t", "-c", "user.email=t@example.com", "commit", "-qm", f"c{i}"], cwd=repo, check=True)
-    assert len(calls(bin_dir, "claude")) == 5 and not (d / "watch-report.md").exists()
+    assert len(calls(bin_dir, "claude", 5)) == 5 and not (d / "watch-report.md").exists()
 
 
 # --- hook が host を記録する ---
