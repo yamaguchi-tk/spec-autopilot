@@ -44,6 +44,7 @@ BUDGET = re.compile(r"^- 予算:\s*(\d+)\s*分\s*$", re.M)
 POST_BUDGET = re.compile(r"^- マージ後の予算:\s*(\d+)\s*分\s*$", re.M)
 COMMENT = re.compile(r"^\s*<!--.*-->\s*$")
 COMMENT_BLOCK = re.compile(r"<!--.*?-->", re.S)
+OWN_LINE_COMMENT = re.compile(r"^[ \t]*(?:<!--(?:(?!-->).)*-->[ \t]*)+$", re.M | re.S)  # 行の頭から始まり行の終わりで閉じるコメント（複数行も）。行の途中のコメントは外さない（外すと check が形の誤りにする行が当たる）
 QA_ROW = re.compile(r"^\|\s*(R\d+)\s*\|\s*(pass|fail|unverified)\s*\|(.*)\|\s*$")  # 証拠の欄は 1 つの (.*) にし、前後の空白は check で除く（空白の分け方で後戻りしない）
 SIZE_LINE = re.compile(r"^- 大きさ:[ \t]*([SML])[ \t]*$", re.M)
 SIZE_ANY = re.compile(r"^- 大きさ:.*$", re.M)

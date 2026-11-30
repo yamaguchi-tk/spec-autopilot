@@ -9,4 +9,4 @@
   - メモ: 洗い出し: TASK で tasks.md を読むのは checked_tasks・task_rows・check の _task_problems の 3 か所。前の 2 つは T2 で直した。check は非目標（書式の検査を変えない）なので当てない。example_hint は元から COMMENT_BLOCK で読む。watch.py・session_start.py・out.py は tasks.md の中身を読まない
 - [x] T4: 評価役の high を直す（morning._qa_rows も qa.md の複数行のコメントを外してから読む） [R2]
   - メモ: deploy.stage_failures の同じ形は、この PR が変えていないファイルなので Issue にする
-- [ ] T5: 評価役の high を直す（外すのは行の頭から始まり行の終わりで閉じるコメントだけにし、checked_tasks・task_rows・_qa_rows の 3 か所をそろえる） [R3]
+- [x] T5: 評価役の high を直す（外すのは行の頭から始まり行の終わりで閉じるコメントだけにし、checked_tasks・task_rows・_qa_rows の 3 か所をそろえる） [R3]
