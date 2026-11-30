@@ -6,7 +6,7 @@ import time
 
 import pytest
 
-from test_autopilot import PLUGIN, PROMPT, approved, iso, make_done, repo, run, state, stop_hook, transcript  # noqa: F401（repo は fixture）
+from test_autopilot import PLUGIN, PROMPT, alive, approved, iso, make_done, repo, run, state, stop_hook, transcript  # noqa: F401（repo は fixture）
 
 
 def say(text, ago=30):
@@ -209,6 +209,115 @@ def test_cli_reads_the_string_false_that_desktop_records(repo, tmp_path):
     assert "裏で走った agent 1" in anomalies(repo, path)
 
 
+def notice(summary="Agent \"実装\" finished"):
+    """host が裏の agent の終わりに書く task-notification（task-id は agentId）。"""
+    return (f"<task-notification>\n<task-id>a1</task-id>\n<tool-use-id>g1</tool-use-id>\n<status>completed</status>\n"
+            f"<summary>{summary}</summary>\n</task-notification>")
+
+
+HAND_BACK = 'Another Claude session sent a message:\n<agent-message from="a1">\n[Subagent hand-back] 終わりました\n</agent-message>'
+NOTICE_ROWS = {
+    "user の行の task-notification": lambda: [say(notice())],
+    "attachment の行の task-notification": lambda: [{"type": "attachment", "timestamp": iso(30),
+                                                     "attachment": {"type": "queued_command", "prompt": notice()}}],
+    "attachment の行の hand-back": lambda: [{"type": "attachment", "timestamp": iso(30),
+                                            "attachment": {"type": "queued_command", "prompt": HAND_BACK}}],
+    "origin が peer の user の行の hand-back": lambda: [{**say(HAND_BACK), "origin": {"kind": "peer", "from": "a1"}}],
+    "origin の無い user の行の hand-back": lambda: [say(HAND_BACK)],
+}
+
+
+def waiting(tmp_path, *rows, age_sec=0):
+    """Desktop で裏の agent（agentId a1）を起動して turn を終え、待つ間に人が話す。subagent の transcript は age_sec 前に書かれた。"""
+    path = transcript(tmp_path, *approve_rows(), *on_desktop(launched_as("g1", False)),
+                      reply("実装役が進めているので、返ってきたら評価役に渡します"), say("並列で進められるところは進めて"), *rows)
+    alive(path, "a1", age_sec)
+    return path
+
+
+@pytest.mark.parametrize("form", NOTICE_ROWS)
+def test_cli_counts_the_human_only_after_the_agent_ends(repo, tmp_path, form):
+    """裏の agent が走る間の人の発言は問いへの返事ではないので数えず、終わりの知らせ（どの行・形で届いても）の後の発言は数える。
+    hand-back の行そのものは人の発言に数えない。"""
+    path = waiting(tmp_path, reply("進めます"), *NOTICE_ROWS[form](), reply("続けます"), say("A で"))
+    out = anomalies(repo, path)
+    assert "承認後に人へ問い 1" in out and "承認後に人へ問い 2" not in out
+
+
+@pytest.mark.parametrize("question", ["どちらにしますか？", "Which one?", "A と B のどちらにしますか？\n", "**どちらにしますか？**",
+                                      "（A か B のどちら？）", "**どちらにしますか？\u3000**",
+                                      "どちら？\r\n", "どちら？\u00a0", "**どちら？\u2003**"])
+def test_cli_counts_the_answer_to_a_question_asked_while_the_agent_runs(repo, tmp_path, question):
+    """裏の agent が走っていても、main が本文の問い（？・? で終わる）で turn を終えた後の人の発言は数える。"""
+    path = waiting(tmp_path, reply(question), say("A で"))
+    assert "承認後に人へ問い 1" in anomalies(repo, path)
+
+
+@pytest.mark.parametrize("rows, count", [
+    ([reply("どちらにしますか？"), say("A で"), reply("進めます"), say("ありがとう")], 1),  # 問いへの返事の後は、問いが消える
+    ([reply("A？ B？ どちらでもよいので進めます"), say("了解")], 0),  # 本文の途中の？は問いではない
+    ([reply("どちら？", stop="tool_use"), reply("待ちます"), say("まだ？")], 0),  # turn を終えていない本文の問い
+    ([reply("確かめます:\n```\necho $?\n```"), say("まだ？")], 0),  # code block の中の ? は問いではない
+    ([reply("どちらにしますか？"), {**say("Stop hook feedback: timer を張る"), "isMeta": True}, reply("待ちます"), say("A で")], 1),
+], ids=["返事の後", "途中の？", "tool_use の turn", "code block", "押し返しを挟む"])
+def test_cli_counts_only_the_answer_to_the_last_question_while_the_agent_runs(repo, tmp_path, rows, count):
+    """裏の agent が走る間は、本文の問いで終えた turn の後、次の人の発言までだけを数える（Stop hook の押し返しでは問いは消えない）。"""
+    path = waiting(tmp_path, *rows)
+    assert f"承認後に人へ問い {count}" in anomalies(repo, path)
+
+
+def test_cli_does_not_carry_a_question_from_before_the_approval(repo, tmp_path):
+    """承認を頼む問いは、承認の後の区間に持ち越さない（since を渡さない CLI で、承認より前の行も読むとき）。"""
+    path = transcript(tmp_path, reply("この内容で承認しますか？"), say("OK"), *approve_rows(),
+                      *on_desktop(launched_as("g1", False)), reply("実装役が進めています"), say("並列で進めて"))
+    alive(path, "a1")
+    assert "承認後に人へ問い 0" in anomalies(repo, path)
+
+
+@pytest.mark.parametrize("age_sec", [0, 60])
+def test_cli_does_not_end_the_agent_on_an_interim_notice(repo, tmp_path, age_sec):
+    """途中の完了の知らせ（agent が自分の裏の作業を待つ）では、agent はまだ走っている。subagent の transcript が
+    人の発言の少し前（transcript.py の ALIVE_SEC の内）に書かれたきりでも、走っているとみなす（Stop hook は発言の直後に数える）。"""
+    path = waiting(tmp_path, reply("進めます"), say(notice('Agent "実装" is waiting on its own background work')),
+                   reply("待ちます"), say("まだ？"), age_sec=age_sec)
+    assert "承認後に人へ問い 0" in anomalies(repo, path)
+
+
+@pytest.mark.parametrize("age_sec", [3600, None])
+def test_cli_counts_the_human_when_the_agent_died_without_a_notice(repo, tmp_path, age_sec):
+    """終わりの知らせを残さずに消えた agent（subagent の transcript が人の発言より前で止まった・無い）は、走っているとみなさない。"""
+    path = transcript(tmp_path, *approve_rows(), *on_desktop(launched_as("g1", False)),
+                      reply("実装役が進めています"), say("並列で進められるところは進めて"))
+    if age_sec is not None:
+        alive(path, "a1", age_sec)
+    assert "承認後に人へ問い 1" in anomalies(repo, path)
+
+
+@pytest.mark.parametrize("bad", [["a1"], {"id": "a1"}, 1, None])
+def test_cli_reads_a_broken_agent_id_without_failing(repo, tmp_path, bad):
+    """agentId が文字列でない起動は、走っている agent に数えない。"""
+    launch, res = on_desktop(launched_as("g1", False))
+    res = {**res, "toolUseResult": {**res["toolUseResult"], "agentId": bad}}
+    path = transcript(tmp_path, *approve_rows(), launch, res, reply("進めます"), say("A で"))
+    alive(path, "a1")
+    assert "承認後に人へ問い 1" in anomalies(repo, path)
+
+
+@pytest.mark.parametrize("bad", ["a1", ["a1"], {"id": "a1"}, 1, None])
+def test_cli_does_not_end_the_agent_on_a_peer_row_without_a_mark(repo, tmp_path, bad):
+    """本文に hand-back・task-notification の印の無い peer の行（途中の連絡など）は、origin の from が何でも agent の終わりに数えず、落ちない。"""
+    path = waiting(tmp_path, reply("進めます"), {**say("Another Claude session sent a message: 途中です"),
+                                                "origin": {"kind": "peer", "from": bad}}, reply("待ちます"), say("まだ？"))
+    assert "承認後に人へ問い 0" in anomalies(repo, path)
+
+
+def test_cli_reads_a_text_block_that_is_not_a_string(repo, tmp_path):
+    """text の block の text が文字列でなくても落ちない（その block は読まない）。"""
+    broken = {"type": "user", "timestamp": iso(30), "message": {"role": "user", "content": [{"type": "text", "text": None}]}}
+    path = transcript(tmp_path, *approve_rows(), reply("どちらにしますか？"), broken, say("A で"))
+    assert "承認後に人へ問い 1" in anomalies(repo, path)
+
+
 def test_cli_does_not_count_the_human_reply_while_waiting(repo, tmp_path):
     """wait（1 操作ごとの確認）の後の人の返事は、resume までは問いに数えない。resume の後の返事は数える。"""
     wait = [tool("Bash", {"command": 'python3 autopilot.py wait docs/specs/x --reason "apply"'}, tid="w1"),
@@ -298,3 +407,48 @@ def test_anomalies_raises_overdue_once_the_deadline_has_passed(tmp_path):
     path = transcript(tmp_path, *approve_rows())
     with pytest.raises(tr.Overdue):
         tr.anomalies(path, deadline=time.monotonic() - 1.0)
+
+
+@pytest.mark.parametrize("age_sec, count", [(tr.ALIVE_SEC - 60, 0), (tr.ALIVE_SEC + 60, 2)])
+def test_cli_counts_the_human_by_the_alive_window(repo, tmp_path, age_sec, count):
+    """subagent の transcript が、人の発言の ALIVE_SEC 前より後に書かれていれば走っている（数えない）、前なら消えた（数える）。"""
+    path = waiting(tmp_path, reply("待ちます"), say("まだ？"), age_sec=age_sec)
+    assert f"承認後に人へ問い {count}" in anomalies(repo, path)
+
+
+def test_anomalies_reads_agent_notices_with_the_same_values_as_the_stop_hook():
+    """終わりの知らせの正規表現と定数は、hooks/stop.py と同じ値にする（片方だけを直してずれないように）。"""
+    from test_autopilot import load_stop
+    stop = load_stop()
+    assert (tr.ALIVE_SEC, tr.INTERIM_SUMMARY) == (stop.ALIVE_SEC, stop.INTERIM_SUMMARY)
+    for name in ("_AGENT_ID", "_NOTIFICATION", "_TASK_ID", "_SUMMARY"):
+        assert (getattr(tr, name).pattern, getattr(tr, name).flags) == (getattr(stop, name).pattern, getattr(stop, name).flags), name
+    assert (tr._HAND_BACK.pattern, tr._HAND_BACK.flags) == (stop._HAND_BACK.pattern, stop._HAND_BACK.flags)
+
+
+@pytest.mark.parametrize("bad", [["x"], {"id": "x"}])
+def test_anomalies_reads_a_tool_id_that_is_not_a_string(tmp_path, bad):
+    """tool_use の id・tool_result の tool_use_id が文字列でない行は、その id を読まずに数え続ける。"""
+    path = transcript(tmp_path, *approve_rows(), tool("Agent", {"prompt": "T1"}, tid=bad), result(bad),
+                      tool("Bash", {"command": "python3 autopilot.py done docs/specs/x"}, tid=bad),
+                      result(bad, "done: 承認から 5.0 分（確認待ちを除く）"), reply("どちらにしますか？"), say("A で"))
+    assert tr.anomalies(path)["承認後に人へ問い"] == 1
+
+
+def test_cli_does_not_count_a_peer_message_without_origin_as_the_human(repo, tmp_path):
+    """origin の無い、印も無い peer の連絡（host が書く `Another Claude session sent a message:` で始まる行）は、人の発言に数えない。"""
+    path = transcript(tmp_path, *approve_rows(), reply("どちらにしますか？"), say("Another Claude session sent a message: 途中です"))
+    assert "承認後に人へ問い 0" in anomalies(repo, path)
+
+
+@pytest.mark.parametrize("text, asked", [
+    (" " * 200_000 + "x", False),
+    ("どちら？" + " " * 200_000, True),
+    ("x" + " *" * 100_000 + "どちら？", True),
+    ("x" + "）" * 200_000 + "y", False),
+])
+def test_question_check_reads_long_text_in_linear_time(text, asked):
+    """本文の問いの判定は、空白・強調・閉じ括弧の長い連なりでも後戻りせず、1 秒未満で終わる。"""
+    start = time.monotonic()
+    assert tr._asks(text) is asked
+    assert time.monotonic() - start < 1

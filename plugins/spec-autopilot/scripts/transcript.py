@@ -3,6 +3,7 @@ import datetime
 import json
 import re
 import time
+from pathlib import Path
 
 # 自走の異常: 手順（commands/autopilot.md）の約束から外れた動きを、main の transcript から型ごとに数える。
 # 止める・放すには使わず、Stop hook の知らせ・done の報告・過去の transcript の集計にだけ使う
@@ -17,7 +18,20 @@ _LOOP = re.compile(r"\b(until|while)\b")
 _LOOP_SLEEP = re.compile(r"\bsleep\s+\d")  # _LOOP の後ろから探す（間を正規表現でつなぐと command の長さの 2 乗の時間がかかる）
 _SLEEP_SEC = re.compile(r"(?:^|[;&|(]\s*|\bdo\s+)sleep\s+(\d+)")
 _LONE_SLEEP = re.compile(r"[ \t]*sleep[ \t]+[0-9]+[ \t]*")
-_NOT_HUMAN = ("<", "Stop hook feedback", "This session is being continued", "[Request interrupted")
+_QUESTION_TAIL = "*_)）」』"  # 問いの末尾の ？・? の後ろに付く強調・括弧（空白は str.isspace で落とす。選択肢の箇条書きが続く問い・code block で終わる本文は拾わない）
+_NOT_HUMAN = ("<", "Stop hook feedback", "This session is being continued", "[Request interrupted",
+              "Another Claude session sent a message")
+# 裏で走った agent の終わりの知らせ。正規表現と定数の値は hooks/stop.py（scan・_running）と同じ。読み方は、本文のどこにあっても
+# 何件あっても拾う点は同じで、次の点が違う: summary の無い task-notification も終わりとみなす、起動は Agent・Task の
+# tool_use の結果だけを読む、meta.json の finished は読まない（終わりの知らせを読みそこねた agent は、最後に書いてから
+# ALIVE_SEC の間、本文の問いの後を除いて人の発言を数えさせない）
+ALIVE_SEC = 15 * 60  # 人の発言の時刻の ALIVE_SEC 前より後に subagent の transcript が書かれていれば、その agent は走っていた
+_AGENT_ID = re.compile(r"[A-Za-z0-9_-]+")
+_NOTIFICATION = re.compile(r"<task-notification>(.*?)</task-notification>", re.S)
+_TASK_ID = re.compile(r"<task-id>\s*([A-Za-z0-9_-]+)\s*</task-id>")  # agent の知らせでは agentId
+_SUMMARY = re.compile(r"<summary>(.*?)</summary>", re.S)
+_HAND_BACK = re.compile(r'<agent-message from="([A-Za-z0-9_-]+)">')
+INTERIM_SUMMARY = "is waiting on its own background work"  # 途中の完了（agent は自分の裏の作業を待っていて、まだ走っている）
 
 
 def _iso_epoch(ts):
@@ -31,7 +45,7 @@ def _text(content):
     if isinstance(content, str):
         return content
     if isinstance(content, list):
-        return "".join(b.get("text", "") for b in content if isinstance(b, dict) and b.get("type") == "text")
+        return "".join(b["text"] for b in content if isinstance(b, dict) and b.get("type") == "text" and isinstance(b.get("text"), str))
     return ""
 
 
@@ -41,7 +55,8 @@ def _results(content):
     for b in content if isinstance(content, list) else []:
         if isinstance(b, dict) and b.get("type") == "tool_result":
             c = b.get("content")
-            out.append((b.get("tool_use_id"), c if isinstance(c, str) else _text(c)))
+            tid = b.get("tool_use_id")
+            out.append((tid if isinstance(tid, str) else None, c if isinstance(c, str) else _text(c)))
     return out
 
 
@@ -89,17 +104,26 @@ def _started(st, r, since):
 
 def _tool_use(st, b):
     inp = b.get("input") if isinstance(b.get("input"), dict) else {}
-    if b.get("name") == "Bash" and "autopilot.py" in str(inp.get("command", "")):
-        st["own"][b.get("id")] = True
+    bid = b.get("id") if isinstance(b.get("id"), str) else None  # 文字列でない id は読まない
+    if bid and b.get("name") == "Bash" and "autopilot.py" in str(inp.get("command", "")):
+        st["own"][bid] = True
     if not st["on"]:
         return
     st["tools"] += 1
-    if b.get("name") in ("Agent", "Task"):  # 手順の C は前景で起動して結果を読むと約束する
-        st["agents"][b.get("id")] = inp.get("run_in_background") in (False, "false")  # 前景を明示したか（Desktop は文字列で残す）
+    if bid and b.get("name") in ("Agent", "Task"):  # 手順の C は前景で起動して結果を読むと約束する
+        st["agents"][bid] = inp.get("run_in_background") in (False, "false")  # 前景を明示したか（Desktop は文字列で残す）
     if b.get("name") == "AskUserQuestion":
         st["counts"]["承認後に人へ問い"] += 1
     elif b.get("name") == "Bash" and _polls(inp):
         st["counts"]["待ちの poll"] += 1
+
+
+def _asks(text):
+    """本文が問い（末尾の空白・強調・閉じ括弧を除いて ？・? で終わる）か。後ろから 1 文字ずつ読む（正規表現の後戻りをしない）。"""
+    i = len(text)
+    while i and (text[i - 1].isspace() or text[i - 1] in _QUESTION_TAIL):
+        i -= 1
+    return i > 0 and text[i - 1] in "？?"
 
 
 def _assistant(st, m, content):
@@ -107,6 +131,8 @@ def _assistant(st, m, content):
         if isinstance(b, dict) and b.get("type") == "tool_use":
             _tool_use(st, b)
     st["ended"] = m.get("stop_reason") == "end_turn"
+    if st["on"] and st["ended"] and _asks(_text(content)):
+        st["asked"] = True  # 本文の問いで turn を終えた。次の人の発言を読むまで残す（Stop hook の押し返し・知らせでは消えない）
 
 
 def _ran_in_background(st, r, status, tid):
@@ -134,9 +160,56 @@ def _tool_results(st, r, content, since):
     for tid, body in _results(content):
         if _ran_in_background(st, r, res.get("status"), tid):
             st["counts"]["裏で走った agent"] += 1
+        agent = res.get("agentId") if tid in st["agents"] and res.get("status") == "async_launched" else (
+            res.get("resumedAgentId") if res.get("success") is True else None)
+        if st["on"] and isinstance(agent, str) and _AGENT_ID.fullmatch(agent):
+            st["running"].add(agent)  # 終わりの知らせまでは、main が待って turn を終えてよい
         if st["own"].get(tid) and _own_output(st, body, since):
             return True
     return False
+
+
+def _finish(st, r):
+    """裏で走った agent の終わりを読む。知らせは user の行の本文か queued_command の attachment の prompt で届き、
+    task-notification（task-id が agentId。途中の完了を除く）か hand-back（<agent-message from>）の形をとる。本文に印の無い
+    peer の行（途中の連絡など）は、origin の from があっても終わりとみなさない。
+    範囲: 承認後に人へ問い の数え方だけ（裏の agent が走る間の人の発言を、main が本文の問いで turn を終えた後を除いて数えない）。
+    想定する脅威: 事故だけ（transcript は手元の Claude Code が書く。敵対的に作った行は考えない）。
+    やらないこと: ほかの異常の型の数え方と、hooks/stop.py の判定は変えない。"""
+    if not st["running"]:
+        return
+    m = r.get("message") if isinstance(r.get("message"), dict) else {}
+    att = r.get("attachment") if isinstance(r.get("attachment"), dict) else {}
+    text = _text(m.get("content")) if r.get("type") == "user" else (
+        att.get("prompt") if att.get("type") == "queued_command" and isinstance(att.get("prompt"), str) else "")
+    ended = set(_HAND_BACK.findall(text))
+    for note in _NOTIFICATION.findall(text):
+        task, summary = _TASK_ID.search(note), _SUMMARY.search(note)
+        if task and not (summary and summary.group(1).strip().endswith(INTERIM_SUMMARY)):
+            ended.add(task.group(1))
+    st["running"] -= ended
+
+
+def _alive(st, r):
+    """人の発言の時点で走っていた agent があるか。subagent の transcript が、その時点の ALIVE_SEC 前より後に書かれたもの
+    だけを数える（Stop hook は発言の直後に数えるので、走っていても書いていない間がある。ALIVE_SEC より前に知らせを残さず
+    消えた agent・transcript の無い agent は走っていない）。"""
+    at = _iso_epoch(r.get("timestamp"))
+    if at is None or not st["running"]:
+        return False
+    for agent in st["running"]:
+        try:
+            if (st["subagents"] / f"agent-{agent}.jsonl").stat().st_mtime >= at - ALIVE_SEC:
+                return True
+        except OSError:
+            continue
+    return False
+
+
+def _from_human(r):
+    """isMeta でなく、origin があれば kind が human の行（origin の無い transcript は headless などで、今までどおり人に数える）。"""
+    origin = r.get("origin")
+    return not r.get("isMeta") and (not isinstance(origin, dict) or origin.get("kind") == "human")
 
 
 def _human(st, r, content):
@@ -146,8 +219,10 @@ def _human(st, r, content):
         st["streak"] = st["streak"] + 1 if st["tools"] == 0 else 0
         if st["streak"] == EMPTY_BLOCKS:
             st["counts"]["空の turn の block"] += 1
-    elif text and not r.get("isMeta") and not text.startswith(_NOT_HUMAN) and st["ended"] and not st["waiting"]:
-        st["counts"]["承認後に人へ問い"] += 1
+    elif text and _from_human(r) and not text.startswith(_NOT_HUMAN) and not _HAND_BACK.search(text):
+        if st["ended"] and not st["waiting"] and (st["asked"] or not _alive(st, r)):
+            st["counts"]["承認後に人へ問い"] += 1
+        st["asked"] = False
     if text:
         st["tools"], st["ended"] = 0, False
 
@@ -159,11 +234,14 @@ def anomalies(path, since=None, deadline=None):
     st = {"counts": dict.fromkeys(ANOMALY_KINDS, 0), "on": False, "own": {}, "agents": {},
           "tools": 0, "streak": 0,
           "waiting": False,  # wait（1 操作ごとの確認）から resume までの人の返事は、問いに数えない
-          "ended": False}  # 直前の assistant が turn を終えたか
+          "running": set(), "subagents": Path(path).parent / Path(path).stem / "subagents",  # 裏で走っていて、終わりの知らせがまだの agent。その間の人の発言は、本文の問いの後を除いて問いへの返事ではない
+          "ended": False,  # 直前の assistant が turn を終えたか
+          "asked": False}  # 最後の人の発言の後に、main が本文の問いで turn を終えたか
     for line in transcript_lines(path, deadline):
         r = _record(line)
         if r is None or not _started(st, r, since):
             continue
+        _finish(st, r)
         m = r.get("message") if isinstance(r.get("message"), dict) else {}
         content = m.get("content")
         if r.get("type") == "assistant":
