@@ -1,0 +1,8 @@
+- commit: 6f3c03192e2326de19ec4d4436d53dca7beecd04
+
+$ .venv/bin/python .autopilot-qa/check_light_m.py   （R5 の行。hooks/session_start.py に source=startup の入力を渡し、additionalContext の (3) の場面を「、」で割って数える）
+  ok  R5 場面 5 個: ['目的の spec の子の承認（`approve --queue --by-advisor`）', 'block の後の承認し直し（`approve --by-advisor`）', '軽量フローの M の承認（`light.py approve`）', '人が相談役を名指ししたとき', 'IaC の初回の apply を含む spec ']
+R5 pass
+
+$ .venv/bin/python -m pytest plugins/spec-autopilot/tests/test_light.py plugins/spec-autopilot/tests/test_advisor_approval.py plugins/spec-autopilot/tests/test_advisors.py plugins/spec-autopilot/tests/test_import_layers.py plugins/spec-autopilot/tests/test_autopilot.py -q -n auto   （test_autopilot.py::test_session_start_advisor_rule_runs_the_first_stage_advisor_in_the_five_scenes_only を含む）
+711 passed in 79.04s (0:01:19)

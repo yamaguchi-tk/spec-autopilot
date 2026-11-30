@@ -1,0 +1,19 @@
+- commit: 6f3c03192e2326de19ec4d4436d53dca7beecd04
+
+$ .venv/bin/python .autopilot-qa/check_light_m.py   （R3 の行）
+  ok  R3 S は相談役なしで通る: rc=0 approved_by='軽量フロー（人の承認なし）: Issue #1'
+  ok  R3 大きさ L は ERROR: rc=1 out='ERROR: 大きさ L の spec は 1 本のまま合意しない。…'
+  ok  R3 大きさ XL は ERROR: rc=1 out='ERROR: 大きさの行の形が読めない（`- 大きさ: <S|M|L>` だけを書く）: - 大きさ: XL / ERROR: 軽量フローは `- 大きさ: S` か `- 大きさ: M` の spec だけで始める（…）'
+  ok  R3 大きさ s は ERROR: rc=1 out='ERROR: 大きさの行の形が読めない（…）: - 大きさ: s / ERROR: 軽量フローは …'
+  ok  R3 大きさ SM は ERROR: rc=1 out='ERROR: 大きさの行の形が読めない（…）: - 大きさ: SM / ERROR: 軽量フローは …'
+  ok  R3 大きさの行なしは ERROR: rc=1 out='ERROR: 軽量フローは `- 大きさ: S` か `- 大きさ: M` の spec だけで始める（予算も人が見ないので、小さい修正に限る）'
+R3 pass
+
+$ bash .autopilot-qa/mut.sh R3 3 6f3c03192e2326de19ec4d4436d53dca7beecd04 plugins/spec-autopilot/scripts/light.py plugins/spec-autopilot/tests/test_light.py::test_light_approve_refuses_a_size_other_than_s_or_m plugins/spec-autopilot/tests/test_light.py::test_approve_needs_no_human_reply_and_marks_the_run_light plugins/spec-autopilot/tests/test_light.py::test_s_approve_needs_no_advisor_record_and_keeps_the_scope_hash
+（変異: `if size not in ("S", "M"):` を `("S", "M", None)` にする。1 巡目の mut-R3-2 で生き残った変異を、6f3c031 で足した None の場合に当て直した）
+変異の前: 通った
+plugins/spec-autopilot/tests/test_light.py:266: AssertionError
+FAILED plugins/spec-autopilot/tests/test_light.py::test_light_approve_refuses_a_size_other_than_s_or_m[None]
+1 failed, 5 passed in 3.94s
+変異の後の終了コード: 1
+（落ちた。大きさの行が無い spec を断ることを test_light_approve_refuses_a_size_other_than_s_or_m[None] が守る）

@@ -1,0 +1,16 @@
+- commit: 6f3c03192e2326de19ec4d4436d53dca7beecd04
+
+$ .venv/bin/python .autopilot-qa/check_light_m.py   （R4 の行。light.py approve → autopilot.py block → status → spec を直して相談役 2 本 → autopilot.py approve --by-advisor）
+  ok  R4 S: block='blocked: R1。人に示す前に、spec を直し、fable-advisor → advice-checker を起動して `approve --by-advisor` で承認し直すのを試す（…）' status に --by-advisor=True approve rc=0 phase=building light=True
+  ok  R4 S 範囲の節を変えた: approve rc=1 phase=blocked out='ERROR: `## 自走の範囲` の節が最後の承認のときと違う（範囲を変える承認し直し）。人の返事が要る'
+  ok  R4 M: block='blocked: R1。人に示す前に、spec を直し、fable-advisor → advice-checker を起動して `approve --by-advisor` で承認し直すのを試す（…）' status に --by-advisor=True approve rc=0 phase=building light=True
+  ok  R4 M 範囲の節を変えた: approve rc=1 phase=blocked out='ERROR: `## 自走の範囲` の節が最後の承認のときと違う（範囲を変える承認し直し）。人の返事が要る'
+R4 pass
+
+$ bash .autopilot-qa/mut.sh R4 2 6f3c03192e2326de19ec4d4436d53dca7beecd04 plugins/spec-autopilot/scripts/advisor_approval.py plugins/spec-autopilot/tests/test_light.py::test_light_block_with_a_changed_scope_section_asks_the_human
+（変異: human_errors の `if s["scope_sha256"] != scope:` を `if False:` にする）
+変異の前: 通った
+plugins/spec-autopilot/tests/test_light.py:134: AssertionError
+FAILED plugins/spec-autopilot/tests/test_light.py::test_light_block_with_a_changed_scope_section_asks_the_human
+1 failed in 1.54s
+変異の後の終了コード: 1

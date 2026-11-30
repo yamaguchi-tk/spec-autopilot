@@ -1,0 +1,17 @@
+- commit: 6f3c03192e2326de19ec4d4436d53dca7beecd04
+
+$ .venv/bin/python .autopilot-qa/check_light_m.py   （R2 の行。どれも相談役の記録をそろえてから light.py approve を打つ）
+  ok  R2 QA の書き込み先あり: rc=1 phase=discovery out='ERROR: M の軽量フローは QA の書き込み先が空の spec だけ（書き込みは人が決める）: - QA の書き込み先: dev の DB / ERROR: 相談役 2 段が通せないときは、合意ありで人に示す'
+  ok  R2 未確認の前提あり: rc=1 phase=discovery out='ERROR: M の軽量フローは未確認の前提がある spec を通さない（人が確かめる）: - 未確認: 確かめていない / ERROR: 相談役 2 段が通せないときは、合意ありで人に示す'
+  ok  R2 運用の未確認（タブ字下げ）: rc=1 phase=discovery out='ERROR: M の軽量フローは未確認の前提がある spec を通さない（人が確かめる）: - 未確認: 手順の記録が無い / …'
+  ok  R2 両方あり: rc=1 phase=discovery out='ERROR: …: - QA の書き込み先: test チャネル / ERROR: …: - 未確認: 確かめていない / ERROR: 相談役 2 段が通せないときは、合意ありで人に示す'
+  ok  R2 コメントだけの書き込み先は空として通る: rc=0 out='approved（軽量フロー）: 予算 30 分'
+R2 pass
+
+$ bash .autopilot-qa/mut.sh R2 2 6f3c03192e2326de19ec4d4436d53dca7beecd04 plugins/spec-autopilot/scripts/light.py plugins/spec-autopilot/tests/test_light.py::test_m_approve_refuses_a_qa_write_target_and_shows_the_row
+（変異: m_errors の `if target:` を `if False:` にする）
+変異の前: 通った
+plugins/spec-autopilot/tests/test_light.py:643: AssertionError
+FAILED plugins/spec-autopilot/tests/test_light.py::test_m_approve_refuses_a_qa_write_target_and_shows_the_row
+1 failed in 1.13s
+変異の後の終了コード: 1
