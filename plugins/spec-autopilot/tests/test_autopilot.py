@@ -1808,6 +1808,7 @@ def test_status_reports_a_missing_spec_dir_in_one_line_without_a_traceback(repo,
         r = run(repo, "status", str(d))
         assert r.returncode == 1 and "Traceback" not in r.stderr
         assert "state.json" in r.stderr and str(d) in r.stderr
+        assert r.stdout == "" and len(r.stderr.splitlines()) == 1
 
 
 def test_status_shows_phase_budget_and_what_is_left(repo):

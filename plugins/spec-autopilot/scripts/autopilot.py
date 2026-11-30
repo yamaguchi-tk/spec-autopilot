@@ -1240,7 +1240,9 @@ def cmd_status(a):
     やらないこと: 壊れた state.json（JSON の誤り・足りない鍵）の扱いを変えること、ほかの subcommand の同じ扱い
     """
     d = Path(a.dir)
-    if not (d / "state.json").is_file():
+    try:
+        (d / "state.json").stat()  # is_file は権限の誤りも False にして「無い」と案内してしまうので、無いときだけを拾う
+    except (FileNotFoundError, NotADirectoryError):
         sys.exit(f"ERROR: {d / 'state.json'} が無い（spec のディレクトリのパスを確かめる）")
     print("\n".join(status(d)))
     return 0
