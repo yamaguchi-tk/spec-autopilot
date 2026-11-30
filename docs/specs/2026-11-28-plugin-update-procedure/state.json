@@ -1,10 +1,10 @@
 {
-  "phase": "building",
+  "phase": "done",
   "slug": "plugin-update-procedure",
   "created_at": 1795822179.047691,
   "existing": true,
   "start": "aff73f4d514344093a38b34dae36343f3bffc4bd",
-  "last_active_at": 1795822854.106045,
+  "last_active_at": 1795823461.621879,
   "dispatches": [
     {
       "base": "aff73f4d514344093a38b34dae36343f3bffc4bd",
@@ -51,5 +51,22 @@
   ],
   "review_launches": [
     1795822711.0851579
-  ]
+  ],
+  "merges": [
+    {
+      "pr": 108,
+      "at": 1795823455.7903302,
+      "sha": "40ab105bd6d638d16b2d9ef986c438f0089543e5",
+      "head": "94aa6e3f94619310f9ff2e3e108bea0b9a97ef13"
+    }
+  ],
+  "merged_at": 1795823455.790335,
+  "paused_at_merge": 0.0,
+  "done_at": 1795823461.586782,
+  "anomalies": {
+    "空の turn の block": 0,
+    "裏で走った agent": 0,
+    "承認後に人へ問い": 0,
+    "待ちの poll": 0
+  }
 }

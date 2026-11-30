@@ -1,1 +1,2 @@
 {"kind": "ci", "pr": 78, "sha": "2bff2fc2ff640c307d3d76c1123104e1a2c141be", "result": "error", "started_at": 1795753698.019936, "at": 1795753699.060777, "detail": ["RuntimeError: gh pr checks 78 --json name,bucket,link が読めない（exit 1）: no checks reported on the 'claude/new-repo-m-one-implementer' branch"]}
+{"kind": "ci", "pr": 79, "sha": "40edb9d835fb1ca3e7df1242166d02e94ee06229", "result": "success", "started_at": 1795753880.492188, "at": 1795754100.182613, "detail": ["spec-autopilot"]}

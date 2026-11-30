@@ -1,10 +1,10 @@
 {
-  "phase": "building",
+  "phase": "done",
   "slug": "r4-reexports-zero",
   "created_at": 1795997525.5287008,
   "existing": true,
   "start": "ad29502d4fcf0bd8d4cb46099551736769e3483c",
-  "last_active_at": 1795999614.053034,
+  "last_active_at": 1796000269.500897,
   "consent": {
     "sha256": "a6f2d4323dc5a8e18ddf0bd61550c332d79660c5b5be90b76fdc0308656baace",
     "at": 1795997884.116308
@@ -90,7 +90,7 @@
     }
   ],
   "anomalies": {
-    "空の turn の block": 1,
+    "空の turn の block": 2,
     "裏で走った agent": 0,
     "承認後に人へ問い": 0,
     "待ちの poll": 0
@@ -132,5 +132,16 @@
   "review_launches": [
     1795998320.654196,
     1795999290.800274
-  ]
+  ],
+  "merges": [
+    {
+      "pr": 169,
+      "at": 1796000268.983455,
+      "sha": "fa1425e9e0c7e9ee38608c66980f64bb259bb458",
+      "head": "5886e51c1a39f5cc527b1624da7df1af3ad80e7a"
+    }
+  ],
+  "merged_at": 1796000268.983456,
+  "paused_at_merge": 0.0,
+  "done_at": 1796000269.29168
 }

@@ -1,0 +1,2 @@
+{"kind": "ci", "pr": 101, "sha": "7b3ec1f124a9b2bb467c180f804ac8a7d005cfaf", "result": "error", "started_at": 1795793817.866325, "at": 1795793818.891686, "detail": ["RuntimeError: gh pr checks 101 --json name,bucket,link が読めない（exit 1）: no checks reported on the 'claude/stop-hook-interim-finished' branch"]}
+{"kind": "ci", "pr": 101, "sha": "7b3ec1f124a9b2bb467c180f804ac8a7d005cfaf", "result": "success", "started_at": 1795793839.324803, "at": 1795794120.7343948, "detail": ["spec-autopilot"]}

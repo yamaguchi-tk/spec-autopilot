@@ -1,10 +1,10 @@
 {
-  "phase": "building",
+  "phase": "done",
   "slug": "denial-stop-reviewers",
   "created_at": 1795794512.138153,
   "existing": true,
   "start": "c24bf68f5bd4bc7c6e15dbf7e991d15f2df39ee3",
-  "last_active_at": 1795796054.6746292,
+  "last_active_at": 1795796497.047887,
   "scope_sha256": "1a9c028a687024056a498af0a42e9744633c44fbccccd24a2a9929cd4d7d3d1e",
   "queued_at": 1795795472.829698,
   "approved_by": "相談役（fable-advisor・advice-checker 反証なし）: 親 flow-review-goal（人が「まとめて承認」「spec（5 案）もOK」で承認）の R2 のうち評価役の定義。fable-advisor が承認: 可、advice-checker は反証なし（確かめられない 0 / 13）",
@@ -51,5 +51,22 @@
       "dispatch": 0,
       "at": 1795795807.745152
     }
-  ]
+  ],
+  "merges": [
+    {
+      "pr": 104,
+      "at": 1795796496.6036851,
+      "sha": "9c6be0171dc0b8236d2566505681beeb6894db73",
+      "head": "45e769adf2595700ed417f93a30b44d90abea39f"
+    }
+  ],
+  "merged_at": 1795796496.6036859,
+  "paused_at_merge": 0.0,
+  "done_at": 1795796497.018535,
+  "anomalies": {
+    "空の turn の block": 0,
+    "裏で走った agent": 0,
+    "承認後に人へ問い": 0,
+    "待ちの poll": 0
+  }
 }

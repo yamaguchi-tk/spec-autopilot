@@ -1,10 +1,10 @@
 {
-  "phase": "building",
+  "phase": "done",
   "slug": "s-prototype-tests",
   "created_at": 1795740768.143438,
   "existing": true,
   "start": "40e064c972f41926e36b752e65f609cf09fae6cb",
-  "last_active_at": 1795747380.304756,
+  "last_active_at": 1795748468.117341,
   "scope_sha256": "1a9c028a687024056a498af0a42e9744633c44fbccccd24a2a9929cd4d7d3d1e",
   "queued_at": 1795742421.794809,
   "approved_by": "版数を 0.1.15→0.1.16 に直した点を OK、承認",
@@ -104,5 +104,22 @@
       "dispatch": 1,
       "at": 1795746700.570324
     }
-  ]
+  ],
+  "merges": [
+    {
+      "pr": 76,
+      "at": 1795748467.7342532,
+      "sha": "96fec0c99f77346b924deaca1ca2ff11b5245818",
+      "head": "2599c99c10397c3f4a470cf07a643c29b1efc96e"
+    }
+  ],
+  "merged_at": 1795748467.734257,
+  "paused_at_merge": 0.0,
+  "done_at": 1795748468.07853,
+  "anomalies": {
+    "空の turn の block": 0,
+    "裏で走った agent": 0,
+    "承認後に人へ問い": 0,
+    "待ちの poll": 0
+  }
 }
