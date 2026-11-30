@@ -2,7 +2,7 @@
 
 合意の後に行き詰まっても、人に聞かない。段と回数はこの文書が正本で、`autopilot.py` が要件ごとに数えて `check`（と Stop hook）で強制する。
 
-数えるのは、実装が終わったと言った後に、ある要件の検証が落ちたこと。記録は `autopilot.py fail <dir> --req R<n> --from impl|qa --evidence ...`（implementer が満たせなかったと報告した・QA が fail）と、`autopilot.py review <dir> --high R<n>,...`（最後のレビューの high）で行う。TDD の途中の red と、check の進み具合の誤り（タスクが終わっていないなど）は数えない。数える単位はレビューの巡（`review` の記録から次の `review` まで）。巡の中でその要件に失敗か high が 1 つでもあれば +1（何件あっても 1 回）。high も失敗も無い巡では数えを変えず（0 に戻さず、間に high none の巡を挟んでも累計は減らない）、0 に戻すのは作り直し（rework）と承認し直し（block・done の後の `approve`。`--by-advisor` を含む）だけ。承認し直しでは数え（`streak`・`fails`・`reworks`）が全部空になり、前の記録は state.json の `history` に残る。3 巡に届いた要件は、rework か承認し直しまで 0 に戻さない。失敗の記録そのものは消さない。評価役の結果は、評価役を起動するたびに `autopilot.py review` で記録する。記録しないと、次の `overnight.py dispatch` と実装役の起動が止まる（起動の入口の hook が評価役の起動を数え、最後の起動の後に `review` の記録が無い spec を断る）。`review` を記録できない状態（最後の dispatch を今の HEAD の handoff が閉じていない・commit していないコードがある）では、評価役の起動そのものを hook が止める。`overnight.py handoff` を打ち直してから起動する。
+数えるのは、実装が終わったと言った後に、ある要件の検証が落ちたこと。記録は `autopilot.py fail <dir> --req R<n> --from impl|qa --evidence ...`（implementer が満たせなかったと報告した・QA が fail）と、`autopilot.py review <dir> --high R<n>,...`（最後のレビューの high）で行う。TDD の途中の red と、check の進み具合の誤り（タスクが終わっていないなど）は数えない。数える単位はレビューの巡（`review` の記録から次の `review` まで）。巡の中でその要件に失敗か high が 1 つでもあれば +1（何件あっても 1 回）。high も失敗も無い巡では数えを変えず（0 に戻さず、間に high none の巡を挟んでも累計は減らない）、0 に戻すのは作り直し（rework）と承認し直し（block・done の後の `approve`。`--by-advisor` を含む）だけ。承認し直しでは数え（`streak`・`fails`・`reworks`）が全部空になり、前の記録は state.json の `history` に残る（`--queue` の承認し直しでは、承認の時点ではなく着手のときに空になる。実装役・評価役の段の上げ〔`raises`〕は空にならず持ち越す）。3 巡に届いた要件は、rework か承認し直しまで 0 に戻さない。失敗の記録そのものは消さない。評価役の結果は、評価役を起動するたびに `autopilot.py review` で記録する。記録しないと、次の `overnight.py dispatch` と実装役の起動が止まる（起動の入口の hook が評価役の起動を数え、最後の起動の後に `review` の記録が無い spec を断る）。`review` を記録できない状態（最後の dispatch を今の HEAD の handoff が閉じていない・commit していないコードがある）では、評価役の起動そのものを hook が止める。`overnight.py handoff` を打ち直してから起動する。
 
 ## 1. 同じ要件の失敗が累計 2 巡になったら: 原因を調べる
 
@@ -34,7 +34,7 @@ ADR には、直し方の段と、それより上の段を退けた理由を書�
 
 「要件の文で退けた」の行が 1 本でもあれば、rework は記録せず、行ごとに `overnight.py park ... --req R<n>` のコマンドを出す。そのまま打って、その要件を park に積む（人が朝の報告で要件の文を直すかを決める）。
 
-作り直しは 1 つの要件につき 2 回まで。3 回目の rework は CLI が拒む。
+作り直しは承認 1 回につき 1 つの要件で 2 回まで（承認し直しで数えが空になる）。3 回目の rework は CLI が拒む。
 
 ## 3. 積む（park）: その要件だけが進められないとき
 
