@@ -654,3 +654,35 @@ def test_s_approve_needs_no_advisor_record_and_keeps_the_scope_hash(repo):
     d = light_approved(repo)  # 相談役の記録なし
     s = state(d)
     assert s["phase"] == "building" and "人の承認なし" in s["approved_by"] and s["scope_sha256"]
+
+
+# --- 相談役だけの承認し直しにも、入口と同じ大きさの判定を当てる ---
+
+def reapprove_after_edit(repo, edit):
+    """軽量フローの S の spec を block し、spec.md を edit で直して、相談役 2 本の記録をそろえ `approve --by-advisor` を打つ。"""
+    d = light_approved(repo)
+    assert run(repo, "block", str(d), "--req", "R1", "--reason", "x", "--evidence", "x").returncode == 0
+    time.sleep(0.02)
+    (d / "spec.md").write_text(edit((d / "spec.md").read_text(encoding="utf-8")), encoding="utf-8")
+    time.sleep(0.02)
+    both_ran()
+    return d, run(repo, "approve", str(d), "--by", "直した", "--by-advisor")
+
+
+def test_light_block_resized_to_l_is_refused_by_the_advisor_reapproval(repo):
+    d, r = reapprove_after_edit(repo, lambda t: t.replace("- 大きさ: S", "- 大きさ: L"))
+    assert r.returncode == 1 and r.stdout.startswith("ERROR") and "大きさ" in r.stdout, r.stdout + r.stderr
+    assert state(d)["phase"] == "blocked"
+
+
+def test_light_block_made_m_with_an_unconfirmed_premise_is_refused_by_the_advisor_reapproval(repo):
+    d, r = reapprove_after_edit(repo, lambda t: t.replace("- 大きさ: S", "- 大きさ: M").replace(
+        "- 前提: なし（新しく作るので、頼る既存の振る舞いが無い）", "- 前提: 外の挙動に頼る\n  - 未確認: 確かめていない"))
+    assert r.returncode == 1 and "- 未確認: 確かめていない" in r.stdout, r.stdout + r.stderr
+    assert state(d)["phase"] == "blocked"
+
+
+def test_light_block_made_m_with_a_qa_write_target_is_refused_by_the_advisor_reapproval(repo):
+    d, r = reapprove_after_edit(repo, lambda t: t.replace("- 大きさ: S", "- 大きさ: M").replace("- QA の書き込み先:\n", "- QA の書き込み先: dev の DB\n"))
+    assert r.returncode == 1 and "QA の書き込み先: dev の DB" in r.stdout, r.stdout + r.stderr
+    assert state(d)["phase"] == "blocked"
