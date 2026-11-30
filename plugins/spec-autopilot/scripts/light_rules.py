@@ -1,12 +1,12 @@
 """軽量フローの判定（保護 path とデプロイ・ロールバックのコマンドの許可リスト）。stages・deploy のほかに scripts を import しない下の層。
-light.py（approve の入口）と autopilot.py の check が呼ぶ。"""
+light.py（approve の入口）と autopilot.py の check・approve --by-advisor が呼ぶ。"""
 import os
 import re
 import subprocess
 from pathlib import Path
 
 import deploy
-from stages import COMMENT_BLOCK, classify, repo_root, section
+from stages import COMMENT_BLOCK, classify, repo_root, section, stated_size
 
 # pattern の当て方は pathspecs() の docstring を見る
 DEFAULT_PROTECTED = ("*.tf", "*.tf.json", "*.tfvars", "*.tfvars.json", "*.tfstate", "*.tfstate.*", ".terraform", "*.tofu", "*.tofu.json", "*.hcl", "terraform", "infra",
@@ -86,6 +86,28 @@ def hits(d, s):
 
 
 KEYS = ("デプロイの起動", "ロールバック")
+UNCONFIRMED = re.compile(r"^[ \t]+- 未確認:[ \t]*\S.*$", re.M)
+
+
+def size_of(text):
+    """spec.md の本文から、`## 制約` の申告の大きさ（コメントは外す）。"""
+    return stated_size(COMMENT_BLOCK.sub("", section(text, "制約") or ""))[0]
+
+
+def size_errors(text):
+    """軽量フローで通す大きさの ERROR。S か M だけを受け、M なら人に戻す 2 行（QA の書き込み先・未確認の前提）を挙げる。
+    入口（light.py approve）と、相談役だけの承認し直し（autopilot.py approve --by-advisor）が共用する。"""
+    size = size_of(text)
+    if size not in ("S", "M"):
+        return ["軽量フローは `- 大きさ: S` か `- 大きさ: M` の spec だけで始める（予算も人が見ないので、小さい修正に限る）"]
+    if size == "S":
+        return []
+    errs = []
+    target = (deploy.scope_rows(text) or {}).get("QA の書き込み先", "")
+    if target:
+        errs.append(f"M の軽量フローは QA の書き込み先が空の spec だけ（書き込みは人が決める）: - QA の書き込み先: {target}")
+    return errs + [f"M の軽量フローは未確認の前提がある spec を通さない（人が確かめる）: {m.group(0).strip()}"
+                   for m in UNCONFIRMED.finditer(COMMENT_BLOCK.sub("", section(text, "前提") or ""))]
 
 
 def command_errors(text, after_approve=False):
@@ -113,6 +135,14 @@ def command_errors(text, after_approve=False):
     found = {k for k in KEYS if (rows.get(k) or "") not in ("", *allowed[k])}
     return out + [f"軽量フローでは `- {key}:` は「{'」か「'.join(allowed[key])}」か空だけにする"
                   f"（人が見ないままコマンドを打つことになる）。{way}" for key in KEYS if key in found]
+
+
+def reapproval_errors(s, text):
+    """相談役だけの承認し直し（approve --by-advisor）の、大きさと M の 2 行の ERROR。軽量フローの run だけに当て、合意ありの run では []。
+    人の返事を求める文を添える（相談役の記録の判定は advisor_approval.reply_errors）。"""
+    if not s.get("light"):
+        return []
+    return [f"{e}。相談役だけでは承認し直せない（入口と同じ形に限る）。人の返事が要る" for e in size_errors(text)]
 
 
 def errors(d, s):

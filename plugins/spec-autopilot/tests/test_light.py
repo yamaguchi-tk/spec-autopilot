@@ -686,3 +686,25 @@ def test_light_block_made_m_with_a_qa_write_target_is_refused_by_the_advisor_rea
     d, r = reapprove_after_edit(repo, lambda t: t.replace("- 大きさ: S", "- 大きさ: M").replace("- QA の書き込み先:\n", "- QA の書き込み先: dev の DB\n"))
     assert r.returncode == 1 and "QA の書き込み先: dev の DB" in r.stdout, r.stdout + r.stderr
     assert state(d)["phase"] == "blocked"
+
+
+def test_light_approve_names_the_size_rule_when_the_size_is_l(repo):
+    """入口の大きさの ERROR の文（承認し直しと共用する関数に移しても変わらない）。"""
+    d = init_spec(repo)
+    (d / "spec.md").write_text(GOOD_SPEC.replace("- 大きさ: S", "- 大きさ: L"), encoding="utf-8")
+    both_ran()
+    r = light(repo, "approve", str(d), "--source", "依頼文")
+    assert r.returncode == 1 and "軽量フローは `- 大きさ: S` か `- 大きさ: M` の spec だけで始める" in r.stdout, r.stdout + r.stderr
+    assert state(d)["phase"] == "discovery"
+
+
+def test_agreed_block_resized_to_l_is_still_reapproved_by_the_advisor(repo):
+    """軽量フローの印の無い spec には、大きさの判定を当てない（今と同じ）。"""
+    from test_advisor_approval import blocked_spec
+    d = blocked_spec(repo)
+    (d / "spec.md").write_text((d / "spec.md").read_text(encoding="utf-8").replace("- 大きさ: S", "- 大きさ: L"), encoding="utf-8")
+    time.sleep(0.02)
+    both_ran()
+    r = run(repo, "approve", str(d), "--by", "直した", "--by-advisor")
+    assert r.returncode == 0 and "approved" in r.stdout, r.stdout + r.stderr
+    assert not state(d).get("light")

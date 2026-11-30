@@ -6,7 +6,8 @@
 - 大きさは S と M だけ。S は相談役の記録なしで通す。M は、承認の起点（consent.origin）の後に fable-advisor、その後に advice-checker が起動し、
   `承認: 可`・`判定: 反証なし（確かめられない 0 / <n>）` があるとき（advisor_approval.reply_errors）だけ通し、承認者を相談役の印で記録する。
   M は `- QA の書き込み先:` が空でないか、「## 前提」に `  - 未確認:` があれば通さない（人に戻す）
-- どちらの大きさでも `## 自走の範囲` の節のハッシュ（scope_sha256）を残し、block の後に `approve --by-advisor` で承認し直せる（light の印は保つ）
+- どちらの大きさでも `## 自走の範囲` の節のハッシュ（scope_sha256）を残し、block の後に `approve --by-advisor` で承認し直せる（light の印は保つ）。
+  承認し直しにも、大きさと M の 2 行を入口と同じ関数（light_rules.size_errors）で当て、S か「2 行の無い M」でなければ人の返事を求める
 
 - 入れるのは、受入条件が Issue に書いてあるか、依頼文だけで要件・範囲・完了が決まるときだけ（commands/autopilot.md の L）
 - 自走の範囲は、合意ありと同じく spec の `- 範囲:` で決める。ただし `デプロイの起動:` と `ロールバック:` はコマンドにできない（人が見ないまま打たない）。
@@ -22,7 +23,6 @@
 """
 import argparse
 import os
-import re
 import sys
 from pathlib import Path
 
@@ -31,24 +31,15 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import advisor_approval  # noqa: E402
 import autopilot as ap  # noqa: E402
 import consent  # noqa: E402
-import deploy  # noqa: E402
 import out  # noqa: E402
 import stages  # noqa: E402
 import state  # noqa: E402
-from light_rules import EMPTY_TREE, command_errors, hits  # noqa: E402
-
-
-UNCONFIRMED = re.compile(r"^[ \t]+- 未確認:[ \t]*\S.*$", re.M)
+from light_rules import EMPTY_TREE, command_errors, hits, size_errors, size_of  # noqa: E402
 
 
 def m_errors(d, s, text):
-    """大きさ M を軽量フローで通す門の ERROR。人に戻す 2 行（QA の書き込み先・未確認の前提）と、相談役 2 段の記録（reply_errors）。"""
-    errs = []
-    target = (deploy.scope_rows(text) or {}).get("QA の書き込み先", "")
-    if target:
-        errs.append(f"M の軽量フローは QA の書き込み先が空の spec だけ（書き込みは人が決める）: - QA の書き込み先: {target}")
-    errs += [f"M の軽量フローは未確認の前提がある spec を通さない（人が確かめる）: {m.group(0).strip()}"
-             for m in UNCONFIRMED.finditer(stages.COMMENT_BLOCK.sub("", stages.section(text, "前提") or ""))]
+    """大きさ M を軽量フローで通す門の ERROR。人に戻す 2 行（light_rules.size_errors）と、相談役 2 段の記録（reply_errors）。"""
+    errs = size_errors(text)
     since, _ = ap.since_of(s, consent.origin(d, s))
     errs += advisor_approval.reply_errors(os.environ.get("CLAUDE_CODE_SESSION_ID"), since)
     if errs:
@@ -71,9 +62,9 @@ def cmd_approve(a):
     if lineup.after_name(d):
         errs.append("依る spec のある spec は軽量フローで始めない（合意ありで --queue で承認する）")
     text = (d / "spec.md").read_text(encoding="utf-8")
-    size = stages.stated_size(stages.COMMENT_BLOCK.sub("", stages.section(text, "制約") or ""))[0]
+    size = size_of(text)
     if size not in ("S", "M"):
-        errs.append("軽量フローは `- 大きさ: S` か `- 大きさ: M` の spec だけで始める（予算も人が見ないので、小さい修正に限る）")
+        errs += size_errors(text)
     elif size == "M":
         errs += m_errors(d, s, text)
     errs += command_errors(text)
