@@ -1,0 +1,25 @@
+{
+  "phase": "building",
+  "slug": "light-reapprove-shape",
+  "created_at": 1796032446.765038,
+  "existing": true,
+  "start": "e921597d23542720a5ddf38798e46c7305671daa",
+  "last_active_at": 1796033657.303183,
+  "consent": {
+    "sha256": "428cb22546fd7eda08f1c3acb01148edd3b79f426101d7ba82a0358b1253db90",
+    "at": 1796032774.571645
+  },
+  "scope_sha256": "1a9c028a687024056a498af0a42e9744633c44fbccccd24a2a9929cd4d7d3d1e",
+  "approved_at": 1796033657.302322,
+  "approved_by": "推奨のまま OK（#181 の spec）",
+  "spec_sha256": "0b56bb8d7d07cbc7ce1c0b23e95a420a5eb1c26d1af7cc0c2fb49e201035f727",
+  "budget_min": 60,
+  "post_budget_min": 60,
+  "history": [],
+  "blocked": null,
+  "paused_sec": 0,
+  "reviews": [],
+  "fails": {},
+  "streak": {},
+  "reworks": {}
+}
