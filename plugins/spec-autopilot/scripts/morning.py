@@ -54,9 +54,9 @@ def _head_lines(d, s, parked, strict, unreadable):
 
 
 def _qa_rows(d):
-    """qa.md の {要件: (結果, 証拠)}。"""
+    """qa.md の {要件: (結果, 証拠)}。複数行のコメントの中の行は読まない。"""
     rows = {}
-    for line in (d / "qa.md").read_text(encoding="utf-8").splitlines():
+    for line in COMMENT_BLOCK.sub("", (d / "qa.md").read_text(encoding="utf-8")).splitlines():
         m = QA_ROW.match(line)
         if m:
             rows[m.group(1)] = (m.group(2), m.group(3).strip())

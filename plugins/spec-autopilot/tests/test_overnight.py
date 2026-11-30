@@ -745,6 +745,29 @@ def test_done_prints_the_morning_report_with_what_waits_for_a_human(repo):
     assert "R1: 確かめていない" in head
 
 
+def report_req_lines(repo, qa):
+    d = full_spec(repo, "PR まで")
+    (d / "qa.md").write_text(qa, encoding="utf-8")
+    return {ln.split(":")[0]: ln for ln in night(repo, "report", str(d)).stdout.splitlines() if ln.startswith("- R")}
+
+
+def test_the_morning_report_does_not_read_a_result_row_inside_a_multiline_comment_in_qa_md(repo):
+    qa = ("| 要件 | 結果 | 証拠 |\n|---|---|---|\n| R1 | fail | handoff が止まらない |\n\n"
+          "<!--\n書き方の例:\n| R1 | pass | 例 |\n| R2 | pass | 例 |\n-->\n")
+    lines = report_req_lines(repo, qa)
+    assert lines["- R1"].startswith("- R1: 失敗（handoff が止まらない）")
+    assert lines["- R2"].startswith("- R2: まだ動いている")
+
+
+def test_the_morning_report_still_reads_a_row_after_a_one_line_comment_in_qa_md(repo):
+    qa = "<!-- 結果は pass / unverified / fail -->\n| R1 | pass | 確かめた |\n"
+    assert report_req_lines(repo, qa)["- R1"].startswith("- R1: done（確かめた）")
+
+
+def test_the_morning_report_reads_a_fail_row_in_qa_md_without_a_comment(repo):
+    assert report_req_lines(repo, "| R1 | fail | 落ちた |\n")["- R1"].startswith("- R1: 失敗（落ちた）")
+
+
 def test_the_morning_report_says_when_nothing_waits(repo):
     d = full_spec(repo, "PR まで")
     make_done(repo, d)
