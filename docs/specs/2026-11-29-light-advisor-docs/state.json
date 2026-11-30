@@ -4,7 +4,7 @@
   "created_at": 1795958480.2617931,
   "existing": true,
   "start": "e28dc15f83bf4d63bc4f2535bd6e46ad4a55cab9",
-  "last_active_at": 1796001086.067842,
+  "last_active_at": 1796001764.931648,
   "consent": {
     "sha256": "d76dde4711e4b1c3840d21cb0ce815023615732e73a5f1f599a530b5f81d2547",
     "full": "d76dde4711e4b1c3840d21cb0ce815023615732e73a5f1f599a530b5f81d2547",
@@ -22,7 +22,13 @@
   "history": [],
   "blocked": null,
   "paused_sec": 0,
-  "reviews": [],
+  "reviews": [
+    {
+      "high": [],
+      "at": 1796001764.931638,
+      "sha": "6d0260bafcbdd54c5347a21f8e030017bc912531"
+    }
+  ],
   "fails": {},
   "streak": {},
   "reworks": {},
@@ -43,5 +49,18 @@
       "at": 1796001074.1523972,
       "session": "3d62efec-ddf9-4653-b2d3-111ebfbe938c"
     }
+  ],
+  "handoffs": [
+    {
+      "tip": "6d0260bafcbdd54c5347a21f8e030017bc912531",
+      "tasks": [
+        "T1"
+      ],
+      "dispatch": 0,
+      "at": 1796001256.269197
+    }
+  ],
+  "review_launches": [
+    1796001261.052038
   ]
 }

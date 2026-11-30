@@ -1,0 +1,18 @@
+- commit: 6d0260bafcbdd54c5347a21f8e030017bc912531
+
+$ python3 .autopilot-qa/check.py
+hook: 5 つ ['目的の spec の子の承認', 'block の後の承認し直し', '軽量フローの M の承認', '人が相談役を名指ししたとき', 'IaC の初回の apply を含む spec ']
+R1 pass
+R2 pass
+R3 pass
+R4 pass
+R5 pass
+（rc=0。R3 は autopilot.md の「block の後の承認し直し（」で始まる段落に「軽量フロー」の語が無いことを見る）
+
+$ git diff e5ad553..6d0260b -- plugins/spec-autopilot/commands/autopilot.md（162 行目）
+  OLD: 示さない spec（最後の承認のときの `## 自走の範囲` の節の記録が無い。軽量フローの `light.py approve` で承認した spec や、この版より前に承認した spec）も、こ
+  NEW: 示さない spec（最後の承認のときの `## 自走の範囲` の節の記録が無い。この版より前に承認した spec）も、こ
+
+$ python3 -m pytest -q -p no:xdist plugins/spec-autopilot/tests/test_light.py::test_block_and_status_of_a_light_approved_spec_show_the_advisor_reapproval plugins/spec-autopilot/tests/test_light.py::test_light_block_reapproved_by_advisor_keeps_the_light_mark
+2 passed in 5.77s
+（消した文の裏づけ: 軽量フローで承認した spec も block の後に承認し直しを示し、--by-advisor で承認し直せる）

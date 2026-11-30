@@ -1,0 +1,36 @@
+- commit: 6d0260bafcbdd54c5347a21f8e030017bc912531
+
+$ python3 .autopilot-qa/check.py
+hook: 5 つ ['目的の spec の子の承認', 'block の後の承認し直し', '軽量フローの M の承認', '人が相談役を名指ししたとき', 'IaC の初回の apply を含む spec ']
+R1 pass
+R2 pass
+R3 pass
+R4 pass
+R5 pass
+（rc=0。R1 は、autopilot.md の 10 行目・L の冒頭・L の 2・L の 5 を読み、M の道の順〔照合役 → fable-advisor → advice-checker → approve〕と、断る 2 つの条件〔QA の書き込み先・未確認の前提〕を light.py の m_errors・advisor_approval の文字列と突き合わせる）
+
+$ git diff e5ad553..6d0260b -- plugins/spec-autopilot/commands/autopilot.md（変えた行だけを difflib で抜いた）
+autopilot.md:10
+  OLD: 工程は 3 つで、人と話すのは A と B だけ（小さい修正で A・B を省く軽量フローは L）。
+  NEW: 工程は 3 つで、人と話すのは A と B だけ（小さい修正〔大きさ S〕と、相談役 2 段が通した M で A・B を省く軽量フローは L）。
+autopilot.md:142
+  OLD: 受入条件が Issue に書いてあるか、依頼文だけで要件・範囲・完了が決まるときだけ（決まらないなら A・B の合意あり
+  NEW: 受入条件が Issue に書いてあるか、依頼文だけで要件・範囲・完了が決まる、大きさ S の spec と、相談役 2 段が通した大きさ M の spec だけ（決まらないなら A・B の合意あり
+autopilot.md:145
+  NEW（足した文）: `- 大きさ:` が M の spec は、approve の前に次の順で回す: 照合役（B の 3 と同じ）→ `spec-autopilot:fable-advisor`（…`承認:` の行を求める）→ `spec-autopilot:advice-checker`（…）。lint の後に回し（lint が承認の起点を記録する）、fable-advisor の最後の返答が `承認: 可` の 1 行で、advice-checker の最後の返答が `判定: 反証なし（確かめられない 0 / <n>）` の 1 行のときだけ approve が通り、承認者を相談役の印で記録する。M は `- QA の書き込み先:` が空でないか、「## 前提」に `  - 未確認:` の前提があれば、approve が断る（…）。どれかで通らないときは、軽量フローをやめ、B の 4 で人に示す（合意ありで進める）
+autopilot.md:150
+  OLD: 依る spec のある spec と、`- 大きさ:` が S でない spec は、軽量フローの approve が断る
+  NEW: 依る spec のある spec と、`- 大きさ:` が S か M でない spec は、軽量フローの approve が断る
+
+$ grep -n 'size not in\|QA の書き込み先\|UNCONFIRMED = ' plugins/spec-autopilot/scripts/light.py
+32:UNCONFIRMED = re.compile(r"^[ \t]+- 未確認:[ \t]*\S.*$", re.M)
+37:    target = (deploy.scope_rows(text) or {}).get("QA の書き込み先", "")
+39:        errs.append(f"M の軽量フローは QA の書き込み先が空の spec だけ（書き込みは人が決める）: - QA の書き込み先: {target}")
+75:    if size not in ("S", "M"):
+
+$ python3 -m pytest -q -p no:xdist plugins/spec-autopilot/tests/test_light.py::test_m_approve_passes_with_both_advisor_records_and_records_the_advisor_mark plugins/spec-autopilot/tests/test_light.py::test_m_approve_refuses_when_the_checker_ran_before_the_advisor plugins/spec-autopilot/tests/test_light.py::test_m_approve_refuses_a_qa_write_target_and_shows_the_row plugins/spec-autopilot/tests/test_light.py::test_m_approve_refuses_an_unconfirmed_premise_and_shows_the_row plugins/spec-autopilot/tests/test_autopilot.py::test_session_start_advisor_rule_runs_the_first_stage_advisor_in_the_five_scenes_only
+.....                                                                    [100%]
+5 passed in 2.91s
+
+$ python3 -m pytest plugins/spec-autopilot/tests/ -q -n auto
+2741 passed in 229.64s (0:03:49)
