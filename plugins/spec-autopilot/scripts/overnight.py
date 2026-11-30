@@ -527,7 +527,7 @@ def example_hint(d, task):
     やらないこと: 例の行を自動で直すこと、tasks.md の書式の検査を変えること
     """
     text = (d / "tasks.md").read_text(encoding="utf-8")
-    ticked = any(re.search(rf"\[[xX]\] {task}:", m.group(0)) for m in stages.COMMENT_BLOCK.finditer(text))
+    ticked = any(re.search(rf"\[[xX]\] {re.escape(task)}:", m.group(0)) for m in stages.COMMENT_BLOCK.finditer(text))
     return f"（コメントの中の書き方の例が [x] になっている。例は [ ] に戻し、`- [ ] {task}:` で始まるタスクの行を [x] にする）" if ticked else ""
 
 
