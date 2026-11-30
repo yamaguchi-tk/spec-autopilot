@@ -659,3 +659,30 @@ def test_adopt_takes_over_a_queued_spec(repo):
     r = run(repo, "adopt", str(a), session="s2")
     assert r.returncode == 0, r.stdout + r.stderr
     assert str(a.resolve()) in record("s2")
+
+
+# --- 載せ替えの fetch が、設定の prune で remote の ref を消さない（Issue #202） ---
+
+def test_put_on_fetch_keeps_remote_refs_even_when_fetch_prune_is_set(tmp_path):
+    """merged_child.py は、マージ後に remote で消えた子のブランチの refs/remotes から done の記録を読む。"""
+    sys.path.insert(0, str(PLUGIN / "scripts"))
+    import lineup
+
+    def g(cwd, *args):
+        out = subprocess.run(["git", *args], cwd=cwd, capture_output=True, text=True)
+        assert out.returncode == 0, out.stderr
+        return out.stdout.strip()
+
+    origin, clone = tmp_path / "origin.git", tmp_path / "clone"
+    g(tmp_path, "init", "-q", "--bare", "-b", "main", str(origin))
+    g(tmp_path, "clone", "-q", str(origin), str(clone))
+    for k, v in (("user.email", "t@example.com"), ("user.name", "t"), ("fetch.prune", "true")):
+        g(clone, "config", k, v)
+    g(clone, "commit", "-q", "--allow-empty", "-m", "base")
+    g(clone, "push", "-q", "origin", "HEAD:refs/heads/main", "HEAD:refs/heads/child")
+    g(clone, "fetch", "-q", "--no-prune")
+    g(origin, "update-ref", "-d", "refs/heads/child")  # マージ後に remote で消えたブランチ
+
+    lineup.put_on(clone, "0" * 40)  # 手元に無い base なので fetch が走る
+
+    assert g(clone, "for-each-ref", "--format=%(refname)", "refs/remotes/origin/child") == "refs/remotes/origin/child"
