@@ -14,7 +14,7 @@ from test_autopilot import PLUGIN, approved, init_spec, make_done, repo, run, st
 WATCH = PLUGIN / "scripts" / "watch.py"
 START = PLUGIN / "hooks" / "session_start.py"
 FAKE = """#!/bin/sh
-printf '%s\\n' "$(pwd)" "$@" > "{log}/{name}.$$.log"
+printf '%s\\n' "$(pwd)" "$@" > "{log}/{name}.$$.tmp" && mv "{log}/{name}.$$.tmp" "{log}/{name}.$$.log"
 {tail}
 """
 
@@ -36,14 +36,16 @@ def home():
 
 
 def calls(bin_dir, name, want=0):
-    """偽のコマンドの呼び出しの記録。起こした claude は新しい process group で動き、記録が後から書かれる。
-    want 本がそろうまで期限つきで待つ（負荷で遅れても落ちないように）。want が 0 なら、呼ばれないことを確かめるため 0.3 秒だけ待つ。"""
-    end = time.time() + (10 if want else 0.3)
-    while True:
-        out = [f.read_text(encoding="utf-8").splitlines() for f in sorted((bin_dir.parent / "calls").glob(f"{name}.*.log"))]
-        if want and len(out) >= want and all(out) or time.time() >= end:
-            return out
+    """偽のコマンドの呼び出しの記録（偽のコマンドは書き終えてから .log に mv する）。起こした claude は新しい
+    process group で動き、記録が後から書かれる。want 本がそろうまで期限つきで待ち（負荷で遅れても落ちないように）、
+    その後に 0.3 秒の窓を置いて読み直す（余分な呼び出しを拾う。want が 0 なら、この窓だけを待つ）。"""
+    def read():
+        return [f.read_text(encoding="utf-8").splitlines() for f in sorted((bin_dir.parent / "calls").glob(f"{name}.*.log"))]
+    end = time.time() + 10
+    while want and len(read()) < want and time.time() < end:
         time.sleep(0.05)
+    time.sleep(0.3)
+    return read()
 
 
 def watch(bin_dir, *args):
@@ -257,10 +259,13 @@ def test_a_wake_that_hit_the_usage_limit_is_not_counted(repo, bin_dir):
     approved(repo)
     (bin_dir / "claude").write_text((bin_dir / "claude").read_text(encoding="utf-8").replace(
         '"is_error":false', '"is_error":true,"api_error_status":429'), encoding="utf-8")
+    log = home() / "watch" / "s1.log"
     for _ in range(5):
         host(repo)
         watch(bin_dir)
-        time.sleep(0.3)
+        end = time.time() + 10  # 次の見回りが読む前に、起こした claude が上限の応答を書き終えるまで待つ
+        while "api_error_status" not in (log.read_text(encoding="utf-8") if log.exists() else "") and time.time() < end:
+            time.sleep(0.05)
     assert len(calls(bin_dir, "claude", 5)) == 5
 
 
