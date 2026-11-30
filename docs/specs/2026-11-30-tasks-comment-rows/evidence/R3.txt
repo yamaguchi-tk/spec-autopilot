@@ -1,33 +1,38 @@
-- commit: 78405b5e7ac2889306ac403d95f10add0d4cf5d0
+- commit: 5c43b5d9d9b27ec1f67a7a4ed818dcece219dd6d
 
-回帰テスト（spec の - 回帰テスト: に、差分で足した test_tasks_comment_rows.py を足した）:
+回帰テスト（spec の `- 回帰テスト:` に、差分で足した test_tasks_comment_rows.py を足したもの）を tip で回した。1 行のコメント・コメント無しのテストと変えない挙動のテストを、base の overnight.py・morning.py を差し込んだ木と tip の両方で回した。repo の履歴の tasks.md・qa.md の全部の版と合成の入力で、checked_tasks・task_rows・_qa_rows を base と tip で比べた。
 
-$ python3 -m pytest plugins/spec-autopilot/tests/test_overnight.py plugins/spec-autopilot/tests/test_import_layers.py plugins/spec-autopilot/tests/test_ladder.py plugins/spec-autopilot/tests/test_tasks_comment_rows.py -q -n auto
-220 passed in 19.16s
-
-base と tip で同じ期待のテストと、コメントの無い・1 行のコメントだけの tasks.md・qa.md（repo の全部と templates と手で作った形）で checked_tasks・task_rows・_qa_rows を比べた:
+$ python3 -m pytest plugins/spec-autopilot/tests/test_overnight.py plugins/spec-autopilot/tests/test_import_layers.py plugins/spec-autopilot/tests/test_ladder.py plugins/spec-autopilot/tests/test_tasks_comment_rows.py -q -n auto -p no:cacheprovider
+220 passed in 33.82s
 
 $ python3 .autopilot-qa/check.py
-  R3 tests/test_overnight.py::test_the_morning_report_still_reads_a_row_after_a_one_line_comment_in_qa_md: base=1 passed in 1.05s / tip=1 passed in 1.04s
+- R3: 1 行のコメント・コメント無しのテストと、変えない挙動のテストを base の木と tip で回す
+  R3 test_tasks_comment_rows.py::test_tasks_md_comment_rows_are_read_as_before[comment_then_checked_task_on_the_same_line]: base=1 passed in 0.82s / tip=1 passed in 0.85s
 R3 pass
-  R3 tests/test_overnight.py::test_the_morning_report_reads_a_fail_row_in_qa_md_without_a_comment: base=1 passed in 1.06s / tip=1 passed in 1.09s
+  R3 test_tasks_comment_rows.py::test_tasks_md_comment_rows_are_read_as_before[trailing_one_line_comment]: base=1 passed in 0.86s / tip=1 passed in 0.82s
 R3 pass
-  R3 tests/test_tasks_comment_rows.py::test_tasks_md_comment_rows_are_read_as_before[comment_then_checked_task_on_the_same_line]: base=1 passed in 0.41s / tip=1 passed in 0.40s
+  R3 test_tasks_comment_rows.py::test_tasks_md_comment_rows_are_read_as_before[whole_line_comment]: base=1 passed in 0.83s / tip=1 passed in 0.80s
 R3 pass
-  R3 tests/test_tasks_comment_rows.py::test_tasks_md_comment_rows_are_read_as_before[trailing_one_line_comment]: base=1 passed in 0.42s / tip=1 passed in 0.41s
+  R3 test_tasks_comment_rows.py::test_tasks_md_comment_rows_are_read_as_before[no_comment]: base=1 passed in 0.83s / tip=1 passed in 0.84s
 R3 pass
-  R3 tests/test_tasks_comment_rows.py::test_tasks_md_comment_rows_are_read_as_before[whole_line_comment]: base=1 passed in 0.43s / tip=1 passed in 0.40s
+  R3 test_tasks_comment_rows.py::test_handoff_stops_when_a_one_line_comment_is_glued_to_a_checked_example_before_the_task: base=1 passed in 2.46s / tip=1 passed in 1.91s
 R3 pass
-  R3 tests/test_tasks_comment_rows.py::test_tasks_md_comment_rows_are_read_as_before[no_comment]: base=1 passed in 0.40s / tip=1 passed in 0.39s
+  R3 test_tasks_comment_rows.py::test_qa_md_row_with_a_trailing_one_line_comment_is_not_a_result_row: base=1 passed in 0.86s / tip=1 passed in 0.86s
 R3 pass
-  R3 tests/test_tasks_comment_rows.py::test_qa_md_row_with_a_trailing_one_line_comment_is_not_a_result_row: base=1 passed in 0.39s / tip=1 passed in 0.40s
+  R3 test_overnight.py::test_the_morning_report_still_reads_a_row_after_a_one_line_comment_in_qa_md: base=1 passed in 1.52s / tip=1 passed in 1.60s
 R3 pass
-  R3 tests/test_tasks_comment_rows.py::test_handoff_stops_when_a_one_line_comment_is_glued_to_a_checked_example_before_the_task: base=1 passed in 1.45s / tip=1 passed in 1.46s
+  R3 test_overnight.py::test_the_morning_report_reads_a_fail_row_in_qa_md_without_a_comment: base=1 passed in 1.55s / tip=1 passed in 1.85s
 R3 pass
-  R3 比べた tasks.md: 98 本・qa.md: 96 本（コメントの無いもの・1 行のコメントだけのもの）、違い 0 本
+  R3 test_overnight.py::test_handoff_names_the_example_line_in_the_comment_when_it_was_checked_instead_of_the_task: base=1 passed in 2.11s / tip=1 passed in 2.07s
 R3 pass
-
-repo の履歴の全部の tasks.md・qa.md の版で base と tip を比べた:
-
-$ python3 .autopilot-qa/scan.py
-版 506 本、違い 0 本
+  R3 test_overnight.py::test_handoff_requires_a_new_commit_and_checked_tasks: base=1 passed in 2.03s / tip=1 passed in 2.05s
+R3 pass
+  R3 test_overnight.py::test_handoff_prompts_the_playable_line_only_when_every_task_is_checked: base=1 passed in 1.90s / tip=1 passed in 1.97s
+R3 pass
+  R3 履歴と合成の入力 516 本のうち、改行を含むコメントの無いもの 510 本で base と tip の違い 0 本: []
+R3 pass
+  INFO unclosed: base={"checked": ["T9"], "open": 1, "qa": {}, "rows": {"T1": ["R1"], "T9": ["R9"]}} tip={"checked": ["T9"], "open": 1, "qa": {}, "rows": {"T1": ["R1"], "T9": ["R9"]}}
+  INFO empty: base={"checked": [], "open": 0, "qa": {}, "rows": {}} tip={"checked": [], "open": 0, "qa": {}, "rows": {}}
+  INFO one_line_template: base={"checked": ["T1"], "open": 0, "qa": {}, "rows": {"T1": ["R1", "R2"]}} tip={"checked": ["T1"], "open": 0, "qa": {}, "rows": {"T1": ["R1", "R2"]}}
+R3 pass
+SUMMARY all pass
