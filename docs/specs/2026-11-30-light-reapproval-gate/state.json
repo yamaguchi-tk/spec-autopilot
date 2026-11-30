@@ -1,0 +1,12 @@
+{
+  "phase": "discovery",
+  "slug": "light-reapproval-gate",
+  "created_at": 1796030932.420013,
+  "existing": true,
+  "start": "e921597d23542720a5ddf38798e46c7305671daa",
+  "last_active_at": 1796030932.456794,
+  "consent": {
+    "sha256": "9322f04b1d898f3169f688bc56ca49f5cdcf033d7fefa7a4c92d033d103b2b29",
+    "at": 1796031239.604118
+  }
+}
