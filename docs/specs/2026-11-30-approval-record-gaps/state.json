@@ -1,0 +1,12 @@
+{
+  "phase": "discovery",
+  "slug": "approval-record-gaps",
+  "created_at": 1796031251.294084,
+  "existing": true,
+  "start": "b54edebdf0cee46a24acfbe10c90ed9bb0ed2674",
+  "last_active_at": 1796031251.325569,
+  "consent": {
+    "sha256": "73675abb377eca65c3519629b140f08689a0c905698dd40ea71957b2b1e553e0",
+    "at": 1796031461.927664
+  }
+}
