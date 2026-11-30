@@ -21,8 +21,9 @@ _LONE_SLEEP = re.compile(r"[ \t]*sleep[ \t]+[0-9]+[ \t]*")
 _NOT_HUMAN = ("<", "Stop hook feedback", "This session is being continued", "[Request interrupted")
 # 裏で走った agent の終わりの知らせ。正規表現と定数の値は hooks/stop.py（scan・_running）と同じ。読み方は、本文のどこにあっても
 # 何件あっても拾う点は同じで、次の点が違う: summary の無い task-notification も終わりとみなす、起動は Agent・Task の
-# tool_use の結果だけを読む、origin が peer の from も hand-back とみなす
-ALIVE_SEC = 15 * 60  # 人の発言よりこの秒数前までに subagent の transcript が書かれていれば、その agent は走っていた
+# tool_use の結果だけを読む、meta.json の finished は読まない（終わりの知らせを読みそこねた agent は、最後に書いてから
+# ALIVE_SEC の間、人の発言を数えさせない）
+ALIVE_SEC = 15 * 60  # 人の発言の時刻の ALIVE_SEC 前より後に subagent の transcript が書かれていれば、その agent は走っていた
 _AGENT_ID = re.compile(r"[A-Za-z0-9_-]+")
 _NOTIFICATION = re.compile(r"<task-notification>(.*?)</task-notification>", re.S)
 _TASK_ID = re.compile(r"<task-id>\s*([A-Za-z0-9_-]+)\s*</task-id>")  # agent の知らせでは agentId
@@ -52,7 +53,8 @@ def _results(content):
     for b in content if isinstance(content, list) else []:
         if isinstance(b, dict) and b.get("type") == "tool_result":
             c = b.get("content")
-            out.append((b.get("tool_use_id"), c if isinstance(c, str) else _text(c)))
+            tid = b.get("tool_use_id")
+            out.append((tid if isinstance(tid, str) else None, c if isinstance(c, str) else _text(c)))
     return out
 
 
@@ -100,13 +102,14 @@ def _started(st, r, since):
 
 def _tool_use(st, b):
     inp = b.get("input") if isinstance(b.get("input"), dict) else {}
-    if b.get("name") == "Bash" and "autopilot.py" in str(inp.get("command", "")):
-        st["own"][b.get("id")] = True
+    bid = b.get("id") if isinstance(b.get("id"), str) else None  # 文字列でない id は読まない
+    if bid and b.get("name") == "Bash" and "autopilot.py" in str(inp.get("command", "")):
+        st["own"][bid] = True
     if not st["on"]:
         return
     st["tools"] += 1
-    if b.get("name") in ("Agent", "Task"):  # 手順の C は前景で起動して結果を読むと約束する
-        st["agents"][b.get("id")] = inp.get("run_in_background") in (False, "false")  # 前景を明示したか（Desktop は文字列で残す）
+    if bid and b.get("name") in ("Agent", "Task"):  # 手順の C は前景で起動して結果を読むと約束する
+        st["agents"][bid] = inp.get("run_in_background") in (False, "false")  # 前景を明示したか（Desktop は文字列で残す）
     if b.get("name") == "AskUserQuestion":
         st["counts"]["承認後に人へ問い"] += 1
     elif b.get("name") == "Bash" and _polls(inp):
@@ -156,7 +159,8 @@ def _tool_results(st, r, content, since):
 
 def _finish(st, r):
     """裏で走った agent の終わりを読む。知らせは user の行の本文か queued_command の attachment の prompt で届き、
-    task-notification（task-id が agentId。途中の完了を除く）か hand-back（<agent-message from> か origin の peer の from）の形をとる。
+    task-notification（task-id が agentId。途中の完了を除く）か hand-back（<agent-message from>）の形をとる。本文に印の無い
+    peer の行（途中の連絡など）は、origin の from があっても終わりとみなさない。
     範囲: 承認後に人へ問い の数え方だけ（裏の agent が走る間の人の発言を数えない）。
     想定する脅威: 事故だけ（transcript は手元の Claude Code が書く。敵対的に作った行は考えない）。
     やらないこと: ほかの異常の型の数え方と、hooks/stop.py の判定は変えない。"""
@@ -164,12 +168,9 @@ def _finish(st, r):
         return
     m = r.get("message") if isinstance(r.get("message"), dict) else {}
     att = r.get("attachment") if isinstance(r.get("attachment"), dict) else {}
-    origin = r.get("origin") if isinstance(r.get("origin"), dict) else {}
     text = _text(m.get("content")) if r.get("type") == "user" else (
         att.get("prompt") if att.get("type") == "queued_command" and isinstance(att.get("prompt"), str) else "")
     ended = set(_HAND_BACK.findall(text))
-    if origin.get("kind") == "peer" and isinstance(origin.get("from"), str):
-        ended.add(origin["from"])
     for note in _NOTIFICATION.findall(text):
         task, summary = _TASK_ID.search(note), _SUMMARY.search(note)
         if task and not (summary and summary.group(1).strip().endswith(INTERIM_SUMMARY)):

@@ -246,7 +246,7 @@ def test_cli_counts_the_human_only_after_the_agent_ends(repo, tmp_path, form):
 @pytest.mark.parametrize("age_sec", [0, 60])
 def test_cli_does_not_end_the_agent_on_an_interim_notice(repo, tmp_path, age_sec):
     """途中の完了の知らせ（agent が自分の裏の作業を待つ）では、agent はまだ走っている。subagent の transcript が
-    人の発言の少し前（stop.py の ALIVE_SEC の内）に書かれたきりでも、走っているとみなす（Stop hook は発言の直後に数える）。"""
+    人の発言の少し前（transcript.py の ALIVE_SEC の内）に書かれたきりでも、走っているとみなす（Stop hook は発言の直後に数える）。"""
     path = waiting(tmp_path, reply("進めます"), say(notice('Agent "実装" is waiting on its own background work')),
                    reply("待ちます"), say("まだ？"), age_sec=age_sec)
     assert "承認後に人へ問い 0" in anomalies(repo, path)
@@ -272,9 +272,9 @@ def test_cli_reads_a_broken_agent_id_without_failing(repo, tmp_path, bad):
     assert "承認後に人へ問い 1" in anomalies(repo, path)
 
 
-@pytest.mark.parametrize("bad", [["a1"], {"id": "a1"}, 1, None])
-def test_cli_reads_a_broken_hand_back_sender_without_failing(repo, tmp_path, bad):
-    """origin の from が文字列でない peer の行（本文に hand-back の印も無い）は、agent の終わりに数えず、落ちない。"""
+@pytest.mark.parametrize("bad", ["a1", ["a1"], {"id": "a1"}, 1, None])
+def test_cli_does_not_end_the_agent_on_a_peer_row_without_a_mark(repo, tmp_path, bad):
+    """本文に hand-back・task-notification の印の無い peer の行（途中の連絡など）は、origin の from が何でも agent の終わりに数えず、落ちない。"""
     path = waiting(tmp_path, reply("進めます"), {**say("Another Claude session sent a message: 途中です"),
                                                 "origin": {"kind": "peer", "from": bad}}, reply("待ちます"), say("まだ？"))
     assert "承認後に人へ問い 0" in anomalies(repo, path)
@@ -376,3 +376,28 @@ def test_anomalies_raises_overdue_once_the_deadline_has_passed(tmp_path):
     path = transcript(tmp_path, *approve_rows())
     with pytest.raises(tr.Overdue):
         tr.anomalies(path, deadline=time.monotonic() - 1.0)
+
+
+@pytest.mark.parametrize("age_sec, count", [(tr.ALIVE_SEC - 60, 0), (tr.ALIVE_SEC + 60, 2)])
+def test_cli_counts_the_human_by_the_alive_window(repo, tmp_path, age_sec, count):
+    """subagent の transcript が、人の発言の ALIVE_SEC 前より後に書かれていれば走っている（数えない）、前なら消えた（数える）。"""
+    path = waiting(tmp_path, reply("待ちます"), say("まだ？"), age_sec=age_sec)
+    assert f"承認後に人へ問い {count}" in anomalies(repo, path)
+
+
+def test_anomalies_reads_agent_notices_with_the_same_values_as_the_stop_hook():
+    """終わりの知らせの正規表現と定数は、hooks/stop.py と同じ値にする（片方だけを直してずれないように）。"""
+    from test_autopilot import load_stop
+    stop = load_stop()
+    assert (tr.ALIVE_SEC, tr.INTERIM_SUMMARY) == (stop.ALIVE_SEC, stop.INTERIM_SUMMARY)
+    for name in ("_AGENT_ID", "_NOTIFICATION", "_TASK_ID", "_SUMMARY"):
+        assert (getattr(tr, name).pattern, getattr(tr, name).flags) == (getattr(stop, name).pattern, getattr(stop, name).flags), name
+    assert (tr._HAND_BACK.pattern, tr._HAND_BACK.flags) == (stop._HAND_BACK.pattern, stop._HAND_BACK.flags)
+
+
+@pytest.mark.parametrize("bad", [["x"], {"id": "x"}])
+def test_anomalies_reads_a_tool_id_that_is_not_a_string(tmp_path, bad):
+    """tool_use の id・tool_result の tool_use_id が文字列でない行は、その id を読まずに数え続ける。"""
+    path = transcript(tmp_path, *approve_rows(), tool("Agent", {"prompt": "T1"}, tid=bad), result(bad),
+                      tool("Bash", {"command": "ls"}, tid=bad), result(bad), reply("どちらにしますか？"), say("A で"))
+    assert tr.anomalies(path)["承認後に人へ問い"] == 1
