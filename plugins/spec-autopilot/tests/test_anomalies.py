@@ -246,7 +246,7 @@ def test_cli_counts_the_human_only_after_the_agent_ends(repo, tmp_path, form):
 
 @pytest.mark.parametrize("question", ["どちらにしますか？", "Which one?", "A と B のどちらにしますか？\n", "**どちらにしますか？**",
                                       "（A か B のどちら？）", "**どちらにしますか？\u3000**",
-                                      "どちら？\r\n", "どちら？\u00a0", "**どちら？ **"])
+                                      "どちら？\r\n", "どちら？\u00a0", "**どちら？\u2003**"])
 def test_cli_counts_the_answer_to_a_question_asked_while_the_agent_runs(repo, tmp_path, question):
     """裏の agent が走っていても、main が本文の問い（？・? で終わる）で turn を終えた後の人の発言は数える。"""
     path = waiting(tmp_path, reply(question), say("A で"))
@@ -439,3 +439,16 @@ def test_cli_does_not_count_a_peer_message_without_origin_as_the_human(repo, tmp
     """origin の無い、印も無い peer の連絡（host が書く `Another Claude session sent a message:` で始まる行）は、人の発言に数えない。"""
     path = transcript(tmp_path, *approve_rows(), reply("どちらにしますか？"), say("Another Claude session sent a message: 途中です"))
     assert "承認後に人へ問い 0" in anomalies(repo, path)
+
+
+@pytest.mark.parametrize("text, asked", [
+    (" " * 200_000 + "x", False),
+    ("どちら？" + " " * 200_000, True),
+    ("x" + " *" * 100_000 + "どちら？", True),
+    ("x" + "）" * 200_000 + "y", False),
+])
+def test_question_check_reads_long_text_in_linear_time(text, asked):
+    """本文の問いの判定は、空白・強調・閉じ括弧の長い連なりでも後戻りせず、1 秒未満で終わる。"""
+    start = time.monotonic()
+    assert tr._asks(text) is asked
+    assert time.monotonic() - start < 1
