@@ -1,18 +1,27 @@
 {
-  "phase": "queued",
+  "phase": "building",
   "slug": "r3-autopilot",
   "created_at": 1796002999.376287,
   "existing": true,
   "start": "bb40406d72af13d4b0cb8381c9e858b3c06dd81a",
-  "last_active_at": 1796004141.23168,
+  "last_active_at": 1796004142.508545,
   "consent": {
     "sha256": "7bb0af4977f4d0ed6fdde9db4936b47152a764da256807dccdf265f1b0d41754",
     "at": 1796003289.5179431
   },
   "scope_sha256": "1a9c028a687024056a498af0a42e9744633c44fbccccd24a2a9929cd4d7d3d1e",
-  "queued_from": "discovery",
   "queued_at": 1796004141.230742,
   "approved_by": "人が「承認する」と返した",
   "spec_sha256": "4739e9dc2b37e0da002e8cc449ab4dcf7025e2def31d18c0d73f026633da059b",
-  "after": null
+  "after": null,
+  "approved_at": 1796004142.508152,
+  "budget_min": 60,
+  "post_budget_min": 60,
+  "history": [],
+  "blocked": null,
+  "paused_sec": 0,
+  "reviews": [],
+  "fails": {},
+  "streak": {},
+  "reworks": {}
 }
