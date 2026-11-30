@@ -18,8 +18,8 @@ _LOOP = re.compile(r"\b(until|while)\b")
 _LOOP_SLEEP = re.compile(r"\bsleep\s+\d")  # _LOOP の後ろから探す（間を正規表現でつなぐと command の長さの 2 乗の時間がかかる）
 _SLEEP_SEC = re.compile(r"(?:^|[;&|(]\s*|\bdo\s+)sleep\s+(\d+)")
 _LONE_SLEEP = re.compile(r"[ \t]*sleep[ \t]+[0-9]+[ \t]*")
-_NOT_HUMAN = ("<", "Stop hook feedback", "This session is being continued", "[Request interrupted",
-              "Another Claude session sent a message")
+_NOT_HUMAN = ("<", "Stop hook feedback", "This session is being continued", "[Request interrupted")
+_HOST_NOTICE = ("<task-notification>", "<agent-message", "Another Claude session sent a message")
 # 裏で走った agent の終わりの知らせ。正規表現と定数の値は hooks/stop.py（scan・_running）と同じ。読み方は、本文のどこにあっても
 # 何件あっても拾う点は同じで、次の点が違う: summary の無い task-notification も終わりとみなす、起動は Agent・Task の
 # tool_use の結果だけを読む、meta.json の finished は読まない（終わりの知らせを読みそこねた agent は、最後に書いてから
@@ -162,9 +162,11 @@ def _finish(st, r):
     """裏で走った agent の終わりを読む。知らせは user の行の本文か queued_command の attachment の prompt で届き、
     task-notification（task-id が agentId。途中の完了を除く）か hand-back（<agent-message from>）の形をとる。本文に印の無い
     peer の行（途中の連絡など）は、origin の from があっても終わりとみなさない。
-    範囲: 承認後に人へ問い の数え方だけ（裏の agent が走る間の人の発言を数えない）。
-    想定する脅威: 事故だけ（transcript は手元の Claude Code が書く。敵対的に作った行は考えない）。
-    やらないこと: ほかの異常の型の数え方と、hooks/stop.py の判定は変えない。"""
+    範囲: 承認後に人へ問い の数え方（裏の agent が走る間の人の発言と、host の知らせの行を数えない）と、印のある run の
+    approve・resume の門で、origin の無い host の知らせの行を人の役の発言から外すこと（host_notice を共有する）。
+    想定する脅威: 事故だけ（host が origin の無い行で知らせを書く。agent が意図して人の発言の形の行・記録を書くことは、
+    hooks/user_prompt.py の docstring のとおり閉じない）。
+    やらないこと: ほかの異常の型の数え方、hooks/stop.py の判定、印の無い run の門は変えない。"""
     if not st["running"]:
         return
     m = r.get("message") if isinstance(r.get("message"), dict) else {}
@@ -195,6 +197,13 @@ def _alive(st, r):
     return False
 
 
+def host_notice(text):
+    """host が main に書いた、裏の agent の知らせ・hand-back・peer の連絡の本文か（origin の無い行で届くこともある）。
+    承認の門（autopilot.py の _originless_row）と、承認後に人へ問い の数え方が共有する。"""
+    text = text.strip()
+    return text.startswith(_HOST_NOTICE) or bool(_HAND_BACK.search(text))
+
+
 def _from_human(r):
     """isMeta でなく、origin があれば kind が human の行（origin の無い transcript は headless などで、今までどおり人に数える）。"""
     origin = r.get("origin")
@@ -208,7 +217,7 @@ def _human(st, r, content):
         st["streak"] = st["streak"] + 1 if st["tools"] == 0 else 0
         if st["streak"] == EMPTY_BLOCKS:
             st["counts"]["空の turn の block"] += 1
-    elif text and _from_human(r) and not text.startswith(_NOT_HUMAN) and not _HAND_BACK.search(text) and st["ended"] and not st["waiting"] and not _alive(st, r):
+    elif text and _from_human(r) and not text.startswith(_NOT_HUMAN) and not host_notice(text) and st["ended"] and not st["waiting"] and not _alive(st, r):
         st["counts"]["承認後に人へ問い"] += 1
     if text:
         st["tools"], st["ended"] = 0, False

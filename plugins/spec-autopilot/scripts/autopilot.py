@@ -59,7 +59,7 @@ import review_rules  # noqa: E402（overnight.py から出した review の前�
 from out import AFTER_DONE, refuse, report  # noqa: E402（goal.py が autopilot に依らないよう下の層に移した名前。テストは autopilot.<名前> で使い続ける）
 from session import recorded_specs, release, session_file  # noqa: E402
 from state import approver_line, load_state, save_state  # noqa: E402
-from transcript import _iso_epoch, anomalies, anomaly_line, transcript_lines  # noqa: E402
+from transcript import _iso_epoch, _text, anomalies, anomaly_line, host_notice, transcript_lines  # noqa: E402
 
 TEMPLATES = Path(__file__).resolve().parents[1] / "templates"
 ARTIFACTS = ("spec.md", "tasks.md", "qa.md")
@@ -174,16 +174,18 @@ def _human_row(o):
 
 
 def _originless_row(o):
-    """origin の無い発言の候補の行か（_human_row と同じ候補。会話の要約は除く）。印を立てた run だけが人の役の発言に数える。"""
+    """origin の無い発言の候補の行か（_human_row と同じ候補。会話の要約と、host が書いた裏の agent の知らせ・hand-back・
+    peer の連絡は除く）。印を立てた run だけが人の役の発言に数える。"""
     if not isinstance(o, dict) or o.get("isSidechain") or o.get("isMeta") or o.get("isCompactSummary"):
         return False
     if o.get("type") == "user":
         content = (o.get("message") or {}).get("content") if isinstance(o.get("message"), dict) else None
         if isinstance(content, list) and any(isinstance(b, dict) and b.get("type") == "tool_result" for b in content):
             return False
-        return not isinstance(o.get("origin"), dict)
+        return not isinstance(o.get("origin"), dict) and not host_notice(_text(content))
     if o.get("type") == "attachment" and isinstance(o.get("attachment"), dict) and o["attachment"].get("type") == "queued_command":
-        return not isinstance(o["attachment"].get("origin"), dict)
+        prompt = o["attachment"].get("prompt")
+        return not isinstance(o["attachment"].get("origin"), dict) and not host_notice(prompt if isinstance(prompt, str) else "")
     return False
 
 
