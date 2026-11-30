@@ -1,0 +1,26 @@
+- commit: c667454
+
+$ python3 .autopilot-qa/check.py
+10 passed in 8.01s
+R1 pass
+R2 pass
+R3 pass
+
+$ python3 -m pytest .autopilot-qa/status_probe.py -q -s -p no:cacheprovider
+STATUS: ['人に戻した: R1（x）。人の返事を待ち、返事を受けたら /autopilot の「人に戻るとき」の手順に従う']
+APPROVE rc 1 ERROR: 軽量フローの承認し直しでも、入口と同じ形（大きさ S・M、M は QA の書き込み先が空で未確認の前提が無い）だけを相談役で通す。人の返事が要る
+BLOCK rc 0 ['blocked: R1。人に 1 通で示して返事を待つ（この spec は相談役で承認し直せない）']
+2 passed in 2.23s
+
+$ bash .autopilot-qa/mut.sh .autopilot-qa/mut-R1-1.patch c667454 plugins/spec-autopilot/tests/test_light.py::test_light_block_reapproved_by_advisor_with_size_l_asks_the_human plugins/spec-autopilot/tests/test_light.py::test_block_and_status_say_the_human_must_reply_when_the_shape_fails_the_reapproval
+== before mutation
+2 passed in 2.18s
+== after mutation
+E       AssertionError: dispatch を引き継がなかった: 前の巡に dispatch が無い
+E         approved: 予算 30 分。ここから自走する
+E       assert (0 == 1)
+plugins/spec-autopilot/tests/test_light.py:674: AssertionError
+E       AssertionError: .../test_block_and_status_say_the_0/repo/docs/specs/2026-11-30-game: phase=blocked
+E         承認者: 軽量フロー（人の承認なし）
+rc=1
+== restored: yes

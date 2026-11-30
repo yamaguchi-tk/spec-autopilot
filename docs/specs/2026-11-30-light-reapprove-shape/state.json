@@ -4,7 +4,7 @@
   "created_at": 1796032446.765038,
   "existing": true,
   "start": "e921597d23542720a5ddf38798e46c7305671daa",
-  "last_active_at": 1796033657.303183,
+  "last_active_at": 1796034865.785254,
   "consent": {
     "sha256": "428cb22546fd7eda08f1c3acb01148edd3b79f426101d7ba82a0358b1253db90",
     "at": 1796032774.571645
@@ -18,8 +18,141 @@
   "history": [],
   "blocked": null,
   "paused_sec": 0,
-  "reviews": [],
-  "fails": {},
-  "streak": {},
-  "reworks": {}
+  "reviews": [
+    {
+      "high": [
+        "R2"
+      ],
+      "at": 1796034455.760347,
+      "sha": "0c9d59b708cafcc607a96a74511a6e4cfd76bd80"
+    },
+    {
+      "high": [],
+      "at": 1796034865.124205,
+      "sha": "c66745427d671a635dc290bcf2e36d819fc3862f"
+    }
+  ],
+  "fails": {
+    "R2": [
+      {
+        "from": "review",
+        "evidence": "最後のレビューの high",
+        "at": 1796034455.760345
+      }
+    ]
+  },
+  "streak": {
+    "R2": 1
+  },
+  "reworks": {},
+  "dispatches": [
+    {
+      "base": "34e2eb62387c5da40822b2d4dc01341388d89ec0",
+      "tasks": [
+        "T1"
+      ],
+      "reqs": [
+        "R1",
+        "R2"
+      ],
+      "agent": "autopilot-implementer",
+      "at": 1796033664.748655,
+      "session": "6d6b65ac-8443-4527-8fcb-31760f4746e8"
+    },
+    {
+      "base": "43943be906bfa5c04290543b9b9984710e4bf939",
+      "tasks": [
+        "T2"
+      ],
+      "reqs": [
+        "R1",
+        "R2",
+        "R3"
+      ],
+      "agent": "autopilot-implementer",
+      "at": 1796033758.569034,
+      "session": "6d6b65ac-8443-4527-8fcb-31760f4746e8"
+    },
+    {
+      "base": "070923d4ff760473408f89e9534b6d8d66589059",
+      "tasks": [
+        "T4"
+      ],
+      "reqs": [
+        "R1",
+        "R2"
+      ],
+      "agent": "autopilot-implementer",
+      "at": 1796034468.9137611,
+      "session": "6d6b65ac-8443-4527-8fcb-31760f4746e8"
+    }
+  ],
+  "handoffs": [
+    {
+      "tip": "43943be906bfa5c04290543b9b9984710e4bf939",
+      "tasks": [
+        "T1"
+      ],
+      "dispatch": 0,
+      "at": 1796033758.365574
+    },
+    {
+      "tip": "05f5bf7e550dd3690929ff5cab18ac9ec61071fd",
+      "tasks": [
+        "T2"
+      ],
+      "dispatch": 1,
+      "at": 1796033992.026091
+    },
+    {
+      "tip": "0c9d59b708cafcc607a96a74511a6e4cfd76bd80",
+      "tasks": [
+        "T2"
+      ],
+      "dispatch": 1,
+      "at": 1796034041.140739
+    },
+    {
+      "tip": "c66745427d671a635dc290bcf2e36d819fc3862f",
+      "tasks": [
+        "T4"
+      ],
+      "dispatch": 2,
+      "at": 1796034601.433345
+    }
+  ],
+  "review_launches": [
+    1796034044.303236,
+    1796034609.234417
+  ],
+  "lenses": [
+    {
+      "name": "同じ種類の箇所",
+      "found": 1,
+      "reproduced": 1,
+      "fixed": 0,
+      "at": 1796034455.840139
+    },
+    {
+      "name": "権限の境界をまたぐ呼び出し",
+      "found": 1,
+      "reproduced": 1,
+      "fixed": 0,
+      "at": 1796034455.9241211
+    },
+    {
+      "name": "同じ種類の箇所",
+      "found": 1,
+      "reproduced": 1,
+      "fixed": 1,
+      "at": 1796034865.2568471
+    },
+    {
+      "name": "権限の境界をまたぐ呼び出し",
+      "found": 0,
+      "reproduced": 0,
+      "fixed": 0,
+      "at": 1796034865.7852511
+    }
+  ]
 }

@@ -1,0 +1,33 @@
+- commit: c667454
+
+$ python3 -m pytest plugins/spec-autopilot/tests/test_light.py plugins/spec-autopilot/tests/test_advisor_approval.py plugins/spec-autopilot/tests/test_import_layers.py plugins/spec-autopilot/tests/test_autopilot_r3_equivalence.py plugins/spec-autopilot/tests/test_autopilot.py -q -n auto
+791 passed in 77.49s (0:01:17)
+
+$ python3 .autopilot-qa/check.py
+10 passed in 8.01s
+R1 pass
+R2 pass
+R3 pass
+
+$ bash .autopilot-qa/mut.sh .autopilot-qa/mut-R2-1.patch c667454 plugins/spec-autopilot/tests/test_light.py::test_light_m_block_with_only_an_unconfirmed_premise_added_asks_the_human_even_with_queue plugins/spec-autopilot/tests/test_light.py::test_light_m_block_reapproved_by_advisor_with_queue_and_a_qa_write_target_asks_the_human
+== before mutation
+2 passed in 7.22s
+== after mutation
+E       AssertionError: queued: 承認した。lineup.py next で承認した順に着手する（人の発言は要らない）
+E       assert (0 == 1)
+plugins/spec-autopilot/tests/test_light.py:711: AssertionError
+1 failed, 1 passed in 2.56s
+rc=1
+== restored: yes
+
+$ bash .autopilot-qa/mut.sh .autopilot-qa/mut-R2-2.patch c667454 plugins/spec-autopilot/tests/test_light.py::test_light_s_block_with_a_qa_write_target_then_size_m_asks_the_human_naming_the_row plugins/spec-autopilot/tests/test_light.py::test_light_m_block_reapproved_by_advisor_with_a_qa_write_target_asks_the_human plugins/spec-autopilot/tests/test_light.py::test_light_m_block_reapproved_by_advisor_with_queue_and_a_qa_write_target_asks_the_human
+== before mutation
+3 passed in 3.47s
+== after mutation
+E       AssertionError: dispatch を引き継がなかった: 前の巡に dispatch が無い
+E         approved: 予算 30 分。ここから自走する
+E       assert (0 == 1)
+plugins/spec-autopilot/tests/test_light.py:722: AssertionError
+1 failed, 2 passed in 3.65s
+rc=1
+== restored: yes

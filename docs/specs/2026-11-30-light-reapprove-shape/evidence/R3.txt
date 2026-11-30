@@ -1,0 +1,25 @@
+- commit: 0c9d59b
+
+$ python3 -m pytest plugins/spec-autopilot/tests/test_light.py plugins/spec-autopilot/tests/test_advisor_approval.py plugins/spec-autopilot/tests/test_import_layers.py plugins/spec-autopilot/tests/test_autopilot_r3_equivalence.py -q -n auto
+263 passed in 20.77s
+
+$ python3 .autopilot-qa/check.py
+10 passed in 12.60s
+R1 pass
+R2 pass
+R3 pass
+
+$ bash .autopilot-qa/mut.sh .autopilot-qa/mut-R3-1.patch 0c9d59b plugins/spec-autopilot/tests/test_light.py::test_light_approve_refuses_a_size_other_than_s_or_m plugins/spec-autopilot/tests/test_light.py::test_m_approve_refuses_a_qa_write_target_and_shows_the_row plugins/spec-autopilot/tests/test_light.py::test_m_approve_refuses_an_unconfirmed_premise_and_shows_the_row
+== before mutation
+6 passed in 4.20s
+== after mutation
+E       AssertionError: assert (0 == 1)
+E       AssertionError: assert (0 == 1)
+rc=1
+== restored: yes
+
+$ grep -n "UNCONFIRMED\|def shape\|shape(" plugins/spec-autopilot/scripts/light.py plugins/spec-autopilot/scripts/light_rules.py
+plugins/spec-autopilot/scripts/light.py:64:    size, shape_errs = shape(text)
+plugins/spec-autopilot/scripts/light_rules.py:88:UNCONFIRMED = re.compile(...)
+plugins/spec-autopilot/scripts/light_rules.py:91:def shape(text):
+plugins/spec-autopilot/scripts/light_rules.py:111:    errs = shape(text)[1]
