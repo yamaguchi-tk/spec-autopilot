@@ -664,7 +664,8 @@ def test_adopt_takes_over_a_queued_spec(repo):
 # --- 載せ替えの fetch が、設定の prune で remote の ref を消さない（Issue #202） ---
 
 def _g(cwd, *args):
-    out = subprocess.run(["git", *args], cwd=cwd, capture_output=True, text=True)
+    out = subprocess.run(["git", "-c", "user.name=t", "-c", "user.email=t@example.com", "-c", "commit.gpgsign=false",
+                          *args], cwd=cwd, capture_output=True, text=True, stdin=subprocess.DEVNULL, timeout=60)
     assert out.returncode == 0, out.stderr
     return out.stdout.strip()
 
@@ -673,8 +674,7 @@ def _origin_and_clone(tmp_path, prune_key):
     origin, clone = tmp_path / "origin.git", tmp_path / "clone"
     _g(tmp_path, "init", "-q", "--bare", "-b", "main", str(origin))
     _g(tmp_path, "clone", "-q", str(origin), str(clone))
-    for k, v in (("user.email", "t@example.com"), ("user.name", "t"), ("commit.gpgsign", "false"), (prune_key, "true")):
-        _g(clone, "config", k, v)
+    _g(clone, "config", prune_key, "true")
     _g(clone, "commit", "-q", "--allow-empty", "-m", "base")
     _g(clone, "push", "-q", "origin", "HEAD:refs/heads/main", "HEAD:refs/heads/child")
     _g(clone, "fetch", "-q", "--no-prune")
@@ -688,9 +688,7 @@ def test_put_on_fetch_keeps_remote_refs_even_when_prune_is_configured(tmp_path, 
     import lineup
     origin, clone = _origin_and_clone(tmp_path, prune_key)
     _g(origin, "update-ref", "-d", "refs/heads/child")  # マージ後に remote で消えたブランチ
-    tree = _g(origin, "hash-object", "-t", "tree", "--stdin", "-w")  # origin にだけある commit を base にする
-    base = _g(origin, "commit-tree", tree, "-p", "main", "-m", "next")
-    _g(origin, "update-ref", "refs/heads/next", base)
+    base = _next_on_origin(origin)
 
     lineup.put_on(clone, base)
 
@@ -698,7 +696,15 @@ def test_put_on_fetch_keeps_remote_refs_even_when_prune_is_configured(tmp_path, 
     assert _g(clone, "for-each-ref", "--format=%(refname)", "refs/remotes/origin/child") == "refs/remotes/origin/child"
 
 
-def test_put_on_says_the_fetch_failed_when_the_remote_cannot_be_read(tmp_path):
+def _next_on_origin(origin):
+    tree = _g(origin, "hash-object", "-t", "tree", "--stdin", "-w")  # origin にだけある commit
+    base = _g(origin, "commit-tree", tree, "-p", "main", "-m", "next")
+    _g(origin, "update-ref", "refs/heads/next", base)
+    return base
+
+
+def test_put_on_says_the_fetch_failed_without_writing_local_paths(tmp_path):
+    """理由は commit される state.json に残るので、git の stderr（手元のパスを含む）を入れない。"""
     sys.path.insert(0, str(PLUGIN / "scripts"))
     import lineup
     _, clone = _origin_and_clone(tmp_path, "fetch.prune")
@@ -706,4 +712,35 @@ def test_put_on_says_the_fetch_failed_when_the_remote_cannot_be_read(tmp_path):
 
     err = lineup.put_on(clone, "1" * 40)
 
+    assert err and "fetch できない" in err and str(tmp_path) not in err
+
+
+def test_put_on_says_the_fetch_failed_when_it_times_out(tmp_path, monkeypatch):
+    sys.path.insert(0, str(PLUGIN / "scripts"))
+    import lineup
+    _, clone = _origin_and_clone(tmp_path, "fetch.prune")
+    real = lineup.git
+
+    def slow(root, *args):
+        if args[0] == "fetch":
+            raise subprocess.TimeoutExpired(["git", *args], 120)
+        return real(root, *args)
+    monkeypatch.setattr(lineup, "git", slow)
+
+    err = lineup.put_on(clone, "1" * 40)
+
     assert err and "fetch できない" in err
+
+
+def test_put_on_goes_on_when_the_fetch_fails_but_the_base_arrived(tmp_path):
+    """fetch は object を取り込んでから ref を書き換えるので、ref の書き換えだけが失敗しても base は届いている。"""
+    sys.path.insert(0, str(PLUGIN / "scripts"))
+    import lineup
+    origin, clone = _origin_and_clone(tmp_path, "fetch.prune")
+    base = _next_on_origin(origin)
+    lock = clone / ".git" / "refs" / "remotes" / "origin" / "next.lock"
+    lock.parent.mkdir(parents=True, exist_ok=True)
+    lock.write_text("", encoding="utf-8")  # 別の git が ref を書いている途中
+
+    assert lineup.put_on(clone, base) is None
+    _g(clone, "merge-base", "--is-ancestor", base, "HEAD")
