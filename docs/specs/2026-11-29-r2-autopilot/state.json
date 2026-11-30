@@ -1,10 +1,10 @@
 {
-  "phase": "building",
+  "phase": "done",
   "slug": "r2-autopilot",
   "created_at": 1795961174.552475,
   "existing": true,
   "start": "659e91a54dcad3039dfc7b2417774edcbab16ee7",
-  "last_active_at": 1795964755.927339,
+  "last_active_at": 1795965081.839658,
   "consent": {
     "sha256": "2c62621964e75bedfce5cf70676f053b74560200ebc379b7b5b1133e6ad1fc90",
     "full": "2c62621964e75bedfce5cf70676f053b74560200ebc379b7b5b1133e6ad1fc90",
@@ -137,5 +137,22 @@
   "review_launches": [
     1795963026.501271,
     1795964329.695931
-  ]
+  ],
+  "merges": [
+    {
+      "pr": 164,
+      "at": 1795965081.379966,
+      "sha": "a122fa3002439f76a0dd52db7b84e3b31d6bb433",
+      "head": "2d9cd64e05912d4ee8eddb47b0d2827936a43261"
+    }
+  ],
+  "merged_at": 1795965081.379968,
+  "paused_at_merge": 0.0,
+  "done_at": 1795965081.6459782,
+  "anomalies": {
+    "空の turn の block": 0,
+    "裏で走った agent": 0,
+    "承認後に人へ問い": 0,
+    "待ちの poll": 0
+  }
 }
