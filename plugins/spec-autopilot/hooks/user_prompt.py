@@ -2,7 +2,7 @@
 """人の発言の時刻を、セッションごとの記録と、その worktree の git dir（セッションの id つき）に書く UserPromptSubmit hook。
 
 autopilot.py の approve と resume は、この時刻と、記録した transcript の人の発言の行（origin が human）の時刻が、
-spec.md の変更（block・done の後はその時刻、resume は wait）より後のときだけ通る。この hook は background の終わりの
+承認の起点（consent.origin。block・done の後はその時刻、resume は wait。時刻は autopilot.since_of）より後のときだけ通る。この hook は background の終わりの
 知らせや subagent の報告でも動き、payload に出どころの欄が無いので、人の発言かは transcript の側で確かめる
 （origin の無い transcript では止める。この hook の環境で SPEC_AUTOPILOT_TRUST_PROMPT_RECORD がちょうど 1 のときだけ、
 記録に trust: true を書き、origin の無い transcript でも記録の時刻で確かめさせる。印は origin のある transcript でも、
