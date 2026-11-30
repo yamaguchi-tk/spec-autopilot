@@ -1,0 +1,16 @@
+- commit: 6cf7d6a
+
+$ grep -n "最後の承認で記録した要件・自走の範囲の中で（軽量フローの spec では、依頼の原文〔Issue か依頼文〕を広げも狭めもせず）、人の決めたこと（上の 0）と食い違わず、取り消しにくい操作を含まないときだけ" plugins/spec-autopilot/agents/fable-advisor.md plugins/spec-autopilot/agents/fable-advisor-high.md plugins/spec-autopilot/agents/fable-advisor-opus.md | cut -d: -f1,2
+plugins/spec-autopilot/agents/fable-advisor.md:85
+plugins/spec-autopilot/agents/fable-advisor-high.md:72
+plugins/spec-autopilot/agents/fable-advisor-opus.md:72
+
+$ grep -c "人がすでに承認した" plugins/spec-autopilot/agents/fable-advisor.md plugins/spec-autopilot/agents/fable-advisor-high.md plugins/spec-autopilot/agents/fable-advisor-opus.md
+plugins/spec-autopilot/agents/fable-advisor.md:0
+plugins/spec-autopilot/agents/fable-advisor-high.md:0
+plugins/spec-autopilot/agents/fable-advisor-opus.md:0
+
+$ .venv/bin/python .autopilot-qa/check.py
+R1 pass
+R2 pass
+R3 pass
