@@ -65,6 +65,18 @@ def repo_root(start):
     return Path(out.stdout.strip()) if out.returncode == 0 else Path(start)
 
 
+def strip_multiline_comments(text):
+    """tasks.md・qa.md を行ごとに読む前に、改行を含むコメント（`<!--` から最初の `-->` まで）を、行の中のどこで開き・閉じても外す。
+    1 行で閉じるコメントは外さない（行の全体なら TASK・QA_ROW に当たらず、行の途中なら外すと check が形の誤りにする行が当たる）。
+    閉じていない `<!--` から後ろは外さない（COMMENT_BLOCK と同じ）。`-->` が無ければ後ろの `<!--` も閉じないので、そこで止めて行数に比例して読む。"""
+    out, pos = [], 0
+    while (start := text.find("<!--", pos)) != -1 and (end := text.find("-->", start + 4)) != -1:
+        end += 3
+        out.append(text[pos:start] if "\n" in text[start:end] else text[pos:end])
+        pos = end
+    return "".join(out) + text[pos:]
+
+
 def comment_spans(text):
     """HTML のコメントのブロック（行頭の COMMENT_OPEN から `-->` を含む行まで。閉じなければ文書の終わりまで）の (始まり, 終わり) の一覧。
     行は改行（LF）だけで分ける（正規表現の `^` と同じ位置で数える）。"""

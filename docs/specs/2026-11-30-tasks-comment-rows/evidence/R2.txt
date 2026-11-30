@@ -1,0 +1,29 @@
+- commit: 5c43b5d9d9b27ec1f67a7a4ed818dcece219dd6d
+
+コメントの中にだけ T9 のある tasks.md で、dispatch（overnight.py dispatch --task T9）と朝の報告（overnight.py report）を CLI から回すテストを、base の overnight.py・morning.py を差し込んだ木と tip で回した。合成の入力（LF・CRLF・2 つのコメント）で task_rows を base と tip で比べた。
+
+$ python3 .autopilot-qa/check.py
+- R2: CLI（dispatch・report）のテストを base の木と tip で回す
+  R2 test_overnight.py::test_dispatch_does_not_accept_a_task_that_only_a_multiline_comment_has: base=1 failed in 1.80s / tip=1 passed in 1.53s
+R2 pass
+  R2 test_ladder.py::test_the_report_does_not_count_a_task_that_only_a_multiline_comment_has: base=1 failed in 2.82s / tip=1 passed in 2.78s
+R2 pass
+  R2 test_tasks_comment_rows.py::test_dispatch_and_task_rows_skip_a_task_only_in_a_multiline_comment_that_opens_or_closes_mid_line: base=2 failed in 1.50s / tip=2 passed in 1.61s
+R2 pass
+  INFO only_t9: base={"checked": [], "open": 2, "qa": {}, "rows": {"T1": ["R1"], "T9": ["R9"]}} tip={"checked": [], "open": 1, "qa": {}, "rows": {"T1": ["R1"]}}
+  INFO only_t9_crlf: base={"checked": [], "open": 2, "qa": {}, "rows": {"T1": ["R1"], "T9": ["R9"]}} tip={"checked": [], "open": 1, "qa": {}, "rows": {"T1": ["R1"]}}
+  INFO two_blocks: base={"checked": ["T1"], "open": 2, "qa": {}, "rows": {"T1": ["R1"], "T9": ["R9"]}} tip={"checked": [], "open": 1, "qa": {}, "rows": {"T1": ["R1"]}}
+R2 pass
+R2 pass
+R2 pass
+SUMMARY all pass
+
+変異（task_rows の strip_multiline_comments を外す。.autopilot-qa/mut-R2-1.patch）を当てて回し、git apply -R で戻した:
+
+$ python3 -m pytest -q -p no:cacheprovider plugins/spec-autopilot/tests/test_overnight.py::test_dispatch_does_not_accept_a_task_that_only_a_multiline_comment_has plugins/spec-autopilot/tests/test_ladder.py::test_the_report_does_not_count_a_task_that_only_a_multiline_comment_has plugins/spec-autopilot/tests/test_tasks_comment_rows.py::test_dispatch_and_task_rows_skip_a_task_only_in_a_multiline_comment_that_opens_or_closes_mid_line
+（変異の前）4 passed in 8.45s
+（変異の後）
+E       AssertionError: assert (0 == 1)
+E        +  where 0 = CompletedProcess(... '--task', 'T9'], returncode=0, stdout='dispatch: T9 を com...
+E       AssertionError: ## 朝の報告: 2026-11-30-game
+（dispatch・朝の報告・task_rows のテストが AssertionError で落ちた）

@@ -639,6 +639,29 @@ def test_handoff_names_the_example_line_in_the_comment_when_it_was_checked_inste
     assert r.returncode == 1 and "コメント" not in r.stdout  # 例の行が [ ] のままなら、名指ししない
 
 
+def test_handoff_does_not_count_a_checked_line_inside_a_multiline_comment_as_the_task(repo):
+    d = full_spec(repo)
+    comment = "<!--\n書き方の例:\n- [x] T1: 例 [R1]\n-->\n\n"
+    (d / "tasks.md").write_text(comment + "- [ ] T1: 規則 [R1, R2]\n", encoding="utf-8")
+    subprocess.run([*GIT, "commit", "-q", "--allow-empty", "-m", "base"], cwd=repo, check=True)
+    assert night(repo, "dispatch", str(d), "--task", "T1").returncode == 0
+    implementer_ran()
+    (repo / "core.js").write_text("x\n", encoding="utf-8")
+    subprocess.run([*GIT, "add", "core.js"], cwd=repo, check=True)
+    subprocess.run([*GIT, "commit", "-q", "-m", "impl"], cwd=repo, check=True)
+    r = night(repo, "handoff", str(d), "--task", "T1")
+    assert r.returncode == 1 and "T1 が tasks.md で [x] になっていない" in r.stdout
+    (d / "tasks.md").write_text(comment + "- [x] T1: 規則 [R1, R2]\n", encoding="utf-8")
+    assert night(repo, "handoff", str(d), "--task", "T1").returncode == 0
+
+
+def test_dispatch_does_not_accept_a_task_that_only_a_multiline_comment_has(repo):
+    d = full_spec(repo)
+    (d / "tasks.md").write_text("<!--\n- [ ] T9: 例 [R9]\n-->\n\n- [ ] T1: 規則 [R1, R2]\n", encoding="utf-8")
+    r = night(repo, "dispatch", str(d), "--task", "T9")
+    assert r.returncode == 1 and "T9 は tasks.md に無い" in r.stdout
+
+
 def test_handoff_reports_the_errors_for_a_task_name_with_regex_characters_next_to_a_comment(repo):
     d = full_spec(repo)
     (d / "tasks.md").write_text("<!-- 例 -->\n\n- [ ] T1: 規則 [R1, R2]\n", encoding="utf-8")
@@ -720,6 +743,29 @@ def test_done_prints_the_morning_report_with_what_waits_for_a_human(repo):
     assert "人の判断を待つ" in head and "gh pr merge 7" in head
     assert "R1: done" not in head and "R2: done" not in head  # マージを積んだので、マージに頼る要件を done と書かない
     assert "R1: 確かめていない" in head
+
+
+def report_req_lines(repo, qa):
+    d = full_spec(repo, "PR まで")
+    (d / "qa.md").write_text(qa, encoding="utf-8")
+    return {ln.split(":")[0]: ln for ln in night(repo, "report", str(d)).stdout.splitlines() if ln.startswith("- R")}
+
+
+def test_the_morning_report_does_not_read_a_result_row_inside_a_multiline_comment_in_qa_md(repo):
+    qa = ("| 要件 | 結果 | 証拠 |\n|---|---|---|\n| R1 | fail | handoff が止まらない |\n\n"
+          "<!--\n書き方の例:\n| R1 | pass | 例 |\n| R2 | pass | 例 |\n-->\n")
+    lines = report_req_lines(repo, qa)
+    assert lines["- R1"].startswith("- R1: 失敗（handoff が止まらない）")
+    assert lines["- R2"].startswith("- R2: まだ動いている")
+
+
+def test_the_morning_report_still_reads_a_row_after_a_one_line_comment_in_qa_md(repo):
+    qa = "<!-- 結果は pass / unverified / fail -->\n| R1 | pass | 確かめた |\n"
+    assert report_req_lines(repo, qa)["- R1"].startswith("- R1: done（確かめた）")
+
+
+def test_the_morning_report_reads_a_fail_row_in_qa_md_without_a_comment(repo):
+    assert report_req_lines(repo, "| R1 | fail | 落ちた |\n")["- R1"].startswith("- R1: 失敗（落ちた）")
 
 
 def test_the_morning_report_says_when_nothing_waits(repo):

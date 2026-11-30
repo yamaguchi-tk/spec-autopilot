@@ -452,8 +452,9 @@ def after_close_errors(root, tip, now):
 
 
 def checked_tasks(d):
-    """tasks.md で [x] のタスクの番号と、[ ] のタスクの数。"""
-    rows = [m for m in map(stages.TASK.match, (d / "tasks.md").read_text(encoding="utf-8").splitlines()) if m]
+    """tasks.md で [x] のタスクの番号と、[ ] のタスクの数。改行を含むコメント（stages.strip_multiline_comments）の中の行は数えない。"""
+    text = stages.strip_multiline_comments((d / "tasks.md").read_text(encoding="utf-8"))
+    rows = [m for m in map(stages.TASK.match, text.splitlines()) if m]
     return {m.group(2) for m in rows if m.group(1) in "xX"}, sum(m.group(1) == " " for m in rows)
 
 

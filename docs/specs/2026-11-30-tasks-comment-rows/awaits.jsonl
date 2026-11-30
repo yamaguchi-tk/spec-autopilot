@@ -1,0 +1,4 @@
+{"kind": "ci", "pr": 200, "sha": "4c66602f971cdeabc09df97c9d528d2f74b2f926", "result": "success", "started_at": 1796039815.740927, "at": 1796040191.290177, "detail": ["spec-autopilot"]}
+{"kind": "review", "pr": 200, "sha": null, "result": "not_required", "started_at": 1796040197.0472882, "at": 1796040197.595617, "detail": ["reviewDecision が「」。レビューの承認はこの PR の要件ではない（承認を待たずにマージを試す）"]}
+{"kind": "ci", "pr": 200, "sha": "4c66602f971cdeabc09df97c9d528d2f74b2f926", "result": "error", "started_at": 1796040239.35652, "at": 1796040240.315433, "detail": ["RuntimeError: gh pr checks 200 --json name,bucket,link が読めない（exit 1）: no checks reported on the 'claude/tasks-comment-rows' branch"]}
+{"kind": "ci", "pr": 200, "sha": "5c43b5d9d9b27ec1f67a7a4ed818dcece219dd6d", "result": "success", "started_at": 1796040275.099641, "at": 1796040619.798893, "detail": ["spec-autopilot"]}
