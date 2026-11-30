@@ -1,10 +1,10 @@
 {
-  "phase": "building",
+  "phase": "done",
   "slug": "approval-record-gaps",
   "created_at": 1796031251.294084,
   "existing": true,
   "start": "b86b13b11e9394958177783de1d9f4bcebc0b64c",
-  "last_active_at": 1796036085.4207082,
+  "last_active_at": 1796036771.653328,
   "consent": {
     "sha256": "73675abb377eca65c3519629b140f08689a0c905698dd40ea71957b2b1e553e0",
     "at": 1796031461.927664
@@ -178,5 +178,22 @@
     1796034531.292925,
     1796035174.3429818,
     1796035697.647568
-  ]
+  ],
+  "merges": [
+    {
+      "pr": 196,
+      "at": 1796036769.0415978,
+      "sha": "bb9c5d07a06457e69749c551cf646623985497e4",
+      "head": "0646850ca4d8bb28a31752178d5fa3ebd5abda2f"
+    }
+  ],
+  "merged_at": 1796036769.0416,
+  "paused_at_merge": 0.0,
+  "done_at": 1796036770.8492029,
+  "anomalies": {
+    "空の turn の block": 0,
+    "裏で走った agent": 0,
+    "承認後に人へ問い": 0,
+    "待ちの poll": 0
+  }
 }
