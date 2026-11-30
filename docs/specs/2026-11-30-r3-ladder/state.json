@@ -1,0 +1,27 @@
+{
+  "phase": "building",
+  "slug": "r3-ladder",
+  "created_at": 1795997448.2023711,
+  "existing": true,
+  "start": "8d58314c04b192ee0baa007adf3ee9313d74635f",
+  "last_active_at": 1795997892.018539,
+  "consent": {
+    "sha256": "9b6ffdb1d31ad6a4905091ad797dac3a12716d1dd41e0aa19bb03812da2ce43d",
+    "full": "9b6ffdb1d31ad6a4905091ad797dac3a12716d1dd41e0aa19bb03812da2ce43d",
+    "at": 1795997739.853791,
+    "mtime": 1795997738.5354683
+  },
+  "scope_sha256": "1a9c028a687024056a498af0a42e9744633c44fbccccd24a2a9929cd4d7d3d1e",
+  "approved_at": 1795997892.016684,
+  "approved_by": "承認する（r3-ladder の spec をそのまま承認）",
+  "spec_sha256": "72c631c12f50982f6e9723d10754d3dcfba31711da9f340d893b21cc9c923fbe",
+  "budget_min": 45,
+  "post_budget_min": 45,
+  "history": [],
+  "blocked": null,
+  "paused_sec": 0,
+  "reviews": [],
+  "fails": {},
+  "streak": {},
+  "reworks": {}
+}
