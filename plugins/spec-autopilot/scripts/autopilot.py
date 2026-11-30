@@ -50,13 +50,13 @@ import goal  # noqa: E402
 import premises  # noqa: E402
 from premises import RANGE, at_start  # noqa: E402（前提の節の文法を下の層に移した。RANGE は影響範囲の文法も使う）
 import stages  # noqa: E402
-from stages import (  # noqa: E402（deploy.py・stages.py が autopilot に依らないよう下の層に移した名前。hooks とテストは autopilot.<名前> で使い続ける）
+from stages import (  # noqa: E402（deploy.py・stages.py が autopilot に依らないよう下の層に移した名前。テストは autopilot.<名前> で使い続ける）
     COMMENT_BLOCK, MAX_REWORKS, NOT_CODE, QA_ROW, SPEC_FILES, TASK, TEST_PATH, classify, git_lines, repo_root, requirement_lines, requirements, section, stated_size,
 )
 from light_rules import errors as light_errors  # noqa: E402（light.py の判定を下の層に出した。light.py は autopilot.py の上に立つ入口）
 import morning  # noqa: E402（overnight.py から出した朝の報告と通知。deploy・transcript・stages・state だけを import する下の層。`from morning import report` は out.report とぶつかるので使わない）
 import review_rules  # noqa: E402（overnight.py から出した review の前提の判定。stages・deploy だけを import する下の層）
-from out import AFTER_DONE, refuse, report  # noqa: E402（goal.py が autopilot に依らないよう下の層に移した名前。hooks とテストは autopilot.<名前> で使い続ける）
+from out import AFTER_DONE, refuse, report  # noqa: E402（goal.py が autopilot に依らないよう下の層に移した名前。テストは autopilot.<名前> で使い続ける）
 from session import recorded_specs, release, session_file  # noqa: E402
 from state import approver_line, load_state, save_state  # noqa: E402
 from transcript import _iso_epoch, anomalies, anomaly_line, transcript_lines  # noqa: E402
@@ -1233,7 +1233,18 @@ def status(d):
 
 
 def cmd_status(a):
-    print("\n".join(status(Path(a.dir))))
+    """status の CLI。spec のディレクトリか state.json が無ければ、traceback ではなく 1 行で終わる（status は例外を呼び出し元に任せる）。
+
+    範囲: CLI の status に、state.json が無いときの 1 行の終わり方を足すだけ。status の関数と、読める state.json の出力は変えない
+    想定する脅威: 事故（パスの打ち間違い・消えた worktree）だけ
+    やらないこと: 壊れた state.json（JSON の誤り・足りない鍵）の扱いを変えること、ほかの subcommand の同じ扱い
+    """
+    d = Path(a.dir)
+    try:
+        (d / "state.json").stat()  # is_file は権限の誤りも False にして「無い」と案内してしまうので、無いときだけを拾う
+    except (FileNotFoundError, NotADirectoryError):
+        sys.exit(f"ERROR: {d / 'state.json'} が無い（spec のディレクトリのパスを確かめる）")
+    print("\n".join(status(d)))
     return 0
 
 

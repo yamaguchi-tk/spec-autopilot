@@ -1803,6 +1803,37 @@ def test_session_start_never_fails_on_bad_stdin(repo):
     assert r.returncode == 0
 
 
+def test_status_reports_a_missing_spec_dir_in_one_line_without_a_traceback(repo, tmp_path):
+    for d in (tmp_path / "missing", tmp_path):  # ディレクトリが無い、ディレクトリはあるが state.json が無い
+        r = run(repo, "status", str(d))
+        assert r.returncode == 1 and "Traceback" not in r.stderr
+        assert "state.json" in r.stderr and str(d) in r.stderr
+        assert r.stdout == "" and len(r.stderr.splitlines()) == 1
+
+
+def test_status_reports_a_file_given_as_the_spec_dir_in_one_line(repo, tmp_path):
+    f = tmp_path / "not-a-dir"
+    f.write_text("x\n", encoding="utf-8")
+    r = run(repo, "status", str(f))
+    assert r.returncode == 1 and "Traceback" not in r.stderr and "が無い" in r.stderr
+    assert r.stdout == "" and len(r.stderr.splitlines()) == 1
+
+
+@pytest.mark.skipif(hasattr(os, "geteuid") and os.geteuid() == 0, reason="root は権限の誤りにならない")
+def test_status_does_not_call_an_unreadable_spec_dir_missing(repo, tmp_path):
+    d = tmp_path / "locked"
+    d.mkdir()
+    (d / "state.json").write_text("{}\n", encoding="utf-8")
+    mode = d.stat().st_mode
+    os.chmod(d, 0)
+    try:
+        r = run(repo, "status", str(d))
+    finally:
+        os.chmod(d, mode)
+    assert r.returncode != 0 and r.stderr.startswith("Traceback (most recent call last):")  # 案内を出さずに例外で終わる
+    assert f"{d / 'state.json'} が無い" not in r.stderr and "PermissionError" in r.stderr.splitlines()[-1]
+
+
 def test_status_shows_phase_budget_and_what_is_left(repo):
     d = approved(repo)
     r = run(repo, "status", str(d))
