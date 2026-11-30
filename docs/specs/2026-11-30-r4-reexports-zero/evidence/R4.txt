@@ -1,0 +1,16 @@
+- commit: b9fc6d2
+$ python3 -m pytest plugins/spec-autopilot/tests/ -q -n auto
+2696 passed in 508.10s (0:08:28)
+$ git diff 037b2ef..b9fc6d2 -- plugins/spec-autopilot/tests/test_qa_evidence.py   # 期待の変更が無い（取り先だけ）
+-    rx = getattr(autopilot, name)
++    rx = getattr(stages if name == "COMMENT" else autopilot, name)
+$ node .autopilot-qa/check.mjs   # 037b2ef と tip の said.py を同じ 8 つの筋書きに一時の SPEC_AUTOPILOT_HOME で回し、rc・stdout・stderr・書いたファイルを突き合わせる（一時のパスは <TMP> に置き換え）
+  human: rc=0 stdout="said: <TMP>/home/said/2026-11-29-demo.s1.md" file=76字
+  originless: rc=0 stdout="said: 人の発言を読めない（transcript に origin が無く、人の発言を見分けられない）" file=なし
+  broken: rc=0 stdout="said: <TMP>/home/said/2026-11-29-demo.s1.md（壊れた行 1 本を読み飛ばした）" file=30字
+  brokenOnly: rc=0 stdout="said: 人の発言を読めない（transcript に origin が無く、人の発言を見分けられない）（壊れた行 1 本を読み飛ばした）" file=なし
+  empty: rc=0 stdout="said: 人の発言を読めない（transcript に origin が無く、人の発言を見分けられない）" file=なし
+  norecord: rc=0 stdout="said: 人の発言を読めない（このセッションの発言の記録か transcript のパスが無い）" file=なし
+  notranscriptpath: rc=0 stdout="said: 人の発言を読めない（このセッションの発言の記録か transcript のパスが無い）" file=なし
+  missingfile: rc=0 stdout="said: 人の発言を読めない（transcript を読めない: FileNotFoundError）" file=なし
+R4 pass

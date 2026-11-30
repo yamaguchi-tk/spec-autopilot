@@ -1,0 +1,9 @@
+- commit: 1710cbe
+$ git diff b9fc6d2..1710cbe --stat
+ plugins/spec-autopilot/scripts/autopilot.py | 4 ++--
+ 1 file changed, 2 insertions(+), 2 deletions(-)
+（変わったのは autopilot.py:51・57 の import の行のコメントだけ。import した名前は変わらない）
+$ python3 -m pytest -q plugins/spec-autopilot/tests/test_import_layers.py::test_every_name_autopilot_imports_from_scripts_modules_is_used_in_autopilot plugins/spec-autopilot/tests/test_import_layers.py::test_no_script_uses_a_name_autopilot_imported_from_the_lower_modules
+2 passed in 0.36s
+$ node .autopilot-qa/check.mjs
+R2 pass

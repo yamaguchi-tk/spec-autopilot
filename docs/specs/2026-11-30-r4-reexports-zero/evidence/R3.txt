@@ -1,0 +1,16 @@
+- commit: 1710cbe
+$ uv run -q --with lizard python ~/.claude/skills/refactor-metrics/scripts/measure.py plugins/spec-autopilot/scripts --base 037b2ef
+前: 関数 438・CC の平均 6.00・目安を超えた関数 ccn 63・nloc 0・nesting 0・params 5・循環の組 0・重複の塊 2（0.82%）
+後: 関数 438・CC の平均 6.00・目安を超えた関数 ccn 63・nloc 0・nesting 0・params 5・循環の組 0・重複の塊 2（0.82%）
+
+## 悪化（0）
+- なし
+
+## 改善（0）
+- なし
+$ uv run -q --with lizard python ~/.claude/skills/refactor-metrics/scripts/measure.py plugins/spec-autopilot/scripts --json   # report の modules と cycles を抜き出した
+{'autopilot.py': {'lang': 'py', 'fan_out': 20, 'fan_in': 5, 'lcom4': 9}, 'said.py': {'lang': 'py', 'fan_out': 2, 'fan_in': 0, 'lcom4': 1}}
+cycles []
+$ node .autopilot-qa/check.mjs
+  said.py fan_out=2 lcom4=1 cycles=0 autopilot.py fan_out=20 lcom4=9
+R3 pass
