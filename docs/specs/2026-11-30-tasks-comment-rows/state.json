@@ -4,7 +4,7 @@
   "created_at": 1796031506.612341,
   "existing": true,
   "start": "bb9c5d07a06457e69749c551cf646623985497e4",
-  "last_active_at": 1796039563.976723,
+  "last_active_at": 1796039818.929684,
   "consent": {
     "sha256": "c6f1dea17355a74e2945e70d4048fe5cf0ba066c3e3815d56e021c9c925a9779",
     "at": 1796031684.018139
@@ -227,5 +227,11 @@
       "from": "autopilot-implementer",
       "to": "autopilot-implementer-opus"
     }
-  ]
+  ],
+  "anomalies": {
+    "空の turn の block": 0,
+    "裏で走った agent": 3,
+    "承認後に人へ問い": 0,
+    "待ちの poll": 0
+  }
 }
