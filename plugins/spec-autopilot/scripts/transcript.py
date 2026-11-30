@@ -19,7 +19,10 @@ _LOOP_SLEEP = re.compile(r"\bsleep\s+\d")  # _LOOP の後ろから探す（間�
 _SLEEP_SEC = re.compile(r"(?:^|[;&|(]\s*|\bdo\s+)sleep\s+(\d+)")
 _LONE_SLEEP = re.compile(r"[ \t]*sleep[ \t]+[0-9]+[ \t]*")
 _NOT_HUMAN = ("<", "Stop hook feedback", "This session is being continued", "[Request interrupted")
-# 裏で走った agent の終わりの知らせ。読み方は hooks/stop.py の scan と同じにする（本文のどこにあっても、何件あっても拾う）
+# 裏で走った agent の終わりの知らせ。正規表現と定数の値は hooks/stop.py（scan・_running）と同じ。読み方は、本文のどこにあっても
+# 何件あっても拾う点は同じで、次の点が違う: summary の無い task-notification も終わりとみなす、起動は Agent・Task の
+# tool_use の結果だけを読む、origin が peer の from も hand-back とみなす
+ALIVE_SEC = 15 * 60  # 人の発言よりこの秒数前までに subagent の transcript が書かれていれば、その agent は走っていた
 _AGENT_ID = re.compile(r"[A-Za-z0-9_-]+")
 _NOTIFICATION = re.compile(r"<task-notification>(.*?)</task-notification>", re.S)
 _TASK_ID = re.compile(r"<task-id>\s*([A-Za-z0-9_-]+)\s*</task-id>")  # agent の知らせでは agentId
@@ -39,7 +42,7 @@ def _text(content):
     if isinstance(content, str):
         return content
     if isinstance(content, list):
-        return "".join(b.get("text", "") for b in content if isinstance(b, dict) and b.get("type") == "text")
+        return "".join(b["text"] for b in content if isinstance(b, dict) and b.get("type") == "text" and isinstance(b.get("text"), str))
     return ""
 
 
@@ -175,14 +178,15 @@ def _finish(st, r):
 
 
 def _alive(st, r):
-    """人の発言の時点で走っていた agent があるか。subagent の transcript がその時点より後に書かれたものだけを数える
-    （終わりの知らせを残さずに消えた agent・transcript の無い agent は走っていない）。"""
+    """人の発言の時点で走っていた agent があるか。subagent の transcript が、その時点の ALIVE_SEC 前より後に書かれたもの
+    だけを数える（Stop hook は発言の直後に数えるので、走っていても書いていない間がある。ALIVE_SEC より前に知らせを残さず
+    消えた agent・transcript の無い agent は走っていない）。"""
     at = _iso_epoch(r.get("timestamp"))
     if at is None or not st["running"]:
         return False
     for agent in st["running"]:
         try:
-            if (st["subagents"] / f"agent-{agent}.jsonl").stat().st_mtime >= at:
+            if (st["subagents"] / f"agent-{agent}.jsonl").stat().st_mtime >= at - ALIVE_SEC:
                 return True
         except OSError:
             continue

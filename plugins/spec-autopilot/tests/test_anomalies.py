@@ -243,10 +243,12 @@ def test_cli_counts_the_human_only_after_the_agent_ends(repo, tmp_path, form):
     assert "承認後に人へ問い 1" in out and "承認後に人へ問い 2" not in out
 
 
-def test_cli_does_not_end_the_agent_on_an_interim_notice(repo, tmp_path):
-    """途中の完了の知らせ（agent が自分の裏の作業を待つ）では、agent はまだ走っている。"""
+@pytest.mark.parametrize("age_sec", [0, 60])
+def test_cli_does_not_end_the_agent_on_an_interim_notice(repo, tmp_path, age_sec):
+    """途中の完了の知らせ（agent が自分の裏の作業を待つ）では、agent はまだ走っている。subagent の transcript が
+    人の発言の少し前（stop.py の ALIVE_SEC の内）に書かれたきりでも、走っているとみなす（Stop hook は発言の直後に数える）。"""
     path = waiting(tmp_path, reply("進めます"), say(notice('Agent "実装" is waiting on its own background work')),
-                   reply("待ちます"), say("まだ？"))
+                   reply("待ちます"), say("まだ？"), age_sec=age_sec)
     assert "承認後に人へ問い 0" in anomalies(repo, path)
 
 
@@ -260,13 +262,28 @@ def test_cli_counts_the_human_when_the_agent_died_without_a_notice(repo, tmp_pat
     assert "承認後に人へ問い 1" in anomalies(repo, path)
 
 
-@pytest.mark.parametrize("bad", [["a1"], {"id": "a1"}])
+@pytest.mark.parametrize("bad", [["a1"], {"id": "a1"}, 1, None])
 def test_cli_reads_a_broken_agent_id_without_failing(repo, tmp_path, bad):
-    """agentId・origin の from が文字列でない行は、agent の起動にも終わりにも数えず、落ちない。"""
+    """agentId が文字列でない起動は、走っている agent に数えない。"""
     launch, res = on_desktop(launched_as("g1", False))
     res = {**res, "toolUseResult": {**res["toolUseResult"], "agentId": bad}}
-    path = transcript(tmp_path, *approve_rows(), launch, res, reply("進めます"),
-                      {**say(HAND_BACK), "origin": {"kind": "peer", "from": bad}}, reply("どちらにしますか？"), say("A で"))
+    path = transcript(tmp_path, *approve_rows(), launch, res, reply("進めます"), say("A で"))
+    alive(path, "a1")
+    assert "承認後に人へ問い 1" in anomalies(repo, path)
+
+
+@pytest.mark.parametrize("bad", [["a1"], {"id": "a1"}, 1, None])
+def test_cli_reads_a_broken_hand_back_sender_without_failing(repo, tmp_path, bad):
+    """origin の from が文字列でない peer の行（本文に hand-back の印も無い）は、agent の終わりに数えず、落ちない。"""
+    path = waiting(tmp_path, reply("進めます"), {**say("Another Claude session sent a message: 途中です"),
+                                                "origin": {"kind": "peer", "from": bad}}, reply("待ちます"), say("まだ？"))
+    assert "承認後に人へ問い 0" in anomalies(repo, path)
+
+
+def test_cli_reads_a_text_block_that_is_not_a_string(repo, tmp_path):
+    """text の block の text が文字列でなくても落ちない（その block は読まない）。"""
+    broken = {"type": "user", "timestamp": iso(30), "message": {"role": "user", "content": [{"type": "text", "text": None}]}}
+    path = transcript(tmp_path, *approve_rows(), reply("どちらにしますか？"), broken, say("A で"))
     assert "承認後に人へ問い 1" in anomalies(repo, path)
 
 
