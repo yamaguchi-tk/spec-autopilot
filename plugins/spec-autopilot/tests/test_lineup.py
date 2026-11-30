@@ -729,10 +729,10 @@ def test_put_on_says_the_fetch_failed_when_it_times_out(tmp_path, monkeypatch):
 
     err = lineup.put_on(clone, "1" * 40)
 
-    assert err and "fetch できない" in err
+    assert err and "fetch できない（timeout）" in err
 
 
-def test_put_on_goes_on_when_the_fetch_fails_but_the_base_arrived(tmp_path):
+def test_put_on_goes_on_when_the_fetch_fails_but_the_base_arrived(tmp_path, monkeypatch):
     """fetch は object を取り込んでから ref を書き換えるので、ref の書き換えだけが失敗しても base は届いている。"""
     sys.path.insert(0, str(PLUGIN / "scripts"))
     import lineup
@@ -741,6 +741,30 @@ def test_put_on_goes_on_when_the_fetch_fails_but_the_base_arrived(tmp_path):
     lock = clone / ".git" / "refs" / "remotes" / "origin" / "next.lock"
     lock.parent.mkdir(parents=True, exist_ok=True)
     lock.write_text("", encoding="utf-8")  # 別の git が ref を書いている途中
+    real, codes = lineup.git, []
+
+    def spy(root, *args):
+        out = real(root, *args)
+        if args[0] == "fetch":
+            codes.append(out.returncode)
+        return out
+    monkeypatch.setattr(lineup, "git", spy)
 
     assert lineup.put_on(clone, base) is None
+    assert codes and codes[0] != 0  # fetch は本当に失敗した（ref を files 形式で持つ repo の前提）
     _g(clone, "merge-base", "--is-ancestor", base, "HEAD")
+
+
+def test_put_on_does_not_write_the_rebase_stderr_into_the_reason(tmp_path):
+    """理由は commit される state.json に残るので、rebase の stderr（手元のパスを含みうる）も入れない。"""
+    sys.path.insert(0, str(PLUGIN / "scripts"))
+    import lineup
+    origin, clone = _origin_and_clone(tmp_path, "fetch.prune")
+    base = _next_on_origin(origin)
+    _g(clone, "fetch", "-q", "--no-prune")
+    _g(clone, "commit", "-q", "--allow-empty", "-m", "local")  # base の祖先でない HEAD なので rebase が要る
+    (clone / ".git" / "index.lock").write_text("", encoding="utf-8")  # rebase が手元のパスを出して失敗する
+
+    err = lineup.put_on(clone, base)
+
+    assert err and "載せ替えられない" in err and str(tmp_path) not in err
