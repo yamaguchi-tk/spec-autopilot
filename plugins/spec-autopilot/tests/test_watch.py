@@ -258,7 +258,9 @@ def test_reports_after_three_wakes_without_progress(repo, bin_dir):
     assert len(calls(bin_dir, "claude", 3)) == 3
     assert "3 回" in (d / "watch-report.md").read_text(encoding="utf-8")
     rec = host(repo)
+    (home() / "watch" / "s1.log").unlink()  # 次の tick で起こせば、wake() がまた作る
     watch(bin_dir)  # 報告の後は、進むまで起こさず、知らせも繰り返さない
+    assert woken() == []
     assert json.loads((home() / "sessions" / "s1.host.json").read_text(encoding="utf-8"))["pid"] == rec["pid"]
     assert len(calls(bin_dir, "claude", 3)) == 3 and len(calls(bin_dir, "osascript", 1)) == 1
 
