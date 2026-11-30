@@ -1,0 +1,25 @@
+{
+  "phase": "building",
+  "slug": "r3-deploy",
+  "created_at": 1795997644.344225,
+  "existing": true,
+  "start": "9fbdb803ab686c0ad9fba3e97df9ee90744757e4",
+  "last_active_at": 1795999434.155243,
+  "consent": {
+    "sha256": "f19ba9e9aa11b84506f9b2a1e54481ddf91d03223315221f0b29e8cc3c101178",
+    "at": 1795999266.474232
+  },
+  "scope_sha256": "1a9c028a687024056a498af0a42e9744633c44fbccccd24a2a9929cd4d7d3d1e",
+  "approved_at": 1795999434.152274,
+  "approved_by": "承認する（直した r3-deploy の spec を示したのに対して）",
+  "spec_sha256": "9e0198e41adaa8d407f2627c9c1f96313ab2d6732e02f3d664ef4e840ad638e9",
+  "budget_min": 45,
+  "post_budget_min": 45,
+  "history": [],
+  "blocked": null,
+  "paused_sec": 0,
+  "reviews": [],
+  "fails": {},
+  "streak": {},
+  "reworks": {}
+}
