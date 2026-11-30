@@ -1803,6 +1803,13 @@ def test_session_start_never_fails_on_bad_stdin(repo):
     assert r.returncode == 0
 
 
+def test_status_reports_a_missing_spec_dir_in_one_line_without_a_traceback(repo, tmp_path):
+    for d in (tmp_path / "missing", tmp_path):  # ディレクトリが無い、ディレクトリはあるが state.json が無い
+        r = run(repo, "status", str(d))
+        assert r.returncode == 1 and "Traceback" not in r.stderr
+        assert "state.json" in r.stderr and str(d) in r.stderr
+
+
 def test_status_shows_phase_budget_and_what_is_left(repo):
     d = approved(repo)
     r = run(repo, "status", str(d))
