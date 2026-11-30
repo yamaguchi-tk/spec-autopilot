@@ -35,12 +35,15 @@ def home():
     return Path(os.environ["SPEC_AUTOPILOT_HOME"])
 
 
-def calls(bin_dir, name):
-    time.sleep(0.3)  # 起こした claude は新しい process group で動く
-    out = []
-    for f in sorted((bin_dir.parent / "calls").glob(f"{name}.*.log")):
-        out.append(f.read_text(encoding="utf-8").splitlines())
-    return out
+def calls(bin_dir, name, want=0):
+    """偽のコマンドの呼び出しの記録。起こした claude は新しい process group で動き、記録が後から書かれる。
+    want 本がそろうまで期限つきで待つ（負荷で遅れても落ちないように）。want が 0 なら、呼ばれないことを確かめるため 0.3 秒だけ待つ。"""
+    end = time.time() + (10 if want else 0.3)
+    while True:
+        out = [f.read_text(encoding="utf-8").splitlines() for f in sorted((bin_dir.parent / "calls").glob(f"{name}.*.log"))]
+        if want and len(out) >= want and all(out) or time.time() >= end:
+            return out
+        time.sleep(0.05)
 
 
 def watch(bin_dir, *args):
@@ -91,7 +94,7 @@ def test_wakes_a_session_whose_host_died_while_a_spec_is_building(repo, bin_dir)
     host(repo)
     r = watch(bin_dir)
     assert r.returncode == 0, r.stdout + r.stderr
-    [c] = calls(bin_dir, "claude")
+    [c] = calls(bin_dir, "claude", 1)
     assert c[0] == str(repo.resolve()) or c[0] == str(repo)
     assert c[1:3] == ["-p", "--resume=s1"] and "autopilot.py status" in c[3]
     assert c[c.index("--permission-mode") + 1] == "auto"
@@ -104,7 +107,7 @@ def test_wakes_a_session_with_queued_specs_and_nothing_building(repo, bin_dir):
     assert run(repo, "approve", str(a), "--by", "OK", "--queue").returncode == 0
     host(repo)
     watch(bin_dir)
-    assert len(calls(bin_dir, "claude")) == 1
+    assert len(calls(bin_dir, "claude", 1)) == 1
 
 
 @pytest.mark.parametrize("session", ["--dangerously-skip-permissions", "-x", ".hidden", "a b"])
@@ -235,7 +238,7 @@ def test_reports_instead_of_waking_when_the_mode_is_not_one_to_pass(repo, bin_di
     watch(bin_dir)
     assert calls(bin_dir, "claude") == []
     assert "権限" in (d / "watch-report.md").read_text(encoding="utf-8")
-    assert len(calls(bin_dir, "osascript")) == 1
+    assert len(calls(bin_dir, "osascript", 1)) == 1
 
 
 def test_reports_after_three_wakes_without_progress(repo, bin_dir):
@@ -243,11 +246,11 @@ def test_reports_after_three_wakes_without_progress(repo, bin_dir):
     for _ in range(4):
         host(repo)
         watch(bin_dir)
-    assert len(calls(bin_dir, "claude")) == 3
+    assert len(calls(bin_dir, "claude", 3)) == 3
     assert "3 回" in (d / "watch-report.md").read_text(encoding="utf-8")
     host(repo)
     watch(bin_dir)  # 報告の後は、進むまで起こさず、知らせも繰り返さない
-    assert len(calls(bin_dir, "claude")) == 3 and len(calls(bin_dir, "osascript")) == 1
+    assert len(calls(bin_dir, "claude", 3)) == 3 and len(calls(bin_dir, "osascript", 1)) == 1
 
 
 def test_a_wake_that_hit_the_usage_limit_is_not_counted(repo, bin_dir):
@@ -258,7 +261,7 @@ def test_a_wake_that_hit_the_usage_limit_is_not_counted(repo, bin_dir):
         host(repo)
         watch(bin_dir)
         time.sleep(0.3)
-    assert len(calls(bin_dir, "claude")) == 5
+    assert len(calls(bin_dir, "claude", 5)) == 5
 
 
 def test_progress_resets_the_count(repo, bin_dir):
@@ -269,7 +272,7 @@ def test_progress_resets_the_count(repo, bin_dir):
         (repo / f"f{i}").write_text("x", encoding="utf-8")
         subprocess.run(["git", "add", "-A"], cwd=repo, check=True)
         subprocess.run(["git", "-c", "user.name=t", "-c", "user.email=t@example.com", "commit", "-qm", f"c{i}"], cwd=repo, check=True)
-    assert len(calls(bin_dir, "claude")) == 5 and not (d / "watch-report.md").exists()
+    assert len(calls(bin_dir, "claude", 5)) == 5 and not (d / "watch-report.md").exists()
 
 
 # --- hook が host を記録する ---
