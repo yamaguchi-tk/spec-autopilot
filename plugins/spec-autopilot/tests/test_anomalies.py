@@ -244,6 +244,13 @@ def test_cli_counts_the_human_only_after_the_agent_ends(repo, tmp_path, form):
     assert "承認後に人へ問い 1" in out and "承認後に人へ問い 2" not in out
 
 
+@pytest.mark.parametrize("question", ["どちらにしますか？", "Which one?", "A と B のどちらにしますか？\n"])
+def test_cli_counts_the_answer_to_a_question_asked_while_the_agent_runs(repo, tmp_path, question):
+    """裏の agent が走っていても、main が本文の問い（？・? で終わる）で turn を終えた後の人の発言は数える。"""
+    path = waiting(tmp_path, reply(question), say("A で"))
+    assert "承認後に人へ問い 1" in anomalies(repo, path)
+
+
 @pytest.mark.parametrize("age_sec", [0, 60])
 def test_cli_does_not_end_the_agent_on_an_interim_notice(repo, tmp_path, age_sec):
     """途中の完了の知らせ（agent が自分の裏の作業を待つ）では、agent はまだ走っている。subagent の transcript が

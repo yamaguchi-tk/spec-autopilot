@@ -122,6 +122,7 @@ def _assistant(st, m, content):
         if isinstance(b, dict) and b.get("type") == "tool_use":
             _tool_use(st, b)
     st["ended"] = m.get("stop_reason") == "end_turn"
+    st["asked"] = st["ended"] and _text(content).strip().endswith(("？", "?"))  # 本文の問いで turn を終えた
 
 
 def _ran_in_background(st, r, status, tid):
@@ -208,7 +209,7 @@ def _human(st, r, content):
         st["streak"] = st["streak"] + 1 if st["tools"] == 0 else 0
         if st["streak"] == EMPTY_BLOCKS:
             st["counts"]["空の turn の block"] += 1
-    elif text and _from_human(r) and not text.startswith(_NOT_HUMAN) and not _HAND_BACK.search(text) and st["ended"] and not st["waiting"] and not _alive(st, r):
+    elif text and _from_human(r) and not text.startswith(_NOT_HUMAN) and not _HAND_BACK.search(text) and st["ended"] and not st["waiting"] and (st["asked"] or not _alive(st, r)):
         st["counts"]["承認後に人へ問い"] += 1
     if text:
         st["tools"], st["ended"] = 0, False
@@ -222,7 +223,7 @@ def anomalies(path, since=None, deadline=None):
           "tools": 0, "streak": 0,
           "waiting": False,  # wait（1 操作ごとの確認）から resume までの人の返事は、問いに数えない
           "running": set(), "subagents": Path(path).parent / Path(path).stem / "subagents",  # 裏で走っていて、終わりの知らせがまだの agent。その間の人の発言は問いへの返事ではない
-          "ended": False}  # 直前の assistant が turn を終えたか
+          "ended": False, "asked": False}  # 直前の assistant が turn を終えたか
     for line in transcript_lines(path, deadline):
         r = _record(line)
         if r is None or not _started(st, r, since):
