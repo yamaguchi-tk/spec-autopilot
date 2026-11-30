@@ -209,6 +209,37 @@ def test_cli_reads_the_string_false_that_desktop_records(repo, tmp_path):
     assert "裏で走った agent 1" in anomalies(repo, path)
 
 
+def finished(tid, ago=30):
+    """裏で走った agent の終わりは、<task-notification> の user の行で届く（tool-use-id が起動の tool_use の id）。"""
+    return say(f"<task-notification>\n<task-id>a1</task-id>\n<tool-use-id>{tid}</tool-use-id>\n"
+               "<status>completed</status>\n</task-notification>", ago=ago)
+
+
+def test_cli_does_not_count_the_human_speaking_up_while_a_launched_agent_runs(repo, tmp_path):
+    """main が裏の agent を待って turn を終えた間の人の発言は、問いへの返事ではないので数えない。agent が終わった後は数える。"""
+    path = transcript(tmp_path, *approve_rows(), *on_desktop(launched_as("g1", False)),
+                      reply("実装役が進めているので、返ってきたら評価役に渡します"), say("並列で進められるところは進めて"),
+                      reply("進めます"), finished("g1"), reply("どちらにしますか？"), say("A で"))
+    assert "承認後に人へ問い 1" in anomalies(repo, path)
+
+
+def queued(text, ago=30):
+    """Desktop では、終わりの知らせが queue-operation の行（enqueue）と attachment の行（queued_command）で届き、user の行にならないことがある。"""
+    return [{"type": "queue-operation", "operation": "enqueue", "timestamp": iso(ago), "content": text},
+            {"type": "attachment", "timestamp": iso(ago), "attachment": {"type": "queued_command", "prompt": text}}]
+
+
+@pytest.mark.parametrize("notice", [
+    '<agent-message from="a1">\n[Subagent hand-back] 終わりました\n</agent-message>',
+    "<task-notification>\n<task-id>a1</task-id>\n<tool-use-id>g1</tool-use-id>\n<status>completed</status>\n</task-notification>",
+])
+def test_cli_counts_the_human_again_after_a_queued_notice_ends_the_agent(repo, tmp_path, notice):
+    """queue-operation・attachment の行で届いた終わりの知らせ（hand-back の from が agentId、task-notification の tool-use-id）でも、agent は終わったとみなす。"""
+    path = transcript(tmp_path, *approve_rows(), *on_desktop(launched_as("g1", False)),
+                      reply("実装役が進めています"), *queued(notice), reply("どちらにしますか？"), say("A で"))
+    assert "承認後に人へ問い 1" in anomalies(repo, path)
+
+
 def test_cli_does_not_count_the_human_reply_while_waiting(repo, tmp_path):
     """wait（1 操作ごとの確認）の後の人の返事は、resume までは問いに数えない。resume の後の返事は数える。"""
     wait = [tool("Bash", {"command": 'python3 autopilot.py wait docs/specs/x --reason "apply"'}, tid="w1"),

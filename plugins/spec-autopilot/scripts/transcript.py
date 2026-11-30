@@ -18,6 +18,8 @@ _LOOP_SLEEP = re.compile(r"\bsleep\s+\d")  # _LOOP の後ろから探す（間�
 _SLEEP_SEC = re.compile(r"(?:^|[;&|(]\s*|\bdo\s+)sleep\s+(\d+)")
 _LONE_SLEEP = re.compile(r"[ \t]*sleep[ \t]+[0-9]+[ \t]*")
 _NOT_HUMAN = ("<", "Stop hook feedback", "This session is being continued", "[Request interrupted")
+_FINISHED = re.compile(r"^<task-notification>.*?<tool-use-id>([^<]+)</tool-use-id>", re.S)  # 裏で走った agent の終わりの知らせ
+_HANDED_BACK = re.compile(r'^<agent-message from="([^"]+)">')  # agent からの hand-back（from が agentId）
 
 
 def _iso_epoch(ts):
@@ -134,9 +136,35 @@ def _tool_results(st, r, content, since):
     for tid, body in _results(content):
         if _ran_in_background(st, r, res.get("status"), tid):
             st["counts"]["裏で走った agent"] += 1
+        if st["on"] and tid in st["agents"] and res.get("status") == "async_launched":
+            st["running"][tid] = res.get("agentId")  # 終わりの知らせまでは、main が待って turn を終えてよい
         if st["own"].get(tid) and _own_output(st, body, since):
             return True
     return False
+
+
+def _finish(st, r):
+    """裏で走った agent の終わりを読む。知らせは user の行・queue-operation の行（content）・attachment の行（prompt）の
+    どれかで届き、<task-notification>（tool-use-id）か、hand-back（<agent-message from> か origin の peer の from が agentId）の形をとる。
+    範囲: 承認後に人へ問い の数え方だけ（裏の agent が走る間の人の発言を数えない）。
+    想定する脅威: 事故だけ（transcript は手元の Claude Code が書く。敵対的に作った行は考えない）。
+    やらないこと: ほかの異常の型の数え方は変えない。"""
+    if not st["running"]:
+        return
+    m = r.get("message") if isinstance(r.get("message"), dict) else {}
+    att = r.get("attachment") if isinstance(r.get("attachment"), dict) else {}
+    origin = r.get("origin") if isinstance(r.get("origin"), dict) else {}
+    texts = [x for x in (_text(m.get("content")), r.get("content"), att.get("prompt")) if isinstance(x, str)]
+    agents = {origin["from"]} if origin.get("kind") == "peer" and origin.get("from") else set()
+    for text in (x.strip() for x in texts):
+        done = _FINISHED.match(text)
+        if done:
+            st["running"].pop(done.group(1).strip(), None)
+        back = _HANDED_BACK.match(text)
+        if back:
+            agents.add(back.group(1))
+    for tid in [k for k, v in st["running"].items() if v in agents]:
+        del st["running"][tid]
 
 
 def _human(st, r, content):
@@ -146,7 +174,7 @@ def _human(st, r, content):
         st["streak"] = st["streak"] + 1 if st["tools"] == 0 else 0
         if st["streak"] == EMPTY_BLOCKS:
             st["counts"]["空の turn の block"] += 1
-    elif text and not r.get("isMeta") and not text.startswith(_NOT_HUMAN) and st["ended"] and not st["waiting"]:
+    elif text and not r.get("isMeta") and not text.startswith(_NOT_HUMAN) and st["ended"] and not st["waiting"] and not st["running"]:
         st["counts"]["承認後に人へ問い"] += 1
     if text:
         st["tools"], st["ended"] = 0, False
@@ -159,11 +187,13 @@ def anomalies(path, since=None, deadline=None):
     st = {"counts": dict.fromkeys(ANOMALY_KINDS, 0), "on": False, "own": {}, "agents": {},
           "tools": 0, "streak": 0,
           "waiting": False,  # wait（1 操作ごとの確認）から resume までの人の返事は、問いに数えない
+          "running": {},  # 裏で走っていて、終わりの知らせがまだの agent。その間の人の発言は問いへの返事ではない
           "ended": False}  # 直前の assistant が turn を終えたか
     for line in transcript_lines(path, deadline):
         r = _record(line)
         if r is None or not _started(st, r, since):
             continue
+        _finish(st, r)
         m = r.get("message") if isinstance(r.get("message"), dict) else {}
         content = m.get("content")
         if r.get("type") == "assistant":
