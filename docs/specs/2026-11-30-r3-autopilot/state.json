@@ -4,7 +4,7 @@
   "created_at": 1796002999.376287,
   "existing": true,
   "start": "bb40406d72af13d4b0cb8381c9e858b3c06dd81a",
-  "last_active_at": 1796004142.508545,
+  "last_active_at": 1796005737.3978791,
   "consent": {
     "sha256": "7bb0af4977f4d0ed6fdde9db4936b47152a764da256807dccdf265f1b0d41754",
     "at": 1796003289.5179431
@@ -20,8 +20,125 @@
   "history": [],
   "blocked": null,
   "paused_sec": 0,
-  "reviews": [],
+  "reviews": [
+    {
+      "high": [],
+      "at": 1796005737.397873,
+      "sha": "37cf4990fc5165402497bb9766a3409d8059ece5"
+    }
+  ],
   "fails": {},
   "streak": {},
-  "reworks": {}
+  "reworks": {},
+  "dispatches": [
+    {
+      "base": "2c4887d8dcd1543bdbdb63f9b3ee8e1b97b2083f",
+      "tasks": [
+        "T1"
+      ],
+      "reqs": [
+        "R1",
+        "R2"
+      ],
+      "agent": "autopilot-implementer",
+      "at": 1796004142.7893162,
+      "session": "eb082a6f-343e-4088-a8a7-ca4c97f0906c"
+    },
+    {
+      "base": "ac1ece95eb69187d3b42f46df50e6800cdd1692a",
+      "tasks": [
+        "T2"
+      ],
+      "reqs": [
+        "R1",
+        "R2",
+        "R3"
+      ],
+      "agent": "autopilot-implementer",
+      "at": 1796004194.556708,
+      "session": "eb082a6f-343e-4088-a8a7-ca4c97f0906c"
+    },
+    {
+      "base": "ac1ece95eb69187d3b42f46df50e6800cdd1692a",
+      "tasks": [
+        "T1"
+      ],
+      "reqs": [
+        "R1",
+        "R2"
+      ],
+      "agent": "autopilot-implementer",
+      "at": 1796004208.060215,
+      "session": "eb082a6f-343e-4088-a8a7-ca4c97f0906c"
+    },
+    {
+      "base": "5dbbf4c3936fe5ed38ee769c68bd41b92711c5df",
+      "tasks": [
+        "T1"
+      ],
+      "reqs": [
+        "R1",
+        "R2"
+      ],
+      "agent": "autopilot-implementer",
+      "at": 1796004291.278599,
+      "session": "eb082a6f-343e-4088-a8a7-ca4c97f0906c"
+    },
+    {
+      "base": "74eb7632b803660f3f7f3ab1cf5aef6c05bde7a1",
+      "tasks": [
+        "T2"
+      ],
+      "reqs": [
+        "R1",
+        "R2",
+        "R3"
+      ],
+      "agent": "autopilot-implementer",
+      "at": 1796004365.304899,
+      "session": "eb082a6f-343e-4088-a8a7-ca4c97f0906c"
+    },
+    {
+      "base": "708c931b14cae07cf91813049a61843145e94a68",
+      "tasks": [
+        "T3"
+      ],
+      "reqs": [
+        "R1",
+        "R2"
+      ],
+      "agent": "autopilot-implementer",
+      "at": 1796004696.915877,
+      "session": "eb082a6f-343e-4088-a8a7-ca4c97f0906c"
+    }
+  ],
+  "handoffs": [
+    {
+      "tip": "74eb7632b803660f3f7f3ab1cf5aef6c05bde7a1",
+      "tasks": [
+        "T1"
+      ],
+      "dispatch": 3,
+      "at": 1796004365.1327
+    },
+    {
+      "tip": "708c931b14cae07cf91813049a61843145e94a68",
+      "tasks": [
+        "T2"
+      ],
+      "dispatch": 4,
+      "at": 1796004696.7687411
+    },
+    {
+      "tip": "37cf4990fc5165402497bb9766a3409d8059ece5",
+      "tasks": [
+        "T3"
+      ],
+      "dispatch": 5,
+      "at": 1796004780.550256
+    }
+  ],
+  "review_launches": [
+    1796004794.748422
+  ]
 }

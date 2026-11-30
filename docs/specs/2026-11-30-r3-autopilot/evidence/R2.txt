@@ -1,0 +1,31 @@
+- commit: 37cf4990fc5165402497bb9766a3409d8059ece5
+
+$ uv run -q --with lizard python ~/.claude/skills/refactor-metrics/scripts/measure.py plugins/spec-autopilot/scripts --base 2c4887d8dcd1543bdbdb63f9b3ee8e1b97b2083f; echo "exit=$?"
+前: 関数 439・CC の平均 6.00・目安を超えた関数 ccn 63・nloc 0・nesting 0・params 5・循環の組 0・重複の塊 2（0.81%）
+後: 関数 439・CC の平均 6.00・目安を超えた関数 ccn 63・nloc 0・nesting 0・params 5・循環の組 0・重複の塊 2（0.81%）
+
+## 悪化（0）
+- なし
+
+## 改善（2）
+- advisor_approval.py の lcom4 が 4 → 1
+- autopilot.py の lcom4 が 9 → 1
+exit=0
+
+$ python3 .autopilot-qa/check.py   （前と後の全部のモジュールの fan_out・fan_in・lcom4 を並べ、変えた関数の ccn・nloc を並べる）
+  変化: advisor_approval.py lcom4 4 -> 1
+  変化: autopilot.py lcom4 9 -> 1
+  （ほかのモジュールの fan_out・fan_in・lcom4 は変化なし。light.py の fan_out 9 -> 9、cycles [] -> []）
+  autopilot.py の行数 1426 -> 1468
+  重複 {'blocks': 2, 'rate': 0.81} -> {'blocks': 2, 'rate': 0.81}
+  since_of: ccn 8 -> 8, nloc 11 -> 11
+  scope_sha: ccn 2 -> 2, nloc 2 -> 2
+  human_errors: ccn 4 -> 4, nloc 8 -> 8
+  main: ccn 1 -> 1, nloc 8 -> 8
+  impact: ccn 6 -> 6, nloc 18 -> 18
+  main_only: ccn 6 -> 6, nloc 14 -> 13
+  cmd_approve: ccn 13 -> 13, nloc 38 -> 38
+  cmd_block: ccn 13 -> 13, nloc 22 -> 22
+  status: ccn 20 -> 20, nloc 33 -> 33
+  m_errors: ccn 6 -> 6, nloc 12 -> 12
+R2 pass
