@@ -66,7 +66,7 @@ def write(target, texts):
 def main(argv):
     d = Path(argv[0]).resolve() if argv else Path.cwd()
     rec = autopilot.prompt_record(d)
-    tp = rec.get("transcript_path")
+    tp = autopilot.find_transcript(rec.get("transcript_path"), autopilot.last_user_prompt(d)[1])  # 移った後の transcript を session id で引く
     if not isinstance(tp, str) or not tp:
         print("said: 人の発言を読めない（このセッションの発言の記録か transcript のパスが無い）")
         return 0

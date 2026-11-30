@@ -24,6 +24,7 @@ def env(tmp_path, monkeypatch):
     home = tmp_path / "home"
     monkeypatch.setenv("SPEC_AUTOPILOT_HOME", str(home))
     monkeypatch.setenv("CLAUDE_CODE_SESSION_ID", SESSION)
+    monkeypatch.setenv("CLAUDE_CONFIG_DIR", str(tmp_path / "claude-config"))
     repo = tmp_path / "repo"
     spec = repo / "docs" / "specs" / "2026-11-29-demo"
     spec.mkdir(parents=True)
@@ -202,3 +203,38 @@ def test_said_imports_autopilot_and_autopilot_does_not_import_said():
             {n.module.split(".")[0] for n in ast.walk(t) if isinstance(n, ast.ImportFrom) and n.module}
     assert "autopilot" in imported("said.py")
     assert not any("said" in imported(p.name) for p in SCRIPTS.glob("*.py"))
+
+
+def move_to_project(env, project, session=SESSION):
+    """EnterWorktree で移った後の置き場（設定の置き場の projects/<project>/<session>.jsonl）へ transcript を移す。記録は古いまま。"""
+    dest = Path(os.environ["CLAUDE_CONFIG_DIR"]) / "projects" / project / f"{session}.jsonl"
+    dest.parent.mkdir(parents=True, exist_ok=True)
+    env["transcript"].rename(dest)
+    return dest
+
+
+def test_reads_the_transcript_moved_to_another_project_directory_by_the_session_id(env):
+    transcript(env, [user("移った後の発言", **HUMAN)])
+    record(env)
+    move_to_project(env, "-moved-worktree")
+    r = run(env)
+    assert r.returncode == 0 and "読めない" not in r.stdout, r.stdout
+    assert "移った後の発言" in said_file(env).read_text(encoding="utf-8")
+
+
+@pytest.mark.parametrize("found", ["none", "two", "other-session-only"])
+def test_does_not_read_a_transcript_unless_exactly_one_has_the_session_id(env, found):
+    transcript(env, [user("発言", **HUMAN)])
+    record(env)
+    if found == "two":
+        move_to_project(env, "-first")
+        second = Path(os.environ["CLAUDE_CONFIG_DIR"]) / "projects" / "-second" / f"{SESSION}.jsonl"
+        second.parent.mkdir(parents=True)
+        second.write_text("{}\n", encoding="utf-8")
+    elif found == "other-session-only":
+        move_to_project(env, "-other", session="s2")
+    else:
+        env["transcript"].unlink()
+    r = run(env)
+    assert r.returncode == 0 and "said: 人の発言を読めない（transcript を読めない: FileNotFoundError）" in r.stdout, r.stdout
+    assert not said_file(env).exists()

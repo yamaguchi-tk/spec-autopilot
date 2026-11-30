@@ -1415,6 +1415,7 @@ def session_transcript():
         p = json.loads(f.read_text(encoding="utf-8")).get("transcript_path") if f else None
     except (OSError, ValueError, AttributeError):
         return None
+    p = find_transcript(p, os.environ.get("CLAUDE_CODE_SESSION_ID"))  # EnterWorktree で移った後は、記録のパスが古い
     return p if isinstance(p, str) and p else None
 
 
