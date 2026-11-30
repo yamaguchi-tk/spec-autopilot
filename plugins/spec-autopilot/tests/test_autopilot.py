@@ -165,7 +165,9 @@ def real_run(repo, d, rid):
 
 def implementer_ran(name="autopilot-implementer", session="s1", agent_type=None, model=None, effort=None):
     """host が subagent の記録（meta.json と transcript）を書く。agentType・model・effort の既定は agent 定義の値。"""
-    defined = dict(re.findall(r"^(model|effort): *(\S+)", (PLUGIN / "agents" / f"{name}.md").read_text(encoding="utf-8"), re.M))
+    sys.path.insert(0, str(PLUGIN / "scripts"))  # このファイルだけを回しても import できるように
+    import overnight  # noqa: E402（本番の handoff と同じく frontmatter だけを読む）
+    defined = dict(zip(("model", "effort"), overnight.defined(name)))
     model = model or {"opus": "claude-opus-5-5", "fable": "claude-fable-5-2"}.get(defined["model"], defined["model"])
     sub = Path(os.environ["CLAUDE_CONFIG_DIR"]) / "projects" / "p" / session / "subagents"
     sub.mkdir(parents=True, exist_ok=True)

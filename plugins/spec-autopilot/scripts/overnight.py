@@ -322,7 +322,8 @@ ALIASES = ("opus", "sonnet", "fable", "haiku")
 def defined(name):
     """agent 定義の (model, effort)。読めなければ (None, None)。"""
     try:
-        fm = dict(re.findall(r"^(model|effort): *(\S+)", (AGENTS / f"{name}.md").read_text(encoding="utf-8"), re.M))
+        head = re.match(r"---\n(.*?\n)---\n", (AGENTS / f"{name}.md").read_text(encoding="utf-8"), re.S)
+        fm = dict(re.findall(r"^(model|effort): *(\S+)", head.group(1) if head else "", re.M))  # 本文の行頭の model: などは読まない
     except OSError:
         return None, None
     return fm.get("model"), fm.get("effort")

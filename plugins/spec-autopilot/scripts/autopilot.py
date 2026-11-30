@@ -38,7 +38,6 @@ import json
 import os
 import re
 import shutil
-import subprocess
 import sys
 import time
 from pathlib import Path
@@ -52,7 +51,7 @@ import premises  # noqa: E402
 from premises import RANGE, at_start  # noqa: E402（前提の節の文法を下の層に移した。RANGE は影響範囲の文法も使う）
 import stages  # noqa: E402
 from stages import (  # noqa: E402（deploy.py・stages.py が autopilot に依らないよう下の層に移した名前。テストは autopilot.<名前> で使い続ける）
-    COMMENT_BLOCK, MAX_REWORKS, NOT_CODE, QA_ROW, SPEC_FILES, TASK, TEST_PATH, classify, git_lines, repo_root, requirement_lines, requirements, section, stated_size,
+    COMMENT_BLOCK, MAX_REWORKS, NOT_CODE, QA_ROW, SPEC_FILES, TASK, TEST_PATH, classify, git_lines, repo_root, try_git, requirement_lines, requirements, section, stated_size,
 )
 from light_rules import errors as light_errors, reapproval_errors  # noqa: E402（light.py の判定を下の層に出した。light.py は autopilot.py の上に立つ入口）
 import morning  # noqa: E402（overnight.py から出した朝の報告と通知。deploy・transcript・stages・state だけを import する下の層。`from morning import report` は out.report とぶつかるので使わない）
@@ -120,8 +119,8 @@ def own_adr_words(text):
 
 
 def git_dir(start):
-    out = subprocess.run(["git", "rev-parse", "--absolute-git-dir"], cwd=start, capture_output=True, text=True)
-    return Path(out.stdout.strip()) if out.returncode == 0 else None
+    out = try_git(start, ["rev-parse", "--absolute-git-dir"])
+    return Path(out.stdout.strip()) if out and out.returncode == 0 else None
 
 
 def prompt_file(session):
@@ -385,8 +384,8 @@ def impact(root, start, text, commit=True):
 
 def git_out(root, *args):
     """git の標準出力（前後の空白を除く）。失敗したら空。"""
-    out = subprocess.run(["git", *args], cwd=root, capture_output=True, text=True)
-    return out.stdout.strip() if out.returncode == 0 else ""
+    out = try_git(root, list(args))
+    return out.stdout.strip() if out and out.returncode == 0 else ""
 
 
 def main_only(root, start, tip):
@@ -882,16 +881,16 @@ def active(root):
 
 
 def has_code(root):
-    """docs/specs・docs/adr の外に、コードのファイルが 1 つでもあるか。
+    """docs/specs・docs/adr の外に、ファイルが 1 つでもあるか（ファイルの種類は見ない）。
 
     git の中なら git が追っているファイルで、git の外（上のどこにも .git が無い）ならファイルシステムで決める。
-    .git があるのに git が失敗したら、決められないので止める。
+    .git があるのに git が失敗したか、git を呼べなければ、決められないので止める。
     """
-    out = subprocess.run(["git", "ls-files", "-z"], cwd=root, capture_output=True)
-    if out.returncode == 0:
+    out = try_git(root, ["ls-files", "-z"], text=False)  # git を呼べなければ None。git の外なら下のファイルシステムの数え方に進む
+    if out and out.returncode == 0:
         return any(not f.startswith((b"docs/specs/", b"docs/adr/")) for f in out.stdout.split(b"\0") if f)
     if any((p / ".git").exists() for p in (root, *root.parents)):
-        sys.exit(f"git ls-files が失敗したので、既存の repo かを決められない: {out.stderr.decode(errors='replace').strip()}")
+        sys.exit(f"git ls-files が失敗したので、既存の repo かを決められない: {out.stderr.decode(errors='replace').strip() if out else 'git を呼べない'}")
     for dirpath, dirs, files in os.walk(root):
         rel = Path(dirpath).relative_to(root)
         dirs[:] = [d for d in dirs if (rel / d).as_posix() not in ("docs/specs", "docs/adr")]
@@ -913,8 +912,8 @@ def cmd_init(a):
         (__import__("ladder").write_spec if name == "spec.md" else shutil.copy)(TEMPLATES / name, d / name)
     s = {"phase": "discovery", "slug": a.slug, "created_at": time.time(), "existing": existing}
     if existing:
-        out = subprocess.run(["git", "rev-parse", "--verify", "HEAD"], cwd=root, capture_output=True, text=True)
-        s["start"] = out.stdout.strip() if out.returncode == 0 else None  # 無ければ lint が大きさを数えられずに止める
+        out = try_git(root, ["rev-parse", "--verify", "HEAD"])  # git を呼べなければ None（git の外でファイルを数えたとき）
+        s["start"] = out.stdout.strip() if out and out.returncode == 0 else None  # 無ければ lint が大きさを数えられずに止める
     if s.get("start"):
         # spec を commit する慣行の無い repo（init の時点で docs/specs・docs/adr の下を 1 つも追っていない）では、その置き場を commit から外す
         tracked = git_lines(root, "ls-files", "--", "docs/specs/", "docs/adr/")
@@ -956,8 +955,8 @@ def commit_note(s):
 
 def exclude_check_scripts(root):
     """評価役が直しの確かめのために残す .autopilot-qa/ を、git add -A が拾わないようにする（git の外では何もしない）。"""
-    out = subprocess.run(["git", "rev-parse", "--git-path", "info/exclude"], cwd=root, capture_output=True, text=True)
-    if out.returncode != 0:
+    out = try_git(root, ["rev-parse", "--git-path", "info/exclude"])
+    if not out or out.returncode != 0:
         return
     p = Path(out.stdout.strip())
     p = p if p.is_absolute() else root / p

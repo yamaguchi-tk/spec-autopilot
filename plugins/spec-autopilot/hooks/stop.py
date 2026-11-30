@@ -2,7 +2,7 @@
 """自走中（承認済みで未完了の spec がある）に、完了の検査が通るまで turn を終えさせない Stop hook。
 
 - 止めるのは: phase=building の spec で `autopilot.py check` が通らないとき。spec ごとに判定する
-- 放すのは次だけ: このセッションの記録に building の spec が無い・check が通る・予算の 2 倍（確認待ちを除く）・background の agent の待ち中に期限 timer が生きているとき（下）・
+- 放すのは次だけ: このセッションの記録に building の spec が無い・check が通る・予算の 2 倍（確認待ちを除く）・background の agent の待ち中に期限 timer が生きているとき（下）・overnight.py await の待ちが host の子孫として期限の内に生きているとき・
   最初の block の後の続行の間の、phase の読めない spec と hook 自身の例外・payload が読めないとき（下）。ほかは止める
 - 見る spec は、自走を引き受けたとき（approve・resume・adopt）にこのセッションの記録に書いた絶対パスだけ。
   cwd の repo の spec は見ない（fork や同じ repo の別のセッションを止めないため）。記録の無いセッションは止めない
@@ -52,7 +52,10 @@ CONTINUE = ("自走中の spec が完了の検査を通っていない。人に�
             "spec の `- 範囲:` が含む段の操作（範囲がマージ以上ならその PR のマージ、範囲に書いたデプロイの起動、QA の書き込み先への書き込み）は確かめずに進める。"
             "ユーザーの CLAUDE.md の安全規則が 1 操作ごとの確認を求める操作と範囲の外の操作は、実行せず overnight.py park で積む。"
             "1 つの要件だけを満たせないときも park で積んで残りを進める。"
-            "積んでいない要件が 1 つも進められないときだけ autopilot.py block で記録して終える。")
+            "積んでいない要件が 1 つも進められないときだけ autopilot.py block で記録して終える。"
+            "CI・レビューの承認・デプロイを待つときは、gh pr checks --watch などではなく、references/after-pr.md の 1〜3 のとおり"
+            " overnight.py await <spec の絶対パス> --kind ci --pr <n>（レビューの承認は --kind review --pr <n>、デプロイは --kind deploy）を"
+            " Bash の run_in_background で 1 本起動して turn を終える（待つ間は止めない）。")
 
 
 def judge(autopilot, d, record=True):
