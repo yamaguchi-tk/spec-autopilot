@@ -205,3 +205,14 @@ def test_approve_without_goal_gives_no_night_note_for_the_same_30_minute_spec(re
     r = run(repo, "approve", str(d), "--by", "OK")
     assert r.returncode == 0, r.stdout + r.stderr
     assert not [w for w in NIGHT_NOTES if w in r.stdout], r.stdout
+
+
+def test_lint_with_goal_flag_counts_errors_like_approve_goal_and_records_the_consent(repo):
+    """R3: `lint <dir> --goal` は大きさ L を ERROR に数えず、ERROR が無ければ承認の中身を記録する。"""
+    d = large_goal(repo)
+    plain = run(repo, "lint", str(d))
+    assert plain.returncode == 1 and "consent" not in state(d)
+    r = run(repo, "lint", str(d), "--goal")
+    assert r.returncode == 0, r.stdout + r.stderr
+    assert "ERROR" not in r.stdout
+    assert len(state(d)["consent"]["sha256"]) == 64

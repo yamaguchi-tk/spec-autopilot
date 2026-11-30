@@ -1,0 +1,9 @@
+- commit: 1c2c575e9455a145b2037c5395aee7c3e54d36b8
+
+$ python3 .autopilot-qa/check.py
+--- R5
+$ grep -n 'CLI lint <dir> --goal' plugins/spec-autopilot/commands/autopilot.md
+目的の spec の項: lint --goal=True 大きさ L=True
+R5 pass
+
+（commands/autopilot.md:61 の「目的の spec を選んだときは」の項に、`- 大きさ: L` にすることと、`CLI lint <dir> --goal` を通してから示すことが書いてある）

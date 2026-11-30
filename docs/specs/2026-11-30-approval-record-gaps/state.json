@@ -1,0 +1,182 @@
+{
+  "phase": "building",
+  "slug": "approval-record-gaps",
+  "created_at": 1796031251.294084,
+  "existing": true,
+  "start": "b86b13b11e9394958177783de1d9f4bcebc0b64c",
+  "last_active_at": 1796036085.4207082,
+  "consent": {
+    "sha256": "73675abb377eca65c3519629b140f08689a0c905698dd40ea71957b2b1e553e0",
+    "at": 1796031461.927664
+  },
+  "scope_sha256": "1a9c028a687024056a498af0a42e9744633c44fbccccd24a2a9929cd4d7d3d1e",
+  "queued_at": 1796032365.370164,
+  "approved_by": "OK、承認（A・B・C をまとめて承認）",
+  "spec_sha256": "68d4f4ce0ab1744d902d016ec0488e9ed1843a79963e0061912ca3112f3e0d62",
+  "after": "2026-11-30-light-reapproval-gate",
+  "approved_at": 1796034131.584602,
+  "budget_min": 60,
+  "post_budget_min": 60,
+  "history": [],
+  "blocked": null,
+  "paused_sec": 0,
+  "reviews": [
+    {
+      "high": [
+        "R3"
+      ],
+      "at": 1796035122.990422,
+      "sha": "1c2c575e9455a145b2037c5395aee7c3e54d36b8"
+    },
+    {
+      "high": [
+        "R4"
+      ],
+      "at": 1796035516.598537,
+      "sha": "a518d18158c24692a4e9ff86ccacec2820f4c67f"
+    },
+    {
+      "high": [],
+      "at": 1796036085.420697,
+      "sha": "27a77fc0ed23f4ea861731e3488e26f51bae2f36"
+    }
+  ],
+  "fails": {
+    "R3": [
+      {
+        "from": "review",
+        "evidence": "最後のレビューの high",
+        "at": 1796035122.990419
+      }
+    ],
+    "R4": [
+      {
+        "from": "review",
+        "evidence": "最後のレビューの high",
+        "at": 1796035516.5985339
+      }
+    ]
+  },
+  "streak": {
+    "R3": 1,
+    "R4": 1
+  },
+  "reworks": {},
+  "dispatches": [
+    {
+      "base": "88ec24a463b564875a7a1d7d4c31a4f226b9c691",
+      "tasks": [
+        "T1"
+      ],
+      "reqs": [
+        "R1",
+        "R2",
+        "R3",
+        "R4"
+      ],
+      "agent": "autopilot-implementer",
+      "at": 1796034138.0000918,
+      "session": "eb082a6f-343e-4088-a8a7-ca4c97f0906c"
+    },
+    {
+      "base": "82d314353eef0f499bf38c9668a5c6ca513679a3",
+      "tasks": [
+        "T2"
+      ],
+      "reqs": [
+        "R1",
+        "R2",
+        "R3",
+        "R4",
+        "R5"
+      ],
+      "agent": "autopilot-implementer",
+      "at": 1796034259.8222878,
+      "session": "eb082a6f-343e-4088-a8a7-ca4c97f0906c"
+    },
+    {
+      "base": "9582fa39661829e955f259de0287c8cd00ad8dfe",
+      "tasks": [
+        "T3"
+      ],
+      "reqs": [
+        "R1",
+        "R4"
+      ],
+      "agent": "autopilot-implementer",
+      "at": 1796034385.166893,
+      "session": "eb082a6f-343e-4088-a8a7-ca4c97f0906c"
+    },
+    {
+      "base": "37758f36fe56ab3d41a9a84d47dc11ecae2c6eaf",
+      "tasks": [
+        "T4"
+      ],
+      "reqs": [
+        "R3"
+      ],
+      "agent": "autopilot-implementer",
+      "at": 1796035130.279634,
+      "session": "eb082a6f-343e-4088-a8a7-ca4c97f0906c"
+    },
+    {
+      "base": "66e2b645f2a10d49f40da91be1ad9fac7d76e225",
+      "tasks": [
+        "T5"
+      ],
+      "reqs": [
+        "R4"
+      ],
+      "agent": "autopilot-implementer",
+      "at": 1796035516.796939,
+      "session": "eb082a6f-343e-4088-a8a7-ca4c97f0906c"
+    }
+  ],
+  "handoffs": [
+    {
+      "tip": "82d314353eef0f499bf38c9668a5c6ca513679a3",
+      "tasks": [
+        "T1"
+      ],
+      "dispatch": 0,
+      "at": 1796034259.719059
+    },
+    {
+      "tip": "9582fa39661829e955f259de0287c8cd00ad8dfe",
+      "tasks": [
+        "T2"
+      ],
+      "dispatch": 1,
+      "at": 1796034385.042845
+    },
+    {
+      "tip": "1c2c575e9455a145b2037c5395aee7c3e54d36b8",
+      "tasks": [
+        "T3"
+      ],
+      "dispatch": 2,
+      "at": 1796034525.965875
+    },
+    {
+      "tip": "a518d18158c24692a4e9ff86ccacec2820f4c67f",
+      "tasks": [
+        "T4"
+      ],
+      "dispatch": 3,
+      "at": 1796035169.459667
+    },
+    {
+      "tip": "27a77fc0ed23f4ea861731e3488e26f51bae2f36",
+      "tasks": [
+        "T5"
+      ],
+      "dispatch": 4,
+      "at": 1796035693.37645
+    }
+  ],
+  "review_launches": [
+    1796034531.292925,
+    1796035174.3429818,
+    1796035697.647568
+  ]
+}

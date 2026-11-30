@@ -1,8 +1,10 @@
 """自走の異常（約束から外れた動き）の検知を、入口（Stop hook・`autopilot.py anomalies`・`done`）から通して確かめる。"""
 import json
+import os
 import subprocess
 import sys
 import time
+from pathlib import Path
 
 import pytest
 
@@ -452,3 +454,31 @@ def test_question_check_reads_long_text_in_linear_time(text, asked):
     start = time.monotonic()
     assert tr._asks(text) is asked
     assert time.monotonic() - start < 1
+
+
+def test_done_counts_the_transcript_moved_to_another_project_directory_by_the_session_id(repo, tmp_path):
+    path = transcript(tmp_path, session="s1")
+    d = approved(repo)
+    prompt_with_transcript(repo, path)
+    with path.open("a", encoding="utf-8") as f:
+        f.write(json.dumps(tool("Bash", {"command": "sleep 120"}, ago=-2, tid="p1"), ensure_ascii=False) + "\n")
+    moved = Path(os.environ["CLAUDE_CONFIG_DIR"]) / "projects" / "-moved-worktree" / "s1.jsonl"
+    moved.parent.mkdir(parents=True)
+    path.rename(moved)  # hook の記録の transcript_path は古いまま
+    make_done(repo, d)
+    r = run(repo, "done", str(d))
+    assert r.returncode == 0 and "異常: 待ちの poll 1" in r.stdout, r.stdout
+
+
+def test_done_does_not_count_another_sessions_transcript_when_the_recorded_path_is_gone(repo, tmp_path):
+    path = transcript(tmp_path, session="s1")
+    d = approved(repo)
+    prompt_with_transcript(repo, path)
+    with path.open("a", encoding="utf-8") as f:
+        f.write(json.dumps(tool("Bash", {"command": "sleep 120"}, ago=-2, tid="p1"), ensure_ascii=False) + "\n")
+    other = Path(os.environ["CLAUDE_CONFIG_DIR"]) / "projects" / "-other" / "s2.jsonl"
+    other.parent.mkdir(parents=True)
+    path.rename(other)
+    make_done(repo, d)
+    r = run(repo, "done", str(d))
+    assert r.returncode == 0 and "異常: なし" in r.stdout, r.stdout

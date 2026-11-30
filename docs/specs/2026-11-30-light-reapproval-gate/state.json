@@ -1,10 +1,10 @@
 {
-  "phase": "building",
+  "phase": "done",
   "slug": "light-reapproval-gate",
   "created_at": 1796030932.420013,
   "existing": true,
   "start": "e921597d23542720a5ddf38798e46c7305671daa",
-  "last_active_at": 1796033449.58033,
+  "last_active_at": 1796034115.318487,
   "consent": {
     "sha256": "945abfba427263d95b903204ccaef6ce19d04e686dbf29c85baae61257f68573",
     "at": 1796031496.434367
@@ -121,5 +121,22 @@
   ],
   "review_launches": [
     1796032908.218766
-  ]
+  ],
+  "merges": [
+    {
+      "pr": 191,
+      "at": 1796034110.532352,
+      "sha": "b86b13b11e9394958177783de1d9f4bcebc0b64c",
+      "head": "d4090a264ff0104e76a0a1db89e139c031dc2274"
+    }
+  ],
+  "merged_at": 1796034110.532355,
+  "paused_at_merge": 0.0,
+  "done_at": 1796034115.009504,
+  "anomalies": {
+    "空の turn の block": 0,
+    "裏で走った agent": 0,
+    "承認後に人へ問い": 0,
+    "待ちの poll": 0
+  }
 }

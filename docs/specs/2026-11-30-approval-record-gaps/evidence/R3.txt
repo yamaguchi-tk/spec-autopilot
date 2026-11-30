@@ -1,0 +1,34 @@
+- commit: 27a77fc0ed23f4ea861731e3488e26f51bae2f36
+
+large_goal と同じ形（申告 L・変えるファイル 6 つ以上の既存の repo の spec）で lint と lint --goal を打ち、state.json の consent を読み、続けて approve --goal を打った。base は git archive b86b13b の写し。続けて回帰テストと差分が触れたテストを回した。
+
+$ python3 .autopilot-qa/check.py
+--- R3 base
+$ CLAUDE_CODE_SESSION_ID=s1 python3 <base>/autopilot.py lint 2026-11-30-game
+rc=1
+  ERROR: 大きさ L の spec は 1 本のまま合意しない。呼び出しの関係でまとまるファイルの塊ごとに spec を分け、それぞれを S か M にする（申告 L・数えた大きさ L（変える 7・呼び出し元 1・別の実装 0））。目的の spec にするなら、ほかの ERROR を 0 にし、/autopilot の A の 3 の L の項のとおり照合役を回して 1 本のまま示し、`approve <dir> --by "<返事の要約>" --goal` で承認する（子へ分けるのは承認の後）
+$ CLAUDE_CODE_SESSION_ID=s1 python3 <base>/autopilot.py lint 2026-11-30-game --goal
+rc=2
+  usage: autopilot.py [-h]
+                      {init,lint,done,status,goal,check,approve,block,wait,resume,adopt,fail,review,rework,size,active,anomalies} ...
+  autopilot.py: error: unrecognized arguments: --goal
+consent=null
+--- R3 tip
+$ CLAUDE_CODE_SESSION_ID=s1 python3 <tip>/autopilot.py lint 2026-11-30-game
+rc=1
+  ERROR: 大きさ L の spec は 1 本のまま合意しない。呼び出しの関係でまとまるファイルの塊ごとに spec を分け、それぞれを S か M にする（申告 L・数えた大きさ L（変える 7・呼び出し元 1・別の実装 0））。目的の spec にするなら、ほかの ERROR を 0 にし、/autopilot の A の 3 の L の項のとおり照合役を回して 1 本のまま示し、`approve <dir> --by "<返事の要約>" --goal` で承認する（子へ分けるのは承認の後）
+$ CLAUDE_CODE_SESSION_ID=s1 python3 <tip>/autopilot.py lint 2026-11-30-game --goal
+rc=0
+  NOTE: 数えた大きさ L（変える 7・呼び出し元 1・別の実装 0）
+  NOTE: macOS の更新の自動インストールが有効（AutomaticallyInstallMacOSUpdates = 1）。夜に更新が入ると再起動して自走が止まる。夜通し回す夜は、システム設定のソフトウェアアップデートで自動インストールを切る
+  lint: OK
+consent={"sha256": "b5617687ab1e1d1de65c33562a33dc0a0dafbf85c8cdcc03b6725ecc90776437", "
+$ CLAUDE_CODE_SESSION_ID=s1 python3 <tip>/autopilot.py approve 2026-11-30-game --by 目的 OK --goal
+rc=0
+  NOTE: 数えた大きさ L（変える 7・呼び出し元 1・別の実装 0）
+  NOTE: macOS の更新の自動インストールが有効（AutomaticallyInstallMacOSUpdates = 1）。夜に更新が入ると再起動して自走が止まる。夜通し回す夜は、システム設定のソフトウェアアップデートで自動インストールを切る
+  goal: 目的として承認した（phase は discovery のまま。子の spec は main が分けて --queue で承認する）
+R3 pass
+
+$ python3 -m pytest plugins/spec-autopilot/tests/test_consent.py plugins/spec-autopilot/tests/test_goal.py plugins/spec-autopilot/tests/test_autopilot.py plugins/spec-autopilot/tests/test_said.py plugins/spec-autopilot/tests/test_anomalies.py plugins/spec-autopilot/tests/test_autopilot_r3_equivalence.py -q -n auto
+739 passed in 156.77s (0:02:36)
