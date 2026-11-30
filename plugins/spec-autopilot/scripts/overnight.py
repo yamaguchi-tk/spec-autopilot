@@ -51,7 +51,7 @@ import stages  # noqa: E402
 from deploy import (  # noqa: E402
     AWAITS_LOG, AWAIT_FILE, DEFAULT_TIMEOUT, FLAKE, GRACE_SEC, MAX_DEPLOY_FIXES, OK, PARK_KINDS,
     PENDING, RUN_ID, SKIP, SMOKE, UNREADABLE_PROD, UnreadableAwaits, awaits, contains, deploy_exhausted,
-    deploy_floor, deploy_workflows, head, no_deploy, only_tests_and_docs, parked_ops,
+    deploy_floor, deploy_workflows, head, no_deploy, parked_ops,
     production_errors, production_label, rollback_cmd, rollback_error,
 )
 from morning import notify, report, task_rows  # noqa: E402（朝の報告と通知は下の層。autopilot.py も morning から呼ぶ）
@@ -527,7 +527,7 @@ def cmd_ready(a):
     reviews = got(s, "reviews", [])
     reviewed = reviews[-1].get("sha") if reviews else None
     pr_head = gh_json("pr", "view", str(a.pr), "--json", "state,headRefOid").get("headRefOid")
-    if not reviewed or (pr_head != reviewed and not only_tests_and_docs(stages.repo_root(d), reviewed, pr_head)):
+    if not reviewed or (pr_head != reviewed and not stages.only_tests_and_docs(stages.repo_root(d), reviewed, pr_head)):
         print(f"ERROR: 評価役が見た HEAD（{reviewed}）と PR の head（{pr_head}）が違い、テスト・文書の外も変わっている。"
               "評価役を 1 本だけ回し直して review を記録してからマージする")
         return 1

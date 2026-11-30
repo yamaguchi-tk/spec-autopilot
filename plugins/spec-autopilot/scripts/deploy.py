@@ -8,7 +8,7 @@ from pathlib import Path
 
 import carry
 import stages
-from stages import BUDGET, COMMENT_BLOCK, MAX_REWORKS, NOT_CODE, QA_ROW, TEST_PATH, git_lines, repo_root, section
+from stages import COMMENT_BLOCK, MAX_REWORKS, QA_ROW, repo_root, section
 
 SCOPE_SECTION = "自走の範囲"
 FULL, MERGE, PR = "マージ・デプロイ・QA まで", "マージまで", "PR まで"
@@ -25,7 +25,6 @@ PROFILE = re.compile(r"^[A-Za-z0-9_.-]+$")
 SCOPE_ROW = re.compile(r"^- (" + "|".join(map(re.escape, SCOPE_KEYS + OPTIONAL_KEYS)) + r"):[ \t]*(.*?)[ \t]*$", re.M)
 SMOKE = ("pass", "fail", "unknown")  # unknown は fail と同じに扱う
 BROKEN, UNKNOWN, CONFIRMED, RESTORED = "壊れたまま", "分からない", "確かめた", "戻して確かめた"
-POST_BUDGET = re.compile(r"^- マージ後の予算:\s*(\d+)\s*分\s*$", re.M)
 PARK_KINDS = ("merge", "deploy", "qa", "ci", "other")
 OK = ("pass", "success")  # 通ったものとして数える値（許可リスト。ほかは失敗）
 SKIP = ("skipping", "skipped", "neutral")  # 走らなかったもの。これだけでは通ったとみなさない
@@ -47,16 +46,6 @@ def scope_rows(text):
     if body is None:
         return None
     return dict(SCOPE_ROW.findall(COMMENT_BLOCK.sub("", body)))
-
-
-def budgets(text):
-    """(予算, マージ後の予算) を、制約の節からコメントを除いて読む（lint・approve・preflight の読み手はこれだけ）。
-    予算が無ければ (None, None)。マージ後の予算が無ければ予算と同じ。"""
-    body = COMMENT_BLOCK.sub("", section(text, "制約") or "")
-    m, post = BUDGET.search(body), POST_BUDGET.search(body)
-    if not m:
-        return None, None
-    return int(m.group(1)), int(post.group(1)) if post else int(m.group(1))
 
 
 REVERT = "revert の PR をマージし、デプロイの完了を確かめる"
@@ -185,14 +174,6 @@ def contains(root, ancestor, tip):
         return False
     return subprocess.run(["git", "merge-base", "--is-ancestor", ancestor, tip], cwd=root,
                           capture_output=True).returncode == 0
-
-
-def only_tests_and_docs(root, a, b):
-    try:
-        changed = git_lines(root, "diff", "--name-only", f"{a}..{b}")
-    except RuntimeError:
-        return False
-    return all(TEST_PATH.search(f) or NOT_CODE.search(f) for f in changed)
 
 
 def _merge_confirmed(root, s, merges):
@@ -526,6 +507,10 @@ def stage_failures(d, s):
             and (over or len((s.get("reworks") or {}).get(r, [])) >= MAX_REWORKS)]
 
 
+def git(root, *args):
+    return subprocess.run(["git", *args], cwd=root, capture_output=True, text=True, check=True).stdout.strip()
+
+
 def rollback_error(root, s, head, base):
     """head が、base の上で、この夜の spec のマージ（戻したものを除く）の変更をちょうど戻したものか。誤りの文か None。
     spec の変更は、各マージの PR の head とその分岐点の差分（squash・rebase・merge commit を問わない）。
@@ -536,19 +521,16 @@ def rollback_error(root, s, head, base):
     import tempfile
     env = {**os.environ, "GIT_INDEX_FILE": tempfile.mktemp(prefix="autopilot-rollback-")}
     try:
-        def git(*args):
-            return subprocess.run(["git", *args], cwd=root, capture_output=True, text=True, check=True).stdout.strip()
-
-        fork = git("merge-base", head, base)
+        fork = git(root, "merge-base", head, base)
         subprocess.run(["git", "read-tree", fork], cwd=root, env=env, check=True, capture_output=True)
         for m in reversed(spec):
-            start = git("merge-base", m["head"], f"{m['sha']}^1")
+            start = git(root, "merge-base", m["head"], f"{m['sha']}^1")
             patch = subprocess.run(["git", "diff", "--binary", start, m["head"]], cwd=root, capture_output=True, check=True).stdout
             r = subprocess.run(["git", "apply", "--cached", "-R"], cwd=root, env=env, input=patch, capture_output=True)
             if r.returncode != 0:
                 return f"spec のマージ（{m['sha'][:8]}）の変更を {fork[:8]} の上で戻せない（ほかの変更と重なる）"
         tree = subprocess.run(["git", "write-tree"], cwd=root, env=env, capture_output=True, text=True, check=True).stdout.strip()
-        want = git("rev-parse", f"{head}^{{tree}}")
+        want = git(root, "rev-parse", f"{head}^{{tree}}")
     except (OSError, subprocess.CalledProcessError) as e:
         return f"git で確かめられない（{type(e).__name__}）"
     finally:

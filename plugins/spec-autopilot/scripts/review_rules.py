@@ -3,8 +3,8 @@ overnight.py（dispatch・handoff）・autopilot.py の check と hooks/agent_ga
 import re
 from pathlib import Path
 
-from deploy import head, only_tests_and_docs
-from stages import SPEC_FILES, git_lines, repo_root
+from deploy import head
+from stages import SPEC_FILES, git_lines, only_tests_and_docs, repo_root
 
 INPUT_HEAD = ["入力の種類", "例", "期待", "今の結果", "テスト"]
 INPUT_NONE = re.compile(r"^- 入力の種類: なし（(.*)）$")

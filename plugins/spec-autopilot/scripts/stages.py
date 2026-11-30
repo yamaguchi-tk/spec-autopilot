@@ -41,6 +41,7 @@ TEST_PATH = re.compile(r"(^|/)(tests?|__tests__)/|(^|/)test_[^/]*$|_test\.[^/]+$
 NOT_CODE = re.compile(r"(^|/)docs/|^\.autopilot-qa/")  # テストと docs/ の下は数えない。.md は docs/ の外なら数える（skill・agent など .md が本体の repo があるため）
 REQ = re.compile(r"^- (R\d+):\s*(\S.*)$", re.M)
 BUDGET = re.compile(r"^- 予算:\s*(\d+)\s*分\s*$", re.M)
+POST_BUDGET = re.compile(r"^- マージ後の予算:\s*(\d+)\s*分\s*$", re.M)
 COMMENT = re.compile(r"^\s*<!--.*-->\s*$")
 COMMENT_BLOCK = re.compile(r"<!--.*?-->", re.S)
 QA_ROW = re.compile(r"^\|\s*(R\d+)\s*\|\s*(pass|fail|unverified)\s*\|(.*)\|\s*$")  # 証拠の欄は 1 つの (.*) にし、前後の空白は check で除く（空白の分け方で後戻りしない）
@@ -144,6 +145,24 @@ def git_lines(root, *args):
     if out.returncode not in (0, 1):
         raise RuntimeError(out.stderr.strip() or f"git {args[0]} が {out.returncode} で終わった")
     return [f for f in out.stdout.split("\0") if f]
+
+
+def budgets(text):
+    """(予算, マージ後の予算) を、制約の節からコメントを除いて読む（lint・approve・preflight の読み手はこれだけ）。
+    予算が無ければ (None, None)。マージ後の予算が無ければ予算と同じ。"""
+    body = COMMENT_BLOCK.sub("", section(text, "制約") or "")
+    m, post = BUDGET.search(body), POST_BUDGET.search(body)
+    if not m:
+        return None, None
+    return int(m.group(1)), int(post.group(1)) if post else int(m.group(1))
+
+
+def only_tests_and_docs(root, a, b):
+    try:
+        changed = git_lines(root, "diff", "--name-only", f"{a}..{b}")
+    except RuntimeError:
+        return False
+    return all(TEST_PATH.search(f) or NOT_CODE.search(f) for f in changed)
 
 
 def plan(text):

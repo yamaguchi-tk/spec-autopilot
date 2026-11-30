@@ -498,8 +498,7 @@ def _plan_errors(text, reqs):
     """QA の方向性の表と予算の検査。ERROR の一覧を返す。"""
     planned = set(QA_PLAN_ROW.findall(section(text, "QA の方向性") or ""))
     errors = [f"{rid} の確かめ方が「## QA の方向性」の表に無い" for rid in reqs if rid not in planned]
-    import deploy
-    if deploy.budgets(text)[0] is None:
+    if stages.budgets(text)[0] is None:
         errors.append("予算が無い（「## 制約」に `- 予算: <分> 分` の形で書く）")
     return errors
 
@@ -955,9 +954,7 @@ def cmd_lint(a):
 
 def queue_minutes(d):
     """承認から夜の終わりまでの見込み（予算とマージ後の予算）。"""
-    import deploy
-
-    budget, post = deploy.budgets((d / "spec.md").read_text(encoding="utf-8"))
+    budget, post = stages.budgets((d / "spec.md").read_text(encoding="utf-8"))
     return budget + post
 
 

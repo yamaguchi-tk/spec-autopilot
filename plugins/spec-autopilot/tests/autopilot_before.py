@@ -95,8 +95,8 @@ def lint(d, at_approve=False, preflight=False, base=None, ahead=0, goal=False):
     for rid in reqs:
         if rid not in planned:
             errors.append(f"{rid} の確かめ方が「## QA の方向性」の表に無い")
-    import deploy
-    if deploy.budgets(text)[0] is None:
+    import stages
+    if stages.budgets(text)[0] is None:
         errors.append("予算が無い（「## 制約」に `- 予算: <分> 分` の形で書く）")
     premise_text = COMMENT_BLOCK.sub("", section(text, "前提") or "")
     if not premise_text.strip():
