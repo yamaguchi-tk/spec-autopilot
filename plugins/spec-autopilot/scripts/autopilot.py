@@ -32,6 +32,7 @@ import argparse
 import datetime
 import fcntl
 import functools
+import glob
 import hashlib
 import json
 import os
@@ -212,6 +213,20 @@ def human_said_at(path, trusted=False):
     return (human, originless) if has_origin else None
 
 
+def find_transcript(path, session):
+    """記録の transcript_path のファイルが無いとき、同じ session id の transcript を設定の置き場（CLAUDE_CONFIG_DIR か
+    ~/.claude）の projects/*/<session>.jsonl から引く。EnterWorktree で移ると、Claude Code は transcript を移った先の
+    project のディレクトリへ移すが、hook の記録は古いまま残る。ファイル名は変わらないので session id で探し直す。
+    ちょうど 1 つのときだけそのパスを返し、0 か 2 つ以上ならもとの path を返す（呼び出し元は今と同じ文で止まる）。"""
+    if not isinstance(path, str) or not path or Path(path).exists():
+        return path
+    if not isinstance(session, str) or not re.fullmatch(r"[A-Za-z0-9_-]+", session):
+        return path
+    home = Path(os.environ.get("CLAUDE_CONFIG_DIR") or Path.home() / ".claude")
+    found = [p for p in home.glob(f"projects/*/{glob.escape(session)}.jsonl") if p.is_file()]
+    return str(found[0]) if len(found) == 1 else path
+
+
 def require_user_after(d, since, what):
     """人の発言の後でなければ止める。承認を実行しているセッション（環境変数が無ければ発言したセッション）の id を返す。
 
@@ -224,7 +239,7 @@ def require_user_after(d, since, what):
     at, session = last_user_prompt(d)
     if at is None or at <= since:
         sys.exit(f"{what}の後に人の発言が記録されていない。人に示して返事を受けてから実行する")
-    path = prompt_record(d).get("transcript_path")
+    path = find_transcript(prompt_record(d).get("transcript_path"), session)
     trusted = prompt_record(d).get("trust") is True
     try:
         said = human_said_at(path, trusted) if isinstance(path, str) and path else None
@@ -953,7 +968,7 @@ def exclude_check_scripts(root):
 
 
 def cmd_lint(a):
-    errors, warnings = lint(Path(a.dir), preflight=True)
+    errors, warnings = lint(Path(a.dir), preflight=True, goal=a.goal)
     code = report(errors, warnings, "lint: OK")
     if not errors:
         for note in consent.record(Path(a.dir)):  # 通った中身を、承認の門の起点に使えるよう残す（approve の中の lint は残さない）
@@ -1431,8 +1446,11 @@ def main(argv=None):
     p = argparse.ArgumentParser(prog="autopilot.py")
     sub = p.add_subparsers(dest="cmd", required=True)
     sub.add_parser("init").add_argument("slug")
-    for name in ("lint", "done", "status", "goal"):  # goal: 目的の spec の受け持ちの表と親の done（goal.py の cmd）
+    for name in ("done", "status", "goal"):  # goal: 目的の spec の受け持ちの表と親の done（goal.py の cmd）
         sub.add_parser(name).add_argument("dir")
+    lp = sub.add_parser("lint")
+    lp.add_argument("dir")
+    lp.add_argument("--goal", action="store_true")  # 目的の spec: approve --goal と同じ判定で ERROR を数える（大きさ L を止めない）
     cp = sub.add_parser("check")
     cp.add_argument("dir")
     cp.add_argument("--stage", choices=("all", "pr"), default="all")  # pr: PR を作る前（範囲の完了条件を見ない）

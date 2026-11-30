@@ -91,7 +91,10 @@ def record(d):
         return notes
     spec = d / "spec.md"
     digest = content_sha(spec.read_text(encoding="utf-8"))
-    fd = os.open(d, os.O_RDONLY)
+    try:
+        fd = os.open(d, os.O_RDONLY)
+    except OSError as e:
+        return [f"spec のディレクトリを開けない（{type(e).__name__}）ので、承認の中身の記録は残さない"]
     try:
         fcntl.flock(fd, fcntl.LOCK_EX)
         try:
