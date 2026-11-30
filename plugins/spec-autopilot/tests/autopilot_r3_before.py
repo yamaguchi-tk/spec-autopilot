@@ -35,7 +35,7 @@ def scope_sha(text):
 def human_errors(s, scope):
     """相談役では承認し直せない形（人の返事が要る）の ERROR。phase と自走の範囲だけを見る（相談役の条件は reply_errors）。"""
     if s.get("phase") != "blocked":
-        return [f"相談役で承認し直せるのは、人が承認した spec の block の後だけ（phase={s.get('phase')}）。人の返事が要る"]
+        return [f"相談役で承認し直せるのは、承認を記録した spec（人の承認の無い軽量フローの spec を含む）の block の後だけ（phase={s.get('phase')}）。人の返事が要る"]
     if not s.get("scope_sha256"):
         return ["最後の承認のときの自走の範囲の節の記録が無い（この版より前に承認した spec）。人の返事が要る"]
     if s["scope_sha256"] != scope:

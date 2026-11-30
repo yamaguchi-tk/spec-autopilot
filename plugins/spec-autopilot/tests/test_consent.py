@@ -285,7 +285,7 @@ def test_by_advisor_reapproval_refuses_a_text_change_or_an_unlinted_spec(repo):
     assert r.returncode == 1 and "fable-advisor" in r.stdout, out(r)
     assert state(d)["phase"] == "blocked"
     (repo / NEW).rename(repo / OLD)
-    d = init_spec(repo, "nolint")  # lint を回さずに人が承認した spec は、連番だけの直しでも spec.md の最後の変更が起点
+    d = init_spec(repo, "nolint")  # lint を回さずに承認した spec は、連番だけの直しでも spec.md の最後の変更が起点
     numbered_spec(repo, d)
     user_says(repo)
     assert approve(repo, d).returncode == 0
