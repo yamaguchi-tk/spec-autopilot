@@ -1,0 +1,25 @@
+{
+  "phase": "building",
+  "slug": "advisor-reapproval-wording",
+  "created_at": 1796035774.602774,
+  "existing": true,
+  "start": "b86b13b11e9394958177783de1d9f4bcebc0b64c",
+  "last_active_at": 1796036087.0815501,
+  "consent": {
+    "sha256": "557e2f914b31e85bc73fc2a5045a15bc72e0a6094d4e60eae9a1e424eb78583a",
+    "at": 1796035887.722226
+  },
+  "scope_sha256": "1a9c028a687024056a498af0a42e9744633c44fbccccd24a2a9929cd4d7d3d1e",
+  "approved_at": 1796036087.0804942,
+  "approved_by": "OK（推奨のまま spec を承認）",
+  "spec_sha256": "fe53bb4306059a57d5a897528fa54372258d25e240ba8fd91b6304053723dab0",
+  "budget_min": 30,
+  "post_budget_min": 30,
+  "history": [],
+  "blocked": null,
+  "paused_sec": 0,
+  "reviews": [],
+  "fails": {},
+  "streak": {},
+  "reworks": {}
+}
