@@ -1,0 +1,19 @@
+- commit: 6d0260bafcbdd54c5347a21f8e030017bc912531
+
+$ python3 .autopilot-qa/check.py
+hook: 5 つ ['目的の spec の子の承認', 'block の後の承認し直し', '軽量フローの M の承認', '人が相談役を名指ししたとき', 'IaC の初回の apply を含む spec ']
+R1 pass
+R2 pass
+R3 pass
+R4 pass
+R5 pass
+（rc=0。R4 は README の「## 軽量フロー（合意を省く）」に M を相談役 2 段で受ける文があること、「## 判断の相談役（同梱の agent）」の「1 段目の相談役（`fable-advisor`）を回すのは、…の N つだけ」の N と場面の並びが、本物で動かした SessionStart の hook の出力の 5 つ・並びと一致すること、表の fable-advisor の行に「軽量フローの M の承認」があること、README に「4 つだけ」が残らないことを見る）
+
+$ sed -n 20p plugins/spec-autopilot/README.md（抜粋）
+受入条件が Issue に書いてあるか、依頼文だけで要件・範囲・完了が決まる小さい修正（大きさ S）は、… 大きさ M は、相談役 2 段（`fable-advisor` が `承認: 可`、続けて `advice-checker` が `判定: 反証なし（確かめられない 0 / <n>）`）が通したときだけ同じ approve で受け、承認者は相談役の印で記録する。
+
+$ sed -n 42p plugins/spec-autopilot/README.md（抜粋）
+1 段目の相談役（`fable-advisor`）を回すのは、目的の spec の子の承認、block の後の承認し直し、軽量フローの M の承認、人が相談役を名指ししたとき、IaC の初回の apply を含む spec の 5 つだけで、
+
+$ sed -n 46p plugins/spec-autopilot/README.md（抜粋）
+| `fable-advisor` | 承認の門（目的の spec の子の承認・承認し直し・軽量フローの M の承認）、人の名指し、IaC の初回の apply を含む spec のときの相談の 1 段目（Fable・medium）。…

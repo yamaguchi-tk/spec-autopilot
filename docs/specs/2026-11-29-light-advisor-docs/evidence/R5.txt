@@ -1,0 +1,16 @@
+- commit: 6d0260bafcbdd54c5347a21f8e030017bc912531
+
+$ python3 .autopilot-qa/check.py
+hook: 5 つ ['目的の spec の子の承認', 'block の後の承認し直し', '軽量フローの M の承認', '人が相談役を名指ししたとき', 'IaC の初回の apply を含む spec ']
+R1 pass
+R2 pass
+R3 pass
+R4 pass
+R5 pass
+（rc=0。R5 は opus-advisor.md と fable-advisor.md の 8 行目〔description〕の「名指ししたとき（…）に、その手順から起動する」の括弧の中を取り出し、文字列で一致することと「軽量フローの M の承認」を含むことを見る）
+
+$ grep -n "名指ししたとき（" plugins/spec-autopilot/agents/opus-advisor.md plugins/spec-autopilot/agents/fable-advisor.md（括弧の中だけ）
+plugins/spec-autopilot/agents/opus-advisor.md:8
+（目的の spec の子の承認、block の後の承認し直し、軽量フローの M の承認、IaC の初回の apply を含む spec の相談など）
+plugins/spec-autopilot/agents/fable-advisor.md:8
+（目的の spec の子の承認、block の後の承認し直し、軽量フローの M の承認、IaC の初回の apply を含む spec の相談など）

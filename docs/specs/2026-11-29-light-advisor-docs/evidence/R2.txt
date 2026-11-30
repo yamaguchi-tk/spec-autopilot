@@ -1,0 +1,14 @@
+- commit: 6d0260bafcbdd54c5347a21f8e030017bc912531
+
+$ python3 .autopilot-qa/check.py
+hook: 5 つ ['目的の spec の子の承認', 'block の後の承認し直し', '軽量フローの M の承認', '人が相談役を名指ししたとき', 'IaC の初回の apply を含む spec ']
+R1 pass
+R2 pass
+R3 pass
+R4 pass
+R5 pass
+（rc=0。hook の数は、hooks/session_start.py に SessionStart の payload を stdin で渡して本物で動かし、additionalContext の「1 段目の相談役（spec-autopilot:fable-advisor）を回すのは、…の 5 つだけ」から読んだ。R2 は autopilot.md の 83 行目〔B の 3〕の「SessionStart の相談役の規則の N つの場面」の N と比べる）
+
+$ git diff e5ad553..6d0260b -- plugins/spec-autopilot/commands/autopilot.md（83 行目）
+  OLD: 1 段目の相談役は、SessionStart の相談役の規則の 4 つの場面のうち、承認の前に当たる次の
+  NEW: 1 段目の相談役は、SessionStart の相談役の規則の 5 つの場面のうち、承認の前に当たる次の
