@@ -882,16 +882,20 @@ def active(root):
 
 
 def has_code(root):
-    """docs/specs・docs/adr の外に、コードのファイルが 1 つでもあるか。
+    """docs/specs・docs/adr の外に、ファイルが 1 つでもあるか（ファイルの種類は見ない）。
 
     git の中なら git が追っているファイルで、git の外（上のどこにも .git が無い）ならファイルシステムで決める。
-    .git があるのに git が失敗したら、決められないので止める。
+    .git があるのに git が失敗したか、git を呼べなければ、決められないので止める。
     """
-    out = subprocess.run(["git", "ls-files", "-z"], cwd=root, capture_output=True)
-    if out.returncode == 0:
+    try:
+        out = subprocess.run(["git", "ls-files", "-z"], cwd=root, capture_output=True)
+        why = out.stderr.decode(errors="replace").strip()
+    except OSError as e:  # git が PATH に無いなど。git の外なら下のファイルシステムの数え方に進む
+        out, why = None, f"git を呼べない（{type(e).__name__}）"
+    if out is not None and out.returncode == 0:
         return any(not f.startswith((b"docs/specs/", b"docs/adr/")) for f in out.stdout.split(b"\0") if f)
     if any((p / ".git").exists() for p in (root, *root.parents)):
-        sys.exit(f"git ls-files が失敗したので、既存の repo かを決められない: {out.stderr.decode(errors='replace').strip()}")
+        sys.exit(f"git ls-files が失敗したので、既存の repo かを決められない: {why}")
     for dirpath, dirs, files in os.walk(root):
         rel = Path(dirpath).relative_to(root)
         dirs[:] = [d for d in dirs if (rel / d).as_posix() not in ("docs/specs", "docs/adr")]
@@ -913,8 +917,11 @@ def cmd_init(a):
         (__import__("ladder").write_spec if name == "spec.md" else shutil.copy)(TEMPLATES / name, d / name)
     s = {"phase": "discovery", "slug": a.slug, "created_at": time.time(), "existing": existing}
     if existing:
-        out = subprocess.run(["git", "rev-parse", "--verify", "HEAD"], cwd=root, capture_output=True, text=True)
-        s["start"] = out.stdout.strip() if out.returncode == 0 else None  # 無ければ lint が大きさを数えられずに止める
+        try:
+            out = subprocess.run(["git", "rev-parse", "--verify", "HEAD"], cwd=root, capture_output=True, text=True)
+        except OSError:  # git を呼べない（git の外でファイルを数えたとき）
+            out = None
+        s["start"] = out.stdout.strip() if out and out.returncode == 0 else None  # 無ければ lint が大きさを数えられずに止める
     if s.get("start"):
         # spec を commit する慣行の無い repo（init の時点で docs/specs・docs/adr の下を 1 つも追っていない）では、その置き場を commit から外す
         tracked = git_lines(root, "ls-files", "--", "docs/specs/", "docs/adr/")
@@ -956,7 +963,10 @@ def commit_note(s):
 
 def exclude_check_scripts(root):
     """評価役が直しの確かめのために残す .autopilot-qa/ を、git add -A が拾わないようにする（git の外では何もしない）。"""
-    out = subprocess.run(["git", "rev-parse", "--git-path", "info/exclude"], cwd=root, capture_output=True, text=True)
+    try:
+        out = subprocess.run(["git", "rev-parse", "--git-path", "info/exclude"], cwd=root, capture_output=True, text=True)
+    except OSError:  # git を呼べない
+        return
     if out.returncode != 0:
         return
     p = Path(out.stdout.strip())
