@@ -1,10 +1,10 @@
 {
-  "phase": "building",
+  "phase": "done",
   "slug": "light-advisor-m",
   "created_at": 1795958479.9382389,
   "existing": true,
   "start": "5337238874ad21b69cfbe229abea7a2a0004e5e9",
-  "last_active_at": 1796000316.877297,
+  "last_active_at": 1796001040.979815,
   "consent": {
     "sha256": "cb6df0d7183d57cf1d000f4bbe79d68af51921e2a12d56656961c98358d321ab",
     "full": "cb6df0d7183d57cf1d000f4bbe79d68af51921e2a12d56656961c98358d321ab",
@@ -115,5 +115,22 @@
   "review_launches": [
     1795998887.323945,
     1796000030.414303
-  ]
+  ],
+  "merges": [
+    {
+      "pr": 173,
+      "at": 1796001040.5587142,
+      "sha": "e28dc15f83bf4d63bc4f2535bd6e46ad4a55cab9",
+      "head": "1d70337ad13971541dfe928c5f8c62857e783810"
+    }
+  ],
+  "merged_at": 1796001040.558725,
+  "paused_at_merge": 0.0,
+  "done_at": 1796001040.935195,
+  "anomalies": {
+    "空の turn の block": 0,
+    "裏で走った agent": 0,
+    "承認後に人へ問い": 0,
+    "待ちの poll": 0
+  }
 }
