@@ -196,6 +196,15 @@ def test_the_report_counts_a_raised_requirement_as_passed_only_by_a_later_review
     assert "R1 autopilot-implementer→autopilot-implementer-opus（実装役の失敗）" in out
 
 
+def test_the_report_does_not_count_a_task_that_only_a_multiline_comment_has(repo):
+    comment = "<!--\n書き方の例:\n- [ ] T9: 例 [R1, R2]\n-->\n"
+    d = done_spec(repo, comment + "- [x] T1: 規則 [R1]\n- [x] T2: 表示 [R2]\n")
+    raise_rounds(repo, d, 1, "R1")
+    raise_rounds(repo, d, 1, "R2")
+    out = night(repo, "report", str(d)).stdout
+    assert re.search(r"段を上げたタスク: 2（", out), out
+
+
 def test_every_rung_has_an_agent_with_the_declared_model_and_the_same_body():
     import sys
     sys.path.insert(0, str(AGENTS.parent / "scripts"))

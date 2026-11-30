@@ -639,6 +639,29 @@ def test_handoff_names_the_example_line_in_the_comment_when_it_was_checked_inste
     assert r.returncode == 1 and "コメント" not in r.stdout  # 例の行が [ ] のままなら、名指ししない
 
 
+def test_handoff_does_not_count_a_checked_line_inside_a_multiline_comment_as_the_task(repo):
+    d = full_spec(repo)
+    comment = "<!--\n書き方の例:\n- [x] T1: 例 [R1]\n-->\n\n"
+    (d / "tasks.md").write_text(comment + "- [ ] T1: 規則 [R1, R2]\n", encoding="utf-8")
+    subprocess.run([*GIT, "commit", "-q", "--allow-empty", "-m", "base"], cwd=repo, check=True)
+    assert night(repo, "dispatch", str(d), "--task", "T1").returncode == 0
+    implementer_ran()
+    (repo / "core.js").write_text("x\n", encoding="utf-8")
+    subprocess.run([*GIT, "add", "core.js"], cwd=repo, check=True)
+    subprocess.run([*GIT, "commit", "-q", "-m", "impl"], cwd=repo, check=True)
+    r = night(repo, "handoff", str(d), "--task", "T1")
+    assert r.returncode == 1 and "T1 が tasks.md で [x] になっていない" in r.stdout
+    (d / "tasks.md").write_text(comment + "- [x] T1: 規則 [R1, R2]\n", encoding="utf-8")
+    assert night(repo, "handoff", str(d), "--task", "T1").returncode == 0
+
+
+def test_dispatch_does_not_accept_a_task_that_only_a_multiline_comment_has(repo):
+    d = full_spec(repo)
+    (d / "tasks.md").write_text("<!--\n- [ ] T9: 例 [R9]\n-->\n\n- [ ] T1: 規則 [R1, R2]\n", encoding="utf-8")
+    r = night(repo, "dispatch", str(d), "--task", "T9")
+    assert r.returncode == 1 and "T9 は tasks.md に無い" in r.stdout
+
+
 def test_handoff_reports_the_errors_for_a_task_name_with_regex_characters_next_to_a_comment(repo):
     d = full_spec(repo)
     (d / "tasks.md").write_text("<!-- 例 -->\n\n- [ ] T1: 規則 [R1, R2]\n", encoding="utf-8")
