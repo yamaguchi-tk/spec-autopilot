@@ -1,10 +1,10 @@
 {
-  "phase": "queued",
+  "phase": "building",
   "slug": "light-advisor-m",
   "created_at": 1795958479.9382389,
   "existing": true,
   "start": "5337238874ad21b69cfbe229abea7a2a0004e5e9",
-  "last_active_at": 1795997363.3322098,
+  "last_active_at": 1795998592.017069,
   "consent": {
     "sha256": "cb6df0d7183d57cf1d000f4bbe79d68af51921e2a12d56656961c98358d321ab",
     "full": "cb6df0d7183d57cf1d000f4bbe79d68af51921e2a12d56656961c98358d321ab",
@@ -12,9 +12,48 @@
     "mtime": 1795997308.973445
   },
   "scope_sha256": "1a9c028a687024056a498af0a42e9744633c44fbccccd24a2a9929cd4d7d3d1e",
-  "queued_from": "discovery",
   "queued_at": 1795997363.33134,
   "approved_by": "人が OK と返した（依る spec の行を消した子 2 の spec をそのまま承認）",
   "spec_sha256": "180e6452ecaf016ff1ee4ae21477132b2ac491df036be50b86a29a8c89154300",
-  "after": null
+  "after": null,
+  "approved_at": 1795998078.734895,
+  "budget_min": 60,
+  "post_budget_min": 60,
+  "history": [],
+  "blocked": null,
+  "paused_sec": 0,
+  "reviews": [],
+  "fails": {},
+  "streak": {},
+  "reworks": {},
+  "dispatches": [
+    {
+      "base": "7d371d584407a4f3be67a74d74a688be633a38f3",
+      "tasks": [
+        "T1"
+      ],
+      "reqs": [
+        "R1",
+        "R2",
+        "R3",
+        "R4"
+      ],
+      "agent": "autopilot-implementer",
+      "at": 1795998109.036173,
+      "session": "3d62efec-ddf9-4653-b2d3-111ebfbe938c"
+    },
+    {
+      "base": "7eb4148a40bfea7241e42cbb370af43676c59382",
+      "tasks": [
+        "T2"
+      ],
+      "reqs": [
+        "R5",
+        "R6"
+      ],
+      "agent": "autopilot-implementer",
+      "at": 1795998580.7547562,
+      "session": "3d62efec-ddf9-4653-b2d3-111ebfbe938c"
+    }
+  ]
 }
