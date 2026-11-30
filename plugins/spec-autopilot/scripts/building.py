@@ -6,7 +6,7 @@ import time
 import carry
 import deploy
 from consent import numberless
-from stages import repo_root, section_span
+from stages import budgets, repo_root, section_span
 
 
 def head_and_body(text):
@@ -30,7 +30,7 @@ def sha(d):
 
 def begin(d, s, by, prev):
     """承認した spec を自走中（building）にする。予算の時計はここから。"""
-    budget, post = deploy.budgets((d / "spec.md").read_text(encoding="utf-8"))
+    budget, post = budgets((d / "spec.md").read_text(encoding="utf-8"))
     history = s.get("history", [])
     kept, note = carry.plan(repo_root(d), s, prev)  # コードが同じなら、前の巡のマージとデプロイの記録を持ち越す
     since = s.get("awaits_since") or s.get("approved_at")

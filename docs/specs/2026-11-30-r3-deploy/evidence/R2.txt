@@ -1,0 +1,17 @@
+- commit: b30d22d
+
+$ uv run -q --with lizard python <refactor-metrics の skill>/scripts/measure.py plugins/spec-autopilot/scripts --json --base f5e5dd7
+"before": "関数 438・CC の平均 6.00・目安を超えた関数 ccn 63・nloc 0・nesting 0・params 5・循環の組 0・重複の塊 2（0.82%）"
+"after": "関数 438・CC の平均 6.00・目安を超えた関数 ccn 63・nloc 0・nesting 0・params 5・循環の組 0・重複の塊 2（0.82%）"
+"diff": {"worsened": [], "improved": ["deploy.py の lcom4 が 5 → 2"], "moved_only": false}
+
+$ python3 .autopilot-qa/check.py
+  diff {"worsened": [], "improved": ["deploy.py の lcom4 が 5 → 2"], "moved_only": false} cycles [] ccn>20 []
+  fan_out の変化 {'preflight.py': (1, 2)}
+R2 pass
+  tip の deploy に残る名前 {'POST_BUDGET': False, 'budgets': False, 'only_tests_and_docs': False} / stages {'POST_BUDGET': True, 'budgets': True, 'only_tests_and_docs': True}
+
+（preflight.py の fan_out 1 → 2 は目安 10 の内で、比べ方は悪化に数えない。sso が deploy.scope_rows・deploy.PROFILE と stages.budgets を読むため。deploy から出し直しはしていない）
+
+$ git grep -n -E "deploy\.budgets|deploy\.only_tests|deploy import.*only_tests" -- . ':!docs/specs'
+（出力なし、終了コード 1）

@@ -1,0 +1,8 @@
+# QA の結果
+
+<!-- 結果は pass / unverified / fail。pass の証拠は `<path>::<テスト名>`（pytest の node id `<path>::<クラス>::<テスト名>` も可。複数は `・` で並べ、同じファイルの続きは `::<テスト名>`。続けて ` と cmd: ...` を書ける。末尾の 1 組の（…）は注記）・`cmd: <実行したことと結果>`・`manual: <操作と結果>`。並べたテストが 1 つでも無ければ check が落ちる。spec の段が手元で実物の要件の pass は `evidence/R<n>.*` に、デプロイ後の pass は `evidence/R<n>.txt` に、`$ <コマンド>` の行とその出力を残す（デプロイ後はデプロイの後に書き、頭に `- commit: <マージの sha>` と `- 結果: Confirmed` を 1 本ずつ）。unverified は spec の `- unverified の承認:` か、その要件を積んだ park があるときだけ通る -->
+| 要件 | 結果 | 証拠 |
+|---|---|---|
+| R1 | pass | cmd: 指標の道具（`uv run -q --with lizard python <refactor-metrics の skill>/scripts/measure.py plugins/spec-autopilot/scripts --json`）を着手の commit（f5e5dd7）の写しと tip で回した → deploy.py の LCOM4 5→2、stages.py 2→2。前提「deploy.py の塊は 5 つで、大きい塊のほかは await_record・budgets・only_tests_and_docs・rollback_error の中の git の 1 本ずつ」を、同じつなぎ方で塊の中身を出す手元の写しで確かめた → 前提どおり（evidence/R1.txt） |
+| R2 | pass | cmd: 同じ道具を `--base f5e5dd7 --json` で回した → worsened []・moved_only false・cycles []・ccn が 20 を超える関数 0 本。tip の deploy.py に budgets・only_tests_and_docs・POST_BUDGET は無い（出し直していない）。preflight.py の fan_out は 1→2（目安の内で、悪化に数えない）（evidence/R2.txt） |
+| R3 | pass | plugins/spec-autopilot/tests/test_rollback.py::test_approve_fixes_the_budgets_from_the_constraints_without_comments::test_ready_rollback_refuses_a_revert_with_extra_changes::test_ready_rollback_takes_only_a_pr_that_restores_the_merged_files・plugins/spec-autopilot/tests/test_overnight.py::test_ready_requires_the_reviewed_head_and_ci_on_it と cmd: 回帰テスト 972 passed。テストの差分は autopilot_before.py の `deploy.budgets` → `stages.budgets` の 2 行だけ。着手の commit と tip を別々のプロセスで import し、同じ fixture の git repo で budgets 9 通りと None、only_tests_and_docs 5 通り、rollback_error 9 通りの戻り値と例外が全部同じ（evidence/R3.txt。CI の全量はマージ前に確かめる） |

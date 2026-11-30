@@ -1,0 +1,37 @@
+- commit: b30d22d
+
+$ python3 -m pytest plugins/spec-autopilot/tests/test_deploy_equivalence.py plugins/spec-autopilot/tests/test_stages.py plugins/spec-autopilot/tests/test_rollback.py plugins/spec-autopilot/tests/test_import_layers.py plugins/spec-autopilot/tests/test_autopilot_equivalence.py plugins/spec-autopilot/tests/test_overnight.py plugins/spec-autopilot/tests/test_merge_qa.py plugins/spec-autopilot/tests/test_advisor_approval.py plugins/spec-autopilot/tests/test_lineup.py -q -n auto
+972 passed in 102.82s (0:01:42)
+
+$ git diff --stat f5e5dd7..b30d22d -- plugins/spec-autopilot/tests
+ plugins/spec-autopilot/tests/autopilot_before.py | 4 ++--
+ 1 file changed, 2 insertions(+), 2 deletions(-)
+
+$ python3 .autopilot-qa/check.py
+（着手の commit の scripts を git archive で .autopilot-qa/base に出し、着手の commit と tip を別々のプロセスで import し、同じ fixture の git repo（.autopilot-qa/fx）で回して JSON を突き合わせた。下は tip の値で、着手の commit の値と全部同じ）
+  only_tests_and_docs git が失敗（None） ['ret', False]
+  only_tests_and_docs git が失敗（無い ref） ['ret', False]
+  only_tests_and_docs コードも ['ret', False]
+  only_tests_and_docs テストと文書だけ ['ret', True]
+  only_tests_and_docs 同じ commit ['ret', True]
+  budgets 0 分 ['ret', [0, 0]]
+  budgets コメントの中だけ ['ret', [None, None]]
+  budgets コメントの中の予算 ['ret', [10, 10]]
+  budgets マージ後の予算だけ ['ret', [None, None]]
+  budgets 予算だけ ['ret', [45, 45]]
+  budgets 予算とマージ後の予算 ['ret', [45, 30]]
+  budgets 制約の節が無い ['ret', [None, None]]
+  budgets 形の違う予算 ['ret', [None, None]]
+  budgets 空 ['ret', [None, None]]
+  rollback_error git が失敗（無い head） ['ret', 'git で確かめられない（CalledProcessError）']
+  rollback_error git が失敗（無い root） ['ret', 'git で確かめられない（FileNotFoundError）']
+  rollback_error head が無い ['ret', '戻す相手の spec のマージ、または戻す PR の head・base の記録が無い']
+  rollback_error ほかの変更を混ぜた ['ret', '0e76a98b は spec のマージの変更を戻したものと一致しない（ほかの変更を混ぜたか、戻し切っていない）']
+  rollback_error 戻したものだけ ['ret', None]
+  rollback_error 戻し切っていない ['ret', '9f76064b は spec のマージの変更を戻したものと一致しない（ほかの変更を混ぜたか、戻し切っていない）']
+  rollback_error 戻せない ['ret', 'spec のマージ（9f76064b）の変更を 252a67f2 の上で戻せない（ほかの変更と重なる）']
+  rollback_error 戻せる ['ret', None]
+  rollback_error 記録が無い ['ret', '戻す相手の spec のマージ、または戻す PR の head・base の記録が無い']
+  テストの差分 ['-    import deploy', '-    if deploy.budgets(text)[0] is None:', '+    import stages', '+    if stages.budgets(text)[0] is None:']
+R3 pass
+（budgets(None) の例外の型と文も着手の commit と同じ。全量のテストは PR の CI が回す）

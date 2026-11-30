@@ -1,0 +1,22 @@
+- commit: b30d22d
+
+$ git archive f5e5dd7 plugins/spec-autopilot/scripts | tar -x -C .autopilot-qa/base
+$ uv run -q --with lizard python <refactor-metrics の skill>/scripts/measure.py .autopilot-qa/base/plugins/spec-autopilot/scripts --json
+（着手の commit f5e5dd7 の modules から抜き出し）
+deploy.py: {"fan_out": 2, "fan_in": 9, "lcom4": 5}
+stages.py: {"fan_out": 1, "fan_in": 18, "lcom4": 2}
+LCOM4 が 4 以上: advisor_approval.py, autopilot.py, deploy.py, ladder.py
+
+$ uv run -q --with lizard python <refactor-metrics の skill>/scripts/measure.py plugins/spec-autopilot/scripts --json
+（tip b30d22d の modules から抜き出し）
+deploy.py: {"fan_out": 2, "fan_in": 9, "lcom4": 2}
+stages.py: {"fan_out": 1, "fan_in": 19, "lcom4": 2}
+LCOM4 が 4 以上: advisor_approval.py, autopilot.py, ladder.py
+
+$ python3 .autopilot-qa/check.py
+R1 pass
+  LCOM4 deploy.py 5 → 2 / stages.py 2 → 2
+
+前提「着手の前の deploy.py の塊は 5 つで、大きい塊のほかは await_record・budgets・only_tests_and_docs・rollback_error の中の git の 1 本ずつ」を、measure.py の analyze・py_top_names と同じつなぎ方で塊の中身を出す .autopilot-qa/clusters.py で確かめた
+$ uv run -q --with lizard python .autopilot-qa/clusters.py <refactor-metrics の skill>/scripts .autopilot-qa/base/plugins/spec-autopilot/scripts deploy.py
+{"count": 5, "sizes": [1, 1, 1, 1, 50], "singletons": ["await_record", "budgets", "only_tests_and_docs", "rollback_error.git"], "lcom4": 5}
