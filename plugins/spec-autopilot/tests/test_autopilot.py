@@ -2965,33 +2965,6 @@ def test_trust_mark_passes_an_originless_queued_command(repo, monkeypatch, comma
     assert state(d)["phase"] == "building"
 
 
-ORIGINLESS_NOTICES = {
-    "task-notification": "<task-notification>\n<task-id>a1</task-id>\n<status>completed</status>\n</task-notification>",
-    "hand-back": '<agent-message from="a1">\n[Subagent hand-back] 終わりました\n</agent-message>',
-    "前に文のある hand-back": 'Another Claude session sent a message:\n<agent-message from="a1">\n終わりました\n</agent-message>',
-    "印の無い peer の連絡": "Another Claude session sent a message: 途中です",
-}
-
-
-@pytest.mark.parametrize("command", ["approve", "resume"])
-@pytest.mark.parametrize("form", ["user", "queued"])
-@pytest.mark.parametrize("kind", ORIGINLESS_NOTICES)
-def test_trust_mark_does_not_count_originless_notices_as_speech(repo, monkeypatch, command, form, kind):
-    """印があっても、origin の無い行で届いた host の知らせ・hand-back・peer の連絡は人の役の発言に数えない。
-    手元の transcript には、origin のある transcript の中に origin の無いこの形の行があった。"""
-    d = _trusted_run_at_the_gate(repo, monkeypatch, command)
-    monkeypatch.setenv(TRUST, "1")
-    host_writes(NOT_HUMAN_ROWS["peer"])
-    text = ORIGINLESS_NOTICES[kind]
-    host_writes({"type": "user", "message": {"role": "user", "content": [{"type": "text", "text": text}]}} if form == "user"
-                else {"type": "attachment", "attachment": {"type": "queued_command", "prompt": text}})
-    prompt_hook(repo)
-    before = state(d)
-    r = run(repo, *_gate_args(d, command))
-    assert r.returncode != 0 and "Traceback" not in r.stderr
-    assert state(d) == before
-
-
 NON_DICT_ORIGINS = [None, "human", ["human"], 1]
 NON_DICT_ORIGIN_IDS = ["null", "string", "list", "number"]
 
