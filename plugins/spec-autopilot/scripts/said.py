@@ -18,7 +18,7 @@ import tempfile
 from pathlib import Path
 
 import autopilot
-from transcript import _text
+from transcript import _text, transcript_lines
 
 
 def collect(path):
@@ -26,7 +26,7 @@ def collect(path):
     本文の並びは None。読めなければ例外を投げる。origin を含まない行は読まない。origin を含む行が壊れていれば
     読み飛ばして数える（黙って捨てない）。"""
     out, has_origin, broken = [], False, 0
-    for line in autopilot.transcript_lines(path):
+    for line in transcript_lines(path):
         if '"origin"' not in line:
             continue
         try:

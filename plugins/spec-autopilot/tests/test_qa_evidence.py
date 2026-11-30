@@ -16,6 +16,7 @@ from test_autopilot import PLUGIN, approved, make_done, repo, run  # noqa: F401�
 
 sys.path.insert(0, str(PLUGIN / "scripts"))
 import autopilot  # noqa: E402
+import stages  # noqa: E402
 
 TEST_X = "class TestA:\n    def test_b(self):\n        pass\n\n\ndef test_a():\n    pass\n\n\ndef test_c():\n    pass\n"
 TEST_Y = "def test_y():\n    pass\n"
@@ -332,7 +333,7 @@ BOUNDED_FILLS = ["[", "]", " ", "　", "\t", "|", "-", "<!--", "-->", "] [", "| 
 @pytest.mark.parametrize("name", BOUNDED_LINE_REGEXES)
 def test_each_line_regex_of_check_ends_in_linear_time_on_the_longest_lines(name):
     """頭 8 通りに、字の連なり 13 通りを 4,000 字まで足した行（末尾が合う形と外れる形）を当てる。CPU 時間で測る。"""
-    rx = getattr(autopilot, name)
+    rx = getattr(stages if name == "COMMENT" else autopilot, name)
     lines = []
     for head in BOUNDED_HEADS:
         for fill in BOUNDED_FILLS:

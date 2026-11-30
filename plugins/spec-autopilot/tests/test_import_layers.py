@@ -468,6 +468,19 @@ def test_watch_uses_no_name_autopilot_imported_from_the_lower_modules_and_import
     assert {("session", "recorded_specs"), ("session", "session_file"), ("state", "load_state"), ("stages", "repo_root")} <= owned
 
 
+def test_no_script_uses_a_name_autopilot_imported_from_the_lower_modules():
+    reexported = autopilot_imported() - autopilot_defined()
+    for name in sorted(MODULES):
+        for attr, line in autopilot_attrs(f"{name}.py"):
+            assert attr not in reexported, f"{name}.py:{line} {attr}"
+
+
+def test_every_name_autopilot_imports_from_scripts_modules_is_used_in_autopilot():
+    t = tree("autopilot.py")
+    used = {n.id for n in ast.walk(t) if isinstance(n, ast.Name) and isinstance(n.ctx, ast.Load)}
+    assert sorted(autopilot_imported() - used) == []
+
+
 def test_state_approver_marks_match_the_advisor_prefix_and_the_light_flow_sentence():
     import sys
     sys.path.insert(0, str(SCRIPTS))
