@@ -1,0 +1,7 @@
+- commit: fdb0ec2934f1bd3b0c989afd74746d44a7fc967e
+
+$ grep -rn "人が一度承認した\|人が承認した spec" plugins/spec-autopilot/scripts plugins/spec-autopilot/commands plugins/spec-autopilot/tests; echo "rc=$?"
+rc=1
+
+$ python3 -m pytest plugins/spec-autopilot/tests/test_autopilot_r3_equivalence.py plugins/spec-autopilot/tests/test_import_layers.py -q -p no:cacheprovider
+118 passed in 3.85s

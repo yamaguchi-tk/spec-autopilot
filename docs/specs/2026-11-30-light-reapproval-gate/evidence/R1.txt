@@ -1,0 +1,26 @@
+- commit: fdb0ec2934f1bd3b0c989afd74746d44a7fc967e
+
+$ (cd .autopilot-qa/base && python3 -m pytest plugins/spec-autopilot/tests/test_light.py -q -p no:cacheprovider -rA -k 'resized_to_l_is_refused')   # base 844385b の scripts に tip の tests を載せた写し
+FAILED plugins/spec-autopilot/tests/test_light.py::test_light_block_resized_to_l_is_refused_by_the_advisor_reapproval
+FAILED plugins/spec-autopilot/tests/test_light.py::test_light_block_resized_to_l_is_refused_by_the_advisor_reapproval_with_queue
+2 failed, 89 deselected in 3.06s
+
+$ python3 -m pytest plugins/spec-autopilot/tests/test_light.py -q -p no:cacheprovider -rA -k 'resized_to_l_is_refused'   # tip
+PASSED plugins/spec-autopilot/tests/test_light.py::test_light_block_resized_to_l_is_refused_by_the_advisor_reapproval
+PASSED plugins/spec-autopilot/tests/test_light.py::test_light_block_resized_to_l_is_refused_by_the_advisor_reapproval_with_queue
+2 passed, 89 deselected in 2.42s
+
+$ python3 -m pytest .autopilot-qa/test_qa_extra.py -q -p no:cacheprovider -rA -k 'test_r1_'
+PASSED .autopilot-qa/test_qa_extra.py::test_r1_l_with_s_only_in_a_comment_is_refused
+PASSED .autopilot-qa/test_qa_extra.py::test_r1_refused_without_advisor_records_still_refuses_on_size
+
+$ bash .autopilot-qa/mut.sh .autopilot-qa/mut-R1-1.patch plugins/spec-autopilot/scripts/autopilot.py <上の 2 テスト>   # cmd_approve から reapproval_errors を外す変異
+--- 変異の前
+2 passed in 2.82s
+--- 変異の後
+E       AssertionError: dispatch を引き継がなかった: 前の巡に dispatch が無い
+E       assert (0 == 1)
+E       AssertionError: queued: 承認した。lineup.py next で承認した順に着手する（人の発言は要らない）
+E       assert (0 == 1)
+2 failed in 2.74s
+--- 戻した: clean
