@@ -315,7 +315,7 @@ def test_approve_by_advisor_refuses_a_done_spec(repo):
 def test_human_approval_records_the_scope_section_hash(repo):
     d = approved(repo)
     import autopilot
-    assert state(d)["scope_sha256"] == advisor_approval.scope_sha(autopilot.section((d / "spec.md").read_text(encoding="utf-8"), "自走の範囲"))
+    assert state(d)["scope_sha256"] == autopilot.scope_sha(autopilot.section((d / "spec.md").read_text(encoding="utf-8"), "自走の範囲"))
 
 
 def test_human_reapproval_after_a_scope_change_records_the_new_hash(repo):

@@ -49,7 +49,7 @@ def m_errors(d, s, text):
         errs.append(f"M の軽量フローは QA の書き込み先が空の spec だけ（書き込みは人が決める）: - QA の書き込み先: {target}")
     errs += [f"M の軽量フローは未確認の前提がある spec を通さない（人が確かめる）: {m.group(0).strip()}"
              for m in UNCONFIRMED.finditer(stages.COMMENT_BLOCK.sub("", stages.section(text, "前提") or ""))]
-    since, _ = advisor_approval.since_of(s, consent.origin(d, s))
+    since, _ = ap.since_of(s, consent.origin(d, s))
     errs += advisor_approval.reply_errors(os.environ.get("CLAUDE_CODE_SESSION_ID"), since)
     if errs:
         errs.append("相談役 2 段が通せないときは、合意ありで人に示す")
@@ -89,7 +89,7 @@ def cmd_approve(a):
         sys.exit(f"保護された path に承認の前から当たっている: {', '.join(before)}。軽量フローでは始めない（合意ありで進めるか、人が片づける）")
     by = f"軽量フロー（人の承認なし）: {a.source.strip()}"
     budget = lineup.begin(d, s, advisor_approval.BY_PREFIX + by if size == "M" else by, "discovery")
-    s.update(light=True, light_base=base, scope_sha256=advisor_approval.scope_sha(stages.section(text, "自走の範囲")))  # 次の --by-advisor が「最後の承認のときの節」と突き合わせる
+    s.update(light=True, light_base=base, scope_sha256=ap.scope_sha(stages.section(text, "自走の範囲")))  # 次の --by-advisor が「最後の承認のときの節」と突き合わせる
     ap.take_over(d, os.environ.get("CLAUDE_CODE_SESSION_ID"), "軽量フローの承認")
     state.save_state(d, s)
     out.report([], warnings, f"approved（軽量フロー）: 予算 {budget} 分")

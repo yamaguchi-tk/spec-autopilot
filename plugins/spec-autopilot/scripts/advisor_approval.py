@@ -11,7 +11,6 @@
 - 想定するのは事故（main が人の返事も相談役の検証も無いまま承認し直すこと）。subagent の記録の偽造は守らない
 """
 import glob
-import hashlib
 import json
 import os
 import re
@@ -26,38 +25,7 @@ ADVISOR, CHECKER = "fable-advisor", "advice-checker"  # 既定の名前（BY_PRE
 # 数える記録の名前は、相談・検証の段の表（ladder.ADVISORS）の agent の名前だけ
 NAMES = {label: {agent for agent, _, _ in ladder.ADVISORS[role].values()} for label, role in ((ADVISOR, "advisor"), (CHECKER, "checker"))}
 BY_PREFIX = f"相談役（{ADVISOR}・{CHECKER} 反証なし）: "
-COMMENT_BLOCK = re.compile(r"<!--.*?-->", re.S)
 READ_ERRORS = (OSError, ValueError, KeyError, IndexError, TypeError, AttributeError)
-
-
-def since_of(s, spec_mtime):  # spec_mtime は承認の起点（consent.origin）
-    """承認の門が「いつより後」を見るか。(時刻, 何の後か)。承認の起点（consent.origin）を、block・done の時刻が超えればそれ。"""
-    since, what = spec_mtime, "承認の起点（lint が中身を初めて見た時刻か、lint を通していなければ spec.md の最後の変更）"
-    if s.get("phase") == "blocked" and float((s.get("blocked") or {}).get("at", 0)) > since:
-        since, what = float(s["blocked"]["at"]), "block"
-    if s.get("phase") == "done":  # done の前の発言では戻さない。done の時刻が読めなければ戻さない
-        done_at = s.get("done_at")
-        if isinstance(done_at, bool) or not isinstance(done_at, (int, float)):
-            sys.exit("done の時刻（state.json の done_at）が読めないので approve しない")
-        if done_at > since:
-            since, what = float(done_at), "done"
-    return since, what
-
-
-def scope_sha(text):
-    """`## 自走の範囲` の節の中身のハッシュ。コメントと前後の空白は外す。"""
-    return hashlib.sha256(COMMENT_BLOCK.sub("", text or "").strip().encode("utf-8")).hexdigest()
-
-
-def human_errors(s, scope):
-    """相談役では承認し直せない形（人の返事が要る）の ERROR。phase と自走の範囲だけを見る（相談役の条件は reply_errors）。"""
-    if s.get("phase") != "blocked":
-        return [f"相談役で承認し直せるのは、人が承認した spec の block の後だけ（phase={s.get('phase')}）。人の返事が要る"]
-    if not s.get("scope_sha256"):
-        return ["最後の承認のときの自走の範囲の節の記録が無い（この版より前に承認した spec）。人の返事が要る"]
-    if s["scope_sha256"] != scope:
-        return ["`## 自走の範囲` の節が最後の承認のときと違う（範囲を変える承認し直し）。人の返事が要る"]
-    return []
 
 
 def reply_of(rows):
@@ -117,7 +85,7 @@ def _lines_of(reply, head):
 
 
 def reply_errors(session, since):
-    """相談役の条件（起動の順と 2 つの行）を満たさないものの一覧。空なら通る。phase と自走の範囲は見ない（human_errors）。"""
+    """相談役の条件（起動の順と 2 つの行）を満たさないものの一覧。空なら通る。phase と自走の範囲は見ない（autopilot.human_errors）。"""
     if not session:
         return ["セッションの id（CLAUDE_CODE_SESSION_ID）が無いので、このセッションの相談役の記録を探せない"]
     try:
