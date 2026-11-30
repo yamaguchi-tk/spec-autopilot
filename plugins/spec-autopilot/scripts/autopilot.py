@@ -52,7 +52,7 @@ import premises  # noqa: E402
 from premises import RANGE, at_start  # noqa: E402（前提の節の文法を下の層に移した。RANGE は影響範囲の文法も使う）
 import stages  # noqa: E402
 from stages import (  # noqa: E402（deploy.py・stages.py が autopilot に依らないよう下の層に移した名前。テストは autopilot.<名前> で使い続ける）
-    COMMENT_BLOCK, MAX_REWORKS, NOT_CODE, QA_ROW, SPEC_FILES, TASK, TEST_PATH, classify, git_lines, repo_root, requirement_lines, requirements, section, stated_size,
+    COMMENT_BLOCK, MAX_REWORKS, NOT_CODE, QA_ROW, SPEC_FILES, TASK, TEST_PATH, classify, git_lines, repo_root, try_git, requirement_lines, requirements, section, stated_size,
 )
 from light_rules import errors as light_errors, reapproval_errors  # noqa: E402（light.py の判定を下の層に出した。light.py は autopilot.py の上に立つ入口）
 import morning  # noqa: E402（overnight.py から出した朝の報告と通知。deploy・transcript・stages・state だけを import する下の層。`from morning import report` は out.report とぶつかるので使わない）
@@ -887,15 +887,11 @@ def has_code(root):
     git の中なら git が追っているファイルで、git の外（上のどこにも .git が無い）ならファイルシステムで決める。
     .git があるのに git が失敗したか、git を呼べなければ、決められないので止める。
     """
-    try:
-        out = subprocess.run(["git", "ls-files", "-z"], cwd=root, capture_output=True)
-        why = out.stderr.decode(errors="replace").strip()
-    except OSError as e:  # git が PATH に無いなど。git の外なら下のファイルシステムの数え方に進む
-        out, why = None, f"git を呼べない（{type(e).__name__}）"
-    if out is not None and out.returncode == 0:
+    out = try_git(root, ["ls-files", "-z"], text=False)  # git を呼べなければ None。git の外なら下のファイルシステムの数え方に進む
+    if out and out.returncode == 0:
         return any(not f.startswith((b"docs/specs/", b"docs/adr/")) for f in out.stdout.split(b"\0") if f)
     if any((p / ".git").exists() for p in (root, *root.parents)):
-        sys.exit(f"git ls-files が失敗したので、既存の repo かを決められない: {why}")
+        sys.exit(f"git ls-files が失敗したので、既存の repo かを決められない: {out.stderr.decode(errors='replace').strip() if out else 'git を呼べない'}")
     for dirpath, dirs, files in os.walk(root):
         rel = Path(dirpath).relative_to(root)
         dirs[:] = [d for d in dirs if (rel / d).as_posix() not in ("docs/specs", "docs/adr")]
@@ -917,10 +913,7 @@ def cmd_init(a):
         (__import__("ladder").write_spec if name == "spec.md" else shutil.copy)(TEMPLATES / name, d / name)
     s = {"phase": "discovery", "slug": a.slug, "created_at": time.time(), "existing": existing}
     if existing:
-        try:
-            out = subprocess.run(["git", "rev-parse", "--verify", "HEAD"], cwd=root, capture_output=True, text=True)
-        except OSError:  # git を呼べない（git の外でファイルを数えたとき）
-            out = None
+        out = try_git(root, ["rev-parse", "--verify", "HEAD"])  # git を呼べなければ None（git の外でファイルを数えたとき）
         s["start"] = out.stdout.strip() if out and out.returncode == 0 else None  # 無ければ lint が大きさを数えられずに止める
     if s.get("start"):
         # spec を commit する慣行の無い repo（init の時点で docs/specs・docs/adr の下を 1 つも追っていない）では、その置き場を commit から外す
@@ -963,11 +956,8 @@ def commit_note(s):
 
 def exclude_check_scripts(root):
     """評価役が直しの確かめのために残す .autopilot-qa/ を、git add -A が拾わないようにする（git の外では何もしない）。"""
-    try:
-        out = subprocess.run(["git", "rev-parse", "--git-path", "info/exclude"], cwd=root, capture_output=True, text=True)
-    except OSError:  # git を呼べない
-        return
-    if out.returncode != 0:
+    out = try_git(root, ["rev-parse", "--git-path", "info/exclude"])
+    if not out or out.returncode != 0:
         return
     p = Path(out.stdout.strip())
     p = p if p.is_absolute() else root / p

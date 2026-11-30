@@ -53,8 +53,16 @@ TASK = re.compile(r"^- \[( |x|X)\] (T\d+):(?:.*\])?[^\[\]]*\[([^\]]*)\]\s*$")  #
 MAX_REWORKS = 2  # references/dead-end.md の段: 作り直しは要件ごとに 2 回
 
 
-def run_git(cwd, args):
-    return subprocess.run(["git", *args], cwd=cwd, capture_output=True, text=True)
+def run_git(cwd, args, text=True):
+    return subprocess.run(["git", *args], cwd=cwd, capture_output=True, text=text)
+
+
+def try_git(cwd, args, text=True):
+    """git を呼ぶ。git を呼べない（PATH に無いなど）なら None。"""
+    try:
+        return run_git(cwd, args, text)
+    except OSError:
+        return None
 
 
 def repo_root(start):
