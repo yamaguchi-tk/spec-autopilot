@@ -3,7 +3,7 @@
 
   light.py approve <dir> --source <Issue の URL か依頼文の要約>   人の返事を待たずに自走を始める（phase=building、light=true）
 
-- 大きさは S と M だけ。S は相談役の記録なしで通す。M は、承認の起点（consent.origin）の後に fable-advisor、その後に advice-checker が起動し、
+- 大きさは S と M だけ（形の判定は light_rules.shape。block の後の `autopilot.py approve --by-advisor` にも同じ判定を当て、外れたら人の返事を求める）。S は相談役の記録なしで通す。M は、承認の起点（consent.origin）の後に fable-advisor、その後に advice-checker が起動し、
   `承認: 可`・`判定: 反証なし（確かめられない 0 / <n>）` があるとき（advisor_approval.reply_errors）だけ通し、承認者を相談役の印で記録する。
   M は `- QA の書き込み先:` が空でないか、「## 前提」に `  - 未確認:` があれば通さない（人に戻す）
 - どちらの大きさでも `## 自走の範囲` の節のハッシュ（scope_sha256）を残し、block の後に `approve --by-advisor` で承認し直せる（light の印は保つ）
@@ -14,7 +14,7 @@
 - 止まる条件は、保護された path（下の既定と、起点の commit の `.spec-autopilot/protected-paths`）に触れたとき。init の時点の
   commit から、PR が持ち込む差（HEAD・index・作業ツリー）と追っていないファイルの path で機械的に決め、照合は git の glob pathspec に任せる。
   init より前の commit・git が無視するファイル・途中の commit で触れて戻したもの・spec の置き場の中の `/` を含む pattern は見ない（手元の書き換えは防がない。限界）。承認の前から当たっているなら approve しない。spec.md が承認の後に変わったとき（範囲が広がる）は、合意ありと同じく check が止める
-- 印は block・done の後の approve でも外さない（その返事は spec の全体を見たものではない）。合意ありで進めるなら spec を作り直す
+- 印は block・done の後の approve でも外さない（その返事は spec の全体を見たものではない）。ただし相談役での承認し直しは、入口で断る形（大きさ S・M 以外、M の QA の書き込み先・未確認の前提）なら人の返事を求める。合意ありで進めるなら spec を作り直す
 
 範囲: 軽量フローの承認と保護 path の判定だけを足す。合意ありの run の挙動は変えない
 想定する脅威: 事故（agent が範囲を広げる・保護 path に触れる）。敵対的な agent が state.json を書き換えて印を消すことは防がない
@@ -22,7 +22,6 @@
 """
 import argparse
 import os
-import re
 import sys
 from pathlib import Path
 
@@ -31,24 +30,15 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import advisor_approval  # noqa: E402
 import autopilot as ap  # noqa: E402
 import consent  # noqa: E402
-import deploy  # noqa: E402
 import out  # noqa: E402
 import stages  # noqa: E402
 import state  # noqa: E402
-from light_rules import EMPTY_TREE, command_errors, hits  # noqa: E402
+from light_rules import EMPTY_TREE, command_errors, hits, shape  # noqa: E402
 
 
-UNCONFIRMED = re.compile(r"^[ \t]+- 未確認:[ \t]*\S.*$", re.M)
-
-
-def m_errors(d, s, text):
-    """大きさ M を軽量フローで通す門の ERROR。人に戻す 2 行（QA の書き込み先・未確認の前提）と、相談役 2 段の記録（reply_errors）。"""
-    errs = []
-    target = (deploy.scope_rows(text) or {}).get("QA の書き込み先", "")
-    if target:
-        errs.append(f"M の軽量フローは QA の書き込み先が空の spec だけ（書き込みは人が決める）: - QA の書き込み先: {target}")
-    errs += [f"M の軽量フローは未確認の前提がある spec を通さない（人が確かめる）: {m.group(0).strip()}"
-             for m in UNCONFIRMED.finditer(stages.COMMENT_BLOCK.sub("", stages.section(text, "前提") or ""))]
+def m_errors(d, s, shape_errs):
+    """大きさ M を軽量フローで通す門の ERROR。人に戻す 2 行（light_rules.shape の QA の書き込み先・未確認の前提）と、相談役 2 段の記録（reply_errors）。"""
+    errs = list(shape_errs)
     since, _ = ap.since_of(s, consent.origin(d, s))
     errs += advisor_approval.reply_errors(os.environ.get("CLAUDE_CODE_SESSION_ID"), since)
     if errs:
@@ -71,11 +61,8 @@ def cmd_approve(a):
     if lineup.after_name(d):
         errs.append("依る spec のある spec は軽量フローで始めない（合意ありで --queue で承認する）")
     text = (d / "spec.md").read_text(encoding="utf-8")
-    size = stages.stated_size(stages.COMMENT_BLOCK.sub("", stages.section(text, "制約") or ""))[0]
-    if size not in ("S", "M"):
-        errs.append("軽量フローは `- 大きさ: S` か `- 大きさ: M` の spec だけで始める（予算も人が見ないので、小さい修正に限る）")
-    elif size == "M":
-        errs += m_errors(d, s, text)
+    size, shape_errs = shape(text)
+    errs += m_errors(d, s, shape_errs) if size == "M" else shape_errs
     errs += command_errors(text)
     if errs:
         out.report(errs, warnings, "")

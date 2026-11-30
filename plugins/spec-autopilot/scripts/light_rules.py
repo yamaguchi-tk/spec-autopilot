@@ -1,12 +1,12 @@
-"""軽量フローの判定（保護 path とデプロイ・ロールバックのコマンドの許可リスト）。stages・deploy のほかに scripts を import しない下の層。
-light.py（approve の入口）と autopilot.py の check が呼ぶ。"""
+"""軽量フローの判定（保護 path とデプロイ・ロールバックのコマンドの許可リスト、入口の形）。stages・deploy のほかに scripts を import しない下の層。
+light.py（approve の入口）と autopilot.py の check・approve（相談役での承認し直し）が呼ぶ。"""
 import os
 import re
 import subprocess
 from pathlib import Path
 
 import deploy
-from stages import COMMENT_BLOCK, classify, repo_root, section
+from stages import COMMENT_BLOCK, classify, repo_root, section, stated_size
 
 # pattern の当て方は pathspecs() の docstring を見る
 DEFAULT_PROTECTED = ("*.tf", "*.tf.json", "*.tfvars", "*.tfvars.json", "*.tfstate", "*.tfstate.*", ".terraform", "*.tofu", "*.tofu.json", "*.hcl", "terraform", "infra",
@@ -83,6 +83,33 @@ def hits(d, s):
     own = Path(d).resolve().relative_to(Path(root).resolve()).as_posix()
     pats = patterns(root, base)
     return sorted(changed(root, base, [*pathspecs(pats), f":(exclude){own}"]) | changed(root, base, pathspecs(pats, own)))
+
+
+UNCONFIRMED = re.compile(r"^[ \t]+- 未確認:[ \t]*\S.*$", re.M)
+
+
+def shape(text):
+    """軽量フローの入口の形の判定。(申告の大きさ, ERROR)。大きさは S・M だけで、M は QA の書き込み先が空で、未確認の前提が無いものだけ
+    （相談役 2 段の記録は見ない。それは入口の light.py だけが M に当てる）。入口（light.py approve）と、相談役での承認し直しが同じ判定を当てる。"""
+    size = stated_size(COMMENT_BLOCK.sub("", section(text, "制約") or ""))[0]
+    if size not in ("S", "M"):
+        return size, ["軽量フローは `- 大きさ: S` か `- 大きさ: M` の spec だけで始める（予算も人が見ないので、小さい修正に限る）"]
+    errs = []
+    if size == "M":
+        target = (deploy.scope_rows(text) or {}).get("QA の書き込み先", "")
+        if target:
+            errs.append(f"M の軽量フローは QA の書き込み先が空の spec だけ（書き込みは人が決める）: - QA の書き込み先: {target}")
+        errs += [f"M の軽量フローは未確認の前提がある spec を通さない（人が確かめる）: {m.group(0).strip()}"
+                 for m in UNCONFIRMED.finditer(COMMENT_BLOCK.sub("", section(text, "前提") or ""))]
+    return size, errs
+
+
+def reapprove_errors(s, text):
+    """相談役での承認し直し（approve --by-advisor）の形の ERROR。軽量フローの run だけに当て（印が無ければ []）、入口と同じ形を求める。"""
+    if not s.get("light"):
+        return []
+    errs = shape(text)[1]
+    return errs + ["軽量フローの承認し直しでも、入口と同じ形（大きさ S・M、M は QA の書き込み先が空で未確認の前提が無い）だけを相談役で通す。人の返事が要る"] if errs else []
 
 
 KEYS = ("デプロイの起動", "ロールバック")
