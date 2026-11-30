@@ -109,7 +109,7 @@ def problem(d, name):
         return f"{d} の最後の dispatch は handoff で閉じている"
     if short(dispatches[-1].get("agent")) != name:
         return f"{d} の最後の dispatch は {dispatches[-1].get('agent')} を指している（起動は {name}）"
-    return overnight.ladder.unrecorded_review(d, s)
+    return overnight.unrecorded_review(d, s)
 
 
 def review_gate_of(d):

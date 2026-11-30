@@ -1,9 +1,8 @@
-"""朝の報告の行（report）と、spec の `- 通知:` の先への知らせ（notify）。deploy・ladder・transcript・stages・state のほかに scripts を import しない下の層。
+"""朝の報告の行（report）と、spec の `- 通知:` の先への知らせ（notify）。deploy・transcript・stages・state のほかに scripts を import しない下の層。
 overnight.py（report・notify の CLI）と autopilot.py（done・block の後の報告と通知）が呼ぶ。"""
 import json
 import subprocess
 
-import ladder
 import transcript
 from deploy import (
     FULL, MERGE, UNREADABLE_PROD, UnreadableAwaits, awaits, deploy_view, exempt_kinds, parked_ops, production_label,
@@ -98,6 +97,38 @@ def _req_lines(d, s, parked, strict, rows):
     return lines
 
 
+def passed_reqs(impl, reviews):
+    """段を上げた要件ごとに、上げた後の最後のレビューに high が無いか。"""
+    ok = {}
+    for q in {r["req"] for r in impl}:
+        last = max(float(r["at"]) for r in impl if r["req"] == q)
+        after = [v for v in reviews if float(v["at"]) > last]
+        ok[q] = bool(after) and q not in after[-1].get("high", [])
+    return ok
+
+
+def group_by_task(ok, rows):
+    """段を上げた要件を、タスクの行ごとに束ねる。タスクに無い要件はそれだけで 1 本。"""
+    tasks = {t: [q for q in qs if q in ok] for t, qs in (rows or {}).items() if any(q in ok for q in qs)}
+    tasks.update({q: [q] for q in ok if not any(q in qs for qs in tasks.values())})
+    return tasks
+
+
+def report_lines(raises, reviews, rows=None):
+    """朝の報告の行。段を上げたタスクの数と、上げた後の最後のレビューで、そのタスクの上げた要件に high が無かった割合。"""
+    impl = [r for r in raises if r.get("role") == "impl"]
+    if not raises:
+        return []
+    ok = passed_reqs(impl, reviews)
+    tasks = group_by_task(ok, rows)
+    passed = sum(all(ok[q] for q in qs) for qs in tasks.values())
+    lines = [f"- 段を上げたタスク: {len(tasks)}（上げた後のレビューで通った割合 {round(100 * passed / len(tasks)) if tasks else 0}%）"]
+    for r in raises:
+        who = r["req"] if r.get("role") == "impl" else "評価"
+        lines.append(f"  - {who} {r['from']}→{r['to']}（{r['reason']}）")
+    return lines
+
+
 def _tail_lines(d, s, parked, strict):
     """末尾の行（範囲・待ち・積んだ操作と異常・梯子・観点）。"""
     lines = [f"- 範囲: {scope_of(d) or '読めない'}。マージ: {_merged(s)}"]
@@ -105,7 +136,7 @@ def _tail_lines(d, s, parked, strict):
     bad = [a for a in done if a.get("result") != "success"]
     lines.append(f"- 待ち: {len(done)} 回（通らなかった {len(bad)} 回" + "".join(f"、{a.get('kind')} {a.get('result')}" for a in bad) + "）")
     lines.append(f"- 積んだ操作: {len(parked)} 件。異常: {transcript.anomaly_line(s.get('anomalies') or {})}")
-    lines += ladder.report_lines(s.get("raises") or [], s.get("reviews") or [], task_rows(d))
+    lines += report_lines(s.get("raises") or [], s.get("reviews") or [], task_rows(d))
     for x in s.get("lenses") or []:
         lines.append(f"- 観点「{x['name']}」: 指摘 {x['found']}・実行で再現 {x['reproduced']}・直した {x['fixed']}")
     return lines

@@ -1,0 +1,8 @@
+# QA の結果
+
+<!-- 結果は pass / unverified / fail。pass の証拠は `<path>::<テスト名>`（pytest の node id `<path>::<クラス>::<テスト名>` も可。複数は `・` で並べ、同じファイルの続きは `::<テスト名>`。続けて ` と cmd: ...` を書ける。末尾の 1 組の（…）は注記）・`cmd: <実行したことと結果>`・`manual: <操作と結果>`。並べたテストが 1 つでも無ければ check が落ちる。spec の段が手元で実物の要件の pass は `evidence/R<n>.*` に、デプロイ後の pass は `evidence/R<n>.txt` に、`$ <コマンド>` の行とその出力を残す（デプロイ後はデプロイの後に書き、頭に `- commit: <マージの sha>` と `- 結果: Confirmed` を 1 本ずつ）。unverified は spec の `- unverified の承認:` か、その要件を積んだ park があるときだけ通る -->
+| 要件 | 結果 | 証拠 |
+|---|---|---|
+| R1 | pass | cmd: tip（ab46d0c）で指標の道具を回すと ladder.py の LCOM4 は 1。5 本の定義は autopilot.py:1280（raise_reason）・morning.py:100・110・117（passed_reqs・group_by_task・report_lines）・overnight.py:269（unrecorded_review）だけで、ladder.py には無い（証拠: evidence/R1.txt） |
+| R2 | pass | cmd: measure.py --base 654f0c6 で悪化 0・改善 1（ladder.py の LCOM4 4 → 1）、「移しただけ」は出ない。LCOM4 は morning.py 1・overnight.py 3・autopilot.py 9、fan-out は ladder.py 1・morning.py 4・overnight.py 10・autopilot.py 20、輪 0（証拠: evidence/R2.txt） |
+| R3 | pass | plugins/spec-autopilot/tests/test_ladder_moved_equivalence.py::test_morning_report_lines_match_the_original::test_overnight_unrecorded_review_matches_the_original::test_overnight_unrecorded_review_stops_when_launch_is_after_review::test_autopilot_raise_reason_matches_the_original::test_autopilot_raise_reason_rework_and_investigate_and_neither・plugins/spec-autopilot/tests/test_ladder_equivalence.py::test_report_lines_match_the_original::test_report_lines_pin_the_shape と cmd: 回帰テスト 876 passed、全量 2723 passed。移した 5 本の AST は 654f0c6 の ladder.py と同じ。テストの差分は向け先だけ（証拠: evidence/R3.txt） |

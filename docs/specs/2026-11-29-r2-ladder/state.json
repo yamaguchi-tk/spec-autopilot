@@ -1,10 +1,10 @@
 {
-  "phase": "building",
+  "phase": "done",
   "slug": "r2-ladder",
   "created_at": 1795958744.9062898,
   "existing": true,
   "start": "f0c8ca45b21b4f924b146c2c974ca530b977eff6",
-  "last_active_at": 1795959747.702788,
+  "last_active_at": 1795960063.741027,
   "consent": {
     "sha256": "d69882f3fcfd84c82f8b83992afd262b5ae5c1cfdfbb28d5a3524f31ecec8f67",
     "full": "d69882f3fcfd84c82f8b83992afd262b5ae5c1cfdfbb28d5a3524f31ecec8f67",
@@ -128,5 +128,22 @@
       "fixed": 0,
       "at": 1795959747.7027872
     }
-  ]
+  ],
+  "merges": [
+    {
+      "pr": 153,
+      "at": 1795960063.279254,
+      "sha": "7893e0c745703922d00820b804c7a5c9cff1f05f",
+      "head": "c5b53008b46dc8172e72aeea7984a74dde8f3a4a"
+    }
+  ],
+  "merged_at": 1795960063.279257,
+  "paused_at_merge": 0.0,
+  "done_at": 1795960063.731328,
+  "anomalies": {
+    "空の turn の block": 0,
+    "裏で走った agent": 0,
+    "承認後に人へ問い": 0,
+    "待ちの poll": 0
+  }
 }

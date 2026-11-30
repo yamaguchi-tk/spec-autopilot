@@ -1,0 +1,23 @@
+- commit: ab46d0c
+
+$ uv run -q --with lizard python <refactor-metrics の skill>/scripts/measure.py plugins/spec-autopilot/scripts --base 654f0c6
+前: 関数 438・CC の平均 6.00・目安を超えた関数 ccn 63・nloc 0・nesting 0・params 5・循環の組 0・重複の塊 2（0.82%）
+後: 関数 438・CC の平均 6.00・目安を超えた関数 ccn 63・nloc 0・nesting 0・params 5・循環の組 0・重複の塊 2（0.82%）
+
+## 悪化（0）
+- なし
+
+## 改善（1）
+- ladder.py の lcom4 が 4 → 1
+
+$ uv run -q --with lizard python <refactor-metrics の skill>/scripts/measure.py plugins/spec-autopilot/scripts --json  （modules の 4 つと cycles を抜き出した）
+ladder.py {'lang': 'py', 'fan_out': 1, 'fan_in': 3, 'lcom4': 1}
+morning.py {'lang': 'py', 'fan_out': 4, 'fan_in': 2, 'lcom4': 1}
+overnight.py {'lang': 'py', 'fan_out': 10, 'fan_in': 1, 'lcom4': 3}
+autopilot.py {'lang': 'py', 'fan_out': 20, 'fan_in': 5, 'lcom4': 9}
+cycles []
+
+$ python3 .autopilot-qa/check.py
+R1 pass
+R2 pass
+R3 pass
