@@ -40,7 +40,7 @@ def test_init_stops_with_a_line_when_git_is_not_on_path_inside_a_git_repo(tmp_pa
     r = subprocess.run([sys.executable, str(CLI), "init", "demo"], cwd=tmp_path, capture_output=True, text=True, env=env)
     assert r.returncode != 0
     assert "Traceback" not in r.stderr
-    assert "git" in r.stderr
+    assert "git を呼べない" in r.stderr
 
 
 def test_init_stops_with_git_stderr_when_ls_files_fails_inside_a_git_dir(tmp_path):
