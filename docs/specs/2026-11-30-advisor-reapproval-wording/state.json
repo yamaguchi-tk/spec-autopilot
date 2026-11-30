@@ -1,10 +1,10 @@
 {
-  "phase": "building",
+  "phase": "done",
   "slug": "advisor-reapproval-wording",
   "created_at": 1796035774.602774,
   "existing": true,
   "start": "b86b13b11e9394958177783de1d9f4bcebc0b64c",
-  "last_active_at": 1796036417.201399,
+  "last_active_at": 1796037600.4583921,
   "consent": {
     "sha256": "557e2f914b31e85bc73fc2a5045a15bc72e0a6094d4e60eae9a1e424eb78583a",
     "at": 1796035887.722226
@@ -65,5 +65,22 @@
       "fixed": 0,
       "at": 1796036417.201397
     }
-  ]
+  ],
+  "merges": [
+    {
+      "pr": 197,
+      "at": 1796037599.899584,
+      "sha": "d2925da748454c3356531eef8afcceca1cec81ab",
+      "head": "661a00d03e0af551ca67fa2793c2c2e77ff4d4c0"
+    }
+  ],
+  "merged_at": 1796037599.899586,
+  "paused_at_merge": 0.0,
+  "done_at": 1796037600.446816,
+  "anomalies": {
+    "空の turn の block": 0,
+    "裏で走った agent": 0,
+    "承認後に人へ問い": 0,
+    "待ちの poll": 0
+  }
 }
