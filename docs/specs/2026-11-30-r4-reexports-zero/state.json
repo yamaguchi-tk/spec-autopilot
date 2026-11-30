@@ -1,0 +1,18 @@
+{
+  "phase": "queued",
+  "slug": "r4-reexports-zero",
+  "created_at": 1795997525.5287008,
+  "existing": true,
+  "start": "ad29502d4fcf0bd8d4cb46099551736769e3483c",
+  "last_active_at": 1795997915.669699,
+  "consent": {
+    "sha256": "a6f2d4323dc5a8e18ddf0bd61550c332d79660c5b5be90b76fdc0308656baace",
+    "at": 1795997884.116308
+  },
+  "scope_sha256": "1a9c028a687024056a498af0a42e9744633c44fbccccd24a2a9929cd4d7d3d1e",
+  "queued_from": "discovery",
+  "queued_at": 1795997915.6689,
+  "approved_by": "人が「承認する」と返した",
+  "spec_sha256": "cbab85dc4cd9ec651e3ed9b45c34d829b5ff599abbd154b6a8bffa6d3ddc8dd9",
+  "after": null
+}
