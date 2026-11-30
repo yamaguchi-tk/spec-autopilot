@@ -663,26 +663,47 @@ def test_adopt_takes_over_a_queued_spec(repo):
 
 # --- 載せ替えの fetch が、設定の prune で remote の ref を消さない（Issue #202） ---
 
-def test_put_on_fetch_keeps_remote_refs_even_when_fetch_prune_is_set(tmp_path):
+def _g(cwd, *args):
+    out = subprocess.run(["git", *args], cwd=cwd, capture_output=True, text=True)
+    assert out.returncode == 0, out.stderr
+    return out.stdout.strip()
+
+
+def _origin_and_clone(tmp_path, prune_key):
+    origin, clone = tmp_path / "origin.git", tmp_path / "clone"
+    _g(tmp_path, "init", "-q", "--bare", "-b", "main", str(origin))
+    _g(tmp_path, "clone", "-q", str(origin), str(clone))
+    for k, v in (("user.email", "t@example.com"), ("user.name", "t"), ("commit.gpgsign", "false"), (prune_key, "true")):
+        _g(clone, "config", k, v)
+    _g(clone, "commit", "-q", "--allow-empty", "-m", "base")
+    _g(clone, "push", "-q", "origin", "HEAD:refs/heads/main", "HEAD:refs/heads/child")
+    _g(clone, "fetch", "-q", "--no-prune")
+    return origin, clone
+
+
+@pytest.mark.parametrize("prune_key", ["fetch.prune", "remote.origin.prune"])
+def test_put_on_fetch_keeps_remote_refs_even_when_prune_is_configured(tmp_path, prune_key):
     """merged_child.py は、マージ後に remote で消えた子のブランチの refs/remotes から done の記録を読む。"""
     sys.path.insert(0, str(PLUGIN / "scripts"))
     import lineup
+    origin, clone = _origin_and_clone(tmp_path, prune_key)
+    _g(origin, "update-ref", "-d", "refs/heads/child")  # マージ後に remote で消えたブランチ
+    tree = _g(origin, "hash-object", "-t", "tree", "--stdin", "-w")  # origin にだけある commit を base にする
+    base = _g(origin, "commit-tree", tree, "-p", "main", "-m", "next")
+    _g(origin, "update-ref", "refs/heads/next", base)
 
-    def g(cwd, *args):
-        out = subprocess.run(["git", *args], cwd=cwd, capture_output=True, text=True)
-        assert out.returncode == 0, out.stderr
-        return out.stdout.strip()
+    lineup.put_on(clone, base)
 
-    origin, clone = tmp_path / "origin.git", tmp_path / "clone"
-    g(tmp_path, "init", "-q", "--bare", "-b", "main", str(origin))
-    g(tmp_path, "clone", "-q", str(origin), str(clone))
-    for k, v in (("user.email", "t@example.com"), ("user.name", "t"), ("fetch.prune", "true")):
-        g(clone, "config", k, v)
-    g(clone, "commit", "-q", "--allow-empty", "-m", "base")
-    g(clone, "push", "-q", "origin", "HEAD:refs/heads/main", "HEAD:refs/heads/child")
-    g(clone, "fetch", "-q", "--no-prune")
-    g(origin, "update-ref", "-d", "refs/heads/child")  # マージ後に remote で消えたブランチ
+    _g(clone, "cat-file", "-e", f"{base}^{{commit}}")  # fetch が走った
+    assert _g(clone, "for-each-ref", "--format=%(refname)", "refs/remotes/origin/child") == "refs/remotes/origin/child"
 
-    lineup.put_on(clone, "0" * 40)  # 手元に無い base なので fetch が走る
 
-    assert g(clone, "for-each-ref", "--format=%(refname)", "refs/remotes/origin/child") == "refs/remotes/origin/child"
+def test_put_on_says_the_fetch_failed_when_the_remote_cannot_be_read(tmp_path):
+    sys.path.insert(0, str(PLUGIN / "scripts"))
+    import lineup
+    _, clone = _origin_and_clone(tmp_path, "fetch.prune")
+    _g(clone, "remote", "set-url", "origin", str(tmp_path / "missing.git"))
+
+    err = lineup.put_on(clone, "1" * 40)
+
+    assert err and "fetch できない" in err
