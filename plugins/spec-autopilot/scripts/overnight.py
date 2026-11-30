@@ -516,7 +516,14 @@ def every_handoff_errors(d, s, tasks, reqs, root):
     if dirty:
         errors.append(f"commit していないコードがある: {', '.join(dirty)}")
     done = checked_tasks(d)[0]
-    return errors + [f"{t} が tasks.md で [x] になっていない" for t in tasks if t not in done]
+    return errors + [f"{t} が tasks.md で [x] になっていない{example_hint(d, t)}" for t in tasks if t not in done]
+
+
+def example_hint(d, task):
+    """コメントの中の書き方の例の行が、タスクの行の代わりに [x] になっていれば、そう名指しする句。"""
+    text = (d / "tasks.md").read_text(encoding="utf-8")
+    ticked = any(re.search(rf"\[[xX]\] {task}:", m.group(0)) for m in stages.COMMENT_BLOCK.finditer(text))
+    return f"（コメントの中の書き方の例が [x] になっている。例は [ ] に戻し、`- [ ] {task}:` で始まるタスクの行を [x] にする）" if ticked else ""
 
 
 def cmd_ready(a):

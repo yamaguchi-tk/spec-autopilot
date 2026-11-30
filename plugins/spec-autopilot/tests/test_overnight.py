@@ -621,6 +621,24 @@ def test_handoff_requires_a_new_commit_and_checked_tasks(repo):
     assert night(repo, "handoff", str(d), "--task", "T1").returncode == 0
 
 
+def test_handoff_names_the_example_line_in_the_comment_when_it_was_checked_instead_of_the_task(repo):
+    d = full_spec(repo)
+    example = "<!-- `- [ ] T1: <やること> [R1, R2]` の形 -->\n\n"
+    (d / "tasks.md").write_text(example + "- [ ] T1: 規則 [R1, R2]\n", encoding="utf-8")
+    subprocess.run([*GIT, "commit", "-q", "--allow-empty", "-m", "base"], cwd=repo, check=True)
+    assert night(repo, "dispatch", str(d), "--task", "T1").returncode == 0
+    implementer_ran()
+    (repo / "core.js").write_text("x\n", encoding="utf-8")
+    subprocess.run([*GIT, "add", "core.js"], cwd=repo, check=True)
+    subprocess.run([*GIT, "commit", "-q", "-m", "impl"], cwd=repo, check=True)
+    (d / "tasks.md").write_text(example.replace("[ ] T1", "[x] T1") + "- [ ] T1: 規則 [R1, R2]\n", encoding="utf-8")
+    r = night(repo, "handoff", str(d), "--task", "T1")
+    assert r.returncode == 1 and "T1 が tasks.md で [x] になっていない" in r.stdout and "コメント" in r.stdout
+    (d / "tasks.md").write_text(example + "- [ ] T1: 規則 [R1, R2]\n", encoding="utf-8")
+    r = night(repo, "handoff", str(d), "--task", "T1")
+    assert r.returncode == 1 and "コメント" not in r.stdout  # 例の行が [ ] のままなら、名指ししない
+
+
 def test_handoff_prompts_the_playable_line_only_when_every_task_is_checked(repo):
     d = full_spec(repo)
     both = "- [x] T1: 規則 [R1]\n- [ ] T2: 画面 [R2]\n"
