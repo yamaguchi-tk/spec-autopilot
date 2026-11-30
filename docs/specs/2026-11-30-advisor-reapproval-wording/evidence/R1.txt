@@ -1,0 +1,17 @@
+- commit: 6cf7d6a
+
+$ git grep -n "人が一度承認した\|人が承認した spec\|人が（一度）承認" 334fc2d -- plugins/spec-autopilot/ | cut -d: -f2,3
+plugins/spec-autopilot/agents/fable-advisor-high.md:72
+plugins/spec-autopilot/agents/fable-advisor-opus.md:72
+plugins/spec-autopilot/agents/fable-advisor.md:85
+（base で 3 件）
+
+$ grep -rn "人が一度承認した\|人が承認した spec\|人が（一度）承認" plugins/spec-autopilot/; echo "exit=$?"
+exit=1
+（tip で 0 件）
+
+$ .venv/bin/python .autopilot-qa/check.py
+R1 pass
+R2 pass
+R3 pass
+（R1 は、3 つの定義の `- `承認:`` の行がそれぞれ 1 本で「承認を記録した spec〔人の承認の無い軽量フローの spec を含む〕の block の後」を含むことを確かめる）

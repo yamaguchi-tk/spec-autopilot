@@ -1,0 +1,18 @@
+- commit: 6cf7d6a
+
+$ .venv/bin/python -m pytest plugins/spec-autopilot/tests/test_ladder.py plugins/spec-autopilot/tests/test_advisor_approval.py plugins/spec-autopilot/tests/test_light.py -q -n auto
+183 passed in 36.59s
+（tip）
+
+$ git archive 334fc2d plugins/spec-autopilot .spec-autopilot | tar -x -C .autopilot-qa/base && cd .autopilot-qa/base && ../../.venv/bin/python -m pytest plugins/spec-autopilot/tests/test_ladder.py plugins/spec-autopilot/tests/test_advisor_approval.py plugins/spec-autopilot/tests/test_light.py -q -n auto -p no:cacheprovider
+183 passed in 36.96s
+（base）
+
+$ git diff 334fc2d..6cf7d6a --stat -- plugins/spec-autopilot/tests
+（出力なし。テストは変えていない）
+
+$ .venv/bin/python .autopilot-qa/check.py
+R1 pass
+R2 pass
+R3 pass
+（R3 は、3 つの定義の frontmatter の後の本文が同じで、`承認: 可`・`承認: 否` の形が残ることを確かめる）

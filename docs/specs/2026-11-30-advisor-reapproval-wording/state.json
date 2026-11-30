@@ -4,7 +4,7 @@
   "created_at": 1796035774.602774,
   "existing": true,
   "start": "b86b13b11e9394958177783de1d9f4bcebc0b64c",
-  "last_active_at": 1796036087.0815501,
+  "last_active_at": 1796036417.201399,
   "consent": {
     "sha256": "557e2f914b31e85bc73fc2a5045a15bc72e0a6094d4e60eae9a1e424eb78583a",
     "at": 1796035887.722226
@@ -18,8 +18,52 @@
   "history": [],
   "blocked": null,
   "paused_sec": 0,
-  "reviews": [],
+  "reviews": [
+    {
+      "high": [],
+      "at": 1796036417.001288,
+      "sha": "6cf7d6a0f5e70bb669f74e2fabf9223610dbf3c8"
+    }
+  ],
   "fails": {},
   "streak": {},
-  "reworks": {}
+  "reworks": {},
+  "dispatches": [
+    {
+      "base": "334fc2d0f137cf683ad2993950a01f19ccdabd42",
+      "tasks": [
+        "T1"
+      ],
+      "reqs": [
+        "R1",
+        "R2",
+        "R3"
+      ],
+      "agent": "autopilot-implementer",
+      "at": 1796036091.8316312,
+      "session": "0d177ce9-6e59-4636-8a94-33c84f654d33"
+    }
+  ],
+  "handoffs": [
+    {
+      "tip": "6cf7d6a0f5e70bb669f74e2fabf9223610dbf3c8",
+      "tasks": [
+        "T1"
+      ],
+      "dispatch": 0,
+      "at": 1796036182.396173
+    }
+  ],
+  "review_launches": [
+    1796036187.276971
+  ],
+  "lenses": [
+    {
+      "name": "同じ種類の箇所",
+      "found": 1,
+      "reproduced": 1,
+      "fixed": 0,
+      "at": 1796036417.201397
+    }
+  ]
 }
