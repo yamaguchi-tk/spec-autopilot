@@ -1,0 +1,20 @@
+- commit: ab46d0c
+
+$ git grep -nE "^def (raise_reason|unrecorded_review|report_lines|passed_reqs|group_by_task)\(" -- plugins/spec-autopilot/scripts plugins/spec-autopilot/hooks
+plugins/spec-autopilot/scripts/autopilot.py:1280:def raise_reason(streak_now, investigate, rework):
+plugins/spec-autopilot/scripts/morning.py:100:def passed_reqs(impl, reviews):
+plugins/spec-autopilot/scripts/morning.py:110:def group_by_task(ok, rows):
+plugins/spec-autopilot/scripts/morning.py:117:def report_lines(raises, reviews, rows=None):
+plugins/spec-autopilot/scripts/overnight.py:269:def unrecorded_review(d, s):
+
+$ uv run -q --with lizard python <refactor-metrics の skill>/scripts/measure.py plugins/spec-autopilot/scripts --json  （modules の 4 つを抜き出した）
+ladder.py {'lang': 'py', 'fan_out': 1, 'fan_in': 3, 'lcom4': 1}
+morning.py {'lang': 'py', 'fan_out': 4, 'fan_in': 2, 'lcom4': 1}
+overnight.py {'lang': 'py', 'fan_out': 10, 'fan_in': 1, 'lcom4': 3}
+autopilot.py {'lang': 'py', 'fan_out': 20, 'fan_in': 5, 'lcom4': 9}
+cycles []
+
+$ python3 .autopilot-qa/check.py
+R1 pass
+R2 pass
+R3 pass

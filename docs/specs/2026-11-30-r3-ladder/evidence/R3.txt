@@ -1,0 +1,24 @@
+- commit: ab46d0c
+
+$ python3 -m pytest plugins/spec-autopilot/tests/test_ladder.py plugins/spec-autopilot/tests/test_ladder_equivalence.py plugins/spec-autopilot/tests/test_ladder_moved_equivalence.py plugins/spec-autopilot/tests/test_overnight.py plugins/spec-autopilot/tests/test_agent_gate.py plugins/spec-autopilot/tests/test_autopilot.py plugins/spec-autopilot/tests/test_import_layers.py -q -n auto
+876 passed in 318.70s (0:05:18)
+
+$ python3 -m pytest plugins/spec-autopilot/tests/ -q -n auto
+2723 passed in 439.66s (0:07:19)
+
+$ python3 .autopilot-qa/check.py   （R3: 移した 5 本の AST が 654f0c6 の ladder.py の同じ関数と同じか）
+R1 pass
+R2 pass
+R3 pass
+
+$ bash .autopilot-qa/mut.sh .autopilot-qa/mut-R3-2.patch ab46d0c... plugins/spec-autopilot/scripts/overnight.py tests/test_agent_gate.py::test_dispatch_refuses_until_the_reviewer_result_is_recorded tests/test_agent_gate.py::test_gate_denies_an_implementer_while_a_reviewer_result_is_not_recorded tests/test_ladder_moved_equivalence.py::test_overnight_unrecorded_review_stops_when_launch_is_after_review
+（変異: overnight.unrecorded_review の止める文を return None にする）
+== before
+3 passed in 39.62s
+== applied
+E       AssertionError: assert (0 != 0)
+E        +  where 0 = CompletedProcess(... '--task', 'T1'], returncode=0, stdout='dispatch: T1 を af9247b2 から実装役に渡す。起動する agent:\nautopilot-implementer\n', stderr='').returncode
+E       TypeError: cannot unpack non-iterable NoneType object
+E       TypeError: argument of type 'NoneType' is not a container or iterable
+3 failed in 15.02s
+REVERTED
