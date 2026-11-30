@@ -1,0 +1,30 @@
+- commit: 1c2c575e9455a145b2037c5395aee7c3e54d36b8
+
+一時の CLAUDE_CONFIG_DIR・SPEC_AUTOPILOT_HOME で、UserPromptSubmit hook（hooks/user_prompt.py）に人の発言を記録させ、transcript を設定の置き場の projects/-moved-worktree/ へ移して（記録の transcript_path は古いまま）approve を打った。base は git archive b86b13b の写し。
+
+$ python3 .autopilot-qa/check.py
+--- R1 base
+(transcript s1.jsonl を projects/-moved-worktree/ へ移した。hook の記録の transcript_path は古いまま)
+$ CLAUDE_CODE_SESSION_ID=s1 python3 <base>/autopilot.py approve 2026-11-30-game --by OK
+rc=1
+  人の発言を transcript で確かめられない（FileNotFoundError）。人に示して返事を受けてから実行する
+phase=discovery
+--- R1 tip
+(transcript s1.jsonl を projects/-moved-worktree/ へ移した。hook の記録の transcript_path は古いまま)
+$ CLAUDE_CODE_SESSION_ID=s1 python3 <tip>/autopilot.py approve 2026-11-30-game --by OK
+rc=0
+  approved: 予算 30 分。ここから自走する
+phase=building
+--- R1 tip 起点の後に人の発言が無い
+$ CLAUDE_CODE_SESSION_ID=s1 python3 <tip>/autopilot.py lint 2026-11-30-game
+rc=0
+  lint: OK
+(transcript s1.jsonl を projects/-moved-worktree/ へ移した。hook の記録の transcript_path は古いまま)
+$ CLAUDE_CODE_SESSION_ID=s1 python3 <tip>/autopilot.py approve 2026-11-30-game --by OK
+rc=1
+  承認の起点（lint が中身を初めて見た時刻か、lint を通していなければ spec.md の最後の変更）の後に人の発言が記録されていない（届いたのは知らせ・subagent の報告だけ）。人に示して返事を受けてから実行する
+R1 pass
+
+$ ls -d ~/.claude/projects/*/<このセッションの session id>.jsonl
+~/.claude/projects/<この worktree の名前>/<session>.jsonl
+（1 件。ファイル名は session id のまま）

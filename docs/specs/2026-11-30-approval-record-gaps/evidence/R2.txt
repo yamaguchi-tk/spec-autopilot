@@ -1,0 +1,26 @@
+- commit: 1c2c575e9455a145b2037c5395aee7c3e54d36b8
+
+R1 と同じ手順で、同じ session id の transcript を 0 個・2 個（projects/-first と projects/-second）、別の session id（s2、人の発言の行あり）の transcript だけを 1 個置いて、tip の approve を打った。
+
+$ python3 .autopilot-qa/check.py
+--- R2 tip none
+$ CLAUDE_CODE_SESSION_ID=s1 python3 <tip>/autopilot.py approve 2026-11-30-game --by OK
+rc=1
+  人の発言を transcript で確かめられない（FileNotFoundError）。人に示して返事を受けてから実行する
+--- R2 tip two
+(transcript s1.jsonl を projects/-first/ へ移した。hook の記録の transcript_path は古いまま)
+$ CLAUDE_CODE_SESSION_ID=s1 python3 <tip>/autopilot.py approve 2026-11-30-game --by OK
+rc=1
+  人の発言を transcript で確かめられない（FileNotFoundError）。人に示して返事を受けてから実行する
+--- R2 tip other-session-only
+(transcript s2.jsonl を projects/-other/ へ移した。hook の記録の transcript_path は古いまま)
+$ CLAUDE_CODE_SESSION_ID=s1 python3 <tip>/autopilot.py approve 2026-11-30-game --by OK
+rc=1
+  人の発言を transcript で確かめられない（FileNotFoundError）。人に示して返事を受けてから実行する
+R2 pass
+
+変異（.autopilot-qa/mut-R2-1.patch: glob を projects/*/*.jsonl にし、1 つ以上で返す）を当てて証拠のテストを回した:
+$ python3 -m pytest plugins/spec-autopilot/tests/test_autopilot.py::test_approve_refuses_with_the_same_message_unless_exactly_one_transcript_has_the_session_id -q
+（変異の前）3 passed
+（変異の後）FAILED ...[two]・FAILED ...[other-session-only]（AssertionError: assert (0 != 0)）2 failed, 1 passed
+（git apply -R で戻し、git diff --quiet HEAD が通った）

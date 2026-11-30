@@ -1,0 +1,36 @@
+- commit: 27a77fc0ed23f4ea861731e3488e26f51bae2f36
+
+lint の通る spec のディレクトリを chmod 0311 にして lint を打ち、権限を戻してからもう 1 回 lint を打った。同じ種類の箇所として、0311 の goal と、0 の lint も打った。
+
+$ python3 .autopilot-qa/check.py
+--- R4 base
+$ chmod 0311 <spec dir>
+$ CLAUDE_CODE_SESSION_ID=s1 python3 <base>/autopilot.py lint 2026-11-30-game
+rc=1
+    File "<worktree>/.autopilot-qa/base/plugins/spec-autopilot/scripts/autopilot.py", line 959, in cmd_lint
+      for note in consent.record(Path(a.dir)):  # 通った中身を、承認の門の起点に使えるよう残す（approve の中の lint は残さない）
+                  ~~~~~~~~~~~~~~^^^^^^^^^^^^^
+    File "<worktree>/.autopilot-qa/base/plugins/spec-autopilot/scripts/consent.py", line 94, in record
+      fd = os.open(d, os.O_RDONLY)
+  PermissionError: [Errno 13] Permission denied: '<worktree>/.autopilot-qa/work/r4-base/repo/docs/specs/2026-11-30-game'
+--- R4 tip
+$ chmod 0311 <spec dir>
+$ CLAUDE_CODE_SESSION_ID=s1 python3 <tip>/autopilot.py lint 2026-11-30-game
+rc=0
+  lint: OK
+  NOTE: spec のディレクトリを開けない（PermissionError）ので、承認の中身の記録は残さない
+$ CLAUDE_CODE_SESSION_ID=s1 python3 <tip>/autopilot.py lint 2026-11-30-game
+rc=0
+  lint: OK
+$ chmod 311 <spec dir>
+$ CLAUDE_CODE_SESSION_ID=s1 python3 <tip>/autopilot.py goal 2026-11-30-game
+rc=1
+  ERROR: 2026-11-30-game を開けない（PermissionError）。読み取り権を確かめる
+$ chmod 0 <spec dir>
+$ CLAUDE_CODE_SESSION_ID=s1 python3 <tip>/autopilot.py lint 2026-11-30-game
+rc=1
+  ERROR: spec.md を読めない（PermissionError）。<worktree>/.autopilot-qa/work/r4-tip/repo/docs/specs/2026-11-30-game の権限を確かめる
+R4 pass
+
+$ python3 -m pytest plugins/spec-autopilot/tests/test_consent.py plugins/spec-autopilot/tests/test_goal.py plugins/spec-autopilot/tests/test_autopilot.py plugins/spec-autopilot/tests/test_said.py plugins/spec-autopilot/tests/test_anomalies.py plugins/spec-autopilot/tests/test_autopilot_r3_equivalence.py -q -n auto
+739 passed in 156.77s (0:02:36)
