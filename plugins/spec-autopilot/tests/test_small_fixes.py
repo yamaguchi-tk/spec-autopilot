@@ -43,6 +43,16 @@ def test_init_stops_with_a_line_when_git_is_not_on_path_inside_a_git_repo(tmp_pa
     assert "git" in r.stderr
 
 
+def test_init_stops_with_git_stderr_when_ls_files_fails_inside_a_git_dir(tmp_path):
+    """.git があり git も呼べるが ls-files が失敗するなら、git の誤りの文を添えて 1 行で止める。"""
+    (tmp_path / ".git").mkdir()  # 中身の無い .git で、git は repo として読めない
+    env = {**os.environ, "GIT_CEILING_DIRECTORIES": str(tmp_path.parent)}
+    r = subprocess.run([sys.executable, str(CLI), "init", "demo"], cwd=tmp_path, capture_output=True, text=True, env=env)
+    assert r.returncode != 0
+    assert "Traceback" not in r.stderr
+    assert "既存の repo かを決められない" in r.stderr
+
+
 def test_defined_reads_model_and_effort_only_from_the_frontmatter(tmp_path, monkeypatch):
     """Issue 82: 本文の行頭の model:・effort: で frontmatter の値を上書きしない。"""
     (tmp_path / "x.md").write_text("---\nname: x\nmodel: sonnet\neffort: high\n---\n\n本文\nmodel: other\neffort: low\n",

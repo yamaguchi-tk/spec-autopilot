@@ -120,8 +120,8 @@ def own_adr_words(text):
 
 
 def git_dir(start):
-    out = subprocess.run(["git", "rev-parse", "--absolute-git-dir"], cwd=start, capture_output=True, text=True)
-    return Path(out.stdout.strip()) if out.returncode == 0 else None
+    out = try_git(start, ["rev-parse", "--absolute-git-dir"])
+    return Path(out.stdout.strip()) if out and out.returncode == 0 else None
 
 
 def prompt_file(session):
@@ -385,8 +385,8 @@ def impact(root, start, text, commit=True):
 
 def git_out(root, *args):
     """git の標準出力（前後の空白を除く）。失敗したら空。"""
-    out = subprocess.run(["git", *args], cwd=root, capture_output=True, text=True)
-    return out.stdout.strip() if out.returncode == 0 else ""
+    out = try_git(root, list(args))
+    return out.stdout.strip() if out and out.returncode == 0 else ""
 
 
 def main_only(root, start, tip):
