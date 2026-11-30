@@ -1,0 +1,23 @@
+- commit: 78405b5e7ac2889306ac403d95f10add0d4cf5d0
+
+Issue 182 の再現（複数行のコメントの中に `- [x] T1: 例 [R1]`、外の T1 は `[ ]`）と、行の途中で開く・閉じる複数行のコメントの形で、dispatch・commit・handoff を CLI（overnight.py）から回すテストを、base の overnight.py・morning.py を差し込んだ木と tip で回した（base は assert で落ち、tip は通る）。
+
+$ python3 .autopilot-qa/check.py
+  R1 tests/test_overnight.py::test_handoff_does_not_count_a_checked_line_inside_a_multiline_comment_as_the_task: base=1 failed in 1.55s / tip=1 passed in 1.63s
+R1 pass
+  R1 tests/test_tasks_comment_rows.py::test_handoff_stops_when_a_multiline_comment_with_a_checked_example_opens_or_closes_mid_line[closes_mid_line]: base=1 failed in 1.45s / tip=1 passed in 1.56s
+R1 pass
+  R1 tests/test_tasks_comment_rows.py::test_handoff_stops_when_a_multiline_comment_with_a_checked_example_opens_or_closes_mid_line[opens_mid_line]: base=1 failed in 1.49s / tip=1 passed in 1.51s
+R1 pass
+  INFO mid_close: base={'checked': ['T1'], 'open': 1, 'rows': {'T1': ['R1']}} tip={'checked': [], 'open': 1, 'rows': {'T1': ['R1']}}
+R1 pass
+
+変異（checked_tasks の strip_multiline_comments を外す。.autopilot-qa/mut-R1-3.patch）を当てて回し、戻した:
+
+$ python3 -m pytest -q -p no:cacheprovider plugins/spec-autopilot/tests/test_overnight.py::test_handoff_does_not_count_a_checked_line_inside_a_multiline_comment_as_the_task plugins/spec-autopilot/tests/test_tasks_comment_rows.py::test_handoff_stops_when_a_multiline_comment_with_a_checked_example_opens_or_closes_mid_line
+（変異の前）3 passed in 3.70s
+（変異の後）
+>       assert r.returncode == 1 and "T1 が tasks.md で [x] になっていない" in r.stdout
+E       AssertionError: assert (0 == 1)
+plugins/spec-autopilot/tests/test_tasks_comment_rows.py:75: AssertionError
+3 failed in 3.58s

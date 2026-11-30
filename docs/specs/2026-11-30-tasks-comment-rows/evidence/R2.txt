@@ -1,0 +1,27 @@
+- commit: 78405b5e7ac2889306ac403d95f10add0d4cf5d0
+
+複数行のコメント（行の頭から・行の途中で開く・行の途中で閉じる）の中にだけ T9 のある tasks.md で dispatch（overnight.py dispatch --task T9）と朝の報告を CLI から回すテストと、qa.md の複数行のコメントの中に結果の行がある spec で朝の報告を読むテストを、base の overnight.py・morning.py を差し込んだ木と tip で回した（base は assert で落ち、tip は通る）。
+
+$ python3 .autopilot-qa/check.py
+  R2 tests/test_overnight.py::test_dispatch_does_not_accept_a_task_that_only_a_multiline_comment_has: base=1 failed in 1.14s / tip=1 passed in 1.13s
+R2 pass
+  R2 tests/test_ladder.py::test_the_report_does_not_count_a_task_that_only_a_multiline_comment_has: base=1 failed in 2.33s / tip=1 passed in 2.23s
+R2 pass
+  R2 tests/test_overnight.py::test_the_morning_report_does_not_read_a_result_row_inside_a_multiline_comment_in_qa_md: base=1 failed in 1.04s / tip=1 passed in 1.07s
+R2 pass
+  R2 tests/test_tasks_comment_rows.py::test_tasks_md_comment_rows_are_read_as_before[multiline_and_indented_whole_line_comment]: base=1 failed in 0.43s / tip=1 passed in 0.41s
+R2 pass
+  R2 tests/test_tasks_comment_rows.py::test_qa_md_rows_around_whole_line_and_multiline_comments_are_read: base=1 failed in 0.41s / tip=1 passed in 0.41s
+R2 pass
+  R2 tests/test_tasks_comment_rows.py::test_qa_md_result_rows_inside_a_multiline_comment_that_opens_mid_line_are_not_read: base=1 failed in 0.41s / tip=1 passed in 0.42s
+R2 pass
+  R2 tests/test_tasks_comment_rows.py::test_dispatch_and_task_rows_skip_a_task_only_in_a_multiline_comment_that_opens_or_closes_mid_line[opens_mid_line]: base=1 failed in 1.03s / tip=1 passed in 1.26s
+R2 pass
+  R2 tests/test_tasks_comment_rows.py::test_dispatch_and_task_rows_skip_a_task_only_in_a_multiline_comment_that_opens_or_closes_mid_line[closes_mid_line]: base=1 failed in 0.98s / tip=1 passed in 1.13s
+R2 pass
+  INFO qa_multi: base={'qa': {'R1': ['pass', '例'], 'R2': ['pass', '例']}} tip={'qa': {'R1': ['fail', 'x']}}
+R2 pass
+  INFO mid_open: base={'checked': [], 'open': 2, 'rows': {'T1': ['R1'], 'T9': ['R9']}} tip={'checked': [], 'open': 1, 'rows': {'T1': ['R1']}}
+  INFO qa_mid_open: base={'qa': {'R1': ['pass', '例'], 'R2': ['pass', '例']}} tip={'qa': {'R1': ['fail', 'x']}}
+R2 pass
+R2 pass

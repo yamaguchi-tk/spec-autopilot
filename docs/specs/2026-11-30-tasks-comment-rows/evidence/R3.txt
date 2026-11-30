@@ -1,0 +1,33 @@
+- commit: 78405b5e7ac2889306ac403d95f10add0d4cf5d0
+
+回帰テスト（spec の - 回帰テスト: に、差分で足した test_tasks_comment_rows.py を足した）:
+
+$ python3 -m pytest plugins/spec-autopilot/tests/test_overnight.py plugins/spec-autopilot/tests/test_import_layers.py plugins/spec-autopilot/tests/test_ladder.py plugins/spec-autopilot/tests/test_tasks_comment_rows.py -q -n auto
+220 passed in 19.16s
+
+base と tip で同じ期待のテストと、コメントの無い・1 行のコメントだけの tasks.md・qa.md（repo の全部と templates と手で作った形）で checked_tasks・task_rows・_qa_rows を比べた:
+
+$ python3 .autopilot-qa/check.py
+  R3 tests/test_overnight.py::test_the_morning_report_still_reads_a_row_after_a_one_line_comment_in_qa_md: base=1 passed in 1.05s / tip=1 passed in 1.04s
+R3 pass
+  R3 tests/test_overnight.py::test_the_morning_report_reads_a_fail_row_in_qa_md_without_a_comment: base=1 passed in 1.06s / tip=1 passed in 1.09s
+R3 pass
+  R3 tests/test_tasks_comment_rows.py::test_tasks_md_comment_rows_are_read_as_before[comment_then_checked_task_on_the_same_line]: base=1 passed in 0.41s / tip=1 passed in 0.40s
+R3 pass
+  R3 tests/test_tasks_comment_rows.py::test_tasks_md_comment_rows_are_read_as_before[trailing_one_line_comment]: base=1 passed in 0.42s / tip=1 passed in 0.41s
+R3 pass
+  R3 tests/test_tasks_comment_rows.py::test_tasks_md_comment_rows_are_read_as_before[whole_line_comment]: base=1 passed in 0.43s / tip=1 passed in 0.40s
+R3 pass
+  R3 tests/test_tasks_comment_rows.py::test_tasks_md_comment_rows_are_read_as_before[no_comment]: base=1 passed in 0.40s / tip=1 passed in 0.39s
+R3 pass
+  R3 tests/test_tasks_comment_rows.py::test_qa_md_row_with_a_trailing_one_line_comment_is_not_a_result_row: base=1 passed in 0.39s / tip=1 passed in 0.40s
+R3 pass
+  R3 tests/test_tasks_comment_rows.py::test_handoff_stops_when_a_one_line_comment_is_glued_to_a_checked_example_before_the_task: base=1 passed in 1.45s / tip=1 passed in 1.46s
+R3 pass
+  R3 比べた tasks.md: 98 本・qa.md: 96 本（コメントの無いもの・1 行のコメントだけのもの）、違い 0 本
+R3 pass
+
+repo の履歴の全部の tasks.md・qa.md の版で base と tip を比べた:
+
+$ python3 .autopilot-qa/scan.py
+版 506 本、違い 0 本
