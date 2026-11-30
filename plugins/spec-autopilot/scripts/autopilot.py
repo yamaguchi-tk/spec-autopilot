@@ -1050,6 +1050,12 @@ def human_errors(s, scope):
     return []
 
 
+def advisor_reapprovable(s, d):
+    """今の spec.md で approve --by-advisor の承認し直しが門を通るか（block・status の案内用。cmd_approve と同じ 2 つの判定）。"""
+    text = (d / "spec.md").read_text(encoding="utf-8")
+    return not (human_errors(s, scope_sha(section(text, "自走の範囲"))) or reapprove_errors(s, text))
+
+
 def cmd_approve(a):
     d = Path(a.dir)
     import advisor_approval, goal  # noqa: E401
@@ -1150,7 +1156,7 @@ def cmd_block(a):
     save_state(d, s)
     release(d)
     __import__("runlog").record(d, s, "block", s["blocked"]["at"], top_end=wait_at or s["blocked"]["at"])
-    print(f"blocked: {a.req}。" + ("人に示す前に、spec を直し、fable-advisor → advice-checker を起動して `approve --by-advisor` で承認し直すのを試す（数えられるのは spec を直した後に起動した相談役だけ）。通らなければ `lineup.py next` で次に進み、人に 1 通で示す" if not human_errors(s, scope_sha(section((d / "spec.md").read_text(encoding="utf-8"), "自走の範囲"))) else "人に 1 通で示して返事を待つ（この spec は相談役で承認し直せない）"))
+    print(f"blocked: {a.req}。" + ("人に示す前に、spec を直し、fable-advisor → advice-checker を起動して `approve --by-advisor` で承認し直すのを試す（数えられるのは spec を直した後に起動した相談役だけ）。通らなければ `lineup.py next` で次に進み、人に 1 通で示す" if advisor_reapprovable(s, d) else "人に 1 通で示して返事を待つ（この spec は相談役で承認し直せない）"))
     morning.notify(d)
     return 0
 
@@ -1223,7 +1229,7 @@ def status(d):
         lines.append("承認済みで着手待ち: lineup.py next で承認した順に着手する（人の発言は要らない）")
     elif phase == "blocked":
         b = s.get("blocked") or {}
-        lines.append(f"人に戻した: {b.get('req')}（{b.get('reason')}）。" + ("まず spec を直して approve --by-advisor の承認し直しを試し、通らなければ人に 1 通で示して人の返事を待ち、/autopilot の「人に戻るとき」の手順に従う" if not human_errors(s, scope_sha(section((d / "spec.md").read_text(encoding="utf-8"), "自走の範囲"))) else "人の返事を待ち、返事を受けたら /autopilot の「人に戻るとき」の手順に従う"))
+        lines.append(f"人に戻した: {b.get('req')}（{b.get('reason')}）。" + ("まず spec を直して approve --by-advisor の承認し直しを試し、通らなければ人に 1 通で示して人の返事を待ち、/autopilot の「人に戻るとき」の手順に従う" if advisor_reapprovable(s, d) else "人の返事を待ち、返事を受けたら /autopilot の「人に戻るとき」の手順に従う"))
     elif phase == "discovery":
         lines.append("壁打ち中: /autopilot の A・B の手順で spec を詰める")
     elif phase == "done":

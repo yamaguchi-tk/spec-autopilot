@@ -702,6 +702,37 @@ def test_light_m_block_reapproved_by_advisor_with_queue_and_a_qa_write_target_as
     assert state(d)["phase"] == "blocked"
 
 
+def test_light_m_block_with_only_an_unconfirmed_premise_added_asks_the_human_even_with_queue(repo):
+    """自走の範囲の節を変えない（human_errors が通る）ので、止めるのは入口と同じ形の判定（reapprove_errors）だけ。"""
+    d = m_spec(repo)
+    both_ran()
+    assert approve_m(repo, d).returncode == 0
+    r = reapprove_by_advisor(repo, d, lambda t: t.replace("- 前提: なし（新しく作るので、頼る既存の振る舞いが無い）", "- 前提: 外の挙動に頼る\n  - 未確認: 確かめていない"), "--queue")
+    assert r.returncode == 1 and "人の返事" in r.stdout and "- 未確認: 確かめていない" in r.stdout, r.stdout + r.stderr
+    assert state(d)["phase"] == "blocked"
+
+
+def test_light_s_block_with_a_qa_write_target_then_size_m_asks_the_human_naming_the_row(repo):
+    """S は QA の書き込み先を断らない。block の後に大きさだけ M にする（自走の範囲の節は変えない）と、M の判定だけが止める。"""
+    d = init_spec(repo)
+    (d / "spec.md").write_text(GOOD_SPEC.replace("- QA の書き込み先:\n", "- QA の書き込み先: dev の DB\n"), encoding="utf-8")
+    time.sleep(0.02)
+    assert light(repo, "approve", str(d), "--source", "依頼文").returncode == 0
+    r = reapprove_by_advisor(repo, d, lambda t: t.replace("- 大きさ: S", "- 大きさ: M"))
+    assert r.returncode == 1 and "人の返事" in r.stdout and "- QA の書き込み先: dev の DB" in r.stdout, r.stdout + r.stderr
+    assert state(d)["phase"] == "blocked"
+
+
+def test_block_and_status_say_the_human_must_reply_when_the_shape_fails_the_reapproval(repo):
+    d = light_approved(repo)
+    assert run(repo, "block", str(d), "--req", "R1", "--reason", "x", "--evidence", "x").returncode == 0
+    time.sleep(0.02)
+    (d / "spec.md").write_text((d / "spec.md").read_text(encoding="utf-8").replace("- 大きさ: S", "- 大きさ: L"), encoding="utf-8")
+    st = run(repo, "status", str(d)).stdout
+    line = next(l for l in st.splitlines() if "人に戻した" in l)
+    assert "承認し直しを試し" not in line and "人の返事を待ち" in line, st
+
+
 def test_light_m_block_with_only_a_wording_change_is_reapproved_by_advisor(repo):
     d = m_spec(repo)
     both_ran()
