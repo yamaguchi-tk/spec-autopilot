@@ -8,7 +8,7 @@ from deploy import (
     FULL, MERGE, UNREADABLE_PROD, UnreadableAwaits, awaits, deploy_view, exempt_kinds, parked_ops, production_label,
     scope_of, scope_rows, _awaits,
 )
-from stages import OWN_LINE_COMMENT, QA_ROW, TASK, requirements
+from stages import QA_ROW, TASK, requirements, strip_multiline_comments
 from state import approver_line, load_state
 
 WORD = {"pass": "done", "fail": "失敗", "unverified": "確かめていない"}
@@ -56,7 +56,7 @@ def _head_lines(d, s, parked, strict, unreadable):
 def _qa_rows(d):
     """qa.md の {要件: (結果, 証拠)}。複数行のコメントの中の行は読まない。"""
     rows = {}
-    for line in OWN_LINE_COMMENT.sub("", (d / "qa.md").read_text(encoding="utf-8")).splitlines():
+    for line in strip_multiline_comments((d / "qa.md").read_text(encoding="utf-8")).splitlines():
         m = QA_ROW.match(line)
         if m:
             rows[m.group(1)] = (m.group(2), m.group(3).strip())
@@ -154,10 +154,10 @@ def report(d):
 
 
 def task_rows(d):
-    """tasks.md の {タスク: [要件]}。行の頭から始まり行の終わりで閉じるコメント（複数行も）を外してから、check と同じ読み手（stages.TASK）で行ごとに読む。"""
+    """tasks.md の {タスク: [要件]}。改行を含むコメントを外してから（stages.strip_multiline_comments）、check と同じ読み手（stages.TASK）で行ごとに読む。"""
     t = d / "tasks.md"
     rows = {}
-    for line in OWN_LINE_COMMENT.sub("", t.read_text(encoding="utf-8") if t.exists() else "").splitlines():
+    for line in strip_multiline_comments(t.read_text(encoding="utf-8") if t.exists() else "").splitlines():
         m = TASK.match(line)
         if m:
             rows[m.group(2)] = [r.strip() for r in m.group(3).split(",") if r.strip()]

@@ -44,7 +44,6 @@ BUDGET = re.compile(r"^- 予算:\s*(\d+)\s*分\s*$", re.M)
 POST_BUDGET = re.compile(r"^- マージ後の予算:\s*(\d+)\s*分\s*$", re.M)
 COMMENT = re.compile(r"^\s*<!--.*-->\s*$")
 COMMENT_BLOCK = re.compile(r"<!--.*?-->", re.S)
-OWN_LINE_COMMENT = re.compile(r"^[ \t]*(?:<!--(?:(?!-->).)*-->[ \t]*)+$", re.M | re.S)  # 行の頭から始まり行の終わりで閉じるコメント（複数行も）。行の途中のコメントは外さない（外すと check が形の誤りにする行が当たる）
 QA_ROW = re.compile(r"^\|\s*(R\d+)\s*\|\s*(pass|fail|unverified)\s*\|(.*)\|\s*$")  # 証拠の欄は 1 つの (.*) にし、前後の空白は check で除く（空白の分け方で後戻りしない）
 SIZE_LINE = re.compile(r"^- 大きさ:[ \t]*([SML])[ \t]*$", re.M)
 SIZE_ANY = re.compile(r"^- 大きさ:.*$", re.M)
@@ -64,6 +63,18 @@ def repo_root(start):
     except OSError:
         return Path(start)
     return Path(out.stdout.strip()) if out.returncode == 0 else Path(start)
+
+
+def strip_multiline_comments(text):
+    """tasks.md・qa.md を行ごとに読む前に、改行を含むコメント（`<!--` から最初の `-->` まで）を、行の中のどこで開き・閉じても外す。
+    1 行で閉じるコメントは外さない（行の全体なら TASK・QA_ROW に当たらず、行の途中なら外すと check が形の誤りにする行が当たる）。
+    閉じていない `<!--` から後ろは外さない（COMMENT_BLOCK と同じ）。`-->` が無ければ後ろの `<!--` も閉じないので、そこで止めて行数に比例して読む。"""
+    out, pos = [], 0
+    while (start := text.find("<!--", pos)) != -1 and (end := text.find("-->", start + 4)) != -1:
+        end += 3
+        out.append(text[pos:start] if "\n" in text[start:end] else text[pos:end])
+        pos = end
+    return "".join(out) + text[pos:]
 
 
 def comment_spans(text):
