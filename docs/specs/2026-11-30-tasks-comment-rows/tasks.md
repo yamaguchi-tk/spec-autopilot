@@ -5,4 +5,5 @@
   - メモ: base で落ちることを確かめてから commit する
 - [x] T2: 根本の原因を直す [R1, R2, R3]
   - メモ: 否定された仮説から足したコードは戻す
-- [ ] T3: 同じ種類の箇所を洗い出し、同じ直しを当てる（当てないなら理由をメモに書く） [R1, R2]
+- [x] T3: 同じ種類の箇所を洗い出し、同じ直しを当てる（当てないなら理由をメモに書く） [R1, R2]
+  - メモ: 洗い出し: TASK で tasks.md を読むのは checked_tasks・task_rows・check の _task_problems の 3 か所。前の 2 つは T2 で直した。check は非目標（書式の検査を変えない）なので当てない。example_hint は元から COMMENT_BLOCK で読む。watch.py・session_start.py・out.py は tasks.md の中身を読まない
