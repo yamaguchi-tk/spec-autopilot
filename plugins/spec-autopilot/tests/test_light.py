@@ -255,10 +255,12 @@ def test_light_approve_refuses_a_dependent_spec(repo):
     assert r.returncode != 0 and state(d)["phase"] == "discovery"
 
 
-@pytest.mark.parametrize("size", ["L", "XL", "s"])
+@pytest.mark.parametrize("size", ["L", "XL", "s", None])  # None は「- 大きさ:」の行そのものを消す（新しい repo）
 def test_light_approve_refuses_a_size_other_than_s_or_m(repo, size):
     d = init_spec(repo)
-    (d / "spec.md").write_text(GOOD_SPEC.replace("- 大きさ: S", f"- 大きさ: {size}"), encoding="utf-8")
+    spec = GOOD_SPEC.replace("- 大きさ: S\n", "") if size is None else GOOD_SPEC.replace("- 大きさ: S", f"- 大きさ: {size}")
+    assert size is not None or "大きさ:" not in spec
+    (d / "spec.md").write_text(spec, encoding="utf-8")
     both_ran()
     r = light(repo, "approve", str(d), "--source", "依頼文")
     assert r.returncode != 0 and state(d)["phase"] == "discovery"
