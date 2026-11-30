@@ -18,12 +18,13 @@ _LOOP = re.compile(r"\b(until|while)\b")
 _LOOP_SLEEP = re.compile(r"\bsleep\s+\d")  # _LOOP の後ろから探す（間を正規表現でつなぐと command の長さの 2 乗の時間がかかる）
 _SLEEP_SEC = re.compile(r"(?:^|[;&|(]\s*|\bdo\s+)sleep\s+(\d+)")
 _LONE_SLEEP = re.compile(r"[ \t]*sleep[ \t]+[0-9]+[ \t]*")
+_QUESTION_TAIL = " \t\n*_`)）」』"  # 問いの末尾の ？・? の後ろに付く強調・括弧（選択肢の箇条書きが続く問いは拾わない）
 _NOT_HUMAN = ("<", "Stop hook feedback", "This session is being continued", "[Request interrupted",
               "Another Claude session sent a message")
 # 裏で走った agent の終わりの知らせ。正規表現と定数の値は hooks/stop.py（scan・_running）と同じ。読み方は、本文のどこにあっても
 # 何件あっても拾う点は同じで、次の点が違う: summary の無い task-notification も終わりとみなす、起動は Agent・Task の
 # tool_use の結果だけを読む、meta.json の finished は読まない（終わりの知らせを読みそこねた agent は、最後に書いてから
-# ALIVE_SEC の間、人の発言を数えさせない）
+# ALIVE_SEC の間、本文の問いの後を除いて人の発言を数えさせない）
 ALIVE_SEC = 15 * 60  # 人の発言の時刻の ALIVE_SEC 前より後に subagent の transcript が書かれていれば、その agent は走っていた
 _AGENT_ID = re.compile(r"[A-Za-z0-9_-]+")
 _NOTIFICATION = re.compile(r"<task-notification>(.*?)</task-notification>", re.S)
@@ -122,7 +123,8 @@ def _assistant(st, m, content):
         if isinstance(b, dict) and b.get("type") == "tool_use":
             _tool_use(st, b)
     st["ended"] = m.get("stop_reason") == "end_turn"
-    st["asked"] = st["ended"] and _text(content).strip().endswith(("？", "?"))  # 本文の問いで turn を終えた
+    if st["ended"] and _text(content).strip().rstrip(_QUESTION_TAIL).endswith(("？", "?")):
+        st["asked"] = True  # 本文の問いで turn を終えた。次の人の発言を読むまで残す（Stop hook の押し返し・知らせでは消えない）
 
 
 def _ran_in_background(st, r, status, tid):
@@ -163,7 +165,7 @@ def _finish(st, r):
     """裏で走った agent の終わりを読む。知らせは user の行の本文か queued_command の attachment の prompt で届き、
     task-notification（task-id が agentId。途中の完了を除く）か hand-back（<agent-message from>）の形をとる。本文に印の無い
     peer の行（途中の連絡など）は、origin の from があっても終わりとみなさない。
-    範囲: 承認後に人へ問い の数え方だけ（裏の agent が走る間の人の発言を数えない）。
+    範囲: 承認後に人へ問い の数え方だけ（裏の agent が走る間の人の発言を、main が本文の問いで turn を終えた後を除いて数えない）。
     想定する脅威: 事故だけ（transcript は手元の Claude Code が書く。敵対的に作った行は考えない）。
     やらないこと: ほかの異常の型の数え方と、hooks/stop.py の判定は変えない。"""
     if not st["running"]:
@@ -209,8 +211,10 @@ def _human(st, r, content):
         st["streak"] = st["streak"] + 1 if st["tools"] == 0 else 0
         if st["streak"] == EMPTY_BLOCKS:
             st["counts"]["空の turn の block"] += 1
-    elif text and _from_human(r) and not text.startswith(_NOT_HUMAN) and not _HAND_BACK.search(text) and st["ended"] and not st["waiting"] and (st["asked"] or not _alive(st, r)):
-        st["counts"]["承認後に人へ問い"] += 1
+    elif text and _from_human(r) and not text.startswith(_NOT_HUMAN) and not _HAND_BACK.search(text):
+        if st["ended"] and not st["waiting"] and (st["asked"] or not _alive(st, r)):
+            st["counts"]["承認後に人へ問い"] += 1
+        st["asked"] = False
     if text:
         st["tools"], st["ended"] = 0, False
 
@@ -222,8 +226,9 @@ def anomalies(path, since=None, deadline=None):
     st = {"counts": dict.fromkeys(ANOMALY_KINDS, 0), "on": False, "own": {}, "agents": {},
           "tools": 0, "streak": 0,
           "waiting": False,  # wait（1 操作ごとの確認）から resume までの人の返事は、問いに数えない
-          "running": set(), "subagents": Path(path).parent / Path(path).stem / "subagents",  # 裏で走っていて、終わりの知らせがまだの agent。その間の人の発言は問いへの返事ではない
-          "ended": False, "asked": False}  # 直前の assistant が turn を終えたか
+          "running": set(), "subagents": Path(path).parent / Path(path).stem / "subagents",  # 裏で走っていて、終わりの知らせがまだの agent。その間の人の発言は、本文の問いの後を除いて問いへの返事ではない
+          "ended": False,  # 直前の assistant が turn を終えたか
+          "asked": False}  # 最後の人の発言の後に、main が本文の問いで turn を終えたか
     for line in transcript_lines(path, deadline):
         r = _record(line)
         if r is None or not _started(st, r, since):

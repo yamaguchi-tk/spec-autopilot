@@ -239,16 +239,33 @@ def waiting(tmp_path, *rows, age_sec=0):
 def test_cli_counts_the_human_only_after_the_agent_ends(repo, tmp_path, form):
     """裏の agent が走る間の人の発言は問いへの返事ではないので数えず、終わりの知らせ（どの行・形で届いても）の後の発言は数える。
     hand-back の行そのものは人の発言に数えない。"""
-    path = waiting(tmp_path, reply("進めます"), *NOTICE_ROWS[form](), reply("どちらにしますか？"), say("A で"))
+    path = waiting(tmp_path, reply("進めます"), *NOTICE_ROWS[form](), reply("続けます"), say("A で"))
     out = anomalies(repo, path)
     assert "承認後に人へ問い 1" in out and "承認後に人へ問い 2" not in out
 
 
-@pytest.mark.parametrize("question", ["どちらにしますか？", "Which one?", "A と B のどちらにしますか？\n"])
+@pytest.mark.parametrize("question", ["どちらにしますか？", "Which one?", "A と B のどちらにしますか？\n", "**どちらにしますか？**",
+                                      "（A か B のどちら？）"])
 def test_cli_counts_the_answer_to_a_question_asked_while_the_agent_runs(repo, tmp_path, question):
     """裏の agent が走っていても、main が本文の問い（？・? で終わる）で turn を終えた後の人の発言は数える。"""
     path = waiting(tmp_path, reply(question), say("A で"))
     assert "承認後に人へ問い 1" in anomalies(repo, path)
+
+
+def assistant_text(text, stop):
+    return {**reply(text, stop=stop)}
+
+
+@pytest.mark.parametrize("rows, count", [
+    ([reply("どちらにしますか？"), say("A で"), reply("進めます"), say("ありがとう")], 1),  # 問いへの返事の後は、問いが消える
+    ([reply("A？ B？ どちらでもよいので進めます"), say("了解")], 0),  # 本文の途中の？は問いではない
+    ([assistant_text("どちら？", "tool_use"), reply("待ちます"), say("まだ？")], 0),  # turn を終えていない本文の問い
+    ([reply("どちらにしますか？"), {**say("Stop hook feedback: timer を張る"), "isMeta": True}, reply("待ちます"), say("A で")], 1),
+], ids=["返事の後", "途中の？", "tool_use の turn", "押し返しを挟む"])
+def test_cli_counts_only_the_answer_to_the_last_question_while_the_agent_runs(repo, tmp_path, rows, count):
+    """裏の agent が走る間は、本文の問いで終えた turn の後、次の人の発言までだけを数える（Stop hook の押し返しでは問いは消えない）。"""
+    path = waiting(tmp_path, *rows)
+    assert f"承認後に人へ問い {count}" in anomalies(repo, path)
 
 
 @pytest.mark.parametrize("age_sec", [0, 60])
