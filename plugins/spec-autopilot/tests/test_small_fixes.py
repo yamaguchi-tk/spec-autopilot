@@ -44,13 +44,14 @@ def test_init_stops_with_a_line_when_git_is_not_on_path_inside_a_git_repo(tmp_pa
 
 
 def test_init_stops_with_git_stderr_when_ls_files_fails_inside_a_git_dir(tmp_path):
-    """.git があり git も呼べるが ls-files が失敗するなら、git の誤りの文を添えて 1 行で止める。"""
+    """.git があり git も呼べるが ls-files が失敗するなら、git の誤りの文を添えて止める。"""
     (tmp_path / ".git").mkdir()  # 中身の無い .git で、git は repo として読めない
-    env = {**os.environ, "GIT_CEILING_DIRECTORIES": str(tmp_path.parent)}
+    env = {**os.environ, "GIT_CEILING_DIRECTORIES": str(tmp_path.parent), "LC_ALL": "C"}
     r = subprocess.run([sys.executable, str(CLI), "init", "demo"], cwd=tmp_path, capture_output=True, text=True, env=env)
     assert r.returncode != 0
     assert "Traceback" not in r.stderr
     assert "既存の repo かを決められない" in r.stderr
+    assert "git を呼べない" not in r.stderr and "not a git repository" in r.stderr
 
 
 def test_defined_reads_model_and_effort_only_from_the_frontmatter(tmp_path, monkeypatch):
