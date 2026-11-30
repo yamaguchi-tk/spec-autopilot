@@ -1,0 +1,27 @@
+- commit: fdb0ec2934f1bd3b0c989afd74746d44a7fc967e
+
+$ (cd .autopilot-qa/base && python3 -m pytest plugins/spec-autopilot/tests/test_light.py -q -p no:cacheprovider -rA -k 'made_m_with')   # base 844385b の scripts に tip の tests を載せた写し
+FAILED plugins/spec-autopilot/tests/test_light.py::test_light_block_made_m_with_an_unconfirmed_premise_is_refused_by_the_advisor_reapproval
+FAILED plugins/spec-autopilot/tests/test_light.py::test_light_block_made_m_with_a_qa_write_target_is_refused_by_the_advisor_reapproval
+2 failed, 89 deselected in 2.91s
+
+$ python3 -m pytest plugins/spec-autopilot/tests/test_light.py -q -p no:cacheprovider -rA -k 'made_m_with'   # tip
+PASSED plugins/spec-autopilot/tests/test_light.py::test_light_block_made_m_with_an_unconfirmed_premise_is_refused_by_the_advisor_reapproval
+PASSED plugins/spec-autopilot/tests/test_light.py::test_light_block_made_m_with_a_qa_write_target_is_refused_by_the_advisor_reapproval
+2 passed, 89 deselected in 2.62s
+
+$ python3 -m pytest .autopilot-qa/test_qa_extra.py -q -p no:cacheprovider -rA -k 'test_r2_'
+PASSED .autopilot-qa/test_qa_extra.py::test_r2_m_without_the_two_rows_is_reapproved_and_keeps_light
+PASSED .autopilot-qa/test_qa_extra.py::test_r2_m_with_both_rows_lists_both
+PASSED .autopilot-qa/test_qa_extra.py::test_r2_m_with_a_commented_unconfirmed_premise_is_reapproved
+
+$ bash .autopilot-qa/mut.sh .autopilot-qa/mut-R2-2.patch plugins/spec-autopilot/scripts/light_rules.py <上の 2 テスト>   # reapproval_errors から M の 2 行の ERROR を落とす変異
+--- 変異の前
+2 passed in 2.57s
+--- 変異の後
+E       AssertionError: dispatch を引き継がなかった: 前の巡に dispatch が無い
+E       assert (0 == 1)
+E       AssertionError: ERROR: `## 自走の範囲` の節が最後の承認のときと違う（範囲を変える承認し直し）。人の返事が要る
+E       assert (1 == 1 and 'QA の書き込み先: dev の DB' in 'ERROR: `## 自走の範囲` の節が最後の承認のときと違う（範囲を変える承認し直し）。人の返事が要る\n')
+2 failed in 2.99s
+--- 戻した: clean

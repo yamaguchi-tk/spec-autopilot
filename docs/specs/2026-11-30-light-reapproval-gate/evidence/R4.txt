@@ -1,0 +1,24 @@
+- commit: fdb0ec2934f1bd3b0c989afd74746d44a7fc967e
+
+$ (cd .autopilot-qa/base && python3 -m pytest plugins/spec-autopilot/tests/test_light.py -q -p no:cacheprovider -rA -k 'light_approve_names_the_size_rule or light_approve_refuses_a_size_other or m_approve_refuses')   # base 844385b の scripts に tip の tests を載せた写し
+PASSED plugins/spec-autopilot/tests/test_light.py::test_light_approve_refuses_a_size_other_than_s_or_m[L]
+PASSED plugins/spec-autopilot/tests/test_light.py::test_light_approve_refuses_a_size_other_than_s_or_m[XL]
+PASSED plugins/spec-autopilot/tests/test_light.py::test_light_approve_refuses_a_size_other_than_s_or_m[s]
+PASSED plugins/spec-autopilot/tests/test_light.py::test_light_approve_refuses_a_size_other_than_s_or_m[None]
+PASSED plugins/spec-autopilot/tests/test_light.py::test_m_approve_refuses_a_qa_write_target_and_shows_the_row
+PASSED plugins/spec-autopilot/tests/test_light.py::test_m_approve_refuses_an_unconfirmed_premise_and_shows_the_row
+PASSED plugins/spec-autopilot/tests/test_light.py::test_light_approve_names_the_size_rule_when_the_size_is_l
+14 passed, 77 deselected in 7.74s   （ほかに test_m_approve_refuses_* の 7 件が PASSED）
+
+$ python3 -m pytest plugins/spec-autopilot/tests/test_light.py -q -p no:cacheprovider -rA -k 'light_approve_names_the_size_rule or light_approve_refuses_a_size_other or m_approve_refuses'   # tip
+PASSED plugins/spec-autopilot/tests/test_light.py::test_light_approve_refuses_a_size_other_than_s_or_m[L]
+PASSED plugins/spec-autopilot/tests/test_light.py::test_light_approve_refuses_a_size_other_than_s_or_m[XL]
+PASSED plugins/spec-autopilot/tests/test_light.py::test_light_approve_refuses_a_size_other_than_s_or_m[s]
+PASSED plugins/spec-autopilot/tests/test_light.py::test_light_approve_refuses_a_size_other_than_s_or_m[None]
+PASSED plugins/spec-autopilot/tests/test_light.py::test_m_approve_refuses_a_qa_write_target_and_shows_the_row
+PASSED plugins/spec-autopilot/tests/test_light.py::test_m_approve_refuses_an_unconfirmed_premise_and_shows_the_row
+PASSED plugins/spec-autopilot/tests/test_light.py::test_light_approve_names_the_size_rule_when_the_size_is_l
+14 passed, 77 deselected in 7.50s   （ほかに test_m_approve_refuses_* の 7 件が PASSED）
+
+$ python3 -m pytest plugins/spec-autopilot/tests/test_light.py plugins/spec-autopilot/tests/test_advisor_approval.py plugins/spec-autopilot/tests/test_import_layers.py plugins/spec-autopilot/tests/test_autopilot_r3_equivalence.py plugins/spec-autopilot/tests/test_consent.py -q -n auto
+284 passed in 23.70s

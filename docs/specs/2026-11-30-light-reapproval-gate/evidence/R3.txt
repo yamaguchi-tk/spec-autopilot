@@ -1,0 +1,12 @@
+- commit: fdb0ec2934f1bd3b0c989afd74746d44a7fc967e
+
+$ (cd .autopilot-qa/base && python3 -m pytest plugins/spec-autopilot/tests/test_light.py -q -p no:cacheprovider -rA -k 'agreed_block_resized')   # base 844385b の scripts に tip の tests を載せた写し
+PASSED plugins/spec-autopilot/tests/test_light.py::test_agreed_block_resized_to_l_is_still_reapproved_by_the_advisor
+1 passed, 90 deselected in 1.59s
+
+$ python3 -m pytest plugins/spec-autopilot/tests/test_light.py -q -p no:cacheprovider -rA -k 'agreed_block_resized'   # tip
+PASSED plugins/spec-autopilot/tests/test_light.py::test_agreed_block_resized_to_l_is_still_reapproved_by_the_advisor
+1 passed, 90 deselected in 1.55s
+
+$ python3 -m pytest .autopilot-qa/test_qa_extra.py -q -p no:cacheprovider -rA -k 'test_nongoal_'   # 非目標: 人の返事の承認し直しは L の軽量フローでも今と同じ
+PASSED .autopilot-qa/test_qa_extra.py::test_nongoal_human_reply_reapproval_of_l_light_is_unchanged

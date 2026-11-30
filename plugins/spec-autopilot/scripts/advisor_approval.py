@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """夜の間の承認し直し（autopilot.py approve --by-advisor）の門。人の発言の代わりに、相談役 2 本の起動の記録を受ける。
 
-- 受けるのは、人が一度承認した spec が block した後の承認し直しだけ（phase=blocked で、最後の承認のときの
+- 受けるのは、承認を記録した spec（人の承認の無い軽量フローの spec を含む）が block した後の承認し直しだけ（phase=blocked で、最後の承認のときの
   `## 自走の範囲` の節と今の節が同じ）。初回の承認（discovery・queued）と、範囲を変える承認し直しは人の返事が要る
 - 条件は、承認の起点（consent.origin。lint が通した中身なら lint が初めて見た時刻、でなければ spec.md の最後の変更。block の後ならその時刻）より後に、このセッションで fable-advisor が起動し、その後に
   advice-checker が起動していて、fable-advisor の最後の返答に `承認: 可`、advice-checker の最後の返答に

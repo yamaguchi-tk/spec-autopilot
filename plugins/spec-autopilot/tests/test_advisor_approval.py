@@ -1,5 +1,5 @@
 """夜の間の承認し直し（approve --by-advisor）を、入口（autopilot.py の CLI）から通して確かめる。
-人が一度承認した spec の、block の後の承認し直しだけを、fable-advisor と advice-checker の起動の記録で通す。"""
+承認を記録した spec（人の承認の無い軽量フローの spec を含む）の、block の後の承認し直しだけを、fable-advisor と advice-checker の起動の記録で通す。"""
 import datetime
 import json
 import os
@@ -47,7 +47,7 @@ def both_ran(advisor=OK_ADVISOR, checker=OK_CHECKER, form="text", tool_output="o
 
 
 def blocked_spec(repo):
-    """人が承認した spec が block し、spec.md を直した後（承認し直しが要る）。"""
+    """承認を記録した spec が block し、spec.md を直した後（承認し直しが要る）。"""
     d = approved(repo)
     assert run(repo, "block", str(d), "--req", "R1", "--reason", "前提の取り違え", "--evidence", "x").returncode == 0
     time.sleep(0.02)
