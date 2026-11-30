@@ -68,17 +68,19 @@ def put_on(d, base):
     has_base = lambda: git(root, "cat-file", "-e", f"{base}^{{commit}}").returncode == 0  # noqa: E731
     if not has_base():
         try:  # 設定の prune も効かせない（merged_child.py が消えたブランチの refs/remotes を読む）
-            git(root, "fetch", "--quiet", "--no-prune")
+            code = git(root, "fetch", "--quiet", "--no-prune").returncode
+            why = f"git fetch の終了コード {code}" if code else "fetch は通ったが remote に無い"
         except subprocess.TimeoutExpired:
-            pass
+            why = "timeout"
         if not has_base():  # ref の書き換えだけが失敗しても base は届きうるので、終了コードでなく base の有無で決める
-            return f"依る spec の先端 {base[:8]} を fetch できない"  # stderr は手元のパスを含みうるので、commit する state に残さない
+            return f"依る spec の先端 {base[:8]} を fetch できない（{why}）"  # stderr は手元のパスを含みうるので、commit する state に残さない
     if git(root, "merge-base", "--is-ancestor", base, "HEAD").returncode == 0:
         return None
     out = git(root, "rebase", base)
     if out.returncode != 0:
         git(root, "rebase", "--abort")
-        return f"依る spec の先端 {base[:8]} の上に載せ替えられない（{(out.stderr or out.stdout).strip()[:200]}）"
+        print((out.stderr or out.stdout).strip()[:200], file=sys.stderr)  # 手元のパスを含みうるので、state には残さない
+        return f"依る spec の先端 {base[:8]} の上に載せ替えられない（git rebase の終了コード {out.returncode}）"
     return None
 
 
