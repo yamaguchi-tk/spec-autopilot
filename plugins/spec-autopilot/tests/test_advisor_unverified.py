@@ -179,3 +179,25 @@ def test_excused_claims_of_two_approvals_are_both_kept_and_the_same_claim_and_pr
 def test_reply_verdict_reports_an_unreadable_spec_md_as_the_reason_not_as_a_wrong_verdict_form(tmp_path):
     errors, excused = advisor_approval.reply_verdict(advisor_approval.CHECKER, verdict(1, CLAIM_BOARD), tmp_path / "missing")
     assert excused == [] and len(errors) == 1 and "spec.md が読めない" in errors[0], errors
+
+
+def test_child_queue_with_an_excused_claim_lists_it_with_the_premise_line_in_the_morning_report(repo):
+    parent = parent_goal(repo)
+    d = premise_spec(repo, parent=parent)
+    subagent_ran("fable-advisor", OK_ADVISOR)
+    subagent_ran("advice-checker", verdict(1, CLAIM_BOARD))
+    r = queue_by_advisor(repo, d)
+    assert r.returncode == 0, r.stdout + r.stderr
+    r = subprocess.run([sys.executable, str(OVERNIGHT), "report", str(d)], cwd=repo, capture_output=True, text=True, env={**os.environ, "CLAUDE_CODE_SESSION_ID": "s1"})
+    line = next((x for x in r.stdout.splitlines() if x.startswith("未確認の前提で数えなかった確かめられない: ")), None)
+    assert line and CLAIM_BOARD in line and f"（前提: - 前提: {BOARD}" in line, r.stdout + r.stderr
+
+
+def test_child_queue_refuses_when_the_verdict_count_and_the_unverified_lines_differ(repo):
+    parent = parent_goal(repo)
+    d = premise_spec(repo, parent=parent)
+    subagent_ran("fable-advisor", OK_ADVISOR)
+    subagent_ran("advice-checker", verdict(2, CLAIM_BOARD))
+    r = queue_by_advisor(repo, d)
+    assert r.returncode == 1 and r.stdout.startswith("ERROR") and "確かめられない" in r.stdout, r.stdout + r.stderr
+    assert state(d)["phase"] == "discovery" and "excused_unverified" not in state(d)
