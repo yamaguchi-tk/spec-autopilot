@@ -152,3 +152,17 @@ def test_block_without_outside_keeps_the_reapproval_guidance(repo):
     r = block(repo, d)
     assert "resume" not in r.stdout and "--by-advisor" in r.stdout
     assert "resume" not in run(repo, "status", str(d)).stdout
+
+
+def test_outside_block_after_reapproval_of_a_block_from_wait_returns_to_building_not_to_the_old_wait(repo):
+    # wait から block した後の承認し直しで、前の巡の wait の記録を持ち越さない（持ち越すと、次の resume が building でなく古い wait に戻す）
+    d = approved(repo)
+    assert run(repo, "wait", str(d), "--reason", "確認").returncode == 0
+    block(repo, d)
+    assert state(d)["wait"]["reason"] == "確認"
+    user_says(repo)
+    assert run(repo, "approve", str(d), "--by", "承認し直した").returncode == 0
+    assert state(d).get("wait") is None
+    outside(repo, d)
+    assert run(repo, "resume", str(d)).returncode == 0
+    assert state(d)["phase"] == "building"

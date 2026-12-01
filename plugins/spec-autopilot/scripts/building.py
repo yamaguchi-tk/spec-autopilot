@@ -43,7 +43,7 @@ def begin(d, s, by, prev):
         x.pop("prototype")  # 持ち越したら印を外す。次の巡の再承認では history に移す
     dispatch_kept, dispatch_note = (False, None) if keep else carry.dispatch_plan(repo_root(d), d, s, prev)  # 閉じた dispatch で spec の外が同じなら、実装役を起こさず handoff から進める
     keep = ("dispatches", "handoffs") if dispatch_kept else keep
-    for k in (*(("light", "light_base") if prev == "discovery" else ()), "size_by_user", "done_at", "anomalies", "anomaly_asks", "queued_from", "awaits_since", "outside_blocks", *(k for k in deploy.ROUND_KEYS if k not in keep)):  # 前の巡の記録は history に移した
+    for k in (*(("light", "light_base") if prev == "discovery" else ()), "size_by_user", "done_at", "anomalies", "anomaly_asks", "queued_from", "awaits_since", "outside_blocks", "wait", *(k for k in deploy.ROUND_KEYS if k not in keep)):  # 前の巡の記録は history に移した
         s.pop(k, None)
     now = time.time()
     s.update(phase="building", approved_at=now, approved_by=by, spec_sha256=sha(d), budget_min=budget,
