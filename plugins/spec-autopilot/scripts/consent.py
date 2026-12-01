@@ -21,7 +21,9 @@ import re
 import time
 from pathlib import Path
 
+from after import after_name
 from stages import repo_root
+from state import load_state
 
 ADR_LINE = re.compile(r"^- ADR:\s*(\S+)\s*$", re.M)
 OWN_ADR = "\0ADR\0"  # 本文に素では書けない置き換え記号
@@ -37,6 +39,20 @@ def adr_error(d):
     if not (repo_root(d) / adr.group(1)).is_file():
         return f"ADR {adr.group(1)} が無い"
     return None
+
+
+def refusals(d, goal=False, queue=False):
+    """approve が人の発言の門のほかの理由で断る検査（依る spec の行と --queue・phase・先頭の `- ADR:` 行）の ERROR の一覧。
+    approve と lint --goal が同じこの関数を呼ぶ。goal では phase は discovery だけを受ける（goal.approve の断りと同じ）。"""
+    phase = load_state(d).get("phase")
+    errors = []
+    if not queue and after_name(d) and phase == "discovery":
+        errors.append("依る spec のある spec は --queue で承認する（着手のときに lineup.py next が依る spec の先端に載せ替える）")
+    if phase not in (("discovery",) if goal else GATED):
+        errors.append(f"approve{' --goal' if goal else ''} は壁打ち中（discovery）{'' if goal else '・block の後・done の後'}だけ受ける（phase={phase}）")
+    if adr := adr_error(d):
+        errors.append(f"{adr}。作り方の選択を ADR に書いてから承認する")
+    return errors
 
 
 def numberless(head):

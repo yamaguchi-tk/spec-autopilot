@@ -245,7 +245,7 @@ def test_lint_goal_errors_for_a_dependent_spec_like_approve_and_passes_once_the_
 
 
 @pytest.mark.parametrize("adr_line, phrase", [
-    ("", "`- ADR:` が無い"),
+    ("", "先頭に `- ADR:"),
     ("- ADR: docs/adr/2026-01-01-missing.md\n\n", "2026-01-01-missing.md が無い"),
 ])
 def test_lint_goal_errors_for_a_missing_adr_like_approve_and_passes_once_it_is_fixed(repo, adr_line, phrase):

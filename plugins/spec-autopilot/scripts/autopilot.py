@@ -969,7 +969,8 @@ def exclude_check_scripts(root):
 
 def cmd_lint(a):
     try:
-        errors, warnings = lint(Path(a.dir), preflight=True, goal=a.goal, ahead=ahead_minutes(Path(a.dir)) if a.queue else 0)
+        errors, warnings = lint(Path(a.dir), at_approve=a.goal, preflight=True, goal=a.goal, ahead=ahead_minutes(Path(a.dir)) if a.queue else 0)
+        errors += consent.refusals(Path(a.dir), goal=True) if a.goal else []  # approve --goal が人の発言のほかで断る検査（依る spec・phase・ADR 行）
     except OSError as e:  # spec.md や state.json を開けない（読み取り権が無い）。traceback にせず、lint を通せないと返す
         return report([f"spec.md を読めない（{type(e).__name__}）。{a.dir} の権限を確かめる"], [], "")
     code = report(errors, warnings, "lint: OK")
@@ -1083,8 +1084,7 @@ def cmd_approve(a):
     import advisor_approval, goal  # noqa: E401
     goal.refuse_mix(a)
     errors, warnings = queue_lint(d) if a.queue else lint(d, at_approve=True, goal=a.goal)
-    if not a.queue and after_name(d) and load_state(d).get("phase") == "discovery":
-        errors.append("依る spec のある spec は --queue で承認する（着手のときに lineup.py next が依る spec の先端に載せ替える）")
+    errors += consent.refusals(d, a.goal, a.queue)
     if errors:
         return report(errors, warnings, "")
     s = load_state(d)
@@ -1093,10 +1093,6 @@ def cmd_approve(a):
     child = a.by_advisor and a.queue and s.get("phase") == "discovery"  # 目的の spec の子の承認（親の記録と相談役 2 本で通す）
     if a.by_advisor and not child and (errors := reapproval_errors(s, text) + (human_errors(s, scope) or advisor_approval.fulfil_errors(s, text))):
         return report(errors, warnings, "")
-    if s.get("phase") not in ("discovery", "blocked", "done"):
-        sys.exit(f"approve は壁打ち中（discovery）・block の後・done の後だけ受ける（phase={s.get('phase')}）")
-    if adr := adr_error(d):
-        sys.exit(f"{adr}。作り方の選択を ADR に書いてから承認する")
     since, what = since_of(s, consent.origin(d, s))
     session = os.environ.get("CLAUDE_CODE_SESSION_ID") if a.by_advisor else require_user_after(d, since, what)
     if a.by_advisor and (errors := goal.child_errors(d, scope, session, since) if child else advisor_approval.reply_errors(session, since)):
