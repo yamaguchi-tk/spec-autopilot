@@ -7,7 +7,7 @@ import time
 
 import pytest
 
-from test_advisor_approval import OK_ADVISOR, OK_CHECKER, PREFIX, both_ran, out, subagent_ran
+from test_advisor_approval import OK_ADVISOR, OK_CHECKER, PREFIX, both_ran, out, subagent_ran, touch_spec
 from test_autopilot import GOOD_SPEC, PLUGIN, init_spec, repo, run, state, user_says  # noqa: F401
 
 sys.path.insert(0, str(PLUGIN / "scripts"))
@@ -49,6 +49,62 @@ def test_child_is_queued_by_advisor_records_when_the_parent_is_a_goal(repo):
     assert s["approved_by"] == PREFIX + "子 OK"
     assert "goal" not in s
     assert state(parent)["phase"] == "discovery"
+
+
+def test_child_re_asked_after_a_no_from_the_advisor_about_it_is_refused_and_stays_discovery(repo):
+    """目的の承認より後に、この子について相談役が否を返していたら、spec を直して聞き直して可が出ても断る。次の spec へ進むよう示す。"""
+    parent = parent_goal(repo)
+    d = child_spec(repo, parent)
+    subagent_ran("fable-advisor", "承認: 否\n", asked=d)
+    touch_spec(d)
+    both_ran(asked=d)
+    r = queue_by_advisor(repo, d)
+    assert r.returncode == 1 and r.stdout.startswith("ERROR") and "lineup.py next" in r.stdout, out(r)
+    assert state(d)["phase"] == "discovery"
+
+
+def test_child_re_asked_after_a_refuted_checker_about_it_is_refused(repo):
+    parent = parent_goal(repo)
+    d = child_spec(repo, parent)
+    subagent_ran("fable-advisor", OK_ADVISOR, asked=d)
+    subagent_ran("advice-checker", "判定: 反証あり（確かめられない 0 / 3）\n", asked=d)
+    touch_spec(d)
+    both_ran(asked=d)
+    r = queue_by_advisor(repo, d)
+    assert r.returncode == 1 and "lineup.py next" in r.stdout and state(d)["phase"] == "discovery", out(r)
+
+
+def test_child_is_not_refused_for_a_no_that_another_child_got(repo):
+    parent = parent_goal(repo)
+    other = child_spec(repo, parent, "other", reqs="R1")
+    d = child_spec(repo, parent, "child", reqs="R2")
+    subagent_ran("fable-advisor", "承認: 否\n", asked=other)
+    both_ran(asked=d)
+    r = queue_by_advisor(repo, d)
+    assert r.returncode == 0, out(r)
+    assert state(d)["phase"] == "queued"
+
+
+def test_child_is_not_refused_for_a_no_from_before_the_parent_was_approved_as_a_goal(repo):
+    parent = init_spec(repo, "parent")
+    d = child_spec(repo, parent)
+    subagent_ran("fable-advisor", "承認: 否\n", asked=d)
+    time.sleep(0.02)
+    user_says(repo, prompt="目的 OK")
+    assert run(repo, "approve", str(parent), "--by", "目的 OK", "--goal").returncode == 0
+    time.sleep(0.02)
+    touch_spec(d)
+    both_ran(asked=d)
+    assert queue_by_advisor(repo, d).returncode == 0
+    assert state(d)["phase"] == "queued"
+
+
+def test_child_launches_without_the_spec_line_do_not_pass_the_approval(repo):
+    parent = parent_goal(repo)
+    d = child_spec(repo, parent)
+    both_ran()
+    r = queue_by_advisor(repo, d)
+    assert r.returncode == 1 and "spec のディレクトリ" in r.stdout and state(d)["phase"] == "discovery", out(r)
 
 
 def test_goal_spec_naming_itself_as_its_parent_is_not_queued_as_a_child(repo):

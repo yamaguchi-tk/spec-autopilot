@@ -25,15 +25,22 @@ def stamp(ago=0.0):
     return t.isoformat(timespec="milliseconds").replace("+00:00", "Z")
 
 
-def subagent_ran(name, reply, form="text", session="s1", ago=0.0, agent_type=None, tool_output="ok"):
-    """host が subagent の記録（meta.json と transcript）を書く。最後の assistant の行に reply が入る（text か SubagentHandback）。"""
+def asking(d):
+    """相談役・検証役の起動の prompt。行の先頭が `spec のディレクトリ:` の行で、どの spec についての相談かを書く（commands/autopilot.md の渡し方）。"""
+    return f"次の spec を承認してよいか相談する。\nspec のディレクトリ: {d}\n"
+
+
+def subagent_ran(name, reply, form="text", session="s1", ago=0.0, agent_type=None, tool_output="ok", prompt="相談", asked=None):
+    """host が subagent の記録（meta.json と transcript）を書く。最後の assistant の行に reply が入る（text か SubagentHandback）。
+    prompt が最初の user の行の本文。asked（spec のディレクトリ）を渡すと、prompt は `spec のディレクトリ: <asked>` の行を持つ。"""
+    prompt = asking(asked) if asked is not None else prompt
     sub = Path(os.environ["CLAUDE_CONFIG_DIR"]) / "projects" / "p" / session / "subagents"
     sub.mkdir(parents=True, exist_ok=True)
     agent = f"agent-a{time.time_ns():x}"
     (sub / f"{agent}.meta.json").write_text(json.dumps({"agentType": agent_type or f"spec-autopilot:{name}"}), encoding="utf-8")
     block = ({"type": "text", "text": reply} if form == "text"
              else {"type": "tool_use", "id": "toolu_1", "name": "SubagentHandback", "input": {"message": reply}})
-    rows = [{"type": "user", "timestamp": stamp(ago), "message": {"role": "user", "content": "相談"}},
+    rows = [{"type": "user", "timestamp": stamp(ago), "message": {"role": "user", "content": prompt}},
             {"type": "assistant", "timestamp": stamp(ago), "message": {"model": "claude-fable-5-2", "content": [{"type": "thinking", "thinking": "..."}]}},
             {"type": "assistant", "timestamp": stamp(ago), "message": {"model": "claude-fable-5-2", "content": [block]}},
             {"type": "user", "timestamp": stamp(ago), "message": {"role": "user", "content": [{"type": "tool_result", "tool_use_id": "toolu_1", "content": tool_output}]}}]
@@ -41,19 +48,27 @@ def subagent_ran(name, reply, form="text", session="s1", ago=0.0, agent_type=Non
     time.sleep(0.02)
 
 
-def both_ran(advisor=OK_ADVISOR, checker=OK_CHECKER, form="text", tool_output="ok"):
-    subagent_ran("fable-advisor", advisor, form, tool_output=tool_output)
-    subagent_ran("advice-checker", checker, form, tool_output=tool_output)
+def both_ran(advisor=OK_ADVISOR, checker=OK_CHECKER, form="text", tool_output="ok", asked=None):
+    subagent_ran("fable-advisor", advisor, form, tool_output=tool_output, asked=asked)
+    subagent_ran("advice-checker", checker, form, tool_output=tool_output, asked=asked)
 
 
-def blocked_spec(repo):
-    """承認を記録した spec が block し、spec.md を直した後（承認し直しが要る）。"""
+def blocked_spec(repo, between=None):
+    """承認を記録した spec が block し、spec.md を直した後（承認し直しが要る）。between(d) は block の後・spec.md を直す前に呼ぶ。"""
     d = approved(repo)
     assert run(repo, "block", str(d), "--req", "R1", "--reason", "前提の取り違え", "--evidence", "x").returncode == 0
     time.sleep(0.02)
+    if between:
+        between(d)
     (d / "spec.md").write_text((d / "spec.md").read_text(encoding="utf-8").replace("休憩中に遊べる", "休憩中に手軽に遊べる"), encoding="utf-8")
     time.sleep(0.02)
     return d
+
+
+def touch_spec(d):
+    """spec.md を直す（承認の起点が後ろへずれる）。"""
+    (d / "spec.md").write_text((d / "spec.md").read_text(encoding="utf-8") + "\n", encoding="utf-8")
+    time.sleep(0.02)
 
 
 def by_advisor(repo, d, *extra):
@@ -85,11 +100,76 @@ def test_approve_by_advisor_counts_a_fable_checker_record_as_the_second_stage(re
     assert state(d)["phase"] == "building"
 
 
-def test_approve_by_advisor_uses_the_later_advisor_reply_when_it_was_asked_again(repo):
+def test_approve_by_advisor_does_not_count_a_no_from_a_launch_without_the_spec_line(repo):
+    """main が `spec のディレクトリ:` の行を書き忘れた起動の否は、どの spec の否にも数えない（その起動は可にも数えない）。"""
     d = blocked_spec(repo)
     subagent_ran("fable-advisor", "承認: 否\n")
-    both_ran()
+    both_ran(asked=d)
     assert by_advisor(repo, d).returncode == 0
+
+
+@pytest.mark.parametrize("when", ["before_fix", "after_fix"])
+@pytest.mark.parametrize("who", ["advisor_no", "checker_refuted"])
+def test_approve_by_advisor_refuses_a_re_ask_after_a_no_about_the_same_spec(repo, who, when):
+    """block の後に、この spec について相談役が否・検証役が反証ありを返していたら、spec を直して聞き直して可が出ても断る。"""
+    def no(d):
+        if who == "advisor_no":
+            subagent_ran("fable-advisor", "承認: 否\n", asked=d)
+        else:
+            subagent_ran("fable-advisor", OK_ADVISOR, asked=d)
+            subagent_ran("advice-checker", "判定: 反証あり（確かめられない 0 / 3）\n", asked=d)
+    d = blocked_spec(repo, between=no if when == "before_fix" else None)
+    if when == "after_fix":
+        no(d)
+    both_ran(asked=d)
+    r = by_advisor(repo, d)
+    assert r.returncode == 1 and r.stdout.startswith("ERROR") and "lineup.py next" in r.stdout, out(r)
+    assert state(d)["phase"] == "blocked"
+
+
+def test_approve_by_advisor_ignores_a_no_that_another_spec_got(repo):
+    d = blocked_spec(repo)
+    subagent_ran("fable-advisor", "承認: 否\n", asked=d.parent / "2026-01-01-other")
+    both_ran(asked=d)
+    assert by_advisor(repo, d).returncode == 0
+
+
+def test_approve_by_advisor_ignores_a_no_that_was_before_the_block(repo):
+    d = approved(repo)
+    subagent_ran("fable-advisor", "承認: 否\n", asked=d)
+    time.sleep(0.02)
+    assert run(repo, "block", str(d), "--req", "R1", "--reason", "x", "--evidence", "y").returncode == 0
+    time.sleep(0.02)
+    (d / "spec.md").write_text((d / "spec.md").read_text(encoding="utf-8").replace("休憩中に遊べる", "休憩中に手軽に遊べる"), encoding="utf-8")
+    time.sleep(0.02)
+    both_ran(asked=d)
+    assert by_advisor(repo, d).returncode == 0
+
+
+def test_human_approval_is_accepted_even_after_a_no_about_the_same_spec(repo):
+    d = blocked_spec(repo, between=lambda d: subagent_ran("fable-advisor", "承認: 否\n", asked=d))
+    user_says(repo)
+    r = run(repo, "approve", str(d), "--by", "人が見て直した")
+    assert r.returncode == 0, out(r)
+    assert state(d)["phase"] == "building"
+
+
+@pytest.mark.parametrize("name, prompt, ok", [
+    ("行が無い", "相談\n", False),
+    ("行が 2 本", "spec のディレクトリ: {d}\nspec のディレクトリ: {d}\n", False),
+    ("別の spec の行", "spec のディレクトリ: {d}-other\n", False),
+    ("行の先頭でない", "参考: spec のディレクトリ: {d}\n", False),
+    ("値の前後の空白と末尾の /", "spec のディレクトリ:   {d}/  \n", True),
+    ("相対の path", "spec のディレクトリ: docs/specs/{name}\n", True),
+])
+def test_approve_by_advisor_needs_the_last_yes_launches_to_name_the_spec_directory(repo, name, prompt, ok):
+    d = blocked_spec(repo)
+    text = prompt.format(d=d, name=d.name)
+    subagent_ran("fable-advisor", OK_ADVISOR, prompt=text)
+    subagent_ran("advice-checker", OK_CHECKER, prompt=text)
+    r = by_advisor(repo, d)
+    assert (r.returncode == 0) == ok, out(r)
+    assert state(d)["phase"] == ("building" if ok else "blocked")
 
 
 def test_approve_by_advisor_refuses_when_the_later_advisor_reply_is_no(repo):
