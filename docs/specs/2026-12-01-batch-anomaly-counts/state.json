@@ -4,7 +4,7 @@
   "created_at": 1796092309.362251,
   "existing": true,
   "start": "6a53309ae5bf8a4be72a88c7e15b0f0eaa886f5f",
-  "last_active_at": 1796116605.915371,
+  "last_active_at": 1796116847.784137,
   "consent": {
     "sha256": "1716b10565107b17a457ca7836e0b2e49898a586c5ba7f4aac115534cdc4d2eb",
     "at": 1796093582.57081
@@ -58,6 +58,11 @@
       ],
       "at": 1796116602.059537,
       "sha": "7d848add46d7510520db24ca79bed78e2450ef1c"
+    },
+    {
+      "high": [],
+      "at": 1796116847.78413,
+      "sha": "13058ba4df69ecbcf7c97a512c96535d18823d9b"
     }
   ],
   "fails": {
@@ -118,11 +123,23 @@
       "agent": "autopilot-implementer",
       "at": 1796115695.673782,
       "session": "ccfb2dc4-5e0e-4a20-9980-07dbe6a5d19f"
+    },
+    {
+      "base": "09adc60b4ed648ba9513786df577335575ca7659",
+      "tasks": [
+        "T4"
+      ],
+      "reqs": [
+        "R2"
+      ],
+      "agent": "autopilot-implementer",
+      "at": 1796116628.268746,
+      "session": "ccfb2dc4-5e0e-4a20-9980-07dbe6a5d19f"
     }
   ],
   "anomalies": {
     "空の turn の block": 0,
-    "裏で走った agent": 4,
+    "裏で走った agent": 5,
     "承認後に人へ問い": 0,
     "待ちの poll": 0
   },
@@ -150,6 +167,14 @@
       ],
       "dispatch": 2,
       "at": 1796115964.19271
+    },
+    {
+      "tip": "13058ba4df69ecbcf7c97a512c96535d18823d9b",
+      "tasks": [
+        "T4"
+      ],
+      "dispatch": 3,
+      "at": 1796116745.43099
     }
   ],
   "review_launches": [

@@ -11,3 +11,13 @@ E       AssertionError: ## 朝の報告: 2026-12-01-game
 E         - 積んだ操作: 0 件。異常: 承認後に人へ問い 2
 1 failed in 5.51s
 （Stop hook が 2 件を控えた後、agent が 2 回の発言の後に書いた。done なら「異常: なし」になる同じ記録を、block の後の朝の報告は 2 のまま出す）
+
+（T4 の直しの後）
+- commit: 13058ba4df69ecbcf7c97a512c96535d18823d9b
+
+$ python3 -m pytest .autopilot-qa/test_block_probe.py plugins/spec-autopilot/tests/test_anomalies.py::test_block_report_drops_the_human_turns_the_stop_hook_counted_while_the_agent_was_running -q -p no:cacheprovider
+4 passed in 8.49s
+
+$ python3 -m pytest .autopilot-qa/test_block_probe.py plugins/spec-autopilot/tests/test_anomalies.py plugins/spec-autopilot/tests/test_stop_bounds.py plugins/spec-autopilot/tests/test_autopilot.py plugins/spec-autopilot/tests/test_import_layers.py -q -n auto -p no:cacheprovider
+721 passed in 49.64s
+（block の後の朝の報告も、done と同じく控えを判定し直し、2 回とも発言の後に agent が書いた記録で「異常: なし」になった）
