@@ -9,8 +9,7 @@
   autopilot.py check <dir> [--stage pr]            要件→タスク→QA の証拠の対応を検査する（既定は範囲の完了条件も見る。
                                                    pr は PR を作る前の検査で、マージ・デプロイ・QA の記録を見ない）
   autopilot.py done <dir>                          check が通れば phase=done にする
-  autopilot.py block <dir> --req R<n> --reason .. --evidence .. [--outside]   満たせない要件を記録する（phase=blocked）。
-                                                   --outside は原因が spec の外のとき（resume が人の発言なしに戻す。outside.py）
+  autopilot.py block <dir> --req R<n> --reason .. --evidence .. [--outside]   満たせない要件を記録する（phase=blocked）。--outside は原因が spec の外のとき（outside.py）
   autopilot.py wait <dir> --reason ..             安全規則の確認を人に求める間、自走を止める（phase=wait）
   autopilot.py resume <dir>                        人の返事の後に自走へ戻す（phase=building）。block --outside の後は、spec が承認のときと同じなら人の発言なしに戻す
   autopilot.py adopt <dir>                         自走中・確認待ちの spec をこのセッションが引き継ぐ（以後 Stop hook が止める）
@@ -22,8 +21,7 @@
 origin が human の行の時刻で確かめる（hook は知らせや subagent の報告でも動くので、記録の時刻だけでは決めない）。
 origin が無い transcript（headless の claude -p など）では止める。人の役を agent が演じる run だけ、Claude Code を
 起動する側が選び、hook が記録に印を書く（README の「前提と制限」）。
-approve と resume は、その時刻が spec.md（block・done の後はその時刻、resume は wait）より後のときだけ通る。
-例外は block --outside の後の resume で、人の発言を求めない（spec.md・ADR の先頭・自走の範囲の節が承認のときと同じで、承認の巡に 1 回だけ。outside.py）。
+approve と resume は、その時刻が spec.md（block・done の後はその時刻、resume は wait）より後のときだけ通る。例外は block --outside の後の resume で、人の発言を求めない（spec.md・ADR の先頭・自走の範囲の節が承認のときと同じで、承認の巡に 1 回だけ。outside.py）。
 
 行の形だけを読み、形の合わない行は誤りにする（自由文は解釈しない）:
   spec.md   要件 `- R1: ...`、QA の方向性の表の行 `| R1 | ... | ... |`、予算 `- 予算: 30 分`
@@ -1072,16 +1070,7 @@ def human_errors(s, scope):
     return []
 
 
-def scope_of(d):  # 今の spec.md の `## 自走の範囲` の節のハッシュ。承認のときの scope_sha256 と突き合わせる
-    return scope_sha(section((d / "spec.md").read_text(encoding="utf-8"), "自走の範囲"))
-
-
-def blocked_guidance(s, d):  # block と status の「次にやること」。resume で戻れる外の原因の block は resume を示し、それ以外は承認し直し
-    if not outside.refusals(s, d, scope_of(d)):
-        return outside.resume_note(d)
-    if not reply_needed(s, d):
-        return "人に示す前に、spec を直し、fable-advisor → advice-checker を起動して `approve --by-advisor` で承認し直すのを試す（数えられるのは spec を直した後に起動した相談役だけ）。通らなければ `lineup.py next` で次に進み、人に 1 通で示す"
-    return "人に 1 通で示して返事を待つ（この spec は相談役で承認し直せない）"
+def scope_of(d): return scope_sha(section((d / "spec.md").read_text(encoding="utf-8"), "自走の範囲"))  # 今の節のハッシュ。承認のときの scope_sha256 と突き合わせる
 
 
 def reply_needed(s, d):  # block の後の spec が、相談役で承認し直せず人の返事が要る形か。承認の門（cmd_approve）と同じ 3 つ（軽量フローの大きさ・範囲の節・満たすかの列）を見る。block と status の案内が使う
@@ -1184,15 +1173,13 @@ def cmd_block(a):
     if gate and not (a.no_rollback or "").strip():
         sys.exit(f"本番が良くない: {gate[0]}。戻してから block するか、戻せない理由を --no-rollback で書く（朝の報告の先頭に出る）")
     wait_at = float(s["wait"]["at"]) if s.get("phase") == "wait" and s.get("wait") else None
-    s.update(phase="blocked", blocked={"req": a.req, "reason": a.reason, "evidence": a.evidence, "at": time.time(),
-                                       **({"no_rollback": a.no_rollback} if gate else {})})
-    if a.outside:
-        outside.mark(s, s["blocked"])
+    s.update(phase="blocked", blocked=outside.mark(s, {"req": a.req, "reason": a.reason, "evidence": a.evidence, "at": time.time(),
+                                                       **({"no_rollback": a.no_rollback} if gate else {})}, a.outside))
     s["anomalies"] = done_anomalies(s, session_transcript())  # 朝の報告に出す前に、Stop hook が数えた発言を判定し直す（done と同じ）
     save_state(d, s)
     release(d)
     __import__("runlog").record(d, s, "block", s["blocked"]["at"], top_end=wait_at or s["blocked"]["at"])
-    print(f"blocked: {a.req}。{blocked_guidance(s, d)}")
+    print(f"blocked: {a.req}。{outside.block_guidance(s, d, scope_of(d), reply_needed(s, d))}")
     morning.notify(d)
     return 0
 
@@ -1217,8 +1204,7 @@ def cmd_resume(a):
     d = Path(a.dir)
     s = load_state(d)
     if s.get("phase") == "blocked":  # 外の原因の block は、spec が承認のときと同じなら人の発言なしに戻る（outside.py）
-        if errors := outside.refusals(s, d, scope_of(d)):
-            refuse(s, f"resume は wait の後と、外の原因の block（spec が承認のときと同じ）の後だけ受ける: {errors[0]}。承認し直す")
+        if msg := outside.resume_refusal(s, d, scope_of(d)): refuse(s, msg)
         take_over(d, os.environ.get("CLAUDE_CODE_SESSION_ID"), "再開")
         print(outside.resumed_line(outside.resume(s, time.time())))
         save_state(d, s)
@@ -1273,10 +1259,7 @@ def status(d):
         lines.append("承認済みで着手待ち: lineup.py next で承認した順に着手する（人の発言は要らない）"
                      + (f"。今は待つ: {w}（戻れば次の next が着手する）" if w else ""))
     elif phase == "blocked":
-        b = s.get("blocked") or {}
-        lines.append(f"人に戻した: {b.get('req')}（{b.get('reason')}）。" + (outside.resume_note(d) if not outside.refusals(s, d, scope_of(d)) else (
-            "まず spec を直して approve --by-advisor の承認し直しを試し、通らなければ人に 1 通で示して人の返事を待ち、/autopilot の「人に戻るとき」の手順に従う" if not reply_needed(s, d)
-            else "人の返事を待ち、返事を受けたら /autopilot の「人に戻るとき」の手順に従う")))
+        lines.append(outside.status_line(s, d, scope_of(d), reply_needed(s, d)))
     elif phase == "discovery":
         lines.append("壁打ち中: /autopilot の A・B の手順で spec を詰める")
     elif phase == "done":
