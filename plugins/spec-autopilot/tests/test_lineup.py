@@ -785,3 +785,23 @@ def test_block_does_not_write_local_paths_into_the_reason_of_state_json(repo, mo
     got = state(a)["blocked"]["reason"]
     assert str(repo) not in got and str(root) not in got and str(home) not in got and str(home.resolve()) not in got
     assert "'<repo>/.git/index.lock'" in got and "'<repo>/x'" in got and "'~/other/y'" in got and "'~/z'" in got
+
+
+def test_masked_replaces_the_root_of_the_main_worktree_seen_from_a_linked_worktree(repo, tmp_path, monkeypatch):
+    import lineup
+    _g(repo, "commit", "-q", "--allow-empty", "-m", "base")
+    wt = tmp_path / "wt"
+    _g(repo, "worktree", "add", "-q", str(wt))
+    monkeypatch.setenv("HOME", str(tmp_path / "elsewhere"))
+    got = lineup.masked(wt, f"'{repo}/.git/worktrees/wt/index.lock' / '{wt}/x'")
+    assert str(tmp_path) not in got and "'<repo>/.git/worktrees/wt/index.lock'" in got and "'<repo>/x'" in got
+
+
+def test_masked_replaces_a_symlinked_home_and_leaves_a_sibling_named_like_the_repo(repo, tmp_path, monkeypatch):
+    import lineup
+    link = tmp_path / "link"
+    link.symlink_to(repo.parent)
+    monkeypatch.setenv("HOME", str(link))
+    got = lineup.masked(repo, f"'{link}/a' / '{repo}2/x' / '{repo}-old/y' / '{repo}.bak'")
+    assert str(tmp_path) not in got and str(repo.parent) not in got
+    assert "'~/a'" in got and "'~/repo2/x'" in got and "'~/repo-old/y'" in got and "'~/repo.bak'" in got and "<repo>" not in got
