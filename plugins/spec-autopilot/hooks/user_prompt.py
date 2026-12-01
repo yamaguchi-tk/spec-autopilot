@@ -12,7 +12,8 @@ origin の無い発言の行の時刻で効く。origin の付いた知らせ・
 agent が事故で自分を承認し直すのを止めるためのもので、agent が意図してこのファイル・spec.md の mtime・
 state.json を書けば通る（同じ権限のファイルなので、plugin の中では閉じられない）。
 記録できないときは何もしない（発言は止めない）。
-例外として、approve --by-advisor（承認を記録した spec〔人の承認の無い軽量フローを含む〕の block の後の承認し直しで、自走の範囲の節が
+例外として、block --outside の後の resume（spec が承認のときと同じで、承認の巡に 1 回だけ。scripts/outside.py）は、この記録を読まない。
+また、approve --by-advisor（承認を記録した spec〔人の承認の無い軽量フローを含む〕の block の後の承認し直しで、自走の範囲の節が
 最後の承認のときと同じで、満たすかの列が `全部` から `一部` に動いていないもの・目的の spec の子の --queue）と、軽量フローの M の承認（light.py approve）は、人の発言の代わりに相談役 2 本の起動の記録で
 確かめる（scripts/advisor_approval.py）ので、この記録を読まない。
 """
