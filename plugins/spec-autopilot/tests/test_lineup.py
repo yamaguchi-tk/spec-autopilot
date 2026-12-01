@@ -768,3 +768,20 @@ def test_put_on_does_not_write_the_rebase_stderr_into_the_reason(tmp_path):
     err = lineup.put_on(clone, base)
 
     assert err and "載せ替えられない" in err and str(tmp_path) not in err
+
+
+def test_block_does_not_write_local_paths_into_the_reason_of_state_json(repo, monkeypatch):
+    import lineup
+    import overnight
+    a = spec(repo, "a")
+    queue(repo, a)
+    home = repo.parent
+    monkeypatch.setenv("HOME", str(home))
+    monkeypatch.setattr(overnight, "notify", lambda d: None)
+    root = repo.resolve()
+    reason = (f"着手の時点で lint が通らない: fatal: Unable to create '{root}/.git/index.lock': File exists."
+              f" / '{repo}/x' / '{home.resolve()}/other/y' / '{home}/z'")
+    lineup.block(a, state(a), reason)
+    got = state(a)["blocked"]["reason"]
+    assert str(repo) not in got and str(root) not in got and str(home) not in got and str(home.resolve()) not in got
+    assert "'<repo>/.git/index.lock'" in got and "'<repo>/x'" in got and "'~/other/y'" in got and "'~/z'" in got
