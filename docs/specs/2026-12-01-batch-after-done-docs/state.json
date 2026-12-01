@@ -1,24 +1,152 @@
 {
-  "phase": "queued",
+  "phase": "building",
   "slug": "batch-after-done-docs",
   "created_at": 1796092309.8454158,
   "existing": true,
   "start": "6a53309ae5bf8a4be72a88c7e15b0f0eaa886f5f",
-  "last_active_at": 1796107852.221568,
+  "last_active_at": 1796118993.442194,
   "consent": {
     "sha256": "256bbb56998daef6248c033caaaca991b4c96c492725c5006aa010353e32a523",
     "at": 1796103255.65363
   },
   "scope_sha256": "1a9c028a687024056a498af0a42e9744633c44fbccccd24a2a9929cd4d7d3d1e",
-  "queued_from": "blocked",
   "queued_at": 1796107852.220824,
   "approved_by": "人: 4 本とも承認し直す（古い origin/main で L と数えた block の後、中身は変えずに承認し直し）",
   "spec_sha256": "86a03d777c1bf9a3349cb7e5aef52d99ed5dc47571c9bfc274b3a293d769e29b",
   "after": null,
-  "blocked": {
-    "req": "着手",
-    "reason": "着手の時点で lint が通らない: 大きさ L の spec は 1 本のまま合意しない。呼び出しの関係でまとまるファイルの塊ごとに spec を分け、それぞれを S か M にする（申告 M・数えた大きさ L（変える 8・呼び出し元 0・別の実装 0））",
-    "evidence": "lineup.py next",
-    "at": 1796106528.172946
-  }
+  "blocked": null,
+  "approved_at": 1796118126.44183,
+  "budget_min": 60,
+  "post_budget_min": 60,
+  "history": [
+    {
+      "approved_at": null,
+      "approved_by": "人: 4 本とも承認し直す（古い origin/main で L と数えた block の後、中身は変えずに承認し直し）",
+      "blocked": {
+        "req": "着手",
+        "reason": "着手の時点で lint が通らない: 大きさ L の spec は 1 本のまま合意しない。呼び出しの関係でまとまるファイルの塊ごとに spec を分け、それぞれを S か M にする（申告 M・数えた大きさ L（変える 8・呼び出し元 0・別の実装 0））",
+        "evidence": "lineup.py next",
+        "at": 1796106528.172946
+      },
+      "done_at": null,
+      "anomalies": null,
+      "reviews": null,
+      "fails": null,
+      "streak": null,
+      "reworks": null,
+      "post_budget_min": null,
+      "paused_sec": null,
+      "light": null,
+      "merges": null,
+      "merged_at": null,
+      "paused_at_merge": null,
+      "parked": null,
+      "qa_runs": null,
+      "handoffs": null,
+      "dispatches": null,
+      "lenses": null,
+      "rolled_back": null,
+      "review_launches": null,
+      "phase": "blocked"
+    }
+  ],
+  "paused_sec": 0,
+  "reviews": [
+    {
+      "high": [],
+      "at": 1796118989.641077,
+      "sha": "ccba1f40f95afd3b28389147c70d26ed60c93605"
+    }
+  ],
+  "fails": {},
+  "streak": {},
+  "reworks": {},
+  "dispatches": [
+    {
+      "base": "aed7a76375b3759b597e96caf459504fb5ef54ab",
+      "tasks": [
+        "T1"
+      ],
+      "reqs": [
+        "R1",
+        "R2",
+        "R3"
+      ],
+      "agent": "autopilot-implementer",
+      "at": 1796118151.197854,
+      "session": "ccfb2dc4-5e0e-4a20-9980-07dbe6a5d19f"
+    },
+    {
+      "base": "9e8960b6d2ed5856ed60a6cfc0b999af992096a2",
+      "tasks": [
+        "T2"
+      ],
+      "reqs": [
+        "R1",
+        "R2",
+        "R3"
+      ],
+      "agent": "autopilot-implementer",
+      "at": 1796118239.1932402,
+      "session": "ccfb2dc4-5e0e-4a20-9980-07dbe6a5d19f"
+    },
+    {
+      "base": "b1ca7337671c636524a52f68c9ea433dbc68f30e",
+      "tasks": [
+        "T3"
+      ],
+      "reqs": [
+        "R1",
+        "R2",
+        "R3"
+      ],
+      "agent": "autopilot-implementer",
+      "at": 1796118353.544375,
+      "session": "ccfb2dc4-5e0e-4a20-9980-07dbe6a5d19f"
+    }
+  ],
+  "anomalies": {
+    "空の turn の block": 0,
+    "裏で走った agent": 4,
+    "承認後に人へ問い": 0,
+    "待ちの poll": 0
+  },
+  "handoffs": [
+    {
+      "tip": "9e8960b6d2ed5856ed60a6cfc0b999af992096a2",
+      "tasks": [
+        "T1"
+      ],
+      "dispatch": 0,
+      "at": 1796118235.408535
+    },
+    {
+      "tip": "b1ca7337671c636524a52f68c9ea433dbc68f30e",
+      "tasks": [
+        "T2"
+      ],
+      "dispatch": 1,
+      "at": 1796118349.6837811
+    },
+    {
+      "tip": "ccba1f40f95afd3b28389147c70d26ed60c93605",
+      "tasks": [
+        "T3"
+      ],
+      "dispatch": 2,
+      "at": 1796118456.7994099
+    }
+  ],
+  "review_launches": [
+    1796118474.183228
+  ],
+  "lenses": [
+    {
+      "name": "同じ種類の箇所",
+      "found": 0,
+      "reproduced": 0,
+      "fixed": 0,
+      "at": 1796118993.4421928
+    }
+  ]
 }

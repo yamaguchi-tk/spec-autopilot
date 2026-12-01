@@ -1,0 +1,16 @@
+- commit: ccba1f40f95afd3b28389147c70d26ed60c93605
+
+$ grep -n -o '`git apply --check <patch>` を回し、通らなければ印を書かず「patch が当たらない」として扱う（下の判定できない）→ 通ったときだけ、印 `.autopilot-qa/mut-R<n>-<k>.applied` を作り' plugins/spec-autopilot/agents/autopilot-reviewer*.md
+plugins/spec-autopilot/agents/autopilot-reviewer.md:21:`git apply --check <patch>` を回し、通らなければ印を書かず「patch が当たらない」として扱う（下の判定できない）→ 通ったときだけ、印 `.autopilot-qa/mut-R<n>-<k>.applied` を作り
+plugins/spec-autopilot/agents/autopilot-reviewer-xhigh.md:21:`git apply --check <patch>` を回し、通らなければ印を書かず「patch が当たらない」として扱う（下の判定できない）→ 通ったときだけ、印 `.autopilot-qa/mut-R<n>-<k>.applied` を作り
+plugins/spec-autopilot/agents/autopilot-reviewer-fable.md:21:`git apply --check <patch>` を回し、通らなければ印を書かず「patch が当たらない」として扱う（下の判定できない）→ 通ったときだけ、印 `.autopilot-qa/mut-R<n>-<k>.applied` を作り
+
+$ python3 .autopilot-qa/check.py
+（一時の repo .autopilot-qa/r2repo で、見出しが 5 行・本文が 4 行の Issue 36 の形の patch を git apply --check に当て、直した手順と直す前の手順で印の数を比べる）
+R1 pass (C の 6 と done の後の節に分け方・相づち・頼まれていない作業の問いを付けない文がある)
+R2 pass (3 本とも --check→印→apply の順、壊れた patch は --check rc=128（error: corrupt patch at <worktree>/.autopilot-qa/r2repo/.autopilot-qa/mut-R1-1.patch:9）で印 0 個、旧手順では印 1 個)
+R3 pass (C の 3 に道と block の文があり、5 つの形（壊れた patch・差分なし→rerun-unapplied・差分のある名指し→block・名指し 0 個→block・patch が読めない→block・当たったまま→rerun-reverted）が文のとおり)
+rc=0
+
+$ python3 -m pytest plugins/spec-autopilot/tests/test_ladder.py plugins/spec-autopilot/tests/test_spec_autopilot_wiring.py plugins/spec-autopilot/tests/test_advisors.py -q -n auto
+58 passed in 8.11s
