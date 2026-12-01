@@ -1098,11 +1098,12 @@ def cmd_approve(a):
         return report(errors, warnings, "")
     since, what = since_of(s, consent.origin(d, s))
     session = os.environ.get("CLAUDE_CODE_SESSION_ID") if a.by_advisor else require_user_after(d, since, what)
-    if a.by_advisor and (errors := goal.child_errors(d, scope, session, since) if child else advisor_approval.reply_errors(session, since)):
+    errors, excused = (goal.child_errors(d, scope, session, since) if child else advisor_approval.reply_errors(session, since, d)) if a.by_advisor else ([], [])
+    if errors:
         return report(errors, warnings, "")
     by = advisor_approval.BY_PREFIX + a.by if a.by_advisor else a.by
     if a.goal: return goal.approve(d, by, scope, warnings)  # noqa: E701
-    s.update(fulfil=advisor_approval.fulfil_of(text), scope_sha256=scope)  # fulfil: 同じく、満たすかの列が 全部 から 一部 に動いたかを見る控え。scope_sha256: 次の --by-advisor が「最後の承認のときの節」と突き合わせる（enqueue・begin はそのまま save する）
+    advisor_approval.record_approval(s, text, scope, excused)  # 次の --by-advisor が突き合わせる控えと、数えなかった確かめられないの主張を state に置く（enqueue・begin はそのまま save する）
     if a.queue:
         return enqueue(d, s, by, session, warnings)
     budget = begin(d, s, by, s.get("phase"))

@@ -41,7 +41,7 @@ def m_errors(d, s, text):
     """大きさ M を軽量フローで通す門の ERROR。人に戻す 2 行（light_rules.size_errors）と、相談役 2 段の記録（reply_errors）。"""
     errs = size_errors(text)
     since, _ = ap.since_of(s, consent.origin(d, s))
-    errs += advisor_approval.reply_errors(os.environ.get("CLAUDE_CODE_SESSION_ID"), since)
+    errs += advisor_approval.reply_errors(os.environ.get("CLAUDE_CODE_SESSION_ID"), since, d)[0]  # 未確認の前提がある M は入口で人に戻るので、excused は無い
     if errs:
         errs.append("相談役 2 段が通せないときは、合意ありで人に示す")
     return errs
