@@ -1,0 +1,124 @@
+- commit: 9686c191038db74aacfd291066a97b047f2d5f31
+
+$ .venv/bin/python3 .autopilot-qa/check.py
+R1 pass
+
+（以下は check.py が一時 repo〔.autopilot-qa/qa-run の中、<qa-run> と伏せる〕で本物の CLI を回した記録。人の発言は host の transcript の行と UserPromptSubmit hook で作り、`user_says` と書いた所だけで足した）
+
+## 1 回目の block --outside と resume（人の発言なし）
+$ autopilot.py approve <qa-run>/a/docs/specs/2026-12-01-game --by OK
+(exit 0)
+approved: 予算 30 分。ここから自走する
+$ autopilot.py block <qa-run>/a/docs/specs/2026-12-01-game --req R1 --reason 差分の外のテストが赤い --evidence ci --outside
+(exit 0)
+blocked: R1。外の原因（spec の外）で止めた。原因が消えたのをコマンドで確かめてから `autopilot.py resume <qa-run>/a/docs/specs/2026-12-01-game` で戻る（人の発言は要らない。spec を変えていないとき、承認の巡に 1 回だけ）
+$ autopilot.py status <qa-run>/a/docs/specs/2026-12-01-game
+(exit 0)
+<qa-run>/a/docs/specs/2026-12-01-game: phase=blocked
+承認者: 人
+人に戻した: R1（差分の外のテストが赤い）。外の原因（spec の外）で止めた。原因が消えたのをコマンドで確かめてから `autopilot.py resume <qa-run>/a/docs/specs/2026-12-01-game` で戻る（人の発言は要らない。spec を変えていないとき、承認の巡に 1 回だけ）
+$ autopilot.py resume <qa-run>/a/docs/specs/2026-12-01-game
+(exit 0)
+resume: 自走に戻る
+# OK: phase=building、blocked=None、paused_sec>0、history の末尾に approved_at の無い blocked の行（outside=True）
+
+## 2 回目の block --outside と resume
+$ autopilot.py block <qa-run>/a/docs/specs/2026-12-01-game --req R1 --reason 差分の外のテストが赤い --evidence ci --outside
+(exit 0)
+blocked: R1。人に示す前に、spec を直し、fable-advisor → advice-checker を起動して `approve --by-advisor` で承認し直すのを試す（数えられるのは spec を直した後に起動した相談役だけ）。通らなければ `lineup.py next` で次に進み、人に 1 通で示す
+$ autopilot.py status <qa-run>/a/docs/specs/2026-12-01-game
+(exit 0)
+<qa-run>/a/docs/specs/2026-12-01-game: phase=blocked
+承認者: 人
+人に戻した: R1（差分の外のテストが赤い）。まず spec を直して approve --by-advisor の承認し直しを試し、通らなければ人に 1 通で示して人の返事を待ち、/autopilot の「人に戻るとき」の手順に従う
+$ autopilot.py resume <qa-run>/a/docs/specs/2026-12-01-game
+(exit 1)
+resume は wait の後と、外の原因の block（spec が承認のときと同じ）の後だけ受ける: 外の原因の block は承認の巡に 1 回だけ戻せる（この巡の回数 2）。承認し直す（phase=blocked）
+
+## 人の承認し直しの後の block --outside と resume（user_says の後に approve）
+$ autopilot.py approve <qa-run>/a/docs/specs/2026-12-01-game --by 原因が消えた
+(exit 0)
+dispatch を引き継がなかった: 前の巡に dispatch が無い
+approved: 予算 30 分。ここから自走する
+# OK: state.json に outside_blocks が無い
+$ autopilot.py block <qa-run>/a/docs/specs/2026-12-01-game --req R1 --reason 差分の外のテストが赤い --evidence ci --outside
+(exit 0)
+blocked: R1。外の原因（spec の外）で止めた。原因が消えたのをコマンドで確かめてから `autopilot.py resume <qa-run>/a/docs/specs/2026-12-01-game` で戻る（人の発言は要らない。spec を変えていないとき、承認の巡に 1 回だけ）
+$ autopilot.py resume <qa-run>/a/docs/specs/2026-12-01-game
+(exit 0)
+resume: 自走に戻る
+
+## spec.md を変えた後の resume（block の後に R2 の「Enter で再開」を「Space で再開」に書き換えた）
+$ autopilot.py block <qa-run>/b/docs/specs/2026-12-01-game --req R1 --reason 差分の外のテストが赤い --evidence ci --outside
+(exit 0)
+blocked: R1。外の原因（spec の外）で止めた。原因が消えたのをコマンドで確かめてから `autopilot.py resume <qa-run>/b/docs/specs/2026-12-01-game` で戻る（人の発言は要らない。spec を変えていないとき、承認の巡に 1 回だけ）
+$ autopilot.py resume <qa-run>/b/docs/specs/2026-12-01-game
+(exit 1)
+resume は wait の後と、外の原因の block（spec が承認のときと同じ）の後だけ受ける: spec.md か ADR の先頭が最後の承認のときと違う。承認し直す（phase=blocked）
+
+## 作り方の節だけを変えた後の resume（block の後に 作り方 の本文を書き換えた）
+$ autopilot.py block <qa-run>/b2/docs/specs/2026-12-01-game --req R1 --reason 差分の外のテストが赤い --evidence ci --outside
+(exit 0)
+blocked: R1。外の原因（spec の外）で止めた。原因が消えたのをコマンドで確かめてから `autopilot.py resume <qa-run>/b2/docs/specs/2026-12-01-game` で戻る（人の発言は要らない。spec を変えていないとき、承認の巡に 1 回だけ）
+$ autopilot.py resume <qa-run>/b2/docs/specs/2026-12-01-game
+(exit 0)
+resume: 自走に戻る
+
+## --no-rollback を付けた block --outside の後の resume（範囲「マージ・デプロイ・QA まで」・デプロイなしの spec にマージの記録を足し、smoke の fail を記録して本番を壊れたままにした）
+$ overnight.py qa <dir> --evidence smoke-fail.txt --smoke fail
+(exit 0)
+qa: 記録した。本番: 壊れたまま（マージした commit。デプロイは無いと宣言）
+$ autopilot.py block <qa-run>/c/docs/specs/2026-12-01-game --req R1 --reason 差分の外のテストが赤い --evidence ci --outside
+(exit 1)
+本番が良くない: 本番が壊れたまま（smoke の fail・unknown）。直しより先にロールバック: spec のマージを戻す revert の PR を出し、overnight.py ready --rollback と merged --rollback で記録する（戻す PR が通らなければ block --no-rollback で人に示す）。戻してから block するか、戻せない理由を --no-rollback で書く（朝の報告の先頭に出る）
+$ autopilot.py block <qa-run>/c/docs/specs/2026-12-01-game --req R1 --reason 差分の外のテストが赤い --evidence ci --outside --no-rollback "戻す PR が通らない"
+(exit 0)
+blocked: R1。人に示す前に、spec を直し、fable-advisor → advice-checker を起動して `approve --by-advisor` で承認し直すのを試す（数えられるのは spec を直した後に起動した相談役だけ）。通らなければ `lineup.py next` で次に進み、人に 1 通で示す
+$ autopilot.py status <qa-run>/c/docs/specs/2026-12-01-game
+(exit 0)
+<qa-run>/c/docs/specs/2026-12-01-game: phase=blocked
+承認者: 人
+人に戻した: R1（差分の外のテストが赤い）。まず spec を直して approve --by-advisor の承認し直しを試し、通らなければ人に 1 通で示して人の返事を待ち、/autopilot の「人に戻るとき」の手順に従う
+$ autopilot.py resume <qa-run>/c/docs/specs/2026-12-01-game
+(exit 1)
+resume は wait の後と、外の原因の block（spec が承認のときと同じ）の後だけ受ける: 本番が良くないまま `--no-rollback` で記録した block（本番の扱いは人が決める）。承認し直す（phase=blocked）
+
+## wait から block --outside した後の resume と次の resume
+$ autopilot.py wait <qa-run>/d/docs/specs/2026-12-01-game --reason 確認
+(exit 0)
+wait: 確認を人に 1 通で示す。返事を受けたら resume で戻る
+$ autopilot.py block <qa-run>/d/docs/specs/2026-12-01-game --req R1 --reason 差分の外のテストが赤い --evidence ci --outside
+(exit 0)
+blocked: R1。外の原因（spec の外）で止めた。原因が消えたのをコマンドで確かめてから `autopilot.py resume <qa-run>/d/docs/specs/2026-12-01-game` で戻る（人の発言は要らない。spec を変えていないとき、承認の巡に 1 回だけ）
+$ autopilot.py resume <qa-run>/d/docs/specs/2026-12-01-game
+(exit 0)
+resume: wait に戻る（人の返事を受けてから、もう一度 resume で戻る）
+# OK: phase=wait、wait.reason=確認、paused_sec は block の前と同じ
+$ autopilot.py status <qa-run>/d/docs/specs/2026-12-01-game
+(exit 0)
+<qa-run>/d/docs/specs/2026-12-01-game: phase=wait
+承認者: 人
+確認待ち: 確認。人の返事を受けてから autopilot.py resume <qa-run>/d/docs/specs/2026-12-01-game
+$ autopilot.py resume <qa-run>/d/docs/specs/2026-12-01-game
+(exit 1)
+waitの後に人の発言が記録されていない。人に示して返事を受けてから実行する
+（user_says の後）
+$ autopilot.py resume <qa-run>/d/docs/specs/2026-12-01-game
+(exit 0)
+resume: 自走に戻る
+
+## --outside の無い block の後の resume
+$ autopilot.py block <qa-run>/e/docs/specs/2026-12-01-game --req R1 --reason 差分の外のテストが赤い --evidence ci
+(exit 0)
+blocked: R1。人に示す前に、spec を直し、fable-advisor → advice-checker を起動して `approve --by-advisor` で承認し直すのを試す（数えられるのは spec を直した後に起動した相談役だけ）。通らなければ `lineup.py next` で次に進み、人に 1 通で示す
+$ autopilot.py resume <qa-run>/e/docs/specs/2026-12-01-game
+(exit 1)
+resume は wait の後と、外の原因の block（spec が承認のときと同じ）の後だけ受ける: `--outside` を付けた block ではない（spec の中の原因は承認し直しで戻す）。承認し直す（phase=blocked）
+
+## 変異（.autopilot-qa/mut-R1-1.patch: outside.py の回数の条件を外す）
+$ git apply .autopilot-qa/mut-R1-1.patch && python3 -m pytest plugins/spec-autopilot/tests/test_outside_resume.py::test_second_outside_block_in_the_same_approval_round_is_not_resumed -q
+>       assert r.returncode != 0
+E       AssertionError: assert 0 != 0
+1 failed in 1.65s
+$ git apply -R .autopilot-qa/mut-R1-1.patch && git diff --quiet HEAD -- plugins/spec-autopilot/scripts/outside.py
+(exit 0)
