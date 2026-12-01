@@ -1,0 +1,15 @@
+- commit: f67a3f464fb006d883e81d2efe00565c578de8ce
+
+$ python3 .autopilot-qa/check.py --run
+  R3 ok: collect all=3011 parts=[753, 753, 753, 752] sum=3011
+  R3 ok: run 1/4 rc=0 753 passed in 88.04s (0:01:28)
+  R3 ok: run 2/4 rc=0 753 passed in 163.71s (0:02:43)
+  R3 ok: run 3/4 rc=0 753 passed in 198.64s (0:03:18)
+  R3 ok: run 4/4 rc=0 752 passed, 1 warning in 180.89s (0:03:00)
+  R3 ok: run sum passed+skipped+failed=3011 collect=3011
+R3 pass
+
+$ git apply .autopilot-qa/mut-R3-1.patch && python3 -m pytest plugins/spec-autopilot/tests/test_shard.py::test_four_shards_together_collect_every_test_exactly_once -q -p no:cacheprovider; git apply -R .autopilot-qa/mut-R3-1.patch
+>       assert set(merged) == set(everything) and len(merged) == len(everything)
+E       AssertionError: assert ({'test_adviso...d_stage', ...} == {'test_adviso...d_stage', ...}
+1 failed in 7.26s

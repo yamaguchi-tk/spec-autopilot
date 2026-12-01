@@ -1,0 +1,11 @@
+- commit: f67a3f464fb006d883e81d2efe00565c578de8ce
+
+$ python3 -m pytest plugins/spec-autopilot/tests/test_ci_workflow.py plugins/spec-autopilot/tests/test_shard.py -q -n auto
+16 passed in 12.26s
+
+$ python3 .autopilot-qa/check.py
+  R1 ok: collect 2/3 3 of 8
+  R1 ok: collect env=None -> 8
+  R1 ok: collect env='' -> 8
+  R1 ok: run -n 2 2/3: rc=0 tail=['3 passed in 14.83s']
+R1 pass

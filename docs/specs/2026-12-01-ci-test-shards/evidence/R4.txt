@@ -1,0 +1,14 @@
+- commit: f67a3f464fb006d883e81d2efe00565c578de8ce
+
+$ python3 .autopilot-qa/check.py
+  R4 ok: matrix.shard=[1, 2, 3, 4]
+  R4 ok: strategy under job spec-autopilot with fail-fast false
+  R4 ok: env on pytest step and same command
+  R4 ok: pip line unchanged ['        run: python3 -m pip install pytest==9.1.1 pytest-xdist==3.8.0 execnet==2.1.2']
+  R4 ok: no removed lines in workflow []
+R4 pass
+
+$ python3 -m pytest plugins/spec-autopilot/tests/test_ci_workflow.py -q -n auto
+（回帰テストの実行に含む: 16 passed in 12.26s）
+
+PR の CI の部分（4 本の job が通る・passed と skipped の合計・run 全体が 373 秒より短い）は PR を作った後の CI で確かめる（未実施）。

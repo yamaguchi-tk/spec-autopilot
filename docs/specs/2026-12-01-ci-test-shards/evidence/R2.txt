@@ -1,0 +1,18 @@
+- commit: f67a3f464fb006d883e81d2efe00565c578de8ce
+
+$ python3 .autopilot-qa/check.py
+  R2 ok: value='abc' rc=4
+  R2 ok: value='0/4' rc=4
+  R2 ok: value='5/4' rc=4
+  R2 ok: value='1/0' rc=4
+  R2 ok: value='1/x' rc=4
+  R2 ok: value='-1/4' rc=4
+  R2 ok: value='1/4/2' rc=4
+  R2 ok: value='2/-4' rc=4
+  R2 ok: value='1.5/4' rc=4
+R2 pass
+
+$ git apply .autopilot-qa/mut-R2-1.patch && python3 -m pytest plugins/spec-autopilot/tests/test_shard.py::test_malformed_shard_value_stops_with_usage_error_and_runs_no_test -q -p no:cacheprovider; git apply -R .autopilot-qa/mut-R2-1.patch
+>       assert proc.returncode == 4
+E       AssertionError: assert 5 == 4
+1 failed, 4 passed in 1.30s
