@@ -15,6 +15,8 @@
 
 この spec では、人に承認を求めるのを、spec の中身を変えたときと相談役が否を返したときだけにし、人に問う文は、その文だけで答えられる形を機械で守らせる。仕組みが原因の block（依る spec の block・載せ替えの失敗・差分の外の失敗）は、人の承認なしに続きへ戻れるようにする。Issue #208 の 1 のうち着手の数え方（R7）と、3（依る spec の block の連鎖。R1）を受け持つ。
 
+この spec を承認するときにも、承認し直しが 1 回起きた。人に示す前の `lint --goal` は OK だったが、`approve --goal` だけが「依る spec のある spec は --queue で承認する」の ERROR を出し（`- 依る spec: なし` の行を依る spec の名前と読んだ）、その行を消したので人の返事を求め直した。利用者は「1文字変えて承認は無駄だよね」と言い、承認の前の検査と承認の検査を揃える直し（R9）を足すよう返した。
+
 ## 要件
 - R1: `lineup.py next` が queued の spec に着手するとき、依る spec が block か、依る spec を名前で 1 本に決められないなら、lineup.py は後の spec を block にせず queued のまま残す。同じ理由が続く間は、runs.jsonl に block の行を足さない。依る spec が着手できる状態に戻ったら、次の `lineup.py next` が人の発言も相談役も無しに後の spec に着手する。こうして待つ queued の spec があるだけでは、Stop hook は着手を求めない。待つ queued の spec と待つ理由は、`autopilot.py status` と朝の報告に出る。対のファイルか依る spec の state.json が読めないときは、今のとおり block にする。
 - R2: `lineup.py next` が依る spec の先端の上に載せ替えるとき、作業ツリーの commit していない変更が spec の置き場（`docs/specs/` の下）のファイルだけなら、lineup.py はその変更を失わずに載せ替える。置き場の外に変更があるときは、今のとおり載せ替えられないとして扱う。
@@ -24,6 +26,7 @@
 - R6: 相談役 2 本で通す承認（子の承認・block の後の承認し直し・軽量フローの M の承認）で、検証役が「確かめられない」とした主張が、承認する spec の「## 前提」の `  - 未確認:` を持つ前提と同じ点を指すと機械で確かめられれば、approve はその主張を確かめられないの数に入れない。そうして数えなかった主張は、done の後の人への報告（朝の報告）に、spec と前提の行と一緒に並ぶ。同じ点を指すと確かめられないか、`  - 未確認:` を持たない前提なら、今のとおり確かめられないに数える。
 - R7: `lineup.py next` が queued の spec に着手するとき、lineup.py は統合先（origin）を fetch してから着手の lint を当て、spec の init の後に統合先へマージされた変更（同じ worktree で前に回した子の変更を含む）を、その spec の大きさと変えるファイルに数えない。fetch できないときは今のとおり数え、block の理由に fetch できなかったことを書く。
 - R8: このセッションが spec-autopilot の spec を作った・承認した・引き受けた（init・approve・adopt・resume を実行した）後、assistant の最後の文が人への問い（`？` で終わる行）を含むとき、Stop hook は、その文が次の 4 つを満たさなければ turn を終えさせず、書き直すか問わずに進むよう求める。(1) `？` で終わる行がちょうど 1 つ。(2) `問いの種類:` の行が 1 つあり、値が「人しか知らない事実」「操作の許可」「目的を変える決定」のどれか。(3) `背景:` の行があり、問う理由になった出来事を、子の番号・要件の番号などの内部の呼び名だけで済ませずに書いている（内部の呼び名には、同じ行で何を指すかを添える）。(4) `推奨:` の行がある。求める文は、3 つの種類に当たらない問いなら問わずに進めると示す。
+- R9: `autopilot.py lint <dir> --goal` は、`autopilot.py approve <dir> --goal` が人の発言の門より前に出す ERROR を、同じ spec に全部出す（`- 依る spec:` の行がある spec を --queue で承認するよう求める ERROR を含む）。こうして lint が OK を出した spec は、人の発言の門のほかの理由で approve --goal に断られない。
 
 ## 非目標
 - 分析の改善案の 4〜10（pre-pr-review の巡を止める、評価役の外の原因の park、自分の plugin の PR のマージを聞かない、回帰テストの一覧の検査、spec の行の下書き、手順書の分割、待ちを事象で起こす）。利用者が 1〜3 を選んだので、別の spec にする
@@ -45,6 +48,7 @@
 - 変える: plugins/spec-autopilot/scripts/autopilot.py:1070-1100（cmd_approve）
 - 変える: plugins/spec-autopilot/scripts/autopilot.py:1217-1243（status）
 - 変える: plugins/spec-autopilot/scripts/autopilot.py:902-931（cmd_init）
+- 変える: plugins/spec-autopilot/scripts/autopilot.py:969-978（cmd_lint）
 - 変える: plugins/spec-autopilot/scripts/morning.py:32-43（_waiting）
 - 変える: plugins/spec-autopilot/scripts/autopilot.py:1453-1464（main）
 - 変える: plugins/spec-autopilot/scripts/advisor_approval.py:54-115（launches、reply_errors）
@@ -131,6 +135,9 @@
   - path: plugins/spec-autopilot/commands/spec.md:25-36
 - 前提: Stop hook の行列の要求は queued の spec と review の wait だけを数え、discovery の子を数えない
   - path: plugins/spec-autopilot/hooks/stop.py:417-424
+- 前提: approve は、--queue を付けず依る spec の行があり phase が discovery の spec を ERROR にするが、lint（--goal を含む）はこの検査をしない
+  - path: plugins/spec-autopilot/scripts/autopilot.py:1075-1076
+  - path: plugins/spec-autopilot/scripts/autopilot.py:969-971
 - 前提: approve --goal は phase を discovery のまま残し、セッションの記録に親を足さない
   - path: plugins/spec-autopilot/scripts/goal.py:45-51
 
@@ -157,6 +164,8 @@
    - Stop hook が transcript の最後の assistant の文を読み（問いかは transcript.py の _asks の読み方に合わせる）、`？` で終わる行があれば、`問いの種類:`・`背景:`・`推奨:` の行と `？` の行の数を見る。足りなければ block の理由で書き直しを求める（同じ turn で 2 回続けて止めたら放す。止め続けて費用を使わない）
    - 対象は、このセッションの記録（sessions/<id>.json）に spec があるか、このセッションが init・approve・adopt・resume を打ったセッションに限る（init でも記録に足す）
    - SessionStart の相談役の規則と commands/spec.md の問いの書き方に、この 3 行の形を書く
+6. 子 6（R9）: lint --goal と approve --goal の検査を揃える
+   - approve の中で人の発言の門より前に足している ERROR（今は依る spec の行と --queue の検査）を 1 つの関数にまとめ、lint --goal と approve の両方から呼ぶ
 
 ## 要件と作り方
 | 要件 | 作り方 | 満たすか |
@@ -169,6 +178,7 @@
 | R6 | 検証役が確かめられない行に spec の未確認の前提を引かせ、approve が前提の行と突き合わせて数から外し、朝の報告に並べる | 全部 |
 | R7 | 着手の lint の前に origin を fetch し、既存の main_only で統合先に入った変更を数えない | 全部 |
 | R8 | Stop hook が最後の文の問いの行と 3 つの行を数え、足りなければ書き直しを求める | 一部（背景が十分かは判定しない） |
+| R9 | approve の門の前の追加の ERROR を関数にまとめ、lint --goal からも呼ぶ | 全部 |
 - 緩めた案: R8（形の検査をやめ、規則の文だけにする。得るもの: Stop hook が増えず、問いのたびに止まる費用が無い。失うもの: 今と同じく文が守られず、文脈の無い問いと戻せる作業の確認が残る）
 
 ## QA の方向性
@@ -183,6 +193,7 @@
 | R6 | 手元で実物 | 一時の CLAUDE_CONFIG_DIR に、検証役の記録（確かめられない 1 件が spec の未確認の前提を引く／引かない／spec に無い前提を引く）を置き、`approve --queue --by-advisor` を回す | 引く場合だけ通り、state.json にその主張が残り、朝の報告にその主張と前提の行が出る。ほかの 2 つは今のとおり断られる |
 | R7 | 手元で実物 | 一時 repo（bare の origin つき）で、子 A・B を同じ worktree で init して承認し、A を origin の既定のブランチにマージした後、手元の origin/HEAD を古いまま `lineup.py next` で B に着手する。origin を外した repo でも回す | 前者は B の着手の lint の変えるファイルに A のファイルが入らず、B が building になる。後者は今のとおり数え、block の理由に fetch できなかったことが出る |
 | R8 | 手元で実物 | 一時のセッションの記録と transcript で、最後の文が (1) 3 行つきの問い (2) 行の無い問い (3) `？` が 2 行 (4) 問いの無い報告 の 4 通りで Stop hook を回す。spec の記録の無いセッションでも (2) を回す | (1)(4) は止めない。(2)(3) は書き直しを求める文で止める。2 回続けて止めた後は放す。記録の無いセッションの (2) は止めない |
+| R9 | 手元で実物 | 一時 repo で、「## 制約」に `- 依る spec: なし` を持つ L の spec に `lint --goal` を回し、行を消してもう一度 `lint --goal` と、人の発言を記録して `approve --goal` を回す | 1 回目の lint が approve と同じ ERROR を出す。行を消した後は lint が OK で、approve --goal も人の発言の門のほかで断られない |
 
 - 目的の確かめ: R1
 
