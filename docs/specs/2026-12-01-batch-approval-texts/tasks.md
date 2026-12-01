@@ -8,4 +8,6 @@
 - [x] T2: 根本の原因を直す [R1, R2, R3, R4]
   - メモ: 否定された仮説から足したコードは戻す
   - メモ: 満たすかの列の比べ方は advisor_approval.py の新しい関数に置き、human_errors は変えない。autopilot.py が 1500 行を超えるなら、挙動を変えない別の commit で cmd_rework を rootcause.py に移す
-- [ ] T3: 同じ種類の箇所を洗い出し、同じ直しを当てる（当てないなら理由をメモに書く） [R1, R2, R3, R4]
+- [x] T3: 同じ種類の箇所を洗い出し、同じ直しを当てる（当てないなら理由をメモに書く） [R1, R2, R3, R4]
+  - メモ: 直した: 満たすかの列の動きを足す文の写し（advisor_approval.py の docstring・hooks/user_prompt.py の docstring・README.md の例外の段・commands/autopilot.md の承認し直しの 3 か所）と、rework の案内の節名の写し（references/dead-end.md の 3）
+  - メモ: 当てない: lint の `--queue` は B の 3 と「まとめて承認する」の行が T2 で付いた。合意し直しの行・commands/spec.md の壁打ちの道は 1 本ずつの lint で、前に並ぶ spec が無い。goal.py の子の承認は cmd_approve を通り、fulfil を控える。ladder の「作り方を変える」の文は dead-end.md を指すだけで、節を直す指示ではない
