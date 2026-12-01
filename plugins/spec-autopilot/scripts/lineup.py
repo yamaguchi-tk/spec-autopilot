@@ -34,8 +34,11 @@ WAITING = ("queued", "building", "wait")  # 依る spec がこの phase なら�
 
 
 def masked(d, text):
-    """手元のパス（repo の root、次にホーム）を `<repo>`・`~` に替える。理由は commit される state.json に残るため。"""
-    for p, mark in ((stages.repo_root(d), "<repo>"), (Path.home(), "~")):
+    """手元のパス（repo の root と main の worktree の root、次にホーム）を `<repo>`・`~` に替える。理由は commit される state.json に残るため。"""
+    root = stages.repo_root(d)
+    common = git(root, "rev-parse", "--path-format=absolute", "--git-common-dir").stdout.strip()  # linked worktree の git の stderr は main 側の .git を指す
+    roots = [root] + ([Path(common).parent] if common else [])
+    for p, mark in [(r, "<repo>") for r in roots] + [(Path.home(), "~")]:
         for v in sorted({str(p), str(p.resolve())}, key=len, reverse=True):
             text = re.sub(re.escape(v) + r"(?![\w.-])", lambda _: mark, text)  # 名前の続く別のディレクトリ（repo2 など）は替えない
     return text
