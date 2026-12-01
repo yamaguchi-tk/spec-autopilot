@@ -705,7 +705,7 @@ def _origin_and_clone(tmp_path, prune_key):
 
 @pytest.mark.parametrize("prune_key", ["fetch.prune", "remote.origin.prune"])
 def test_put_on_fetch_keeps_remote_refs_even_when_prune_is_configured(tmp_path, prune_key):
-    """merged_child.py は、マージ後に remote で消えた子のブランチの refs/remotes から done の記録を読む。"""
+    """マージ後に remote で消えたブランチの refs/remotes を、設定の prune で消さない。"""
     sys.path.insert(0, str(PLUGIN / "scripts"))
     import lineup
     origin, clone = _origin_and_clone(tmp_path, prune_key)

@@ -42,7 +42,7 @@ def test_a_spec_dir_without_permissions_ends_with_one_line(tmp_path, args):
 
 
 def test_put_on_keeps_remote_refs_when_the_config_prunes(tmp_path):
-    """Issue 202: put_on の fetch は、設定の prune で remote の消えたブランチの ref を消さない（merged_child が読む）。"""
+    """Issue 202: put_on の fetch は、設定の prune で remote の消えたブランチの ref を消さない。"""
     def git(cwd, *a):
         r = subprocess.run(["git", "-c", "user.name=t", "-c", "user.email=t@example.com", *a], cwd=cwd,
                            capture_output=True, text=True)
