@@ -34,14 +34,16 @@ WAITING = ("queued", "building", "wait")  # 依る spec がこの phase なら�
 
 
 def masked(d, text):
-    """手元のパス（repo の root と main の worktree の root、次にホーム）を `<repo>`・`~` に替える。理由は commit される state.json に残るため。"""
+    """手元のパス（repo の root、git の dir、ホーム）を `<repo>`・`<git-dir>`・`~` に替える。理由は commit される state.json に残るため。"""
     root = stages.repo_root(d)
-    out = stages.try_git(root, ["rev-parse", "--git-common-dir"])  # linked worktree の git の stderr は main 側の .git を指す
+    out = stages.try_git(root, ["rev-parse", "--git-common-dir"])  # linked worktree の git の stderr は main 側の git の dir を指す
     common = (root / out.stdout.strip()).resolve() if out and out.returncode == 0 and out.stdout.strip() else None
-    roots = [root] + ([common.parent] if common and common.name == ".git" else [])  # bare・submodule などの配置は root だけ
-    for p, mark in [(r, "<repo>") for r in roots] + [(Path.home(), "~")]:
-        for v in sorted({str(p), str(p.resolve())}, key=len, reverse=True):
-            text = re.sub(re.escape(v) + r"(?![\w.-])", lambda _: mark, text)  # 名前の続く別のディレクトリ（repo2 など）は替えない
+    marks = [(root, "<repo>"), (Path.home(), "~")]
+    if common:
+        marks.append((common.parent, "<repo>") if common.name == ".git" else (common, "<git-dir>"))  # bare・submodule は git の dir そのもの
+    pairs = {(v, mark) for p, mark in marks for v in (str(p), str(p.resolve()))}
+    for v, mark in sorted(pairs, key=lambda x: len(x[0]), reverse=True):  # 長い（内側の）パスから替える
+        text = re.sub(re.escape(v) + r"(?![\w.-])", lambda _, m=mark: m, text)  # 名前の続く別のディレクトリ（repo2 など）は替えない
     return text
 
 
