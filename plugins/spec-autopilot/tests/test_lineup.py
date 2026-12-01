@@ -17,10 +17,11 @@ from test_rollback import NIGHT_NOTES, aws_home, fake_mac, gdd_on, night_mac, wi
 
 LINEUP = PLUGIN / "scripts" / "lineup.py"
 START = PLUGIN / "hooks" / "session_start.py"
+GIT_IDENTITY = {f"GIT_{k}_{f}": v for k in ("AUTHOR", "COMMITTER") for f, v in (("NAME", "t"), ("EMAIL", "t@example.com"))}
 
 
 def line(repo, *args, session="s1"):
-    env = {**os.environ, "CLAUDE_CODE_SESSION_ID": session}
+    env = {**os.environ, "CLAUDE_CODE_SESSION_ID": session, **GIT_IDENTITY}  # CI の runner には git の identity が無い（載せ替えの commit・rebase が要る）
     return subprocess.run([sys.executable, str(LINEUP), *args], cwd=repo, capture_output=True, text=True, env=env,
                           timeout=60)
 
