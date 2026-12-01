@@ -5,7 +5,7 @@
   - メモ: base で落ちることを確かめてから commit する
   - メモ: R3 の偽の gh は、stderr に `no checks reported on the '<branch>' branch` を出して exit 1 で終わる形と、その次に通る checks を返す形、ずっと未報告の形を作る
   - メモ: R4 は、範囲が「マージまで」の spec と、「マージ・デプロイ・QA まで」でデプロイ後の要件がある spec のマージの前と後の 3 つを、stop.judge と watch.py の判定の両方で見る
-- [ ] T2: 根本の原因を直す [R1, R2, R3, R4]
+- [x] T2: 根本の原因を直す [R1, R2, R3, R4]
   - メモ: 否定された仮説から足したコードは戻す
   - メモ: R3 の「checks がまだ報告されていない」は、例外の文の中から探さず、gh の終了コードと stderr を直接見て分ける（相談役の申し送り）
   - メモ: R4 の Stop hook の文は、UnreadableAwaits が持つファイル名と行番号から作り、例外の文そのものは混ぜない（絶対パスが入るため）。except の中の production_errors が別の例外を上げても止める文を返す

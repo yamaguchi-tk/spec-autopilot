@@ -69,7 +69,27 @@ def judge(autopilot, d, record=True):
     try:  # phase が building と分かった後は、読めないものも止める理由にする（弁に回さない）
         return judge_building(autopilot, d, s, record)
     except Exception as e:
+        if type(e).__name__ == "UnreadableAwaits":
+            return unreadable_awaits(d, s, e), None
         return f"{d.name}: 成果物か state.json の値が読めない（{type(e).__name__}）。直して続ける", None
+
+
+def unreadable_awaits(d, s, e):
+    """読めない待ちの記録で止める文。行は agent が消さず block で人に戻す（例外の文には絶対パスが入るので混ぜない）。
+    block が本番の良くないことを理由に断る spec では、先に戻すか --no-rollback に戻せない理由を書く案内も添える。
+    本番を調べる途中の失敗は、断られる側に倒して案内を足す（止める文は必ず返す）。"""
+    import deploy
+
+    text = (f"{d.name}: {e.name}:{e.line} の待ちの記録が読めないので、数えずに止める。行を消さずに（agent が消すと数え漏れる）"
+            "autopilot.py block で人に戻す")
+    try:
+        refused = bool(deploy.production_errors(d, s, done=False))
+    except Exception:
+        refused = True
+    if not refused:
+        return text + "。"
+    first = "マージの後なので、先に spec の `- ロールバック:` でロールバックするか、" if s.get("merges") and not deploy.going_back(s) else ""
+    return text + f"（本番が良くないと block に断られる。{first}戻せない理由を --no-rollback に書く）。"
 
 
 def judge_building(autopilot, d, s, record=True):
