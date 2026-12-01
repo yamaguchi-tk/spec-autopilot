@@ -805,3 +805,13 @@ def test_masked_replaces_a_symlinked_home_and_leaves_a_sibling_named_like_the_re
     got = lineup.masked(repo, f"'{link}/a' / '{repo}2/x' / '{repo}-old/y' / '{repo}.bak'")
     assert str(tmp_path) not in got and str(repo.parent) not in got
     assert "'~/a'" in got and "'~/repo2/x'" in got and "'~/repo-old/y'" in got and "'~/repo.bak'" in got and "<repo>" not in got
+
+
+def test_masked_still_replaces_the_directory_when_git_cannot_be_called(repo, tmp_path, monkeypatch):
+    import lineup
+
+    def no_git(*a, **k):
+        raise OSError("no git")
+    monkeypatch.setattr(subprocess, "run", no_git)
+    monkeypatch.setenv("HOME", str(tmp_path / "elsewhere"))
+    assert lineup.masked(repo, f"'{repo}/x'") == "'<repo>/x'"
