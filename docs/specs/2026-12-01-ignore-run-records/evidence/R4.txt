@@ -1,0 +1,9 @@
+- commit: ddf592bfd8e3ec13f77565afa3a1fff1e57ac282
+$ python3 -m pytest plugins/spec-autopilot/tests/test_goal_done.py::test_goal_does_not_read_a_child_done_only_on_its_own_branch_and_never_calls_gh -q -p no:xdist
+.                                                                        [100%]
+1 passed in 4.16s
+$ git grep -n merged_child -- plugins/spec-autopilot
+plugins/spec-autopilot/scripts/lineup.py:105:        try:  # 設定の prune も効かせない（merged_child.py が消えたブランチの refs/remotes を読む）
+plugins/spec-autopilot/scripts/lineup.py:127:    try:  # 設定の prune も効かせない（put_on と同じ。merged_child.py が消えたブランチの refs/remotes を読む）
+$ ls plugins/spec-autopilot/scripts/merged_child.py
+ls: plugins/spec-autopilot/scripts/merged_child.py: No such file or directory

@@ -1,0 +1,11 @@
+- commit: ddf592bfd8e3ec13f77565afa3a1fff1e57ac282
+$ python3 .autopilot-qa/check.py
+(記録: base と main の 195 本が作業ツリーにある。作業ツリーの 197 本が ignore に当たる)
+R1 pass
+R2 pass
+R4 pass
+R5 pass
+R6 pass
+$ python3 -m pytest plugins/spec-autopilot/tests/test_autopilot.py::test_init_ignores_run_records_in_a_new_repo plugins/spec-autopilot/tests/test_autopilot.py::test_init_adds_the_run_record_lines_once_and_keeps_other_lines_in_a_repo_that_tracks_specs plugins/spec-autopilot/tests/test_autopilot.py::test_init_writes_only_a_star_in_a_repo_that_does_not_track_specs -q -p no:xdist
+...                                                                      [100%]
+3 passed in 6.04s

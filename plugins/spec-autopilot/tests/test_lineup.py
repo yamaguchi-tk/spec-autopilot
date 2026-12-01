@@ -415,7 +415,8 @@ def head_of(root):
 
 def test_next_commits_the_uncommitted_change_under_docs_specs_and_puts_the_spec_on_its_dependency(repo, tmp_path):
     a, b, wb, tip = tracked_dependent(repo, tmp_path)
-    set_phase(b, memo="keep-this-change")  # 追跡済みの state.json の、commit していない変更
+    with (b / "tasks.md").open("a", encoding="utf-8") as f:  # 追跡済みの tasks.md の、commit していない変更（state.json は init が git の管理から外す）
+        f.write("keep-this-change\n")
     other = wb / "docs" / "specs" / "other-child"  # 同じ worktree に置いたほかの子の spec の置き場（未追跡）
     other.mkdir()
     (other / "spec.md").write_text("# other\n", encoding="utf-8")
@@ -424,9 +425,9 @@ def test_next_commits_the_uncommitted_change_under_docs_specs_and_puts_the_spec_
     assert state(b)["phase"] == "building" and state(b)["start"] == tip, state(b).get("blocked")
     assert subprocess.run(["git", "merge-base", "--is-ancestor", tip, "HEAD"], cwd=wb).returncode == 0
     commits = subprocess.run(["git", "rev-list", f"{tip}..HEAD"], cwd=wb, capture_output=True, text=True).stdout.split()
-    rel = f"docs/specs/{b.name}/state.json"
+    rel = f"docs/specs/{b.name}/tasks.md"
     assert any("keep-this-change" in subprocess.run(["git", "show", f"{c}:{rel}"], cwd=wb, capture_output=True, text=True).stdout
-               for c in commits), "変更した state.json の中身が commit に残らない"
+               for c in commits), "変更した tasks.md の中身が commit に残らない"
     tracked = subprocess.run(["git", "ls-files", "docs/specs/other-child"], cwd=wb, capture_output=True, text=True).stdout
     assert tracked == "" and (other / "spec.md").read_text(encoding="utf-8") == "# other\n"  # 未追跡のまま残る
 
@@ -437,7 +438,8 @@ def test_next_still_blocks_when_a_tracked_file_outside_docs_specs_is_also_change
     subprocess.run([*GIT, "add", "README.md"], cwd=wb, check=True)
     subprocess.run([*GIT, "commit", "-q", "-m", "readme"], cwd=wb, check=True)
     (wb / "README.md").write_text("dirty\n", encoding="utf-8")  # 置き場の外の、追跡済みのファイルの変更
-    set_phase(b, memo="keep-this-change")
+    with (b / "tasks.md").open("a", encoding="utf-8") as f:  # docs/specs の、追跡済みのファイルの変更
+        f.write("keep-this-change\n")
     head = head_of(wb)
     r = line(repo, "next")
     assert r.returncode == 0, r.stdout + r.stderr
@@ -450,7 +452,8 @@ def test_next_blocks_without_no_verify_when_the_commit_before_the_rebase_fails(r
     hook = repo / ".git" / "hooks" / "pre-commit"
     hook.write_text("#!/bin/sh\nexit 1\n", encoding="utf-8")
     hook.chmod(0o755)
-    set_phase(b, memo="keep-this-change")
+    with (b / "tasks.md").open("a", encoding="utf-8") as f:  # docs/specs の、追跡済みのファイルの変更
+        f.write("keep-this-change\n")
     head = head_of(wb)
     r = line(repo, "next")
     assert r.returncode == 0, r.stdout + r.stderr
@@ -939,7 +942,7 @@ def _origin_and_clone(tmp_path, prune_key):
 
 @pytest.mark.parametrize("prune_key", ["fetch.prune", "remote.origin.prune"])
 def test_put_on_fetch_keeps_remote_refs_even_when_prune_is_configured(tmp_path, prune_key):
-    """merged_child.py は、マージ後に remote で消えた子のブランチの refs/remotes から done の記録を読む。"""
+    """マージ後に remote で消えたブランチの refs/remotes を、設定の prune で消さない。"""
     sys.path.insert(0, str(PLUGIN / "scripts"))
     import lineup
     origin, clone = _origin_and_clone(tmp_path, prune_key)

@@ -3574,11 +3574,76 @@ def test_done_says_not_to_commit_the_state_when_specs_are_kept_out(repo):
     assert "state.json を commit する" not in r.stdout and "commit しない" in r.stdout, r.stdout
 
 
-def test_done_still_says_to_commit_the_state_in_a_repo_that_tracks_specs(repo):
+def test_done_says_to_commit_qa_and_tasks_but_not_the_run_records_in_a_repo_that_tracks_specs(repo):
     d = approved(repo)
     make_done(repo, d)
     r = run(repo, "done", str(d))
-    assert r.returncode == 0 and "state.json を commit する" in r.stdout, r.stdout
+    assert r.returncode == 0 and "state.json を commit する" not in r.stdout, r.stdout
+    assert "state.json・awaits.jsonl は commit しない" in r.stdout and "qa.md・tasks.md を commit する" in r.stdout, r.stdout
+
+
+RUN_RECORD_LINES = ["*/state.json", "*/awaits.jsonl"]
+
+
+def specs_ignore_lines(repo):
+    return (repo / "docs" / "specs" / ".gitignore").read_text(encoding="utf-8").splitlines()
+
+
+def test_init_ignores_run_records_in_a_new_repo(repo):
+    """新しく作る repo の init は docs/specs/.gitignore に 2 行を 1 回ずつ書き、git が state.json・awaits.jsonl を拾わない。"""
+    r = run(repo, "init", "game")
+    assert r.returncode == 0
+    assert specs_ignore_lines(repo) == RUN_RECORD_LINES
+    d = Path(r.stdout.strip())
+    (d / "awaits.jsonl").write_text("{}\n", encoding="utf-8")
+    staged = staged_after_add_all(repo)
+    assert "-game/spec.md" in staged and "state.json" not in staged and "awaits.jsonl" not in staged
+
+
+def test_init_adds_the_run_record_lines_once_and_keeps_other_lines_in_a_repo_that_tracks_specs(repo):
+    existing_repo(repo)
+    commit_files(repo, {"docs/specs/2026-01-01-old/spec.md": "# old\n", "docs/specs/.gitignore": "keep-me\n*/awaits.jsonl\n"})
+    assert run(repo, "init", "one").returncode == 0
+    assert run(repo, "init", "two").returncode == 0
+    lines = specs_ignore_lines(repo)
+    assert lines.count("*/state.json") == 1 and lines.count("*/awaits.jsonl") == 1 and "keep-me" in lines
+    for name in ("state.json", "awaits.jsonl"):
+        assert subprocess.run(["git", "check-ignore", "-q", f"docs/specs/2026-01-01-old/{name}"], cwd=repo).returncode == 0
+
+
+def test_init_writes_only_a_star_in_a_repo_that_does_not_track_specs(repo):
+    existing_repo(repo)
+    r = run(repo, "init", "game")
+    assert r.returncode == 0
+    assert (repo / "docs" / "specs" / ".gitignore").read_text(encoding="utf-8") == "*\n"
+
+
+def test_init_notes_how_to_untrack_the_run_records_it_finds_tracked_and_leaves_the_index_alone(repo):
+    existing_repo(repo)
+    commit_files(repo, {"docs/specs/2026-01-01-old/spec.md": "# old\n", "docs/specs/2026-01-01-old/state.json": "{}\n",
+                        "docs/specs/2026-01-01-old/awaits.jsonl": "{}\n", "docs/specs/2026-01-02-b/state.json": "{}\n"})
+    before = subprocess.run(["git", "ls-files"], cwd=repo, capture_output=True, text=True).stdout
+    r = run(repo, "init", "game")
+    note = [ln for ln in r.stderr.splitlines() if "git rm --cached" in ln]
+    assert len(note) == 1 and "3" in note[0], r.stderr
+    assert subprocess.run(["git", "ls-files"], cwd=repo, capture_output=True, text=True).stdout == before
+    assert (repo / "docs/specs/2026-01-01-old/state.json").exists()
+
+
+def test_init_untracking_note_counts_only_records_directly_under_a_spec_directory(repo):
+    """pathspec の `*` は `/` をまたぐので、evidence の下の state.json を数えない `:(glob)` の形にする（.gitignore の `*/state.json` と同じ範囲）。"""
+    existing_repo(repo)
+    commit_files(repo, {"docs/specs/2026-01-01-old/state.json": "{}\n", "docs/specs/2026-01-01-old/evidence/state.json": "{}\n",
+                        "docs/specs/2026-01-01-old/evidence/deep/awaits.jsonl": "{}\n"})
+    note = [ln for ln in run(repo, "init", "game").stderr.splitlines() if "git rm --cached" in ln]
+    assert len(note) == 1 and "を git がまだ 1 件追っている" in note[0], note
+    assert ":(glob)docs/specs/*/state.json" in note[0] and ":(glob)docs/specs/*/awaits.jsonl" in note[0]
+
+
+def test_init_does_not_note_untracking_when_no_run_record_is_tracked(repo):
+    existing_repo(repo)
+    commit_files(repo, {"docs/specs/2026-01-01-old/spec.md": "# old\n"})
+    assert "git rm --cached" not in run(repo, "init", "game").stderr
 
 
 def test_a_repo_that_starts_tracking_specs_commits_the_next_spec(repo):

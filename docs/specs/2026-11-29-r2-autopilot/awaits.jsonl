@@ -1,3 +1,0 @@
-{"kind": "ci", "pr": 164, "sha": "f6fa6d8dc21fb1b42433cd19a14ed397859c4455", "result": "success", "started_at": 1795963905.8334029, "at": 1795964248.4573429, "detail": ["spec-autopilot"]}
-{"kind": "ci", "pr": 164, "sha": "f6fa6d8dc21fb1b42433cd19a14ed397859c4455", "result": "error", "started_at": 1795964759.863435, "at": 1795964761.2330081, "detail": ["RuntimeError: gh pr checks 164 --json name,bucket,link が読めない（exit 1）: no checks reported on the 'claude/r2-autopilot' branch"]}
-{"kind": "ci", "pr": 164, "sha": "2d9cd64e05912d4ee8eddb47b0d2827936a43261", "result": "success", "started_at": 1795964813.090147, "at": 1795965064.126563, "detail": ["spec-autopilot"]}

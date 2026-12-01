@@ -1,5 +1,0 @@
-{"kind": "ci", "pr": 230, "sha": "80817d420210b44aca57f110b93ffff31f59476c", "result": "failure", "started_at": 1796126325.9666939, "at": 1796126988.723743, "detail": ["spec-autopilot: 失敗（run 46642019726）"]}
-{"kind": "ci", "pr": 230, "sha": "e8785de77db81eb6dd6855fac4c2064ff27493d6", "result": "success", "started_at": 1796127313.0557609, "at": 1796127820.282512, "detail": ["spec-autopilot"]}
-{"kind": "review", "pr": 230, "sha": null, "result": "not_required", "started_at": 1796127849.564019, "at": 1796127850.452095, "detail": ["reviewDecision が「」。レビューの承認はこの PR の要件ではない（承認を待たずにマージを試す）"]}
-{"kind": "ci", "pr": 230, "sha": "d1f6ebf923fccb6a9d17f5cde17c00bcbf07a805", "result": "success", "started_at": 1796127951.2291222, "at": 1796128797.853199, "detail": ["spec-autopilot"]}
-{"kind": "ci", "pr": 230, "sha": "965e54ce23c852d29dbf5b6675edf0b03409ae5e", "result": "success", "started_at": 1796128813.2513862, "at": 1796128814.232115, "detail": ["spec-autopilot"]}

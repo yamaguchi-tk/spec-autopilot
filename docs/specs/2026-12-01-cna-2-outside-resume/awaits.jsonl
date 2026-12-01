@@ -1,3 +1,0 @@
-{"kind": "ci", "pr": 233, "sha": "5e5ba32dcb1baf0e673e0fff599021ea1ee44b2b", "result": "failure", "started_at": 1796130767.41143, "at": 1796130929.1041012, "detail": ["spec-autopilot (1): 失敗（run 46653945978）"]}
-{"kind": "ci", "pr": 233, "sha": "e7f4fcd79034de0556b0b80b8c61fa90b72e89e9", "result": "success", "started_at": 1796131011.672881, "at": 1796131168.329559, "detail": ["spec-autopilot (3)", "spec-autopilot (1)", "spec-autopilot (2)", "spec-autopilot (4)"]}
-{"kind": "review", "pr": 233, "sha": null, "result": "not_required", "started_at": 1796131178.557024, "at": 1796131179.0726001, "detail": ["reviewDecision が「」。レビューの承認はこの PR の要件ではない（承認を待たずにマージを試す）"]}
