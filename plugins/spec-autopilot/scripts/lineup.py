@@ -101,6 +101,17 @@ def put_on(d, base):
     return None
 
 
+def fetch_origin(d):
+    """着手の lint が数える大きさの統合先（refs/remotes/origin/HEAD）を最新にする。失敗しても着手は止めず、1 行だけ出す。"""
+    try:  # 設定の prune も効かせない（put_on と同じ。merged_child.py が消えたブランチの refs/remotes を読む）
+        code = git(stages.repo_root(d), "fetch", "--quiet", "--no-prune", "origin").returncode
+        why = f"終了コード {code}" if code else None
+    except subprocess.TimeoutExpired:
+        why = "timeout"
+    if why:  # stderr は手元のパスを含みうるので出さない
+        print(f"origin の fetch に失敗した（{why}）。手元の ref のまま着手の lint を続ける")
+
+
 def released(d, name):
     """記録から外れた依る spec を、承認のときに書いた対から引く（対の先の名前が name と同じときだけ）。[(ディレクトリ, state)] か []。
     対が無い・対の先のディレクトリが消えた（state.json が無い）ときは []。対のファイルか対の先の state.json が壊れているときは、
@@ -212,6 +223,7 @@ def cmd_next(a):
         if review_wait(s) and approved(s["wait"]):
             resume(d, s, "レビューの承認が付いた。マージから続ける（references/after-pr.md）")
             return 0
+    fetched = set()  # 1 回の next で repo ごとに 1 回だけ fetch する
     for d, _ in rows:
         s = state.load_state(d)  # 前の spec の block で、依る spec の phase が変わっている
         if s.get("phase") != "queued":
@@ -230,6 +242,10 @@ def cmd_next(a):
         if dep is not None and ds.get("phase") == "blocked":
             block(d, s, f"依る spec {dep.name} が block")
             continue
+        root = stages.repo_root(d)
+        if root not in fetched:
+            fetched.add(root)
+            fetch_origin(d)
         if start(d, s, dep, ds):
             return 0
     for d, s in rows:

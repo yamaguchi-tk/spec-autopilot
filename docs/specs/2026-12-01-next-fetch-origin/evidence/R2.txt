@@ -1,0 +1,16 @@
+- commit: bc36d01
+
+origin の URL を存在しないパスにした repo と、fetch が timeout する（git の fetch が subprocess.TimeoutExpired を投げる）repo で `lineup.py next` を打つ（tip と、base c56b1f8 の写しで比べる）。
+
+$ python3 .autopilot-qa/check.py   # R2 の段（tip）
+PASSED plugins/spec-autopilot/tests/test_lineup.py::test_next_says_the_fetch_failed_and_starts_the_spec_when_origin_cannot_be_reached
+PASSED plugins/spec-autopilot/tests/test_lineup.py::test_next_says_the_fetch_timed_out_and_starts_the_spec
+2 passed in 11.90s
+
+$ python3 .autopilot-qa/check.py   # R2 の段（base c56b1f8）: fetch の行が出ない
+plugins/spec-autopilot/tests/test_lineup.py:932: in test_next_says_the_fetch_failed_and_starts_the_spec_when_origin_cannot_be_reached
+E   assert (0 == 1)
+E    +  where 0 = len([])
+FAILED plugins/spec-autopilot/tests/test_lineup.py::test_next_says_the_fetch_failed_and_starts_the_spec_when_origin_cannot_be_reached
+1 failed in 2.46s
+R2 pass

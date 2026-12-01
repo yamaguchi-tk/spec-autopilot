@@ -850,3 +850,121 @@ def test_masked_replaces_the_git_dir_of_a_worktree_made_from_a_bare_repo(tmp_pat
     monkeypatch.setenv("HOME", str(tmp_path / "elsewhere"))
     got = lineup.masked(wt, f"'{bare}/worktrees/w/index.lock' / '{wt}/x' / '{tmp_path}/other'")
     assert "'<git-dir>/worktrees/w/index.lock'" in got and "'<repo>/x'" in got and f"'{tmp_path}/other'" in got
+
+
+# --- next が着手の前に origin を fetch する（Issue #227） ---
+
+def _with_origin(repo, tmp_path, prune_key=None):
+    """既存の repo に bare の origin をつなぐ。origin/main と origin/child（remote で後から消す用）を持ち、origin/HEAD は origin/main を指す。"""
+    existing_repo(repo)
+    origin = tmp_path / "origin.git"
+    _g(tmp_path, "init", "-q", "--bare", "-b", "main", str(origin))
+    _g(repo, "remote", "add", "origin", str(origin))
+    if prune_key:
+        _g(repo, "config", prune_key, "true")
+    _g(repo, "push", "-q", "origin", "HEAD:refs/heads/main", "HEAD:refs/heads/child")
+    _g(repo, "fetch", "-q", "--no-prune")
+    _g(repo, "remote", "set-head", "origin", "main")
+    return origin
+
+
+def _queued_spec(repo, slug="a"):
+    d = spec(repo, slug, size="M", text=GOOD_SPEC + EXISTING_SECTIONS)
+    queue(repo, d)
+    return d
+
+
+def _merge_previous_spec_into_origin_main(repo):
+    """前の spec の 6 ファイルを、手元の branch と origin の main に入れる。手元の origin/main は、マージ前のままにする。"""
+    stale = _g(repo, "rev-parse", "refs/remotes/origin/main")
+    for i in range(6):
+        (repo / f"prev{i}.py").write_text(f"# prev {i}\n", encoding="utf-8")
+    _g(repo, "add", *[f"prev{i}.py" for i in range(6)])
+    _g(repo, "commit", "-q", "-m", "previous spec")
+    _g(repo, "push", "-q", "origin", "HEAD:refs/heads/main")
+    _g(repo, "update-ref", "refs/remotes/origin/main", stale)
+
+
+def test_next_fetches_origin_so_files_already_merged_into_main_are_not_counted_into_the_size(repo, tmp_path):
+    _with_origin(repo, tmp_path)
+    a = _queued_spec(repo)
+    _merge_previous_spec_into_origin_main(repo)
+
+    r = line(repo, "next")
+
+    assert r.returncode == 0, r.stdout + r.stderr
+    assert state(a)["phase"] == "building", state(a).get("blocked")
+    assert "fetch に失敗" not in r.stdout
+
+
+def test_next_fetches_once_per_repo_even_when_several_specs_are_tried(repo, tmp_path, monkeypatch):
+    sys.path.insert(0, str(PLUGIN / "scripts"))
+    import lineup
+    _with_origin(repo, tmp_path)
+    a = _queued_spec(repo, "a")
+    b = _queued_spec(repo, "b")
+    (a / "spec.md").write_text((a / "spec.md").read_text(encoding="utf-8").replace("Enter", "Space"), encoding="utf-8")  # a は着手で block になり、次の b に進む
+    fetches, real = [], lineup.git
+
+    def spy(root, *args):
+        if args[0] == "fetch":
+            fetches.append(args)
+        return real(root, *args)
+    monkeypatch.setattr(lineup, "git", spy)
+    monkeypatch.setenv("CLAUDE_CODE_SESSION_ID", "s1")
+    monkeypatch.chdir(repo)
+
+    assert lineup.cmd_next(None) == 0
+
+    assert state(b)["phase"] == "building" and len(fetches) == 1 and "--no-prune" in fetches[0]
+
+
+def test_next_says_the_fetch_failed_and_starts_the_spec_when_origin_cannot_be_reached(repo, tmp_path):
+    _with_origin(repo, tmp_path)
+    a = _queued_spec(repo)
+    _g(repo, "remote", "set-url", "origin", str(tmp_path / "missing.git"))
+
+    r = line(repo, "next")
+
+    assert r.returncode == 0, r.stdout + r.stderr
+    assert state(a)["phase"] == "building"
+    said = [x for x in r.stdout.splitlines() if "fetch に失敗" in x]
+    assert len(said) == 1 and "終了コード" in said[0] and str(tmp_path) not in said[0]
+
+
+def test_next_says_the_fetch_timed_out_and_starts_the_spec(repo, tmp_path, monkeypatch, capsys):
+    sys.path.insert(0, str(PLUGIN / "scripts"))
+    import lineup
+    _with_origin(repo, tmp_path)
+    a = _queued_spec(repo)
+    real = lineup.git
+
+    def slow(root, *args):
+        if args[0] == "fetch":
+            raise subprocess.TimeoutExpired(["git", *args], 120)
+        return real(root, *args)
+    monkeypatch.setattr(lineup, "git", slow)
+    monkeypatch.setenv("CLAUDE_CODE_SESSION_ID", "s1")
+    monkeypatch.chdir(repo)
+
+    assert lineup.cmd_next(None) == 0
+
+    assert state(a)["phase"] == "building"
+    said = [x for x in capsys.readouterr().out.splitlines() if "fetch に失敗" in x]
+    assert len(said) == 1 and "timeout" in said[0]
+
+
+@pytest.mark.parametrize("prune_key", ["fetch.prune", "remote.origin.prune"])
+def test_next_fetch_keeps_remote_refs_of_branches_deleted_on_origin_even_when_prune_is_configured(repo, tmp_path, prune_key):
+    origin = _with_origin(repo, tmp_path, prune_key)
+    a = _queued_spec(repo)
+    _g(origin, "update-ref", "-d", "refs/heads/child")  # マージ後に remote で消えた子のブランチ
+    _merge_previous_spec_into_origin_main(repo)
+    tip = _g(origin, "rev-parse", "main")
+
+    r = line(repo, "next")
+
+    assert r.returncode == 0, r.stdout + r.stderr
+    assert state(a)["phase"] == "building"
+    assert _g(repo, "rev-parse", "refs/remotes/origin/main") == tip  # fetch は走った
+    assert _g(repo, "for-each-ref", "--format=%(refname)", "refs/remotes/origin/child") == "refs/remotes/origin/child"
