@@ -1,18 +1,27 @@
 {
-  "phase": "queued",
+  "phase": "building",
   "slug": "cna-2-outside-resume",
   "created_at": 1796115616.485775,
   "existing": true,
   "start": "a3025d89888b33b659297b2875a76e19d428b2d9",
-  "last_active_at": 1796123520.2738078,
+  "last_active_at": 1796128856.869496,
   "consent": {
     "sha256": "73e1a4112d4ca56981f3adec9173f9f434dda78aa61a13c6096bb1e6686a7266",
     "at": 1796116492.164972
   },
   "scope_sha256": "1a9c028a687024056a498af0a42e9744633c44fbccccd24a2a9929cd4d7d3d1e",
-  "queued_from": "discovery",
   "queued_at": 1796123520.273067,
   "approved_by": "利用者が子 8 本をこの内容で承認（入口の検査は残す・依る spec を足した版）",
   "spec_sha256": "e9f2cc23c95eee2f10a19a6773f2d10c567231e6119f57eebb69873e2941a694",
-  "after": null
+  "after": null,
+  "approved_at": 1796128856.86899,
+  "budget_min": 60,
+  "post_budget_min": 30,
+  "history": [],
+  "blocked": null,
+  "paused_sec": 0,
+  "reviews": [],
+  "fails": {},
+  "streak": {},
+  "reworks": {}
 }
