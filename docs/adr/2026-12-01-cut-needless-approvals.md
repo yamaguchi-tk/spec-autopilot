@@ -54,3 +54,10 @@
 - 自走中に外の原因で止めた spec は、spec を変えていなければ main が resume で戻せる。戻せるのは spec ごとに 1 回で、2 回目からは今のとおり承認し直す
 - 相談役の否は、spec を直しても覆らない。人の承認だけが通る
 - 目的の spec を承認したセッションは、子が残る間は Stop hook が turn を終えさせない
+
+## 親を done にした経緯（2026-12-02）
+
+- 子 7 本（cna-1〜cna-7。PR 230・233・236・239・240・241・242）が done になり、R1〜R6・R8・R9 を受け持った
+- R7（着手の前に統合先を fetch する）は、別のセッションの spec next-fetch-origin（PR 229）が同じ中身を main に入れた。利用者が「cna-8 は main に入ったから取り下げて」「R7 は PR 229 で満たしたとして親を done にして」と決めたので、子 cna-8 はセッションの行列から外し（spec と ADR のファイルは残す）、親を done にした
+- `autopilot.py goal` は、R7 の子 cna-8 が done でないので ERROR を返す。goal と同じ判定を R7 を除いて当て（R1〜R6・R8・R9 は子が全部 done）、goal と同じ手順（phase を done、セッションの行列から外す、runs.jsonl に記録）で手で done にした。state.json の `satisfied_elsewhere` に R7 と PR 229 を残した
+- 不足: goal には、子を取り下げる道と、要件を別の PR で満たしたと記録する道が無い
