@@ -1,0 +1,2 @@
+{"kind": "ci", "pr": 226, "sha": "7cdf3b2d72a8d1f778e12d961c4b81a96b7a06b1", "result": "success", "started_at": 1796119258.6688, "at": 1796119729.9347289, "detail": ["spec-autopilot"]}
+{"kind": "review", "pr": 226, "sha": null, "result": "not_required", "started_at": 1796119741.8367841, "at": 1796119742.312806, "detail": ["reviewDecision が「」。レビューの承認はこの PR の要件ではない（承認を待たずにマージを試す）"]}
