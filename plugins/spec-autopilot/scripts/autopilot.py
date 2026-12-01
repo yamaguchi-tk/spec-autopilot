@@ -58,7 +58,7 @@ import outside  # noqa: E402（外の原因の block から resume で戻す判�
 import morning  # noqa: E402（overnight.py から出した朝の報告と通知。deploy・transcript・stages・state だけを import する下の層。`from morning import report` は out.report とぶつかるので使わない）
 import review_rules  # noqa: E402（overnight.py から出した review の前提の判定。stages・deploy だけを import する下の層）
 from out import AFTER_DONE, refuse, report  # noqa: E402（goal.py が autopilot に依らないよう下の層に移した名前。テストは autopilot.<名前> で使い続ける）
-from session import recorded_specs, release, session_file  # noqa: E402
+from session import open_record, record_spec, recorded_specs, release, session_file  # noqa: E402
 from state import approver_line, load_state, save_state  # noqa: E402
 from transcript import _iso_epoch, anomaly_line, cmd_anomalies, done_anomalies, transcript_lines  # noqa: E402
 
@@ -255,22 +255,6 @@ def require_user_after(d, since, what):
     if (max(said) if trusted else said[0]) <= since:
         sys.exit(f"{what}の後に人の発言が記録されていない（届いたのは知らせ・subagent の報告だけ）。人に示して返事を受けてから実行する")
     return session
-
-
-def record_spec(d, session):
-    """spec をセッションの記録に足す。セッションが分からなければ False。"""
-    f = session_file(session)
-    if f is None:
-        return False
-    try:
-        paths = [str(x) for x in recorded_specs(session)]
-    except (OSError, ValueError):
-        paths = []
-    if str(d.resolve()) not in paths:
-        paths.append(str(d.resolve()))
-    f.parent.mkdir(parents=True, exist_ok=True)
-    f.write_text(json.dumps(paths, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
-    return True
 
 
 def take_over(d, session, what):
@@ -923,6 +907,7 @@ def cmd_init(a):
             s["uncommitted"] = uncommitted
         keep_out_of_commits(root, uncommitted)
     save_state(d, s)
+    open_record(os.environ.get("CLAUDE_CODE_SESSION_ID"))
     exclude_check_scripts(root)
     keep_run_records_out(root, s)
     if s.get("uncommitted"):
