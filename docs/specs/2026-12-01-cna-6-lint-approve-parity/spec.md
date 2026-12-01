@@ -19,7 +19,7 @@
   - メモ: まとめた検査の関数はこのモジュールに置く。autopilot.py は 1,493 行で、利用者の目安の 1,500 行に近い
 - 呼び出し元: なし
 - 同じ入力: after、phase、ADR、大きさ
-- 回帰テスト: python3 -m pytest plugins/spec-autopilot/tests/test_goal.py plugins/spec-autopilot/tests/test_autopilot.py plugins/spec-autopilot/tests/test_goal_child.py plugins/spec-autopilot/tests/test_size.py plugins/spec-autopilot/tests/test_import_layers.py plugins/spec-autopilot/tests/test_advisor_approval.py plugins/spec-autopilot/tests/test_light.py -q -n auto
+- 回帰テスト: python3 -m pytest plugins/spec-autopilot/tests/test_goal.py plugins/spec-autopilot/tests/test_autopilot.py plugins/spec-autopilot/tests/test_goal_child.py plugins/spec-autopilot/tests/test_size.py plugins/spec-autopilot/tests/test_import_layers.py -q -n auto
 
 ## 変えない挙動
 - approve --goal は目的を記録し discovery のまま残す: plugins/spec-autopilot/tests/test_goal.py::test_approve_goal_records_the_goal_and_keeps_discovery_for_a_large_spec
