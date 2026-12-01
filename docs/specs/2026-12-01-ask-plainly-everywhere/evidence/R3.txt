@@ -1,0 +1,9 @@
+- commit: ff46a38
+
+$ git diff dde8a22..ff46a38 --word-diff=plain -- plugins/spec-autopilot/commands/spec.md | grep -o '{+[^+]*+}\|\[-[^-]*-\]'
+[-の後に直しを頼まれたとき」）は、この節の対象の外で、そこの決まりに従う。-]
+{+の後に直しを頼まれたとき」）は、この節の対象の外で、そこの決まりに従う。/autopilot・/spec の外で人に判断を求める文にも、SessionStart の相談役の規則が、この節の 1〜5 を当てる。+}
+
+$ python3 .autopilot-qa/check.py dde8a22   （R3: -U0 の差分が - 1 行・+ 1 行で、+ 行 = - 行 + 足した 1 文、- 行は「人に問う・示す文」で始まる前置き）
+R3 pass
+(exit=0)

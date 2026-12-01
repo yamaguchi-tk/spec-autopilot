@@ -1,0 +1,15 @@
+- commit: ff46a38
+
+本物の SessionStart hook（plugins/spec-autopilot/hooks/session_start.py）を、spec の無いディレクトリ（startup・clear）、自走中の spec のある worktree（resume・compact。このセッションが引き受けていない building の spec の行が出る）、壊れた stdin（hook が状態を読めず systemMessage を出す経路）、別の場所に置いた plugin の写しから起動し、additionalContext に 1 文があるかを見た（手元のパスは <worktree> に伏せた）。
+
+$ python3 .autopilot-qa/check.py dde8a22
+[spec の無いディレクトリ startup] /autopilot・/spec の流れの外で人に判断を求める文（pre-pr-review で止まったときの相談など）も、<worktree>/plugins/spec-autopilot/commands/spec.md の「## 問いの書き方」の 1〜5（内部の呼び名を説明なしで使わない・問う理由の具体例を先に書く・推奨を 1 つ先頭に置く・選ぶと何が変わるかで選択肢を書き分ける・「わからない」と返されたら具体例から書き直す）に従って書く。/autopilot・/spec の流れの中（done の後を含む）は、その流れの決まりに従う。
+[spec の無いディレクトリ clear] （同じ 1 文）
+[自走中の spec のある repo resume] （同じ 1 文）
+[自走中の spec のある repo compact] （同じ 1 文）
+[状態を読めない（壊れた stdin）] （同じ 1 文。出力に systemMessage あり）
+[写しの hook] （同じ 1 文。パスは <worktree>/.autopilot-qa/plugin-copy/spec-autopilot/commands/spec.md）
+R1 pass
+R2 pass
+R3 pass
+(exit=0)

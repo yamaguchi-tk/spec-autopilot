@@ -1,0 +1,16 @@
+- commit: ff46a38
+
+hook の出力の 1 文からパスと見出しを取り、そのファイルを開いて、見出しの行「## 問いの書き方」と、次の「## 」までの節に 1.〜5. の項があるかを見た。worktree の hook と、別の場所に写した plugin（marketplace の版ごとの写しの代わり）の hook の両方で、パスは hook の置き場の plugin の中を指した（手元のパスは <worktree> に伏せた）。
+
+$ python3 .autopilot-qa/check.py dde8a22
+[spec の無いディレクトリ startup] ... <worktree>/plugins/spec-autopilot/commands/spec.md の「## 問いの書き方」の 1〜5 ...
+[写しの hook] ... <worktree>/.autopilot-qa/plugin-copy/spec-autopilot/commands/spec.md の「## 問いの書き方」の 1〜5 ...
+R1 pass
+R2 pass
+R3 pass
+(exit=0)
+
+$ ls -d ~/.claude/plugins/cache/*/spec-autopilot/*/commands/spec.md | tail -2
+~/.claude/plugins/cache/spec-autopilot/spec-autopilot/0.1.25/commands/spec.md
+~/.claude/plugins/cache/spec-autopilot/spec-autopilot/0.1.26/commands/spec.md
+（入れた版の写しの commands/spec.md を Read で開け、25 行目が「## 問いの書き方」だった）
