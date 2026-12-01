@@ -1,0 +1,1 @@
+{"kind": "ci", "pr": 230, "sha": "80817d420210b44aca57f110b93ffff31f59476c", "result": "failure", "started_at": 1796126325.9666939, "at": 1796126988.723743, "detail": ["spec-autopilot: 失敗（run 46642019726）"]}

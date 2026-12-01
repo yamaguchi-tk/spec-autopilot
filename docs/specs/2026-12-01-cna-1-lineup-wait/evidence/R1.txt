@@ -1,10 +1,12 @@
-- commit: 5ff99e278711acc8fc3bc58925dc30391baa8c13
+- commit: 80817d420210b44aca57f110b93ffff31f59476c
 
-一時 repo（<repo>/.autopilot-qa/cna1-run/ の下）で、実物の lineup.py・autopilot.py・stop.py・overnight.py を回した（python3 .autopilot-qa/check.py）。<tmp> は .autopilot-qa/cna1-run。
+3 巡目（origin/main を merge した 80817d4）。worktree の HEAD が評価の途中で 4e279f7 に進んだので、80817d4 の plugins を git archive で <repo>/.autopilot-qa/tip-80817d4 に出し、その実物の lineup.py・autopilot.py・stop.py・overnight.py を一時 repo（<tmp> は <repo>/.autopilot-qa/cna1-run の下）で回した。
+
+$ CNA1_ROOT=.autopilot-qa/tip-80817d4 .venv/bin/python -m pytest .autopilot-qa/test_check_cna1.py -s -q -p no:xdist -p no:cacheprovider --basetemp=.autopilot-qa/cna1-run
 
 $ lineup.py next  # a に着手
 rc=0
-started: <tmp>/r1/repo/docs/specs/2026-12-01-a。予算 30 分。/autopilot の C の手順で進める
+started: <tmp>/repo/docs/specs/2026-12-01-a。予算 30 分。/autopilot の C の手順で進める
 
 $ autopilot.py block a --req R1 --reason x --evidence y
 rc=0
@@ -15,14 +17,14 @@ rc=0
 waiting: 2026-12-01-b（依る spec 2026-12-01-a が block）
 着手できる spec は無い
 
-b: phase=queued waiting_on={'reason': '依る spec 2026-12-01-a が block', 'at': 1796125812.210801} runs.jsonl の行数=1（block の前は 1）
+b: phase=queued waiting_on={'reason': '依る spec 2026-12-01-a が block', 'at': 1796126824.138838} runs.jsonl の行数=1（block の後は 1）
 
 $ lineup.py next  # 2 回目
 rc=0
 waiting: 2026-12-01-b（依る spec 2026-12-01-a が block）
 着手できる spec は無い
 
-b: phase=queued waiting_on={'reason': '依る spec 2026-12-01-a が block', 'at': 1796125812.210801} runs.jsonl の行数=1（block の前は 1）
+b: phase=queued waiting_on={'reason': '依る spec 2026-12-01-a が block', 'at': 1796126824.138838} runs.jsonl の行数=1（block の後は 1）
 
 $ stop.py（Stop hook）
 rc=0
@@ -30,7 +32,7 @@ rc=0
 
 $ autopilot.py status b
 rc=0
-<tmp>/r1/repo/docs/specs/2026-12-01-b: phase=queued
+<tmp>/repo/docs/specs/2026-12-01-b: phase=queued
 承認者: 人
 承認済みで着手待ち: lineup.py next で承認した順に着手する（人の発言は要らない）。今は待つ: 依る spec 2026-12-01-a が block（戻れば次の next が着手する）
 
@@ -53,34 +55,18 @@ approved: 予算 30 分。ここから自走する
 
 $ autopilot.py done a（make_done の成果物を置いて）
 rc=0
+check: OK
+done: 承認から 0.0 分（確認待ちを除く）、着手から 0.1 分。異常: なし。state.json を commit する
 
 $ lineup.py next  # 3 回目（a が戻った後）
 rc=0
-started: <tmp>/r1/repo/docs/specs/2026-12-01-b。予算 30 分。/autopilot の C の手順で進める
+started: <tmp>/repo/docs/specs/2026-12-01-b。予算 30 分。/autopilot の C の手順で進める
 
 b: phase=building waiting_on=None
 
-前の巡の high（依る spec の名前が記録に 2 本あり、lineup-after.json が壊れている）の確かめ直し。後ろに依る spec の無い c を並べた。
-
-$ lineup.py next  # a が記録に 2 本、lineup-after.json='{broken'
-rc=0
-blocked: 2026-12-01-b（lineup-after.json が読めない（JSONDecodeError））
-started: <tmp>/r1-twin/repo/docs/specs/2026-12-01-c。予算 30 分。/autopilot の C の手順で進める
-
-b: phase=blocked blocked=lineup-after.json が読めない（JSONDecodeError） / c: phase=building
-
-$ lineup.py next  # a が記録に 2 本、lineup-after.json='[]'
-rc=0
-blocked: 2026-12-01-b（lineup-after.json の形が読めない）
-started: <tmp>/r1-twin/repo/docs/specs/2026-12-01-c。予算 30 分。/autopilot の C の手順で進める
-
-b: phase=blocked blocked=lineup-after.json の形が読めない / c: phase=building
-
-$ lineup.py next  # a が記録に 2 本、lineup-after.json は正しい
-rc=0
-waiting: 2026-12-01-b（依る spec 2026-12-01-a を名前で 1 本に決められない（このセッションの記録に無いか、2 本以上ある））
-着手できる spec は無い
-
-b: phase=queued waiting_on={'reason': '依る spec 2026-12-01-a を名前で 1 本に決められない（このセッションの記録に無いか、2 本以上ある）', 'at': 1796125821.703831}
-
 R1 pass
+
+同じ検査を、評価の途中で進んだ worktree の HEAD（4e279f7、origin/main の lineup.py next の origin の fetch を含む）でも回し、R1 pass（各 next に「origin の fetch に失敗した（終了コード 128）」の 1 行が増えただけ）。
+
+$ python3 -m pytest <回帰テスト 9 本> plugins/spec-autopilot/tests/test_batch_wait_readers.py -q -n auto  # 80817d4 の写しで
+931 passed in 137.25s
