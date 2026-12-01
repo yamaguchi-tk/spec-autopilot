@@ -1,0 +1,11 @@
+- commit: ccba1f40f95afd3b28389147c70d26ed60c93605
+
+$ grep -n '相づち\|推奨つきの問い' plugins/spec-autopilot/commands/autopilot.md
+113:6. **報告**: ……次にやる作業の選択肢は付けない（「推奨で」の返事が、頼まれていない low の修正などの作業を始めてしまう）。done の後に返事が来たら、main が直前に出した文の種類で分ける。人が頼んだ直しの中で main が推奨つきの問いを 1 つ出していたとき（直し方の選択、承認し直しの提示）は、「OK」「推奨で」をその問いへの答えとして、推奨で進む。報告（問いの無い文）への「OK」「推奨で」は、相づちとして作業しない。main は報告に、頼まれていない作業の問いを付けない。人がこの PR の直しを頼んだら、下の「done の後に直しを頼まれたとき」に進む
+122:- done の後に人に確認するだけなら、`CLI wait` を使わずにそのまま聞く（done の後は Stop hook が止めない）。直し方の選択や承認し直しの提示は、推奨つきの問いを 1 つだけ出す（人の「推奨で」「OK」は、C の 6 のとおりその問いへの答えになる）
+
+$ python3 .autopilot-qa/check.py
+R1 pass (C の 6 と done の後の節に分け方・相づち・頼まれていない作業の問いを付けない文がある)
+R2 pass (3 本とも --check→印→apply の順、壊れた patch は --check rc=128（error: corrupt patch at <worktree>/.autopilot-qa/r2repo/.autopilot-qa/mut-R1-1.patch:9）で印 0 個、旧手順では印 1 個)
+R3 pass (C の 3 に道と block の文があり、5 つの形（壊れた patch・差分なし→rerun-unapplied・差分のある名指し→block・名指し 0 個→block・patch が読めない→block・当たったまま→rerun-reverted）が文のとおり)
+rc=0

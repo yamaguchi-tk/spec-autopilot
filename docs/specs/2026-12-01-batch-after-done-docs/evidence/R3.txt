@@ -1,0 +1,11 @@
+- commit: ccba1f40f95afd3b28389147c70d26ed60c93605
+
+$ grep -n -o '`-R --check` が通らない印は.*`CLI block` で人に戻す' plugins/spec-autopilot/commands/autopilot.md
+104:`-R --check` が通らない印は、同じ名前の patch の `+++ b/` の行が名指しするファイルが 1 つ以上あり、そのどれにも `git diff --quiet HEAD -- <そのファイル>` が通る（HEAD との差分が無い。一度も当たっていない）なら、印を消し、その巡の結果を使わずに `rm -rf .autopilot-qa` してから評価役を回し直す。差分のあるファイルを名指しする印と、名指しするファイルが 1 つも無いか patch を読めない印は、実装役を起動せずに `CLI block` で人に戻す
+
+$ python3 .autopilot-qa/check.py
+（一時の repo .autopilot-qa/r3a〜r3e で、C の 3 の文のとおりに印を裁く手順を、壊れた patch・差分のある名指し・名指し 0 個・patch が無い・当たったままの 5 つの形に当てる）
+R1 pass (C の 6 と done の後の節に分け方・相づち・頼まれていない作業の問いを付けない文がある)
+R2 pass (3 本とも --check→印→apply の順、壊れた patch は --check rc=128（error: corrupt patch at <worktree>/.autopilot-qa/r2repo/.autopilot-qa/mut-R1-1.patch:9）で印 0 個、旧手順では印 1 個)
+R3 pass (C の 3 に道と block の文があり、5 つの形（壊れた patch・差分なし→rerun-unapplied・差分のある名指し→block・名指し 0 個→block・patch が読めない→block・当たったまま→rerun-reverted）が文のとおり)
+rc=0
