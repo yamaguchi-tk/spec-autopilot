@@ -1237,7 +1237,9 @@ def status(d):
     elif phase == "wait":
         lines.append(f"確認待ち: {(s.get('wait') or {}).get('reason')}。人の返事を受けてから autopilot.py resume {d}")
     elif phase == "queued":
-        lines.append("承認済みで着手待ち: lineup.py next で承認した順に着手する（人の発言は要らない）")
+        w = (s.get("waiting_on") or {}).get("reason")
+        lines.append("承認済みで着手待ち: lineup.py next で承認した順に着手する（人の発言は要らない）"
+                     + (f"。今は待つ: {w}（戻れば次の next が着手する）" if w else ""))
     elif phase == "blocked":
         b = s.get("blocked") or {}
         lines.append(f"人に戻した: {b.get('req')}（{b.get('reason')}）。" + ("まず spec を直して approve --by-advisor の承認し直しを試し、通らなければ人に 1 通で示して人の返事を待ち、/autopilot の「人に戻るとき」の手順に従う" if not human_errors(s, scope_sha(section((d / "spec.md").read_text(encoding="utf-8"), "自走の範囲"))) else "人の返事を待ち、返事を受けたら /autopilot の「人に戻るとき」の手順に従う"))
