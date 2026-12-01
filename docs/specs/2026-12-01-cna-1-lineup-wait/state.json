@@ -1,10 +1,10 @@
 {
-  "phase": "building",
+  "phase": "done",
   "slug": "cna-1-lineup-wait",
   "created_at": 1796115575.182625,
   "existing": true,
   "start": "a3025d89888b33b659297b2875a76e19d428b2d9",
-  "last_active_at": 1796128398.494765,
+  "last_active_at": 1796128840.9673269,
   "consent": {
     "sha256": "07d3054435a2cf6f6533f59ece9da66c2d7d236f2a131ed2d4a9845a6b28da98",
     "at": 1796116754.560298
@@ -217,5 +217,16 @@
     "裏で走った agent": 0,
     "承認後に人へ問い": 1,
     "待ちの poll": 0
-  }
+  },
+  "merges": [
+    {
+      "pr": 230,
+      "at": 1796128836.536824,
+      "sha": "52a7a05fb411dba0e8ab52c433a9af122346f5d2",
+      "head": "965e54ce23c852d29dbf5b6675edf0b03409ae5e"
+    }
+  ],
+  "merged_at": 1796128836.5368261,
+  "paused_at_merge": 0.0,
+  "done_at": 1796128840.9238982
 }
