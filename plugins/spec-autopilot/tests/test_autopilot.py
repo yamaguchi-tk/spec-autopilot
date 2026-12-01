@@ -1678,6 +1678,41 @@ def advisor_rule(text):
     return text
 
 
+def ask_plainly_rule(text):
+    """ADVISE の後ろの 1 文から、問いの書き方の節の絶対パスと見出しを取り、そのファイルに見出しの行と 1〜5 の項があることを確かめる。"""
+    path = re.search(r"(/\S+/commands/spec\.md)", text)
+    heading = re.search(r"「(## [^」]+)」", text)
+    assert path and heading, "問いの書き方の節を名指す文が無い"
+    lines = Path(path.group(1)).read_text(encoding="utf-8").splitlines()
+    assert heading.group(1) in lines
+    section = []
+    for line in lines[lines.index(heading.group(1)) + 1:]:
+        if line.startswith("## "):
+            break
+        section.append(line)
+    for n in range(1, 6):
+        assert any(line.startswith(f"{n}. ") for line in section), n
+    assert "流れの外" in text and "1〜5" in text
+    return text
+
+
+def test_session_start_points_to_the_ask_plainly_section_outside_any_spec(repo):
+    ask_plainly_rule(advisor_rule(context(session_start(repo, "startup"))))
+
+
+def test_session_start_points_to_the_ask_plainly_section_next_to_a_building_spec(repo):
+    approved(repo)
+    ask_plainly_rule(advisor_rule(context(session_start(repo, "resume"))))
+
+
+def test_session_start_points_to_the_ask_plainly_section_when_the_hook_cannot_read_the_state(repo):
+    r = subprocess.run([sys.executable, str(START)], input="not json", capture_output=True, text=True, cwd=repo)
+    assert r.returncode == 0, r.stderr
+    out = json.loads(r.stdout)
+    assert "systemMessage" in out
+    ask_plainly_rule(advisor_rule(out["hookSpecificOutput"]["additionalContext"]))
+
+
 def test_session_start_gives_only_the_advisor_rule_without_active_specs(repo):
     d = approved(repo)
     make_done(repo, d)
