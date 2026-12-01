@@ -1,14 +1,17 @@
 """小さい不具合の再現（Issue 195・202・206）。
 
 範囲: autopilot.py の CLI が権限の誤りを 1 行で終えること、lineup.put_on の fetch に --no-prune を付けること、
-      overnight.py の await が await.json を一時ファイルから置き換えて作ること。判定（通す・止める）は変えない
+      overnight.py の await が await.json を一時ファイルから置き換えて作り、書けない・置き換えられない OSError のときは
+      一時ファイルを消して上げ直すこと。判定（通す・止める）は変えない
 想定する脅威: 事故（権限の誤り・git の設定・同時に読むプロセス）だけ
-やらないこと: 権限の誤り以外の OSError の扱い、put_on 以外の fetch、await.json を読む側の変更"""
+やらないこと: CLI の文としての、権限の誤り以外の OSError の扱い、put_on 以外の fetch、await.json を読む側の変更"""
+import errno
 import json
 import os
 import subprocess
 import sys
 from argparse import Namespace
+from pathlib import Path
 
 import pytest
 
@@ -74,16 +77,39 @@ def test_await_writes_its_record_by_replacing_a_finished_file(tmp_path, monkeypa
     assert not (d / "await.json").exists() and [p.name for p in d.iterdir()] == ["awaits.jsonl"]
 
 
-def test_await_leaves_no_temporary_file_when_the_replace_fails(tmp_path, monkeypatch):
-    """置き換えに失敗しても、一時ファイルを spec のディレクトリに残さない（spec のディレクトリは commit する）。"""
+@pytest.mark.parametrize("where", ["write", "replace"])
+def test_await_leaves_no_temporary_file_when_writing_fails(tmp_path, monkeypatch, where):
+    """書き込みの途中か置き換えで OSError になっても、一時ファイルを spec のディレクトリに残さない（spec のディレクトリは commit する）。"""
     d = tmp_path / "spec"
     d.mkdir()
     monkeypatch.setattr(overnight.state, "load_state", lambda _d: {"phase": "building"})
     monkeypatch.setattr(overnight, "await_target", lambda *_: ("abc", []))
+    if where == "write":
+        real = Path.write_text
 
-    def fail(src, dst):
-        raise PermissionError(13, "Permission denied", str(dst))
-    monkeypatch.setattr(overnight.os, "replace", fail)
-    with pytest.raises(PermissionError):
+        def partial(self, text, *a, **k):  # 一時ファイルを途中まで書いてから落ちる
+            real(self, text[:5], *a, **k)
+            raise OSError(errno.ENOSPC, "No space left on device", str(self))
+        monkeypatch.setattr(Path, "write_text", partial)
+    else:
+        def fail(src, dst):
+            raise OSError(errno.ENOSPC, "No space left on device", str(dst))
+        monkeypatch.setattr(overnight.os, "replace", fail)
+    with pytest.raises(OSError) as e:
         overnight.cmd_await(Namespace(dir=str(d), kind="ci", pr=7, timeout_min=1))
+    assert e.value.errno == errno.ENOSPC
     assert list(d.iterdir()) == []
+
+
+@pytest.mark.parametrize("err, shown", [(PermissionError(13, "Permission denied", "/x/state.json"), "/x/state.json に権限が無い（Permission denied）"),
+                                        (PermissionError("x"), "PermissionError に権限が無い（x）")])
+def test_cli_permission_error_line(monkeypatch, capsys, err, shown):
+    """ファイル名や OS の文を持たない PermissionError でも、元の文を落とさずに 1 行で終える。"""
+    import autopilot
+
+    def boom(a):
+        raise err
+    monkeypatch.setattr(autopilot, "cmd_status", boom)
+    with pytest.raises(SystemExit) as e:
+        autopilot.main(["status", "x"])
+    assert e.value.code == f"ERROR: {shown}"
