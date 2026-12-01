@@ -1,12 +1,18 @@
 """人への問いの形を Stop hook が守らせること（cna-5 の R1）を、入口（init・Stop hook の CLI）から確かめる。
 押し返しの本文は hook が出した reason をそのまま transcript に写す（Stop hook の押し返しの行の形）。"""
 import json
+import sys
+from pathlib import Path
 
 import pytest
 
 from test_autopilot import approved, repo, run, stop_hook  # noqa: F401
 from test_goal_stop import demand, feedback_row, goal_with_children, human_row, stop, write_transcript  # noqa: F401
 from test_watch import home
+
+PLUGIN = Path(__file__).resolve().parents[1]
+for sub in ("hooks", "scripts"):
+    sys.path.insert(0, str(PLUGIN / sub))  # stop.decide を直に呼ぶ
 
 GOOD = (
     "背景: spec の草案を示したら、人が文言を直すよう返したので、直した版で承認してよいか確かめたい。\n"
@@ -144,6 +150,32 @@ def test_stop_blocks_again_when_the_question_was_rewritten_and_the_reason_change
 def test_stop_lets_go_when_the_transcript_cannot_be_read(repo, tmp_path, recorded_session):
     out = stop(repo, tmp_path, transcript=tmp_path / "missing.jsonl")
     assert not blocked(out)
+
+
+def test_a_bug_inside_the_question_check_is_not_swallowed_and_reaches_the_hook_main_handler(repo, tmp_path, recorded_session, monkeypatch):
+    import autopilot
+    import stop
+    import transcript
+
+    def boom(*_a, **_k):
+        raise TypeError("boom")
+    monkeypatch.setattr(transcript, "question_lines", boom)
+    path = write_transcript(tmp_path, human_row(), reply(ASK))
+    with pytest.raises(TypeError):
+        stop.decide(autopilot, {"session_id": "s1", "transcript_path": str(path)})
+
+
+def test_a_transcript_that_is_overdue_or_unreadable_in_the_question_check_still_lets_go(repo, tmp_path, recorded_session, monkeypatch):
+    import autopilot
+    import stop
+    import transcript
+
+    path = write_transcript(tmp_path, human_row(), reply(ASK))
+    for err in (transcript.Overdue(), OSError("gone"), ValueError("bad")):
+        def boom(*_a, _e=err, **_k):
+            raise _e
+        monkeypatch.setattr(transcript, "last_reply", boom)
+        assert stop.decide(autopilot, {"session_id": "s1", "transcript_path": str(path)}) is None
 
 
 # --- ほかの止める理由との順 ---

@@ -529,7 +529,7 @@ def question_demand(autopilot, payload, deadline=None):
                 + "\n問いは、問いの種類:・背景:・推奨: の 3 行を付けて `？` で終わる行を 1 つだけ書き直して示す。"
                 "3 つの種類（人しか知らない事実・操作の許可・目的を変える決定）に当たらない問いなら、問わずに進める。")
         return None if transcript.pushed_streak(path, text, deadline) >= 2 else text
-    except Exception:  # transcript が読めない・時間の上限を過ぎた・記録が読めないときは止めない
+    except (OSError, ValueError, transcript.Overdue):  # transcript・記録が読めない・時間の上限を過ぎたときは止めない（ほかの例外は main の「判定できない」に届ける）
         return None
 
 
