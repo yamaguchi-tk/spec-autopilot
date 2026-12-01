@@ -1,10 +1,10 @@
 {
-  "phase": "building",
+  "phase": "done",
   "slug": "batch-origin-wording",
   "created_at": 1796092308.753933,
   "existing": true,
   "start": "6a53309ae5bf8a4be72a88c7e15b0f0eaa886f5f",
-  "last_active_at": 1796114019.93014,
+  "last_active_at": 1796114876.570847,
   "consent": {
     "sha256": "f81217f973b4672478188318253c72ef5f732615e97320674ec01c273aec2472",
     "at": 1796102707.5922508
@@ -129,7 +129,7 @@
   ],
   "anomalies": {
     "空の turn の block": 0,
-    "裏で走った agent": 3,
+    "裏で走った agent": 6,
     "承認後に人へ問い": 0,
     "待ちの poll": 0
   },
@@ -144,5 +144,16 @@
       "fixed": 0,
       "at": 1796114019.9301388
     }
-  ]
+  ],
+  "merges": [
+    {
+      "pr": 224,
+      "at": 1796114870.049453,
+      "sha": "10db0f93948ea135caefc0d3b1e3e216139545d9",
+      "head": "c85912a89983cbef5d8f49e45e20bc0f0846846e"
+    }
+  ],
+  "merged_at": 1796114870.049454,
+  "paused_at_merge": 0.0,
+  "done_at": 1796114876.530581
 }
