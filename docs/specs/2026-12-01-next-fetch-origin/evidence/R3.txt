@@ -1,0 +1,20 @@
+- commit: bc36d01
+
+`fetch.prune`・`remote.origin.prune` を true にし、remote で child のブランチを消した repo で `lineup.py next` を打つ（tip、base c56b1f8 の写し、`--no-prune` を外した tip の写しで比べる）。
+
+$ python3 .autopilot-qa/check.py   # R3 の段（tip）
+PASSED plugins/spec-autopilot/tests/test_lineup.py::test_next_fetch_keeps_remote_refs_of_branches_deleted_on_origin_even_when_prune_is_configured[fetch.prune]
+PASSED plugins/spec-autopilot/tests/test_lineup.py::test_next_fetch_keeps_remote_refs_of_branches_deleted_on_origin_even_when_prune_is_configured[remote.origin.prune]
+2 passed in 4.62s
+
+$ python3 .autopilot-qa/check.py   # R3 の段（base c56b1f8）
+E   AssertionError: assert 'blocked' == 'building'
+FAILED plugins/spec-autopilot/tests/test_lineup.py::test_next_fetch_keeps_remote_refs_of_branches_deleted_on_origin_even_when_prune_is_configured[fetch.prune]
+FAILED plugins/spec-autopilot/tests/test_lineup.py::test_next_fetch_keeps_remote_refs_of_branches_deleted_on_origin_even_when_prune_is_configured[remote.origin.prune]
+2 failed in 4.62s
+
+$ python3 .autopilot-qa/check.py   # 変異（tip の写しで fetch から `--no-prune` を外す）
+E   AssertionError: assert '' == 'refs/remotes/origin/child'
+FAILED plugins/spec-autopilot/tests/test_lineup.py::test_next_fetch_keeps_remote_refs_of_branches_deleted_on_origin_even_when_prune_is_configured[fetch.prune]
+FAILED plugins/spec-autopilot/tests/test_lineup.py::test_next_fetch_keeps_remote_refs_of_branches_deleted_on_origin_even_when_prune_is_configured[remote.origin.prune]
+R3 pass
