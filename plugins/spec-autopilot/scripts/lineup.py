@@ -266,11 +266,12 @@ def cmd_next(a):
         cur = specs(session)
         try:
             dep, ds = dependency(d, s, cur)
+            gone = dep is not None and ds is None and dependency_gone(d, dep.name, cur)  # pairs() が壊れていれば、ここでも ValueError
         except ValueError as e:  # 対のファイルか依る spec の state.json が読めない。「1 本に決められない」と区別して理由に出す
             block(d, s, str(e))
             continue
         if dep is not None and ds is None:
-            if dependency_gone(d, dep.name, cur):
+            if gone:
                 block(d, s, f"依る spec {dep.name} を名前で 1 本に決められない（このセッションの記録に無いか、2 本以上ある）")
             else:
                 wait_for(d, s, f"依る spec {dep.name} を名前で 1 本に決められない（このセッションの記録に無いか、2 本以上ある）")

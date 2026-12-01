@@ -662,6 +662,28 @@ def test_next_blocks_with_the_reason_that_lineup_after_json_cannot_be_read(repo,
 
 
 @pytest.mark.parametrize("content,phrase", BROKEN_PAIRS)
+def test_next_blocks_with_the_reason_that_lineup_after_json_cannot_be_read_when_the_dependency_name_is_twice_in_the_record(
+        repo, tmp_path, content, phrase):
+    subprocess.run([*GIT, "commit", "-q", "--allow-empty", "-m", "c0"], cwd=repo, check=True)
+    a = spec(repo, "a")
+    queue(repo, a)
+    other = tmp_path / "other"
+    subprocess.run([*GIT, "worktree", "add", "-q", "-b", "o", str(other)], cwd=repo, check=True)
+    twin = spec(other, "a")
+    queue(other, twin)
+    b = spec(repo, "b", after=a, size="M")
+    queue(repo, b)
+    set_phase(a, phase="done", done_at=time.time())
+    set_phase(twin, phase="done", done_at=time.time())
+    (Path(os.environ["SPEC_AUTOPILOT_HOME"]) / "lineup-after.json").write_text(content, encoding="utf-8")
+    r = line(repo, "next")
+    assert r.returncode == 0 and "Traceback" not in r.stderr, r.stdout + r.stderr
+    reason = state(b)["blocked"]["reason"]
+    assert state(b)["phase"] == "blocked" and phrase in reason and "記録に無いか" not in reason, reason
+    assert str(repo) not in reason and str(Path.home()) not in reason
+
+
+@pytest.mark.parametrize("content,phrase", BROKEN_PAIRS)
 def test_stop_hook_says_the_line_cannot_be_read_when_lineup_after_json_is_broken(repo, tmp_path, content, phrase):
     broken_pairs(repo, tmp_path, content)
     out = decision(repo)
