@@ -1,0 +1,25 @@
+{
+  "phase": "building",
+  "slug": "ask-plainly-everywhere",
+  "created_at": 1796088298.099211,
+  "existing": true,
+  "start": "4ec112919dc932a68d85e05f91ca39de94d7e885",
+  "last_active_at": 1796092083.834914,
+  "consent": {
+    "sha256": "80fe02440443f4979bb28229d9e02bcc2cb9ed125b73d31438b34c5d7bec582d",
+    "at": 1796088571.151482
+  },
+  "scope_sha256": "1a9c028a687024056a498af0a42e9744633c44fbccccd24a2a9929cd4d7d3d1e",
+  "approved_at": 1796092083.8324869,
+  "approved_by": "OK（全セッションに問いの書き方の 1 文を入れる spec をそのまま承認）",
+  "spec_sha256": "55d7b91ff2c15dbc6fe9c33a92ede5db8d644d0ec898af6e3a42634ee7aa5f0a",
+  "budget_min": 45,
+  "post_budget_min": 45,
+  "history": [],
+  "blocked": null,
+  "paused_sec": 0,
+  "reviews": [],
+  "fails": {},
+  "streak": {},
+  "reworks": {}
+}
