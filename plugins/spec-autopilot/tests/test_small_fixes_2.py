@@ -1,4 +1,9 @@
-"""小さい不具合の再現（Issue 195・202・206）。"""
+"""小さい不具合の再現（Issue 195・202・206）。
+
+範囲: autopilot.py の CLI が権限の誤りを 1 行で終えること、lineup.put_on の fetch に --no-prune を付けること、
+      overnight.py の await が await.json を一時ファイルから置き換えて作ること。判定（通す・止める）は変えない
+想定する脅威: 事故（権限の誤り・git の設定・同時に読むプロセス）だけ
+やらないこと: 権限の誤り以外の OSError の扱い、put_on 以外の fetch、await.json を読む側の変更"""
 import json
 import os
 import subprocess
