@@ -1,4 +1,4 @@
-"""環境変数 SPEC_AUTOPILOT_TEST_SHARD=<i>/<n> のとき、収集したテストを nodeid で並べた順に n 個へ配り、i 番目だけを回す。
+"""環境変数 SPEC_AUTOPILOT_TEST_SHARD=<i>/<n> のとき、収集したテストを並べた順に n 個へ配り、i 番目だけを回す。
 
 CI が job を n 本に分けるために使う。環境変数が無いか空なら全部を回す。
 """
@@ -33,11 +33,8 @@ def pytest_collection_modifyitems(config, items):
     if not value.strip():
         return
     i, n = _parse_shard(value)
-    # 番号は nodeid で並べた順から取る。ランナーごとに収集の順が違っても（parametrize の値を
-    # ファイルの一覧から作るテストなど）、同じ nodeid の集合なら同じ分け方になる。回す順は収集の順のまま
-    rank = {id(item): r for r, item in enumerate(sorted(items, key=lambda it: it.nodeid))}
-    kept = [item for item in items if rank[id(item)] % n == i - 1]
-    dropped = [item for item in items if rank[id(item)] % n != i - 1]
+    kept = [item for idx, item in enumerate(items) if idx % n == i - 1]
+    dropped = [item for idx, item in enumerate(items) if idx % n != i - 1]
     if dropped:
         config.hook.pytest_deselected(items=dropped)
     items[:] = kept
