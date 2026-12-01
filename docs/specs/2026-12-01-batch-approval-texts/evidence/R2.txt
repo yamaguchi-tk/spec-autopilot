@@ -1,30 +1,9 @@
-- commit: 8626d74d6f82016b706129b20bcbc3ab59d5e6ad
+- commit: 19c4411df95912918d79303a070ad30a4918c173
 
-$ python3 -m pytest -p no:cacheprovider -q -rA plugins/spec-autopilot/tests/test_advisor_approval.py::test_approve_by_advisor_refuses_a_requirement_that_moved_from_full_to_partial_and_names_it plugins/spec-autopilot/tests/test_advisor_approval.py::test_approve_by_advisor_refuses_a_state_without_the_fulfil_record_of_the_last_approval plugins/spec-autopilot/tests/test_advisor_approval.py::test_approve_by_advisor_accepts_a_fulfil_column_that_did_not_move_to_partial plugins/spec-autopilot/tests/test_advisor_approval.py::test_block_and_status_say_the_spec_cannot_be_reapproved_by_the_advisor_when_a_requirement_moved_to_partial plugins/spec-autopilot/tests/test_advisor_approval.py::test_block_and_status_still_offer_the_advisor_reapproval_when_the_fulfil_column_did_not_move plugins/spec-autopilot/tests/test_light.py::test_light_block_with_a_requirement_moved_from_full_to_partial_asks_the_human
-PASSED plugins/spec-autopilot/tests/test_advisor_approval.py::test_approve_by_advisor_refuses_a_requirement_that_moved_from_full_to_partial_and_names_it
-PASSED plugins/spec-autopilot/tests/test_advisor_approval.py::test_approve_by_advisor_refuses_a_state_without_the_fulfil_record_of_the_last_approval
-PASSED plugins/spec-autopilot/tests/test_advisor_approval.py::test_approve_by_advisor_accepts_a_fulfil_column_that_did_not_move_to_partial[False-False]
-PASSED plugins/spec-autopilot/tests/test_advisor_approval.py::test_approve_by_advisor_accepts_a_fulfil_column_that_did_not_move_to_partial[True-False]
-PASSED plugins/spec-autopilot/tests/test_advisor_approval.py::test_approve_by_advisor_accepts_a_fulfil_column_that_did_not_move_to_partial[True-True]
-PASSED plugins/spec-autopilot/tests/test_advisor_approval.py::test_block_and_status_say_the_spec_cannot_be_reapproved_by_the_advisor_when_a_requirement_moved_to_partial
-PASSED plugins/spec-autopilot/tests/test_advisor_approval.py::test_block_and_status_still_offer_the_advisor_reapproval_when_the_fulfil_column_did_not_move
-PASSED plugins/spec-autopilot/tests/test_light.py::test_light_block_with_a_requirement_moved_from_full_to_partial_asks_the_human
+$ python3 .autopilot-qa/check.py
+R2 pass
+R4 pass
+R2x pass
 
-$ python3 -m pytest .autopilot-qa/test_qa.py -q -p no:cacheprovider -rA
-PASSED .autopilot-qa/test_qa.py::test_R2_block_and_status_ask_the_human_when_the_fulfil_record_is_missing
-PASSED .autopilot-qa/test_qa.py::test_R2_approve_names_only_the_moved_requirement
-PASSED .autopilot-qa/test_qa.py::test_R2_human_reapproval_records_partial_and_next_advisor_reapproval_passes
-PASSED .autopilot-qa/test_qa.py::test_R2_queue_approval_records_the_fulfil_column
-PASSED .autopilot-qa/test_qa.py::test_R4_missing_lines_and_two_requirement_rejections_print_both_park_commands
-FAILED .autopilot-qa/test_qa.py::test_R2x_status_of_a_light_spec_edited_to_L_does_not_offer_the_advisor_reapproval
-1 failed, 5 passed in 11.23s
-
-$ bash .autopilot-qa/mut.sh mut-R2-2 plugins/spec-autopilot/scripts/advisor_approval.py plugins/spec-autopilot/tests/test_advisor_approval.py::test_approve_by_advisor_refuses_a_requirement_that_moved_from_full_to_partial_and_names_it
-== before mutation
-1 passed in 2.18s
-== mutated
-E       AssertionError: dispatch を引き継がなかった: 前の巡に dispatch が無い
-E       assert (0 == 1)
-plugins/spec-autopilot/tests/test_advisor_approval.py:475: AssertionError
-1 failed in 2.03s
-REVERTED
+$ python3 -m pytest -p no:cacheprovider -q plugins/spec-autopilot/tests/test_advisor_approval.py plugins/spec-autopilot/tests/test_light.py
+156 passed in 224.89s (0:03:44)
