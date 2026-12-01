@@ -37,8 +37,8 @@ def record(d, by, scope):
 
 
 def refuse_mix(a):
-    """--goal は人の発言で 1 回の承認。--queue・--by-advisor（子の承認）とは一緒に使わせない。"""
-    if a.goal and (a.queue or a.by_advisor):
+    """--goal は人の発言で 1 回の承認。--queue・--by-advisor（子の承認）とは一緒に使わせない。approve と lint --goal が呼ぶ（lint に --by-advisor は無い）。"""
+    if a.goal and (a.queue or getattr(a, "by_advisor", False)):
         sys.exit("--goal は --queue・--by-advisor と一緒に使えない（目的の承認は人の発言で 1 回）")
 
 

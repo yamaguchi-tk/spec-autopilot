@@ -281,3 +281,13 @@ def test_lint_goal_errors_for_a_spec_that_is_not_in_discovery(repo, phase):
     assert state(d)["phase"] == phase
     code, errors = lint_goal_errors(repo, d)
     assert code == 1 and any("discovery" in e for e in errors), errors
+
+
+def test_lint_goal_with_queue_is_refused_like_approve_goal_with_queue(repo):
+    d = large_goal(repo)
+    user_says(repo, prompt="目的 OK")
+    refused = run(repo, "approve", str(d), "--by", "目的 OK", "--goal", "--queue")
+    linted = run(repo, "lint", str(d), "--goal", "--queue")
+    assert refused.returncode != 0 and linted.returncode != 0
+    assert "--goal は --queue" in refused.stdout + refused.stderr
+    assert "--goal は --queue" in linted.stdout + linted.stderr

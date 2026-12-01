@@ -968,6 +968,7 @@ def exclude_check_scripts(root):
 
 
 def cmd_lint(a):
+    __import__("goal").refuse_mix(a)  # approve --goal と同じく --queue と一緒には使えない
     try:
         errors, warnings = lint(Path(a.dir), at_approve=a.goal, preflight=True, goal=a.goal, ahead=ahead_minutes(Path(a.dir)) if a.queue else 0)
         errors += consent.refusals(Path(a.dir), goal=True) if a.goal else []  # approve --goal が人の発言のほかで断る検査（依る spec・phase・ADR 行）
