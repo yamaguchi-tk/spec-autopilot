@@ -924,15 +924,13 @@ def cmd_init(a):
         keep_out_of_commits(root, uncommitted)
     save_state(d, s)
     exclude_check_scripts(root)
+    keep_run_records_out(root, s)
     if s.get("uncommitted"):
         print(f"NOTE: この repo は {'・'.join(s['uncommitted'])} の下を commit していない。{'・'.join(s['uncommitted'])} は "
               "commit しない（置き場に中身が `*` の .gitignore を書いた。git add -f もしない）。spec を commit しないときは要件の要約を、"
               "ADR を commit しないときは作り方の選択を、PR の本文に書く", file=sys.stderr)
     print(d)
     return 0
-
-
-IGNORE_ALL = "*\n"
 
 
 def keep_out_of_commits(root, uncommitted):
@@ -942,16 +940,30 @@ def keep_out_of_commits(root, uncommitted):
         p = root / k / ".gitignore"
         if k in uncommitted:
             p.parent.mkdir(parents=True, exist_ok=True)
-            p.write_text(IGNORE_ALL, encoding="utf-8")
-        elif p.is_file() and p.read_text(encoding="utf-8") == IGNORE_ALL and not git_lines(root, "ls-files", "--", str(p.relative_to(root))):
+            p.write_text("*\n", encoding="utf-8")
+        elif p.is_file() and p.read_text(encoding="utf-8") == "*\n" and not git_lines(root, "ls-files", "--", str(p.relative_to(root))):
             p.unlink()
+
+
+def keep_run_records_out(root, s):
+    """docs/specs を追う repo だけ、置き場の .gitignore に実行の記録の 2 行を足し（重ねず、ほかの行は残す）、git がまだ追う分は外し方を NOTE に出す。"""
+    if "docs/specs/" in (s.get("uncommitted") or []):
+        return
+    ignore = ("*/state.json", "*/awaits.jsonl")
+    spec = [f":(glob)docs/specs/{ln}" for ln in ignore]  # pathspec の `*` は `/` をまたぐので glob にして .gitignore の行と同じ範囲にする
+    p = root / "docs" / "specs" / ".gitignore"
+    lines = p.read_text(encoding="utf-8").splitlines() if p.is_file() else []
+    p.write_text("".join(f"{ln}\n" for ln in [*lines, *(x for x in ignore if x not in lines)]), encoding="utf-8")
+    out = try_git(root, ["ls-files", "-z", "--", *spec])
+    if n := len([f for f in out.stdout.split("\0") if f]) if out and out.returncode == 0 else 0:
+        print(f"NOTE: 実行の記録（state.json・awaits.jsonl）を git がまだ {n} 件追っている。ファイルは消さずに外すには `git ls-files -z -- {' '.join(map(repr, spec))} | xargs -0 git rm --cached -q --` を回す（init は index を変えない）", file=sys.stderr)
 
 
 def commit_note(s):
     """done の後に commit するものの知らせ。spec を commit しない repo では commit させない。"""
     if "docs/specs/" in (s.get("uncommitted") or []):
         return "spec・state.json・qa.md・tasks.md は commit しない（この repo は docs/specs を commit していない）"
-    return "state.json を commit する"
+    return "state.json・awaits.jsonl は commit しない（docs/specs/.gitignore で外してある）。qa.md・tasks.md を commit する"
 
 
 def exclude_check_scripts(root):

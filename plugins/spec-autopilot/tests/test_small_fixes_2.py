@@ -30,7 +30,7 @@ def test_a_spec_dir_without_permissions_ends_with_one_line(tmp_path, args):
     """Issue 195: 読めない spec のディレクトリで、traceback ではなく権限の無いファイルを挙げた 1 行で終わる。"""
     r = subprocess.run([sys.executable, str(CLI), "init", "demo"], cwd=tmp_path, capture_output=True, text=True)
     assert r.returncode == 0, r.stderr
-    [d] = (tmp_path / "docs" / "specs").iterdir()
+    [d] = [p for p in (tmp_path / "docs" / "specs").iterdir() if p.is_dir()]  # .gitignore は数えない
     d.chmod(0)
     try:
         r = subprocess.run([sys.executable, str(CLI), args[0], str(d), *args[1:]], cwd=tmp_path, capture_output=True, text=True)
@@ -42,7 +42,7 @@ def test_a_spec_dir_without_permissions_ends_with_one_line(tmp_path, args):
 
 
 def test_put_on_keeps_remote_refs_when_the_config_prunes(tmp_path):
-    """Issue 202: put_on の fetch は、設定の prune で remote の消えたブランチの ref を消さない（merged_child が読む）。"""
+    """Issue 202: put_on の fetch は、設定の prune で remote の消えたブランチの ref を消さない。"""
     def git(cwd, *a):
         r = subprocess.run(["git", "-c", "user.name=t", "-c", "user.email=t@example.com", *a], cwd=cwd,
                            capture_output=True, text=True)
