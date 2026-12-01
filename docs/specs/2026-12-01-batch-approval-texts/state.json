@@ -1,24 +1,58 @@
 {
-  "phase": "blocked",
+  "phase": "building",
   "slug": "batch-approval-texts",
   "created_at": 1796092128.8179278,
   "existing": true,
   "start": "6a53309ae5bf8a4be72a88c7e15b0f0eaa886f5f",
-  "last_active_at": 1796106523.604416,
+  "last_active_at": 1796107863.9553652,
   "consent": {
     "sha256": "3b03499f139cad215e8cadab65a445912a2fe8d7f4625a19874355f51dff4cbd",
     "at": 1796093580.19937
   },
   "scope_sha256": "1a9c028a687024056a498af0a42e9744633c44fbccccd24a2a9929cd4d7d3d1e",
-  "queued_from": "discovery",
-  "queued_at": 1796093759.315562,
-  "approved_by": "相談役（fable-advisor・advice-checker 反証なし）: 相談役 2 段（fable-advisor 可・advice-checker 反証なし 0/10）。親の承認「OK、承認」の子",
+  "queued_at": 1796107836.828927,
+  "approved_by": "人: 4 本とも承認し直す（古い origin/main で L と数えた block の後、中身は変えずに承認し直し）",
   "spec_sha256": "473ed72c9f3606944dac3f6a1635a5699dd7845d38e697755885bdf3cffb89f0",
   "after": null,
-  "blocked": {
-    "req": "着手",
-    "reason": "着手の時点で lint が通らない: 大きさ L の spec は 1 本のまま合意しない。呼び出しの関係でまとまるファイルの塊ごとに spec を分け、それぞれを S か M にする（申告 M・数えた大きさ L（変える 9・呼び出し元 37・別の実装 0））",
-    "evidence": "lineup.py next",
-    "at": 1796106523.604414
-  }
+  "blocked": null,
+  "approved_at": 1796107863.954897,
+  "budget_min": 90,
+  "post_budget_min": 90,
+  "history": [
+    {
+      "approved_at": null,
+      "approved_by": "人: 4 本とも承認し直す（古い origin/main で L と数えた block の後、中身は変えずに承認し直し）",
+      "blocked": {
+        "req": "着手",
+        "reason": "着手の時点で lint が通らない: 大きさ L の spec は 1 本のまま合意しない。呼び出しの関係でまとまるファイルの塊ごとに spec を分け、それぞれを S か M にする（申告 M・数えた大きさ L（変える 9・呼び出し元 37・別の実装 0））",
+        "evidence": "lineup.py next",
+        "at": 1796106523.604414
+      },
+      "done_at": null,
+      "anomalies": null,
+      "reviews": null,
+      "fails": null,
+      "streak": null,
+      "reworks": null,
+      "post_budget_min": null,
+      "paused_sec": null,
+      "light": null,
+      "merges": null,
+      "merged_at": null,
+      "paused_at_merge": null,
+      "parked": null,
+      "qa_runs": null,
+      "handoffs": null,
+      "dispatches": null,
+      "lenses": null,
+      "rolled_back": null,
+      "review_launches": null,
+      "phase": "blocked"
+    }
+  ],
+  "paused_sec": 0,
+  "reviews": [],
+  "fails": {},
+  "streak": {},
+  "reworks": {}
 }
