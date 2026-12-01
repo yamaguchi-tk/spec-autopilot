@@ -1,15 +1,11 @@
-- commit: 7d848add46d7510520db24ca79bed78e2450ef1c
+- commit: c4051164c25bf526549eb0e7be9e00f40366877b
 
-$ python3 -m pytest plugins/spec-autopilot/tests/test_anomalies.py::test_cli_decides_the_agent_by_the_row_times_not_the_transcript_mtime -q -p no:cacheprovider
-7 passed in 1.47s
+$ python3 -m pytest plugins/spec-autopilot/tests/ -q -n auto -p no:cacheprovider
+3001 passed in 218.89s (0:03:38)
+
+$ python3 -m pytest plugins/spec-autopilot/tests/test_anomalies.py plugins/spec-autopilot/tests/test_autopilot.py::test_approve_after_done_moves_the_stamps_of_the_counted_human_turns_to_the_history -q -n auto -p no:cacheprovider -k "row_times or finished or block_report or done_drops or done_keeps or larger_of or stamps"
+27 passed in 7.55s
 
 $ python3 .autopilot-qa/check.py
-R1 pass 合成: 行の時刻 5 通り x mtime 4 通りで件数が同じ
-  transcript 0: subagents 91, tip の CLI の出力 '<写し>.jsonl: 空の turn の block 0、裏で走った agent 15、承認後に人へ問い 9、待ちの poll 0'（mtime 3 通りで 1 通り）、base の 承認後に人へ問い [9, 9, 9]
-  transcript 1: subagents 78, tip の CLI の出力 '<写し>.jsonl: 空の turn の block 0、裏で走った agent 2、承認後に人へ問い 8、待ちの poll 0'（mtime 3 通りで 1 通り）、base の 承認後に人へ問い [8, 8, 10]
-  transcript 2: subagents 57, tip の CLI の出力 '<写し>.jsonl: 空の turn の block 0、裏で走った agent 29、承認後に人へ問い 11、待ちの poll 0'（mtime 3 通りで 1 通り）、base の 承認後に人へ問い [11, 11, 12]
-  transcript 3: subagents 57, tip の CLI の出力 '<写し>.jsonl: 空の turn の block 0、裏で走った agent 0、承認後に人へ問い 0、待ちの poll 0'（mtime 3 通りで 1 通り）、base の 承認後に人へ問い [0, 0, 0]
-  transcript 4: subagents 52, tip の CLI の出力 '<写し>.jsonl: 空の turn の block 0、裏で走った agent 0、承認後に人へ問い 0、待ちの poll 0'（mtime 3 通りで 1 通り）、base の 承認後に人へ問い [0, 0, 0]
-  transcript 5: subagents 50, tip の CLI の出力 '<写し>.jsonl: 承認なし'（mtime 3 通りで 1 通り）、base の 承認後に人へ問い [None, None, None]
-R1 pass 本物の写し 6 本で、mtime 3 通りの CLI の出力が同じ（base は 2 本で mtime により件数が変わった）
-（手元の本物の main の transcript と subagents を .autopilot-qa/real/ に写し、subagent の jsonl の mtime を「元のまま・今・30 日前」に変えて `autopilot.py anomalies` を 3 回回した。写しの path とセッションの id は伏せた）
+R1 pass
+（7 通りの行と meta.json〔行が発言の 60 秒前・古い・発言の後、finished が発言の後・前、境の 895 秒・935 秒〕ごとに、subagent の jsonl の mtime を 0・2 時間前・30 日前・1 時間先の 4 通りに変えて `autopilot.py anomalies` を回し、どれも出力が 1 通りだった）
