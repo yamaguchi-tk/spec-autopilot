@@ -8,7 +8,7 @@ from pathlib import Path
 
 import pytest
 
-from test_autopilot import PLUGIN, PROMPT, alive, approved, iso, make_done, repo, run, state, stop_hook, transcript  # noqa: F401（repo は fixture）
+from test_autopilot import PLUGIN, PROMPT, approved, iso, make_done, repo, resumed, run, state, stop_hook, transcript  # noqa: F401（repo は fixture）
 
 
 def say(text, ago=30):
@@ -197,6 +197,20 @@ def on_desktop(rows):
     return [{**r, "entrypoint": "claude-desktop"} for r in rows]
 
 
+def agent_rows(path, agent, *agos, mtime_ago=None, finished_ago=None):
+    """host が書く subagent の transcript（行ごとの timestamp が agos 秒前）と meta.json を作る。mtime_ago は transcript の mtime
+    （既定は最後の行の時刻）、finished_ago は meta.json に finished を書いた時刻（meta.json の mtime。None なら書かない）。"""
+    f = path.parent / path.stem / "subagents" / f"agent-{agent}.jsonl"
+    meta = f.with_name(f"agent-{agent}.meta.json")
+    f.write_text("".join(json.dumps({"type": "assistant", "timestamp": iso(a), "message": {"role": "assistant", "content": []}}) + "\n"
+                         for a in agos), encoding="utf-8")
+    meta.write_text(json.dumps({"requestShape": "background", **({"finished": True} if finished_ago is not None else {})}), encoding="utf-8")
+    t = time.time() - (min(agos) if mtime_ago is None else mtime_ago)
+    os.utime(f, (t, t))
+    if finished_ago is not None:
+        os.utime(meta, (time.time() - finished_ago,) * 2)
+
+
 def test_cli_does_not_count_an_agent_launched_as_foreground_on_desktop(repo, tmp_path):
     """Desktop では false を明示しても必ず裏で走るので、false を明示したものは数えない。明示しなかったもの・true は数える。"""
     path = transcript(tmp_path, *approve_rows(),
@@ -233,7 +247,7 @@ def waiting(tmp_path, *rows, age_sec=0):
     """Desktop で裏の agent（agentId a1）を起動して turn を終え、待つ間に人が話す。subagent の transcript は age_sec 前に書かれた。"""
     path = transcript(tmp_path, *approve_rows(), *on_desktop(launched_as("g1", False)),
                       reply("実装役が進めているので、返ってきたら評価役に渡します"), say("並列で進められるところは進めて"), *rows)
-    alive(path, "a1", age_sec)
+    agent_rows(path, "a1", age_sec)
     return path
 
 
@@ -272,7 +286,7 @@ def test_cli_does_not_carry_a_question_from_before_the_approval(repo, tmp_path):
     """承認を頼む問いは、承認の後の区間に持ち越さない（since を渡さない CLI で、承認より前の行も読むとき）。"""
     path = transcript(tmp_path, reply("この内容で承認しますか？"), say("OK"), *approve_rows(),
                       *on_desktop(launched_as("g1", False)), reply("実装役が進めています"), say("並列で進めて"))
-    alive(path, "a1")
+    agent_rows(path, "a1", 0)
     assert "承認後に人へ問い 0" in anomalies(repo, path)
 
 
@@ -291,7 +305,7 @@ def test_cli_counts_the_human_when_the_agent_died_without_a_notice(repo, tmp_pat
     path = transcript(tmp_path, *approve_rows(), *on_desktop(launched_as("g1", False)),
                       reply("実装役が進めています"), say("並列で進められるところは進めて"))
     if age_sec is not None:
-        alive(path, "a1", age_sec)
+        agent_rows(path, "a1", age_sec)
     assert "承認後に人へ問い 1" in anomalies(repo, path)
 
 
@@ -301,7 +315,7 @@ def test_cli_reads_a_broken_agent_id_without_failing(repo, tmp_path, bad):
     launch, res = on_desktop(launched_as("g1", False))
     res = {**res, "toolUseResult": {**res["toolUseResult"], "agentId": bad}}
     path = transcript(tmp_path, *approve_rows(), launch, res, reply("進めます"), say("A で"))
-    alive(path, "a1")
+    agent_rows(path, "a1", 0)
     assert "承認後に人へ問い 1" in anomalies(repo, path)
 
 
@@ -482,3 +496,117 @@ def test_done_does_not_count_another_sessions_transcript_when_the_recorded_path_
     make_done(repo, d)
     r = run(repo, "done", str(d))
     assert r.returncode == 0 and "異常: なし" in r.stdout, r.stdout
+
+
+# --- 走っていたかは、subagent の transcript の行の時刻と meta.json の finished で決める（mtime は読まない） ---
+
+def asked(tmp_path, *between, said=30):
+    """Desktop で裏の agent（a1）を 3000 秒前に起動し、main が turn を終えた said 秒前に、人が話す。"""
+    return transcript(tmp_path, *approve_rows(ago=3100), *on_desktop(launched_as("g1", False, ago=3000)), *between,
+                      reply("実装役が進めています", ago=said + 1), say("並列で進められるところは進めて", ago=said))
+
+
+@pytest.mark.parametrize("rows_ago, mtime_ago, count", [
+    ([60], 0, 0), ([60], 7200, 0),  # 発言（30 秒前）の前の 15 分の内の行がある。mtime が古くても走っていた
+    ([5], 7200, 0),  # 発言の後に書いた行がある
+    ([7200], 0, 1), ([7200], 7200, 1),  # 行が古い。mtime が新しくても消えていた
+    ([895], 0, 0), ([935], 0, 1),  # 発言の ALIVE_SEC（900 秒）前の境（発言は 30 秒前なので、930 秒前が境）
+])
+def test_cli_decides_the_agent_by_the_row_times_not_the_transcript_mtime(repo, tmp_path, rows_ago, mtime_ago, count):
+    """同じ transcript の行と meta.json なら、subagent の transcript の mtime だけを変えても件数が変わらない。"""
+    path = asked(tmp_path)
+    agent_rows(path, "a1", *rows_ago, mtime_ago=mtime_ago)
+    assert f"承認後に人へ問い {count}" in anomalies(repo, path)
+
+
+@pytest.mark.parametrize("mtime_ago", [0, 7200])
+def test_cli_does_not_count_the_human_when_the_agent_finished_after_the_human_spoke(repo, tmp_path, mtime_ago):
+    """finished の時刻（meta.json の mtime）が発言より後なら、発言の時点で agent は走っていた（行が古くても）。"""
+    path = asked(tmp_path)
+    agent_rows(path, "a1", 1500, mtime_ago=mtime_ago, finished_ago=10)
+    assert "承認後に人へ問い 0" in anomalies(repo, path)
+
+
+@pytest.mark.parametrize("mtime_ago", [0, 7200])
+def test_cli_counts_the_human_when_the_agent_finished_before_the_human_spoke(repo, tmp_path, mtime_ago):
+    """発言より前に終わったと記録された agent（meta.json の finished が起動の後、発言の前）の後の発言は、走っていたことにしない
+    （終わる直前に書いた行が発言の 15 分の内にあっても）。"""
+    path = asked(tmp_path)
+    agent_rows(path, "a1", 100, mtime_ago=mtime_ago, finished_ago=100)
+    assert "承認後に人へ問い 1" in anomalies(repo, path)
+
+
+@pytest.mark.parametrize("mtime_ago", [0, 7200])
+def test_cli_does_not_end_the_agent_on_a_finished_recorded_before_the_launch(repo, tmp_path, mtime_ago):
+    """起動より前の finished（前の起動の終わり）は、終わりとみなさない。"""
+    path = asked(tmp_path)
+    agent_rows(path, "a1", 100, mtime_ago=mtime_ago, finished_ago=3500)
+    assert "承認後に人へ問い 0" in anomalies(repo, path)
+
+
+@pytest.mark.parametrize("resume, count", [(True, 0), (False, 1)])
+def test_cli_does_not_end_the_agent_on_a_finished_recorded_before_the_resume(repo, tmp_path, resume, count):
+    """再開（resumedAgentId）より前の finished は終わりとみなさない。再開が無ければ、同じ finished は終わり。"""
+    path = asked(tmp_path, *([resumed("a1", ago=800)] if resume else []))
+    agent_rows(path, "a1", 100, mtime_ago=7200, finished_ago=1000)
+    assert f"承認後に人へ問い {count}" in anomalies(repo, path)
+
+
+@pytest.mark.parametrize("mtime_ago", [0, 7200])
+def test_cli_does_not_end_the_agent_on_a_finished_recorded_after_an_interim_notice(repo, tmp_path, mtime_ago):
+    """途中の完了の知らせ（interim）の後に記録された finished（host は途中でも finished を書く）は、終わりとみなさない。"""
+    interim = say(notice('Agent "実装" is waiting on its own background work'), ago=500)
+    path = asked(tmp_path, interim)
+    agent_rows(path, "a1", 100, mtime_ago=mtime_ago, finished_ago=400)
+    assert "承認後に人へ問い 0" in anomalies(repo, path)
+
+
+# --- Stop hook が数えた発言は、done が走っていたと分かったものを外す ---
+
+def counted_at_stop(repo, tmp_path):
+    """agent（a1）が書かない間に、人が 2 回話す（発言の時刻は今から 2000 秒後と 6000 秒後）。Stop hook はどちらも数える。"""
+    d = approved(repo)
+    path = transcript(tmp_path, *on_desktop(launched_as("g1", False, ago=-1)),
+                      reply("実装役が進めています", ago=-1999), say("並列で進められるところは進めて", ago=-2000),
+                      reply("待ちます", ago=-5999), say("まだ？", ago=-6000))
+    agent_rows(path, "a1", 0)
+    hook(repo, path)
+    s = state(d)
+    assert s["anomalies"]["承認後に人へ問い"] == 2 and len(s["anomaly_asks"]) == 2
+    prompt_with_transcript(repo, path)
+    return d, path
+
+
+@pytest.mark.parametrize("wrote, shown", [
+    ([-6001], "異常: なし"),  # 2 回とも、発言の後に agent が書いていた
+    ([-2001], "異常: 承認後に人へ問い 1"),  # 1 回目の発言の後だけ（2 回目の発言の 15 分前までに止まっていた）
+    ([], "異常: 承認後に人へ問い 2"),  # 書かなかった
+])
+def test_done_drops_the_human_turns_the_stop_hook_counted_while_the_agent_was_running(repo, tmp_path, wrote, shown):
+    d, path = counted_at_stop(repo, tmp_path)
+    if wrote:
+        agent_rows(path, "a1", 0, *wrote)
+    make_done(repo, d)
+    r = run(repo, "done", str(d))
+    assert r.returncode == 0 and shown in r.stdout, r.stdout
+
+
+def test_done_keeps_the_recorded_count_when_the_transcript_cannot_be_read(repo, tmp_path):
+    d = approved(repo)
+    hook(repo, transcript(tmp_path, reply("どちらにしますか？", ago=-1), say("A で", ago=-2)))
+    assert state(d)["anomalies"]["承認後に人へ問い"] == 1
+    make_done(repo, d)  # prompt_with_transcript を呼ばないので、done は transcript を読めない
+    assert "異常: 承認後に人へ問い 1" in run(repo, "done", str(d)).stdout
+
+
+@pytest.mark.parametrize("recorded, shown", [(3, "承認後に人へ問い 3"), (0, "承認後に人へ問い 1")])
+def test_done_reports_the_larger_of_the_record_and_the_recount_without_the_stamps(repo, tmp_path, recorded, shown):
+    """数えた発言の控え（anomaly_asks）の無い state.json（この版より前の記録）は、記録と数え直しの大きいほう。"""
+    d = approved(repo)
+    path = transcript(tmp_path, reply("どちらにしますか？", ago=-1), say("A で", ago=-2))
+    prompt_with_transcript(repo, path)
+    s = state(d)
+    s["anomalies"] = {"承認後に人へ問い": recorded}
+    (d / "state.json").write_text(json.dumps(s, ensure_ascii=False), encoding="utf-8")
+    make_done(repo, d)
+    assert shown in run(repo, "done", str(d)).stdout
