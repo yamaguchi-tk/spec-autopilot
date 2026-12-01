@@ -24,7 +24,7 @@ CLI = PLUGIN / "scripts" / "autopilot.py"
 @pytest.mark.skipif(os.geteuid() == 0, reason="root は権限の無いディレクトリも読める")
 @pytest.mark.parametrize("args", [["status"], ["check"], ["done"], ["approve", "--by", "x"]])
 def test_a_spec_dir_without_permissions_ends_with_one_line(tmp_path, args):
-    """Issue 195: 読めない spec のディレクトリで、traceback ではなく読めないファイルを挙げた 1 行で終わる。"""
+    """Issue 195: 読めない spec のディレクトリで、traceback ではなく権限の無いファイルを挙げた 1 行で終わる。"""
     r = subprocess.run([sys.executable, str(CLI), "init", "demo"], cwd=tmp_path, capture_output=True, text=True)
     assert r.returncode == 0, r.stderr
     [d] = (tmp_path / "docs" / "specs").iterdir()
@@ -33,9 +33,9 @@ def test_a_spec_dir_without_permissions_ends_with_one_line(tmp_path, args):
         r = subprocess.run([sys.executable, str(CLI), args[0], str(d), *args[1:]], cwd=tmp_path, capture_output=True, text=True)
     finally:
         d.chmod(0o755)
-    assert r.returncode != 0
+    assert r.returncode != 0 and r.stdout == "" and len(r.stderr.splitlines()) == 1
     assert "Traceback" not in r.stderr
-    assert "読めない" in r.stderr and d.name in r.stderr
+    assert "権限が無い" in r.stderr and d.name in r.stderr
 
 
 def test_put_on_keeps_remote_refs_when_the_config_prunes(tmp_path):
@@ -72,3 +72,18 @@ def test_await_writes_its_record_by_replacing_a_finished_file(tmp_path, monkeypa
     assert overnight.cmd_await(a) == 0
     assert replaced == [str(d / "await.json")]
     assert not (d / "await.json").exists() and [p.name for p in d.iterdir()] == ["awaits.jsonl"]
+
+
+def test_await_leaves_no_temporary_file_when_the_replace_fails(tmp_path, monkeypatch):
+    """置き換えに失敗しても、一時ファイルを spec のディレクトリに残さない（spec のディレクトリは commit する）。"""
+    d = tmp_path / "spec"
+    d.mkdir()
+    monkeypatch.setattr(overnight.state, "load_state", lambda _d: {"phase": "building"})
+    monkeypatch.setattr(overnight, "await_target", lambda *_: ("abc", []))
+
+    def fail(src, dst):
+        raise PermissionError(13, "Permission denied", str(dst))
+    monkeypatch.setattr(overnight.os, "replace", fail)
+    with pytest.raises(PermissionError):
+        overnight.cmd_await(Namespace(dir=str(d), kind="ci", pr=7, timeout_min=1))
+    assert list(d.iterdir()) == []

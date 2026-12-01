@@ -1832,8 +1832,8 @@ def test_status_does_not_call_an_unreadable_spec_dir_missing(repo, tmp_path):
         r = run(repo, "status", str(d))
     finally:
         os.chmod(d, mode)
-    assert r.returncode != 0 and r.stderr.startswith("Traceback (most recent call last):")  # 案内を出さずに例外で終わる
-    assert f"{d / 'state.json'} が無い" not in r.stderr and "PermissionError" in r.stderr.splitlines()[-1]
+    assert r.returncode != 0 and "Traceback" not in r.stderr and "権限が無い" in r.stderr  # 「無い」と案内せず、権限の誤りの 1 行で終わる（Issue 195）
+    assert f"{d / 'state.json'} が無い" not in r.stderr and r.stdout == "" and len(r.stderr.splitlines()) == 1
 
 
 def test_status_shows_phase_budget_and_what_is_left(repo):

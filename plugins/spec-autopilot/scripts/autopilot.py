@@ -1486,7 +1486,7 @@ def main(argv=None):
     try:
         return cmds[a.cmd](a)
     except PermissionError as e:  # 読めない spec のディレクトリ（chmod 0）で traceback にしない（Issue 195）
-        sys.exit(f"ERROR: {e.filename} を読めない（権限を確かめる）")
+        sys.exit(f"ERROR: {e.filename or type(e).__name__} に権限が無い（{e.strerror}）")
 
 
 if __name__ == "__main__":
