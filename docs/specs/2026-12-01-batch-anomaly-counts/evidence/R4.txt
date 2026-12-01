@@ -1,0 +1,7 @@
+- commit: 7d848add46d7510520db24ca79bed78e2450ef1c
+
+$ python3 -m pytest plugins/spec-autopilot/tests/test_anomalies.py::test_done_reports_the_larger_of_the_record_and_the_recount_without_the_stamps -q -p no:cacheprovider
+2 passed in 3.76s
+
+$ python3 .autopilot-qa/check.py
+R4 pass 記録 3・数え直し 1 で 3、記録 0・数え直し 1 で 1

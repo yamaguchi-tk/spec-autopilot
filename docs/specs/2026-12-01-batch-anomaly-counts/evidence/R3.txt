@@ -1,0 +1,8 @@
+- commit: 7d848add46d7510520db24ca79bed78e2450ef1c
+
+$ python3 -m pytest plugins/spec-autopilot/tests/test_anomalies.py::test_cli_counts_the_human_when_the_agent_finished_before_the_human_spoke plugins/spec-autopilot/tests/test_anomalies.py::test_cli_does_not_end_the_agent_on_a_finished_recorded_before_the_resume plugins/spec-autopilot/tests/test_anomalies.py::test_cli_does_not_end_the_agent_on_a_finished_recorded_after_an_interim_notice plugins/spec-autopilot/tests/test_anomalies.py::test_cli_does_not_end_the_agent_on_a_finished_recorded_before_the_launch plugins/spec-autopilot/tests/test_anomalies.py::test_cli_does_not_count_the_human_when_the_agent_finished_after_the_human_spoke -q -p no:cacheprovider
+10 passed in 1.95s
+
+$ python3 .autopilot-qa/check.py
+R3 pass 8 通り（mtime 2 通りずつ）で期待どおり
+（発言より前の finished 1・発言より後の finished 0・起動より前 0・再開より前 0・再開の後で発言の前 1・interim の後 0・interim → 再開 → 発言の前の finished 1・終わりの知らせの後 1）

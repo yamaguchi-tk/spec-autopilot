@@ -1,0 +1,13 @@
+- commit: 7d848add46d7510520db24ca79bed78e2450ef1c
+
+$ python3 -m pytest plugins/spec-autopilot/tests/test_anomalies.py::test_done_drops_the_human_turns_the_stop_hook_counted_while_the_agent_was_running plugins/spec-autopilot/tests/test_anomalies.py::test_done_keeps_the_recorded_count_when_the_transcript_cannot_be_read plugins/spec-autopilot/tests/test_autopilot.py::test_approve_after_done_moves_the_stamps_of_the_counted_human_turns_to_the_history -q -p no:cacheprovider
+5 passed in 9.37s
+
+$ python3 .autopilot-qa/check.py
+R2 pass Stop で 2 件を控え、done で発言の後に書いた行・finished があるものが外れる（0・1・2・0・0、読めなければ 2）
+
+$ python3 -m pytest .autopilot-qa/test_block_probe.py -q -p no:cacheprovider
+E       AssertionError: ## 朝の報告: 2026-12-01-game
+E         - 積んだ操作: 0 件。異常: 承認後に人へ問い 2
+1 failed in 5.51s
+（Stop hook が 2 件を控えた後、agent が 2 回の発言の後に書いた。done なら「異常: なし」になる同じ記録を、block の後の朝の報告は 2 のまま出す）
