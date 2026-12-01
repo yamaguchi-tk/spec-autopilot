@@ -119,7 +119,7 @@ def test_block_and_status_of_a_light_spec_resized_to_l_wait_for_the_human_like_t
     st = run(repo, "status", str(d))
     assert "人の返事を待ち" in st.stdout and "--by-advisor" not in st.stdout, st.stdout
     time.sleep(0.02)
-    both_ran()
+    both_ran(asked=d)
     g = run(repo, "approve", str(d), "--by", "直した", "--by-advisor")
     assert g.returncode == 1 and "人の返事" in g.stdout and state(d)["phase"] == "blocked", g.stdout + g.stderr
 
@@ -130,7 +130,7 @@ def test_light_block_reapproved_by_advisor_keeps_the_light_mark(repo):
     time.sleep(0.02)
     (d / "spec.md").write_text((d / "spec.md").read_text(encoding="utf-8").replace("休憩中に遊べる", "休憩中に手軽に遊べる"), encoding="utf-8")
     time.sleep(0.02)
-    both_ran()
+    both_ran(asked=d)
     r = run(repo, "approve", str(d), "--by", "文を直した", "--by-advisor")
     assert r.returncode == 0, r.stdout + r.stderr
     s = state(d)
@@ -144,7 +144,7 @@ def test_light_block_with_a_requirement_moved_from_full_to_partial_asks_the_huma
     time.sleep(0.02)
     set_fulfil(d, True)
     time.sleep(0.02)
-    both_ran()
+    both_ran(asked=d)
     r = run(repo, "approve", str(d), "--by", "R1 を一部にした", "--by-advisor")
     assert r.returncode == 1 and "人の返事" in r.stdout and "R1" in r.stdout and state(d)["phase"] == "blocked", r.stdout
 
@@ -155,7 +155,7 @@ def test_light_block_with_a_changed_scope_section_asks_the_human(repo):
     time.sleep(0.02)
     (d / "spec.md").write_text((d / "spec.md").read_text(encoding="utf-8").replace("- 範囲: PR まで", "- 範囲: マージまで"), encoding="utf-8")
     time.sleep(0.02)
-    both_ran()
+    both_ran(asked=d)
     r = run(repo, "approve", str(d), "--by", "範囲を広げた", "--by-advisor")
     assert r.returncode == 1 and "人の返事" in r.stdout and state(d)["phase"] == "blocked"
 
@@ -287,7 +287,7 @@ def test_light_approve_refuses_a_size_other_than_s_or_m(repo, size):
     spec = GOOD_SPEC.replace("- 大きさ: S\n", "") if size is None else GOOD_SPEC.replace("- 大きさ: S", f"- 大きさ: {size}")
     assert size is not None or "大きさ:" not in spec
     (d / "spec.md").write_text(spec, encoding="utf-8")
-    both_ran()
+    both_ran(asked=d)
     r = light(repo, "approve", str(d), "--source", "依頼文")
     assert r.returncode != 0 and state(d)["phase"] == "discovery"
 
@@ -618,7 +618,7 @@ def approve_m(repo, d):
 
 def test_m_approve_passes_with_both_advisor_records_and_records_the_advisor_mark(repo):
     d = m_spec(repo)
-    both_ran()
+    both_ran(asked=d)
     r = approve_m(repo, d)
     assert r.returncode == 0, r.stdout + r.stderr
     s = state(d)
@@ -637,9 +637,9 @@ def test_m_approve_passes_with_both_advisor_records_and_records_the_advisor_mark
 def test_m_approve_refuses_without_a_passing_advisor_record(repo, name, advisor, checker, word):
     d = m_spec(repo)
     if advisor is not None:
-        subagent_ran("fable-advisor", advisor)
+        subagent_ran("fable-advisor", advisor, asked=d)
     if checker is not None:
-        subagent_ran("advice-checker", checker)
+        subagent_ran("advice-checker", checker, asked=d)
     r = approve_m(repo, d)
     assert r.returncode == 1 and r.stdout.startswith("ERROR") and word in r.stdout and "合意ありで人に示す" in r.stdout, r.stdout + r.stderr
     assert state(d)["phase"] == "discovery"
@@ -647,15 +647,15 @@ def test_m_approve_refuses_without_a_passing_advisor_record(repo, name, advisor,
 
 def test_m_approve_refuses_when_the_checker_ran_before_the_advisor(repo):
     d = m_spec(repo)
-    subagent_ran("advice-checker", OK_CHECKER)
-    subagent_ran("fable-advisor", OK_ADVISOR)
+    subagent_ran("advice-checker", OK_CHECKER, asked=d)
+    subagent_ran("fable-advisor", OK_ADVISOR, asked=d)
     r = approve_m(repo, d)
     assert r.returncode == 1 and "より前" in r.stdout and state(d)["phase"] == "discovery"
 
 
 def test_m_approve_refuses_records_from_before_the_spec_was_last_changed(repo):
     d = m_spec(repo)
-    both_ran()
+    both_ran(asked=d)
     time.sleep(0.02)
     (d / "spec.md").write_text((d / "spec.md").read_text(encoding="utf-8") + "\n", encoding="utf-8")
     r = approve_m(repo, d)
@@ -664,14 +664,14 @@ def test_m_approve_refuses_records_from_before_the_spec_was_last_changed(repo):
 
 def test_m_approve_refuses_a_qa_write_target_and_shows_the_row(repo):
     d = m_spec(repo, lambda t: t.replace("- QA の書き込み先:\n", "- QA の書き込み先: dev の DB\n"))
-    both_ran()
+    both_ran(asked=d)
     r = approve_m(repo, d)
     assert r.returncode == 1 and "QA の書き込み先: dev の DB" in r.stdout and state(d)["phase"] == "discovery"
 
 
 def test_m_approve_refuses_an_unconfirmed_premise_and_shows_the_row(repo):
     d = m_spec(repo, lambda t: t.replace("- 前提: なし（新しく作るので、頼る既存の振る舞いが無い）", "- 前提: 外の挙動に頼る\n  - 未確認: 確かめていない"))
-    both_ran()
+    both_ran(asked=d)
     r = approve_m(repo, d)
     assert r.returncode == 1 and "- 未確認: 確かめていない" in r.stdout and state(d)["phase"] == "discovery"
 
@@ -691,7 +691,7 @@ def reapprove_after_edit(repo, edit):
     time.sleep(0.02)
     (d / "spec.md").write_text(edit((d / "spec.md").read_text(encoding="utf-8")), encoding="utf-8")
     time.sleep(0.02)
-    both_ran()
+    both_ran(asked=d)
     return d, run(repo, "approve", str(d), "--by", "直した", "--by-advisor")
 
 
@@ -718,7 +718,7 @@ def test_light_approve_names_the_size_rule_when_the_size_is_l(repo):
     """入口の大きさの ERROR の文（承認し直しと共用する関数に移しても変わらない）。"""
     d = init_spec(repo)
     (d / "spec.md").write_text(GOOD_SPEC.replace("- 大きさ: S", "- 大きさ: L"), encoding="utf-8")
-    both_ran()
+    both_ran(asked=d)
     r = light(repo, "approve", str(d), "--source", "依頼文")
     assert r.returncode == 1 and "軽量フローは `- 大きさ: S` か `- 大きさ: M` の spec だけで始める" in r.stdout, r.stdout + r.stderr
     assert state(d)["phase"] == "discovery"
@@ -730,7 +730,7 @@ def test_agreed_block_resized_to_l_is_still_reapproved_by_the_advisor(repo):
     d = blocked_spec(repo)
     (d / "spec.md").write_text((d / "spec.md").read_text(encoding="utf-8").replace("- 大きさ: S", "- 大きさ: L"), encoding="utf-8")
     time.sleep(0.02)
-    both_ran()
+    both_ran(asked=d)
     r = run(repo, "approve", str(d), "--by", "直した", "--by-advisor")
     assert r.returncode == 0 and "approved" in r.stdout, r.stdout + r.stderr
     assert not state(d).get("light")
@@ -743,7 +743,7 @@ def test_light_block_resized_to_l_is_refused_by_the_advisor_reapproval_with_queu
     time.sleep(0.02)
     (d / "spec.md").write_text((d / "spec.md").read_text(encoding="utf-8").replace("- 大きさ: S", "- 大きさ: L"), encoding="utf-8")
     time.sleep(0.02)
-    both_ran()
+    both_ran(asked=d)
     r = run(repo, "approve", str(d), "--by", "直した", "--queue", "--by-advisor")
     assert r.returncode == 1 and "大きさ" in r.stdout and "人の返事" in r.stdout, r.stdout + r.stderr
     assert state(d)["phase"] == "blocked"

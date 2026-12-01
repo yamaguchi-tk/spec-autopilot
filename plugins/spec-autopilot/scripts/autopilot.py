@@ -1114,7 +1114,7 @@ def cmd_approve(a):
     if errors:
         return report(errors, warnings, "")
     by = advisor_approval.BY_PREFIX + a.by if a.by_advisor else a.by
-    if a.goal: return goal.approve(d, by, scope, warnings)  # noqa: E701
+    if a.goal: return goal.approve(d, by, scope, warnings, session)  # noqa: E701
     advisor_approval.record_approval(s, text, scope, excused)  # 次の --by-advisor が突き合わせる控えと、数えなかった確かめられないの主張を state に置く（enqueue・begin はそのまま save する）
     if a.queue:
         return enqueue(d, s, by, session, warnings)

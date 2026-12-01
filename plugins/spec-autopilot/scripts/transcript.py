@@ -93,6 +93,24 @@ def _record(line):
     return r if isinstance(r, dict) and not r.get("isSidechain") else None
 
 
+def pushed_streak(path, text, deadline=None):
+    """最後の人の発言（_human が人と見分けるもの）より後の Stop hook の押し返しのうち、text を含むものが後ろから続けて何回あるか。
+    text を含まない押し返しで数え直す。読めなければ OSError、deadline を過ぎれば Overdue を投げる。"""
+    streak = 0
+    for line in transcript_lines(path, deadline):
+        r = _record(line)
+        m = r.get("message") if r else None
+        content = m.get("content") if isinstance(m, dict) else None
+        if r is None or r.get("type") != "user" or _results(content):
+            continue
+        body = _text(content).strip()
+        if body.startswith("Stop hook feedback"):
+            streak = streak + 1 if text in body else 0
+        elif body and _from_human(r) and not body.startswith(_NOT_HUMAN) and not _HAND_BACK.search(body):
+            streak = 0
+    return streak
+
+
 def _started(st, r, since):
     """since があれば、その時刻の行から数え始める。まだ数え始めていなければ False。"""
     if since is None or st["on"]:
