@@ -233,8 +233,14 @@ def cmd_await(a):
     sha, workflows = await_target(d, s, a)
     timeout = (a.timeout_min if a.timeout_min is not None else DEFAULT_TIMEOUT[a.kind]) * 60
     started = time.time()
-    (d / AWAIT_FILE).write_text(json.dumps({"pid": os.getpid(), "started_at": started, "deadline": started + timeout + GRACE_SEC,
-                                            "kind": a.kind, "pr": a.pr, "dir": str(d)}), encoding="utf-8")
+    tmp = d / f".{AWAIT_FILE}.{os.getpid()}"  # 書き終えてから置き換え、読む側（Stop hook・見回り役・status）に書きかけを見せない
+    try:
+        tmp.write_text(json.dumps({"pid": os.getpid(), "started_at": started, "deadline": started + timeout + GRACE_SEC,
+                                   "kind": a.kind, "pr": a.pr, "dir": str(d)}), encoding="utf-8")
+        os.replace(tmp, d / AWAIT_FILE)
+    except OSError:  # 書けなかった一時ファイルを spec のディレクトリに残さない（commit に入らないように）
+        tmp.unlink(missing_ok=True)
+        raise
     signal.signal(signal.SIGTERM, lambda *_: sys.exit(143))
     result, detail = "error", []
     try:

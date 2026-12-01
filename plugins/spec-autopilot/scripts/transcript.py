@@ -257,3 +257,14 @@ def anomalies(path, since=None, deadline=None):
 def anomaly_line(counts):
     hits = [f"{k} {v}" for k, v in counts.items() if v]
     return "、".join(hits) if hits else "なし"
+
+
+def cmd_anomalies(a):
+    for p in a.paths:
+        try:
+            c = anomalies(p)
+        except OSError as e:
+            print(f"{p}: 読めない（{type(e).__name__}）")
+            continue
+        print(f"{p}: 承認なし" if c is None else f"{p}: " + "、".join(f"{k} {v}" for k, v in c.items()))
+    return 0

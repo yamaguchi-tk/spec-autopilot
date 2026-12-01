@@ -59,7 +59,7 @@ import review_rules  # noqa: E402（overnight.py から出した review の前�
 from out import AFTER_DONE, refuse, report  # noqa: E402（goal.py が autopilot に依らないよう下の層に移した名前。テストは autopilot.<名前> で使い続ける）
 from session import recorded_specs, release, session_file  # noqa: E402
 from state import approver_line, load_state, save_state  # noqa: E402
-from transcript import _iso_epoch, anomalies, anomaly_line, transcript_lines  # noqa: E402
+from transcript import _iso_epoch, anomalies, anomaly_line, cmd_anomalies, transcript_lines  # noqa: E402
 
 TEMPLATES = Path(__file__).resolve().parents[1] / "templates"
 ARTIFACTS = ("spec.md", "tasks.md", "qa.md")
@@ -1434,17 +1434,6 @@ def done_anomalies(s):
     return counts
 
 
-def cmd_anomalies(a):
-    for p in a.paths:
-        try:
-            c = anomalies(p)
-        except OSError as e:
-            print(f"{p}: 読めない（{type(e).__name__}）")
-            continue
-        print(f"{p}: 承認なし" if c is None else f"{p}: " + "、".join(f"{k} {v}" for k, v in c.items()))
-    return 0
-
-
 def main(argv=None):
     p = argparse.ArgumentParser(prog="autopilot.py")
     sub = p.add_subparsers(dest="cmd", required=True)
@@ -1494,7 +1483,10 @@ def main(argv=None):
     cmds = {"init": cmd_init, "lint": cmd_lint, "done": cmd_done, "status": cmd_status, "goal": goal.cmd, "check": cmd_check,  # main が呼ばれたときに名前で引く（テストの差し替えが効く）
             "approve": cmd_approve, "block": cmd_block, "wait": cmd_wait, "resume": cmd_resume, "adopt": cmd_adopt, "fail": cmd_fail,
             "review": cmd_review, "rework": cmd_rework, "size": cmd_size, "active": cmd_active, "anomalies": cmd_anomalies}
-    return cmds[a.cmd](a)
+    try:
+        return cmds[a.cmd](a)
+    except PermissionError as e:  # 読めない spec のディレクトリ（chmod 0）で traceback にしない（Issue 195）
+        sys.exit(f"ERROR: {e.filename or type(e).__name__} に権限が無い（{e.strerror or e}）")
 
 
 if __name__ == "__main__":
