@@ -1,0 +1,18 @@
+{
+  "phase": "queued",
+  "slug": "cna-7-checker-quote-format",
+  "created_at": 1796116267.0854778,
+  "existing": true,
+  "start": "a3025d89888b33b659297b2875a76e19d428b2d9",
+  "last_active_at": 1796123523.86543,
+  "consent": {
+    "sha256": "fa1e24c230f9434aa8309db374aa55580450e0f0f3093c0cb477be7b895de8ae",
+    "at": 1796123334.1331542
+  },
+  "scope_sha256": "1a9c028a687024056a498af0a42e9744633c44fbccccd24a2a9929cd4d7d3d1e",
+  "queued_from": "discovery",
+  "queued_at": 1796123523.864657,
+  "approved_by": "利用者が子 8 本をこの内容で承認（入口の検査は残す・依る spec を足した版）",
+  "spec_sha256": "5fce0a82aca7a2df950cb12cea98b99c98b9c3ead2cb8866272a084048c2f8e0",
+  "after": "2026-12-01-cna-3-advisor-no-and-goal-stop"
+}
