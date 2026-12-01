@@ -2661,6 +2661,18 @@ def test_approve_after_done_returns_to_building_and_the_stop_hook_blocks_again(r
     assert json.loads(stop_hook(repo).stdout)["decision"] == "block"
 
 
+def test_approve_after_done_moves_the_stamps_of_the_counted_human_turns_to_the_history(repo):
+    """Stop hook が数えた発言の時刻の控え（anomaly_asks）は、anomalies と同じく承認し直しで history に移し、新しい巡では消す。"""
+    d = done_spec(repo)
+    s = state(d)
+    s["anomaly_asks"] = [1.5e9, 1.5e9 + 60]
+    (d / "state.json").write_text(json.dumps(s, ensure_ascii=False), encoding="utf-8")
+    user_says(repo, prompt="3 件直してからマージ")
+    assert run(repo, "approve", str(d), "--by", "PR のレビューの 3 件を直す").returncode == 0
+    s = state(d)
+    assert "anomaly_asks" not in s and s["history"][-1]["anomaly_asks"] == [1.5e9, 1.5e9 + 60]
+
+
 def test_approve_after_done_refuses_without_a_prompt_after_done(repo):
     d = done_spec(repo)
     before = (d / "state.json").read_bytes()

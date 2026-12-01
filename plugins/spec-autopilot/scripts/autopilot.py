@@ -59,7 +59,7 @@ import review_rules  # noqa: E402（overnight.py から出した review の前�
 from out import AFTER_DONE, refuse, report  # noqa: E402（goal.py が autopilot に依らないよう下の層に移した名前。テストは autopilot.<名前> で使い続ける）
 from session import recorded_specs, release, session_file  # noqa: E402
 from state import approver_line, load_state, save_state  # noqa: E402
-from transcript import _iso_epoch, anomalies, anomaly_line, cmd_anomalies, transcript_lines  # noqa: E402
+from transcript import _iso_epoch, anomaly_line, cmd_anomalies, done_anomalies, transcript_lines  # noqa: E402
 
 TEMPLATES = Path(__file__).resolve().parents[1] / "templates"
 ARTIFACTS = ("spec.md", "tasks.md", "qa.md")
@@ -1141,7 +1141,7 @@ def cmd_done(a):
     s = load_state(d)
     was_done = s.get("phase") == "done"
     s.update(phase="done", done_at=time.time())
-    s["anomalies"] = done_anomalies(s)
+    s["anomalies"] = done_anomalies(s, session_transcript())
     save_state(d, s)
     release(d)
     if not was_done:
@@ -1171,6 +1171,7 @@ def cmd_block(a):
     wait_at = float(s["wait"]["at"]) if s.get("phase") == "wait" and s.get("wait") else None
     s.update(phase="blocked", blocked={"req": a.req, "reason": a.reason, "evidence": a.evidence, "at": time.time(),
                                        **({"no_rollback": a.no_rollback} if gate else {})})
+    s["anomalies"] = done_anomalies(s, session_transcript())  # 朝の報告に出す前に、Stop hook が数えた発言を判定し直す（done と同じ）
     save_state(d, s)
     release(d)
     __import__("runlog").record(d, s, "block", s["blocked"]["at"], top_end=wait_at or s["blocked"]["at"])
@@ -1425,19 +1426,6 @@ def session_transcript():
         return None
     p = find_transcript(p, os.environ.get("CLAUDE_CODE_SESSION_ID"))  # EnterWorktree で移った後は、記録のパスが古い
     return p if isinstance(p, str) and p else None
-
-
-def done_anomalies(s):
-    """done が出す件数。Stop hook の記録と、done の時点までの transcript の数え直しの、型ごとの大きいほう。"""
-    counts = dict(s.get("anomalies") or {})
-    path = session_transcript()
-    try:
-        now = anomalies(path, since=float(s["approved_at"])) if path else None
-    except (OSError, ValueError, KeyError, TypeError):
-        now = None
-    for k, v in (now or {}).items():
-        counts[k] = max(v, counts.get(k, 0))
-    return counts
 
 
 def main(argv=None):

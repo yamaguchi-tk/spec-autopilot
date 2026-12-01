@@ -1,0 +1,8 @@
+- commit: c4051164c25bf526549eb0e7be9e00f40366877b
+
+$ python3 -m pytest plugins/spec-autopilot/tests/test_anomalies.py plugins/spec-autopilot/tests/test_autopilot.py::test_approve_after_done_moves_the_stamps_of_the_counted_human_turns_to_the_history -q -n auto -p no:cacheprovider -k "row_times or finished or block_report or done_drops or done_keeps or larger_of or stamps"
+27 passed in 7.55s
+
+$ python3 .autopilot-qa/check.py
+R3 pass
+（発言の前の finished は 1、起動より前の finished は 0、再開より前の finished は 0〔再開なしの同じ finished は 1〕、途中の完了の後の finished は 0、途中の完了 → 再開 → 発言の前の finished は 1）

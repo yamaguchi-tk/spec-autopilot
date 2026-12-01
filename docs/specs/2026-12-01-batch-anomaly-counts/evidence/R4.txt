@@ -1,0 +1,8 @@
+- commit: c4051164c25bf526549eb0e7be9e00f40366877b
+
+$ python3 -m pytest plugins/spec-autopilot/tests/test_anomalies.py plugins/spec-autopilot/tests/test_autopilot.py::test_approve_after_done_moves_the_stamps_of_the_counted_human_turns_to_the_history -q -n auto -p no:cacheprovider -k "row_times or finished or block_report or done_drops or done_keeps or larger_of or stamps"
+27 passed in 7.55s
+
+$ python3 .autopilot-qa/check.py
+R4 pass
+（控えの無い state で done_anomalies が、記録 3・数え直し 1 で 3、記録 0・数え直し 1 で 1 を返した）
