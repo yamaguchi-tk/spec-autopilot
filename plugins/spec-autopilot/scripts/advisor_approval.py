@@ -6,8 +6,9 @@
   初回の承認（discovery・queued）と、範囲を変える承認し直し、要件を緩める（満たすかを `一部` に下げる）承認し直し、控え（state.json の fulfil）の無い承認し直しは人の返事が要る
 - 条件は、承認の起点（consent.origin。lint が通した中身なら lint が初めて見た時刻、でなければ spec.md の最後の変更。block の後ならその時刻）より後に、このセッションで fable-advisor が起動し、その後に
   advice-checker が起動していて、fable-advisor の最後の返答に `承認: 可`、advice-checker の最後の返答に
-  `判定: 反証なし（確かめられない 0 / <n>）` の行が、行の先頭が `承認:`・`判定:` の行のうち
-  ちょうど 1 本としてあること。許可の形はこの 1 つだけで、ほかは全部止める
+  `判定: 反証なし（確かめられない <k> / <n>）` の行が、行の先頭が `承認:`・`判定:` の行のうち
+  ちょうど 1 本としてあり、k から、spec の未確認の前提と同じ点を指す主張（reply_verdict の除外。外した主張は state.json の
+  excused_unverified に残り、朝の報告に並ぶ）を引いた数が 0 であること。許可の形はこの 1 つだけで、ほかは全部止める
 - 返答は subagent の transcript の最後の assistant の行の text か、SubagentHandback の `input.message`
 - 想定するのは事故（main が人の返事も相談役の検証も無いまま承認し直すこと）。subagent の記録の偽造は守らない
 """
@@ -21,12 +22,15 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import ladder  # noqa: E402
+import premises  # noqa: E402
 import stages  # noqa: E402
 
 ADVISOR, CHECKER = "fable-advisor", "advice-checker"  # 既定の名前（BY_PREFIX・エラーの文言の呼び名）
 # 数える記録の名前は、相談・検証の段の表（ladder.ADVISORS）の agent の名前だけ
 NAMES = {label: {agent for agent, _, _ in ladder.ADVISORS[role].values()} for label, role in ((ADVISOR, "advisor"), (CHECKER, "checker"))}
 BY_PREFIX = f"相談役（{ADVISOR}・{CHECKER} 反証なし）: "
+CLAIM_QUOTE = re.compile(r"（spec の未確認: (.+)）\s*$")  # 確かめられないの主張に添える、spec の前提の原文
+CLAIM_UNVERIFIED = re.compile(r": 確かめられない[ \t]*—")  # 確かめられないの主張の行
 READ_ERRORS = (OSError, ValueError, KeyError, IndexError, TypeError, AttributeError)
 
 
@@ -38,6 +42,19 @@ def fulfil_of(text):
         if len(cells) == len(stages.METHOD_HEAD) and stages.REQ_ID.fullmatch(cells[0]) and (m := stages.FULFIL.match(cells[2])):
             out[cells[0]] = "全部" if m.group(1) else "一部"
     return out
+
+
+def record_approval(s, text, scope, excused):
+    """承認のとき state に置く控え。fulfil: 満たすかの列が 全部 から 一部 に動いたかを次の承認し直しが見る。scope_sha256: 「最後の承認のときの節」。
+    excused_unverified: R1 で数えなかった確かめられないの主張（朝の報告に並ぶ）。承認のたびに足していく（前の承認で外した主張は残し、同じ claim・premise の組は 1 件）。"""
+    s.update(fulfil=fulfil_of(text), scope_sha256=scope)
+    prev = s.pop("excused_unverified", None)
+    kept = []
+    for e in [*(prev if isinstance(prev, list) else []), *excused]:
+        if e not in kept:
+            kept.append(e)
+    if kept:
+        s["excused_unverified"] = kept
 
 
 def fulfil_errors(s, text):
@@ -106,32 +123,120 @@ def _lines_of(reply, head):
     return [x for x in (y.strip() for y in reply.splitlines()) if x.startswith(head)]
 
 
-def reply_errors(session, since):
-    """相談役の条件（起動の順と 2 つの行）を満たさないものの一覧。空なら通る。phase と自走の範囲は見ない（autopilot.human_errors）。"""
-    if not session:
-        return ["セッションの id（CLAUDE_CODE_SESSION_ID）が無いので、このセッションの相談役の記録を探せない"]
+def premise_blocks(text):
+    """spec の「## 前提」の `- 前提:` ごとの [{"line": 行, "sentence": 先頭の `- 前提: ` を除いた文, "paths": [path], "unverified": [`  - 未確認:` の行]}]。
+    行の種類は premises.PREMISE_KINDS で読む（別の読み方を作らない）。`- 前提:` の次の字下げの行がその前提の確かめ方で、次の `- ` の行で終わる。"""
+    rows, _ = stages.classify(stages.COMMENT_BLOCK.sub("", stages.section(text, "前提") or ""), premises.PREMISE_KINDS)
+    blocks, cur = [], None
+    for kind, m in rows:
+        line = m.string.strip()
+        if kind in ("前提", "前提なし"):
+            cur = {"line": line, "sentence": line.removeprefix("- 前提:").strip(), "paths": [], "unverified": []}
+            blocks.append(cur)
+        elif kind not in premises.HOW_ROWS and kind != "メモ":
+            cur = None
+        elif cur is not None and kind == "path":
+            cur["paths"] += [os.path.normpath(x.group("p")) for x in premises.HOW_PATH.finditer(m.group("how"))]
+        elif cur is not None and kind == "未確認":
+            cur["unverified"].append(line)
+    return blocks
+
+
+def _as_word(word, text):
+    """word が text に、前後の字が英数字・`_`・`-`・`.`・`/` でない形の部分文字列として出るか。"""
+    return re.search(rf"(?<![\w./-]){re.escape(word)}(?![\w./-])", text) is not None
+
+
+def _claim_paths(claim):
+    """確かめられないの主張の `—` の後ろの、path の書き方（`<path>` か `<path>:<行>`）の path。括弧 `（spec の未確認: …）` の中は読まない。"""
+    tail = claim.split("—", 1)[1] if "—" in claim else ""
+    tail = CLAIM_QUOTE.sub("", tail)
+    return [m.group("p") for tok in re.findall(r"[A-Za-z0-9_./-]+(?::\d+(?:[-〜～]\d+)?)?", tail)
+            if ("/" in tok or "." in tok.split(":")[0].strip(".")) and (m := premises.HOW_PATH.fullmatch(tok))]
+
+
+def _excuse(claim, blocks, used):
+    """claim（確かめられないの 1 行）が、まだ外していない未確認の前提と同じ点を指すなら、その前提（blocks の要素）。"""
+    quote = CLAIM_QUOTE.search(claim)
+    if not quote:
+        return None
+    for i, b in enumerate(blocks):
+        if i in used or b["sentence"] != quote.group(1).strip() or not b["unverified"]:
+            continue
+        paths = _claim_paths(claim)
+        words = b["sentence"] + "\n" + "\n".join(b["unverified"])
+        if any(os.path.normpath(x) in b["paths"] or any(_as_word(w, words) for w in (x, os.path.basename(x))) for x in paths):
+            return i, b
+    return None
+
+
+def checker_excused(reply, unverified, d):
+    """検証役の返答の確かめられないの行のうち、spec の未確認の前提と同じ点を指すので数えない主張 [{"claim", "premise"}]。
+    判定の行の数（unverified）と確かめられないの行の数が合わないときは外さない。1 つの前提で外すのは 1 件まで。spec.md が読めないときは ValueError。"""
+    claims = [y for y in (x.strip() for x in reply.splitlines()) if CLAIM_UNVERIFIED.search(y)]
+    if len(claims) != unverified:
+        return []
     try:
-        found = launches(session, since)
-    except ValueError as e:
-        return [str(e)]
-    last = {n: max((x for x in found if x[0] == n), key=lambda x: x[1], default=None) for n in (ADVISOR, CHECKER)}
-    errors = [f"{n} の起動の記録が、承認の起点（lint が中身を初めて見た時刻か spec.md の最後の変更。block の後なら block）より後に無い" for n in (ADVISOR, CHECKER) if not last[n]]
-    if all(last.values()) and last[CHECKER][1] <= last[ADVISOR][1]:
-        errors.append(f"{CHECKER} の起動が {ADVISOR} の起動より前（{ADVISOR} の推奨を {CHECKER} が検証した順になっていない）")
-    if last[ADVISOR]:
-        approvals = _lines_of(last[ADVISOR][2], "承認:")
+        blocks = premise_blocks((Path(d) / "spec.md").read_text(encoding="utf-8"))
+    except READ_ERRORS as e:
+        raise ValueError(f"spec.md が読めない（{type(e).__name__}）ので、未確認の前提と同じ点を指す主張を外せない") from None
+    out, used = [], set()
+    for c in claims:
+        if hit := _excuse(c, blocks, used):
+            used.add(hit[0])
+            out.append({"claim": c, "premise": hit[1]["line"]})
+    return out
+
+
+def reply_verdict(role, reply, d):
+    """返答 1 本の判定。(errors, excused)。errors は否か形の違いの理由の一覧（空なら可）、excused は R1 で数えなかった確かめられないの主張。
+    role は ADVISOR（`承認:` の行）か CHECKER（`判定:` の行。確かめられないの数から、spec の未確認の前提と同じ点を指す主張を外す）。d は承認する spec のディレクトリ。"""
+    errors, excused = [], []
+    if role == ADVISOR:
+        approvals = _lines_of(reply, "承認:")
         if len(approvals) != 1:
             errors.append(f"{ADVISOR} の最後の返答の `承認:` の行が {len(approvals)} 本（ちょうど 1 本の `承認: 可` が要る）")
         elif approvals[0] != "承認: 可":
             errors.append(f"{ADVISOR} の最後の返答に `承認: 可` の行が無い（{approvals[0]}）")
-    if last[CHECKER]:
-        judged = _lines_of(last[CHECKER][2], "判定:")
-        if len(judged) != 1:
-            errors.append(f"{CHECKER} の最後の返答の `判定:` の行が {len(judged)} 本（ちょうど 1 本の `判定: 反証なし（確かめられない 0 / <n>）` が要る）")
-        elif not (m := re.fullmatch(r"判定: (反証あり|反証なし)(.*)", judged[0])):
-            errors.append(f"{CHECKER} の判定が `判定: 反証なし（確かめられない 0 / <n>）` の形でない（{judged[0]}）")
-        elif m.group(1) == "反証あり":
-            errors.append(f"{CHECKER} の判定が反証あり")
-        elif not re.fullmatch(r"（確かめられない 0 / \d+）", m.group(2)):
-            errors.append(f"{CHECKER} の判定が `判定: 反証なし（確かめられない 0 / <n>）` の形でない（確かめられない 1 以上か、形が違う: {judged[0]}）")
-    return errors
+        return errors, excused
+    judged = _lines_of(reply, "判定:")
+    if len(judged) != 1:
+        errors.append(f"{CHECKER} の最後の返答の `判定:` の行が {len(judged)} 本（ちょうど 1 本の `判定: 反証なし（確かめられない 0 / <n>）` が要る）")
+    elif not (m := re.fullmatch(r"判定: (反証あり|反証なし)(.*)", judged[0])):
+        errors.append(f"{CHECKER} の判定が `判定: 反証なし（確かめられない 0 / <n>）` の形でない（{judged[0]}）")
+    elif m.group(1) == "反証あり":
+        errors.append(f"{CHECKER} の判定が反証あり")
+    elif not (c := re.fullmatch(r"（確かめられない (\d+) / \d+）", m.group(2))):
+        errors.append(f"{CHECKER} の判定が `判定: 反証なし（確かめられない 0 / <n>）` の形でない（確かめられない 1 以上か、形が違う: {judged[0]}）")
+    elif int(c.group(1)):
+        try:
+            excused = checker_excused(reply, int(c.group(1)), d)
+        except ValueError as e:
+            errors.append(f"{CHECKER} の判定を確かめられない: {e}")
+        else:
+            if len(excused) != int(c.group(1)):
+                excused = []
+                errors.append(f"{CHECKER} の判定が `判定: 反証なし（確かめられない 0 / <n>）` の形でない（確かめられない 1 以上か、形が違う: {judged[0]}）")
+    return errors, excused
+
+
+def reply_errors(session, since, d):
+    """相談役の条件（起動の順と 2 つの行）を満たさないものと、数えなかった確かめられないの主張の (errors, excused)。errors が空なら通る。
+    phase と自走の範囲は見ない（autopilot.human_errors）。d は承認する spec のディレクトリ（R1 の除外が前提の節を読む）。"""
+    if not session:
+        return ["セッションの id（CLAUDE_CODE_SESSION_ID）が無いので、このセッションの相談役の記録を探せない"], []
+    try:
+        found = launches(session, since)
+    except ValueError as e:
+        return [str(e)], []
+    last = {n: max((x for x in found if x[0] == n), key=lambda x: x[1], default=None) for n in (ADVISOR, CHECKER)}
+    errors = [f"{n} の起動の記録が、承認の起点（lint が中身を初めて見た時刻か spec.md の最後の変更。block の後なら block）より後に無い" for n in (ADVISOR, CHECKER) if not last[n]]
+    if all(last.values()) and last[CHECKER][1] <= last[ADVISOR][1]:
+        errors.append(f"{CHECKER} の起動が {ADVISOR} の起動より前（{ADVISOR} の推奨を {CHECKER} が検証した順になっていない）")
+    excused = []
+    for n in (ADVISOR, CHECKER):
+        if last[n]:
+            errs, exc = reply_verdict(n, last[n][2], d)
+            errors += errs
+            excused += exc
+    return errors, [] if errors else excused

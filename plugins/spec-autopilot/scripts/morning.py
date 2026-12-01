@@ -45,6 +45,12 @@ def _waiting(s, parked, rollbacks, unreadable):
     return waiting
 
 
+def _excused(s):
+    """approve が数えなかった確かめられないの主張（state.json の excused_unverified）。形の違う要素は読まない。"""
+    got = s.get("excused_unverified")
+    return [e for e in got if isinstance(e, dict) and isinstance(e.get("claim"), str) and isinstance(e.get("premise"), str)] if isinstance(got, list) else []
+
+
 def _head_lines(d, s, parked, strict, unreadable):
     """朝の報告の頭の行（見出し・承認者〔承認の後だけ。見出しの外に置き、DM にも届ける〕・本番・人の判断を待つもの）。"""
     rollbacks = _rollbacks(s)
@@ -52,7 +58,8 @@ def _head_lines(d, s, parked, strict, unreadable):
     prod = (production_label(d, s) or deploy_view(d, s)) if strict else UNREADABLE_PROD
     return [f"## 朝の報告: {d.name}", *([a] if (a := approver_line(s)) else []),
             f"本番: {prod or 'この夜はデプロイしていない'}" + (f"。戻した: {'、'.join(rollbacks)}" if rollbacks else ""),
-            ("人の判断を待つもの: " + "、".join(waiting)) if waiting else "人の判断を待つものは無い"]
+            ("人の判断を待つもの: " + "、".join(waiting)) if waiting else "人の判断を待つものは無い",
+            *[f"未確認の前提で数えなかった確かめられない: {e['claim']}（前提: {e['premise']}）" for e in _excused(s)]]
 
 
 def _qa_rows(d):
