@@ -1,6 +1,6 @@
-- commit: 5e166c4fd158848e541d76476d0021c544bbcb39
+- commit: d86bb4a9e109daf59ea036668a661b183c4ca304
 
-$ .venv/bin/python3 -m pytest -p no:cacheprovider -v plugins/spec-autopilot/tests/test_batch_wait_readers.py::test_an_unreadable_await_row_is_handed_to_the_human_without_the_path_or_a_fix_and_continue plugins/spec-autopilot/tests/test_batch_wait_readers.py::test_an_unreadable_await_row_after_the_merge_tells_to_roll_back_first plugins/spec-autopilot/tests/test_batch_wait_readers.py::test_other_unreadable_things_keep_the_fix_and_continue_sentence plugins/spec-autopilot/tests/test_batch_wait_readers.py::test_a_failure_while_building_the_await_sentence_still_stops
+$ ../article-analysis-autopilot-c5168d/.venv/bin/python3 -m pytest -p no:cacheprovider -v plugins/spec-autopilot/tests/test_batch_wait_readers.py::test_an_unreadable_await_row_is_handed_to_the_human_without_the_path_or_a_fix_and_continue plugins/spec-autopilot/tests/test_batch_wait_readers.py::test_an_unreadable_await_row_after_the_merge_tells_to_roll_back_first plugins/spec-autopilot/tests/test_batch_wait_readers.py::test_other_unreadable_things_keep_the_fix_and_continue_sentence plugins/spec-autopilot/tests/test_batch_wait_readers.py::test_a_failure_while_building_the_await_sentence_still_stops plugins/spec-autopilot/tests/test_batch_wait_readers.py::test_a_failure_inside_production_errors_names_its_type_in_the_stop_text_for_a_merge_only_spec .autopilot-qa/test_qa_batch.py::test_r4_failure_inside_production_errors_reaches_the_stop_text
 ...::test_an_unreadable_await_row_is_handed_to_the_human_without_the_path_or_a_fix_and_continue[stop-hook-scope-merge] PASSED
 ...::test_an_unreadable_await_row_is_handed_to_the_human_without_the_path_or_a_fix_and_continue[stop-hook-full-before-merge] PASSED
 ...::test_an_unreadable_await_row_is_handed_to_the_human_without_the_path_or_a_fix_and_continue[stop-hook-full-after-merge] PASSED
@@ -10,11 +10,16 @@ $ .venv/bin/python3 -m pytest -p no:cacheprovider -v plugins/spec-autopilot/test
 ...::test_an_unreadable_await_row_after_the_merge_tells_to_roll_back_first PASSED
 ...::test_other_unreadable_things_keep_the_fix_and_continue_sentence PASSED
 ...::test_a_failure_while_building_the_await_sentence_still_stops PASSED
-============================== 9 passed in 12.18s ==============================
+...::test_a_failure_inside_production_errors_names_its_type_in_the_stop_text_for_a_merge_only_spec PASSED
+.autopilot-qa/test_qa_batch.py::test_r4_failure_inside_production_errors_reaches_the_stop_text PASSED
+============================= 11 passed in 14.92s ==============================
 
-$ bash .autopilot-qa/mut-R4-1.sh   # hooks/stop.py の止める文に str(e)（絶対パスを含む）を混ぜる変異
+$ ../article-analysis-autopilot-c5168d/.venv/bin/python3 -m pytest -p no:cacheprovider -q -s .autopilot-qa/test_qa_batch.py::test_r4_failure_inside_production_errors_reaches_the_stop_text | grep TEXT:
+TEXT: 2026-12-01-game: awaits.jsonl:1 の待ちの記録が読めないので、数えずに止める。行を消さずに（agent が消すと数え漏れる）autopilot.py block で人に戻す（本番を調べられない（RuntimeError）ので、断られる側に倒す。本番が良くないと block に断られる。戻せない理由を --no-rollback に書く）。
+
+$ bash .autopilot-qa/mut.sh .autopilot-qa/mut-R4-2.patch plugins/spec-autopilot/hooks/stop.py d86bb4a9e109daf59ea036668a661b183c4ca304 plugins/spec-autopilot/tests/test_batch_wait_readers.py::test_an_unreadable_await_row_is_handed_to_the_human_without_the_path_or_a_fix_and_continue   # 止める文に str(e)（絶対パスを含む）を混ぜる変異
 == before
-6 passed in 13.66s
+6 passed in 10.33s
 == mutated
 E       assert ('/private/va..._row_i0/repo' not in '自走中の spec が...block で人に戻す。'
 E       assert ('/private/va..._row_i1/repo' not in '自走中の spec が...llback に書く）。'
