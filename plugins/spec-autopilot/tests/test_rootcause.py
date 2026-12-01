@@ -101,6 +101,18 @@ def test_two_requirement_sentence_rejections_on_one_req_both_land_in_parked(repo
     assert "要らなくする" in text and "入力の約束を変える" in text and "盤面" in text and "PWNED" in text
 
 
+def test_rework_with_a_missing_rejected_line_and_a_requirement_sentence_line_prints_both_and_records_nothing(repo):
+    d = ready(repo)
+    p = adr(repo, "both.md", "- 直し方: 局所の継ぎ足し", "- 要件の文で退けた: 要らなくする（R1 の「盤面」）")
+    r = rework(repo, d, p)
+    out = r.stdout + r.stderr
+    assert r.returncode == 1 and reworks(repo, d) == []
+    assert "入力の約束を変える" in out and "設計を変える" in out  # 足りない行
+    cmds = [l for l in out.splitlines() if "overnight.py" in l and " park " in l]
+    assert len(cmds) == 1 and shlex.split(cmds[0])[shlex.split(cmds[0]).index("--req") + 1] == "R1", out
+    assert out.index("設計を変える") < out.index("overnight.py")  # 足りない行に続けて出す
+
+
 def test_requirement_sentence_rejection_of_unknown_req_is_refused_at_once(repo):
     d = ready(repo)
     p = adr(repo, "unk.md", "- 直し方: 設計を変える", "- 要件の文で退けた: 要らなくする（R9 の「x」）",

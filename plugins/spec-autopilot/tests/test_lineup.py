@@ -13,7 +13,7 @@ import pytest
 from test_autopilot import (EXISTING_SECTIONS, GOOD_SPEC, PLUGIN, existing_repo, init_spec, make_done, repo, run, state,  # noqa: F401
                            stop_hook, user_says)
 from test_overnight import FULL, GIT, gh, scoped  # noqa: F401
-from test_rollback import NIGHT_NOTES, aws_home, fake_mac, gdd_on, with_budget
+from test_rollback import NIGHT_NOTES, aws_home, fake_mac, gdd_on, night_mac, with_budget
 
 LINEUP = PLUGIN / "scripts" / "lineup.py"
 START = PLUGIN / "hooks" / "session_start.py"
@@ -140,6 +140,28 @@ def test_queue_gives_no_night_notes_when_the_specs_queued_before_and_this_one_to
 def test_queue_gives_the_night_notes_when_the_specs_queued_before_push_the_end_past_an_hour(repo, tmp_path, monkeypatch):
     out = night_notes_of_the_second(repo, tmp_path, monkeypatch, 20, 20)  # 前に 20＋20 分、この spec は 20＋20 分で 80 分
     assert all(w in out for w in NIGHT_NOTES), out
+
+
+def third_of_three_30_minute_specs(repo, tmp_path, monkeypatch):
+    """予算 30 分（見込み 60 分）の spec 3 本のうち、1・2 本目を approve --queue で queued にして 3 本目を返す。"""
+    night_mac(tmp_path, monkeypatch)
+    a, b, c = (spec(repo, x, text=with_budget(scoped(FULL), 30)) for x in "abc")
+    queue(repo, a, b)
+    return c
+
+
+def test_lint_queue_gives_the_night_notes_when_the_specs_ahead_push_the_end_past_an_hour(repo, tmp_path, monkeypatch):
+    c = third_of_three_30_minute_specs(repo, tmp_path, monkeypatch)
+    r = run(repo, "lint", str(c), "--queue")
+    assert r.returncode == 0, r.stdout + r.stderr
+    assert all(w in r.stdout for w in NIGHT_NOTES), r.stdout
+
+
+def test_lint_without_queue_gives_no_night_notes_for_the_same_third_spec(repo, tmp_path, monkeypatch):
+    c = third_of_three_30_minute_specs(repo, tmp_path, monkeypatch)
+    r = run(repo, "lint", str(c))
+    assert r.returncode == 0, r.stdout + r.stderr
+    assert not [w for w in NIGHT_NOTES if w in r.stdout], r.stdout
 
 
 # --- 着手（next） ---

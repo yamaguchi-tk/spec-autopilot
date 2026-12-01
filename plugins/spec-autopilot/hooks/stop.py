@@ -69,7 +69,29 @@ def judge(autopilot, d, record=True):
     try:  # phase が building と分かった後は、読めないものも止める理由にする（弁に回さない）
         return judge_building(autopilot, d, s, record)
     except Exception as e:
+        if type(e).__name__ == "UnreadableAwaits":
+            return unreadable_awaits(d, s, e), None
         return f"{d.name}: 成果物か state.json の値が読めない（{type(e).__name__}）。直して続ける", None
+
+
+def unreadable_awaits(d, s, e):
+    """読めない待ちの記録で止める文。行は agent が消さず block で人に戻す（例外の文には絶対パスが入るので混ぜない）。
+    block が本番の良くないことを理由に断る spec では、先に戻すか --no-rollback に戻せない理由を書く案内も添える。
+    本番を調べる途中の失敗は、断られる側に倒して案内を足す（止める文は必ず返す）。"""
+    import deploy
+
+    text = (f"{d.name}: {e.name}:{e.line} の待ちの記録が読めないので、数えずに止める。行を消さずに（agent が消すと数え漏れる）"
+            "autopilot.py block で人に戻す")
+    failed = ""
+    try:
+        refused = bool(deploy.production_errors(d, s, done=False))
+    except Exception as err:  # 種類だけを文に出す（例外の文には絶対パスが入りうる）
+        refused = True
+        failed = f"本番を調べられない（{type(err).__name__}）ので、断られる側に倒す。"
+    if not refused:
+        return text + "。"
+    first = "マージの後なので、先に spec の `- ロールバック:` でロールバックするか、" if s.get("merges") and not deploy.going_back(s) else ""
+    return text + f"（{failed}本番が良くないと block に断られる。{first}戻せない理由を --no-rollback に書く）。"
 
 
 def judge_building(autopilot, d, s, record=True):
@@ -439,13 +461,15 @@ def anomaly_notice(autopilot, payload, deadline=None):
         if s.get("phase") != "building":
             continue
         try:
-            counts = transcript.anomalies(path, since=float(s["approved_at"]), deadline=deadline) or {}
+            asks = {}
+            counts = transcript.anomalies(path, since=float(s["approved_at"]), deadline=deadline, asks=asks) or {}
         except transcript.Overdue:
             break
         before = s.get("anomalies") or {}
         grown = {k: v for k, v in counts.items() if v > before.get(k, 0)}
         if grown:
             s["anomalies"] = {**before, **counts}
+            s["anomaly_asks"] = asks["counted"]  # 数えた人の発言の時刻。done が transcript を読み直して、走っていたと分かったものを外す
             autopilot.save_state(d, s)
             lines.append(f"{d.name}: 自走の異常（手順の約束から外れた動き）: {transcript.anomaly_line(grown)}")
     return "\n".join(lines) or None

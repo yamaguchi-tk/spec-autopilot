@@ -1,0 +1,9 @@
+- commit: 8626d74d6f82016b706129b20bcbc3ab59d5e6ad
+
+$ python3 -m pytest -p no:cacheprovider -q -rA plugins/spec-autopilot/tests/test_lineup.py::test_lint_queue_gives_the_night_notes_when_the_specs_ahead_push_the_end_past_an_hour plugins/spec-autopilot/tests/test_lineup.py::test_lint_without_queue_gives_no_night_notes_for_the_same_third_spec
+PASSED plugins/spec-autopilot/tests/test_lineup.py::test_lint_queue_gives_the_night_notes_when_the_specs_ahead_push_the_end_past_an_hour
+PASSED plugins/spec-autopilot/tests/test_lineup.py::test_lint_without_queue_gives_no_night_notes_for_the_same_third_spec
+
+$ grep -n -o "CLI lint <dir> --queue\` にする\|承認の前の \`CLI lint\` も同じ \`--queue\` を付けて回す" plugins/spec-autopilot/commands/autopilot.md
+82:CLI lint <dir> --queue` にする
+87:承認の前の `CLI lint` も同じ `--queue` を付けて回す

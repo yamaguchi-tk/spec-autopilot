@@ -78,8 +78,8 @@ def refuse_if_unfit(adr_file, adr_path, d, reqs=None):
     unknown = sorted({r[1] for r in REQ_REJECT.findall(text)} - set(reqs)) if reqs is not None else []
     if unknown:
         sys.exit(f"rework: {', '.join(unknown)} は spec.md の要件に無い（`- 要件の文で退けた:` の R<n> を直す）")
-    if missing:
-        sys.exit("rework: ADR に足りない行がある。\n" + "\n".join(f"- {m}" for m in missing))
-    if cmds:
-        sys.exit("rework: 要件の文で退けた直しがある。作り直しは記録しない。その要件を park に積む（人が要件の文を直すかを決める）:\n"
-                 + "\n".join(cmds))
+    park = ("要件の文で退けた直しがある。作り直しは記録しない。その要件を park に積む（人が要件の文を直すかを決める）:\n" + "\n".join(cmds)) if cmds else ""
+    if missing:  # 足りない行に続けて park のコマンドも出す（足りない行を直した後にもう 1 巡かけない）
+        sys.exit("rework: ADR に足りない行がある。\n" + "\n".join(f"- {m}" for m in missing) + ("\n" + park if park else ""))
+    if park:
+        sys.exit("rework: " + park)

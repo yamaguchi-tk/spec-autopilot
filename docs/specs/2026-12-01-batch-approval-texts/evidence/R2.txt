@@ -1,0 +1,18 @@
+- commit: 88dc372ece4f87d596a54fbb5f05353b277c5ff5
+
+$ python3 .autopilot-qa/check.py
+.........                                                                [100%]
+9 passed in 11.08s
+
+R2 pass
+（検査の 9 形: 軽量フローの S→L・大きさの行を消す・S→M と未確認の前提・S→M だけ・変えない・全部→一部、合意ありの 全部→一部・fulfil の控え無し・変えない。どれも status の案内と approve --by-advisor の門の答えが一致）
+
+$ python3 -m pytest -p no:cacheprovider plugins/spec-autopilot/tests/test_lineup.py plugins/spec-autopilot/tests/test_goal.py plugins/spec-autopilot/tests/test_advisor_approval.py plugins/spec-autopilot/tests/test_rootcause.py plugins/spec-autopilot/tests/test_autopilot.py plugins/spec-autopilot/tests/test_autopilot_r3_equivalence.py plugins/spec-autopilot/tests/test_autopilot_equivalence.py plugins/spec-autopilot/tests/test_light.py plugins/spec-autopilot/tests/test_import_layers.py -q -n auto
+1291 passed in 126.43s (0:02:06)
+
+$ bash .autopilot-qa/mut.sh .autopilot-qa/mut-R2-3.patch plugins/spec-autopilot/scripts/autopilot.py 88dc372ece4f87d596a54fbb5f05353b277c5ff5 plugins/spec-autopilot/tests/test_light.py::test_block_and_status_of_a_light_spec_resized_to_l_wait_for_the_human_like_the_approve_gate
+1 passed in 1.65s
+--- 変異の後
+E       AssertionError: blocked: R1。人に示す前に、spec を直し、fable-advisor → advice-checker を起動して `approve --by-advisor` で承認し直すのを試す（数えられるのは spec を直した後に起動した相談役だけ）。通らなければ `lineup.py next` で次に進み、人に 1 通で示す
+戻した: 印なし
+（変異 mut-R2-3: reply_needed から `reapproval_errors(s, text) or` を外す。証拠のテストが assert で落ちた）

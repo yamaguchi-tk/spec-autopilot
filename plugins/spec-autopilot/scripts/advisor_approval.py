@@ -2,7 +2,8 @@
 """夜の間の承認し直し（autopilot.py approve --by-advisor）の門。人の発言の代わりに、相談役 2 本の起動の記録を受ける。
 
 - 受けるのは、承認を記録した spec（人の承認の無い軽量フローの spec を含む）が block した後の承認し直しだけ（phase=blocked で、最後の承認のときの
-  `## 自走の範囲` の節と今の節が同じ）。初回の承認（discovery・queued）と、範囲を変える承認し直しは人の返事が要る
+  `## 自走の範囲` の節と今の節が同じで、「## 要件と作り方」の満たすかの列が `全部` から `一部` に動いた要件が無い）。
+  初回の承認（discovery・queued）と、範囲を変える承認し直し、要件を緩める（満たすかを `一部` に下げる）承認し直し、控え（state.json の fulfil）の無い承認し直しは人の返事が要る
 - 条件は、承認の起点（consent.origin。lint が通した中身なら lint が初めて見た時刻、でなければ spec.md の最後の変更。block の後ならその時刻）より後に、このセッションで fable-advisor が起動し、その後に
   advice-checker が起動していて、fable-advisor の最後の返答に `承認: 可`、advice-checker の最後の返答に
   `判定: 反証なし（確かめられない 0 / <n>）` の行が、行の先頭が `承認:`・`判定:` の行のうち
@@ -20,12 +21,33 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import ladder  # noqa: E402
+import stages  # noqa: E402
 
 ADVISOR, CHECKER = "fable-advisor", "advice-checker"  # 既定の名前（BY_PREFIX・エラーの文言の呼び名）
 # 数える記録の名前は、相談・検証の段の表（ladder.ADVISORS）の agent の名前だけ
 NAMES = {label: {agent for agent, _, _ in ladder.ADVISORS[role].values()} for label, role in ((ADVISOR, "advisor"), (CHECKER, "checker"))}
 BY_PREFIX = f"相談役（{ADVISOR}・{CHECKER} 反証なし）: "
 READ_ERRORS = (OSError, ValueError, KeyError, IndexError, TypeError, AttributeError)
+
+
+def fulfil_of(text):
+    """「## 要件と作り方」の表の、要件ごとの満たすか（`全部` か `一部`）。読めない行は数えない。approve が state.json の fulfil に控える。"""
+    rows, _, _ = stages.method_lines(stages.section(text, "要件と作り方") or "")
+    out = {}
+    for cells in filter(None, (stages.gfm_cells(line) for line in rows)):
+        if len(cells) == len(stages.METHOD_HEAD) and stages.REQ_ID.fullmatch(cells[0]) and (m := stages.FULFIL.match(cells[2])):
+            out[cells[0]] = "全部" if m.group(1) else "一部"
+    return out
+
+
+def fulfil_errors(s, text):
+    """最後の承認のときの満たすかの列（state.json の fulfil）と今の spec の本文を比べた、人の返事が要る形の ERROR の一覧。
+    控えが無い（この版より前の承認）か、`全部` から `一部` に動いた要件（新しく `一部` で足した要件も）があれば返す。`一部` から `全部` は返さない。"""
+    saved = s.get("fulfil")
+    if not isinstance(saved, dict):
+        return ["最後の承認のときの満たすかの列の記録が無い（この版より前に承認した spec）。人の返事が要る"]
+    moved = sorted((r for r, v in fulfil_of(text).items() if v == "一部" and saved.get(r) != "一部"), key=lambda r: int(r[1:]))
+    return [f"{'・'.join(moved)} の満たすかが最後の承認のときの `全部` から `一部` に動いた（要件を緩める承認し直し）。人の返事が要る"] if moved else []
 
 
 def reply_of(rows):

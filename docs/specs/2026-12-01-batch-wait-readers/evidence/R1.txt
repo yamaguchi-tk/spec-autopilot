@@ -1,0 +1,20 @@
+- commit: d86bb4a9e109daf59ea036668a661b183c4ca304
+
+$ ../article-analysis-autopilot-c5168d/.venv/bin/python3 -m pytest -p no:cacheprovider -v plugins/spec-autopilot/tests/test_batch_wait_readers.py::test_stage_failures_reads_only_the_rows_outside_a_multiline_comment plugins/spec-autopilot/tests/test_batch_wait_readers.py::test_check_names_the_post_deploy_requirement_whose_table_fail_is_followed_by_a_comment_pass plugins/spec-autopilot/tests/test_batch_wait_readers.py::test_check_does_not_name_the_requirement_whose_fail_is_only_inside_a_comment
+...::test_stage_failures_reads_only_the_rows_outside_a_multiline_comment[| R2 | fail | x |-| R2 | pass | y |-want0] PASSED
+...::test_stage_failures_reads_only_the_rows_outside_a_multiline_comment[| R2 | pass | x |-| R2 | fail | y |-want1] PASSED
+...::test_stage_failures_reads_only_the_rows_outside_a_multiline_comment[None-| R2 | fail | y |-want2] PASSED
+...::test_check_names_the_post_deploy_requirement_whose_table_fail_is_followed_by_a_comment_pass PASSED
+...::test_check_does_not_name_the_requirement_whose_fail_is_only_inside_a_comment PASSED
+============================== 5 passed in 13.21s ==============================
+
+$ bash .autopilot-qa/mut.sh .autopilot-qa/mut-R1-1.patch plugins/spec-autopilot/scripts/deploy.py d86bb4a9e109daf59ea036668a661b183c4ca304 <上の check の入口のテスト 2 本>   # deploy.stage_failures の COMMENT_BLOCK.sub を外す変異
+== before
+2 passed in 6.66s
+== mutated
+E       assert []
+E       AssertionError: ['ERROR: デプロイ後の R2 が作り直しを 2 回しても通らないか、マージ後の予算を過ぎた。直しを続けずにロールバック: ...']
+E       assert not ['ERROR: デプロイ後の R2 が作り直しを 2 回しても通らないか、マージ後の予算を過ぎた。直しを続けずにロールバック: ...']
+2 failed in 4.85s
+== reverted: clean
+（autopilot.py check の入口から回すテストが、直しを外すと 2 本とも assert で落ち、戻した後に deploy.py は HEAD と同じ）

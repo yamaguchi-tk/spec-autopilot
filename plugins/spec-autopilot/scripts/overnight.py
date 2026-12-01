@@ -102,8 +102,14 @@ def gh(*args, timeout=60):
     return r.returncode, r.stdout, r.stderr
 
 
-def gh_json(*args):
+NO_CHECKS = re.compile(r"no checks reported")  # gh pr checks が、PR の checks がまだ 1 本も報告されていないときに stderr に出す
+
+
+def gh_json(*args, empty_when=None):
+    """gh の出力を JSON で読む。empty_when（stderr の正規表現）に当たる exit 1 は、まだ何も無いものとして [] を返す。"""
     code, out, err = gh(*args)
+    if empty_when and code == 1 and not out.strip() and empty_when.search(err):
+        return []
     try:
         return json.loads(out)
     except ValueError:
@@ -136,7 +142,7 @@ def poll(kind, pr, sha, workflows):
             raise NotRequired(f"reviewDecision が「{decision}」。レビューの承認はこの PR の要件ではない（承認を待たずにマージを試す）")
         return [("review", REVIEW[decision], None)]
     if kind == "ci":
-        rows = gh_json("pr", "checks", str(pr), "--json", "name,bucket,link")
+        rows = gh_json("pr", "checks", str(pr), "--json", "name,bucket,link", empty_when=NO_CHECKS)
         return [(r.get("name"), _state(r.get("bucket")), (RUN_ID.search(r.get("link") or "") or [None, None])[1])
                 for r in rows]
     rows = gh_json("run", "list", "--commit", sha, "--json", "databaseId,workflowName,status,conclusion")

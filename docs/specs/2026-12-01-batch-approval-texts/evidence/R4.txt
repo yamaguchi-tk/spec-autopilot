@@ -1,0 +1,15 @@
+- commit: 8626d74d6f82016b706129b20bcbc3ab59d5e6ad
+
+$ python3 -m pytest -p no:cacheprovider -q -rA plugins/spec-autopilot/tests/test_rootcause.py::test_rework_with_a_missing_rejected_line_and_a_requirement_sentence_line_prints_both_and_records_nothing .autopilot-qa/test_qa.py::test_R4_missing_lines_and_two_requirement_rejections_print_both_park_commands
+PASSED plugins/spec-autopilot/tests/test_rootcause.py::test_rework_with_a_missing_rejected_line_and_a_requirement_sentence_line_prints_both_and_records_nothing
+PASSED .autopilot-qa/test_qa.py::test_R4_missing_lines_and_two_requirement_rejections_print_both_park_commands
+
+$ bash .autopilot-qa/mut.sh mut-R4-3 plugins/spec-autopilot/scripts/rootcause.py plugins/spec-autopilot/tests/test_rootcause.py::test_rework_with_a_missing_rejected_line_and_a_requirement_sentence_line_prints_both_and_records_nothing
+== before mutation
+1 passed in 4.01s
+== mutated
+E       AssertionError: rework: ADR に足りない行がある。
+E       assert (0 == 1)
+plugins/spec-autopilot/tests/test_rootcause.py:112: AssertionError
+1 failed in 4.21s
+REVERTED

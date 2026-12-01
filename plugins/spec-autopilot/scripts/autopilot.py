@@ -59,7 +59,7 @@ import review_rules  # noqa: E402（overnight.py から出した review の前�
 from out import AFTER_DONE, refuse, report  # noqa: E402（goal.py が autopilot に依らないよう下の層に移した名前。テストは autopilot.<名前> で使い続ける）
 from session import recorded_specs, release, session_file  # noqa: E402
 from state import approver_line, load_state, save_state  # noqa: E402
-from transcript import _iso_epoch, anomalies, anomaly_line, cmd_anomalies, transcript_lines  # noqa: E402
+from transcript import _iso_epoch, anomaly_line, cmd_anomalies, done_anomalies, transcript_lines  # noqa: E402
 
 TEMPLATES = Path(__file__).resolve().parents[1] / "templates"
 ARTIFACTS = ("spec.md", "tasks.md", "qa.md")
@@ -286,7 +286,7 @@ def counted(path):
     return not TEST_PATH.search(path) and not NOT_CODE.search(path)
 
 
-def _input_row(found, start, m, decl):
+def _input_row(found, start, o, m, decl):
     """`- 同じ入力:` の 1 行を読む。(`なし` と書いたか, ERROR の一覧) を返す。"""
     if m.group("inputs") == "なし":
         return True, []
@@ -295,12 +295,12 @@ def _input_row(found, start, m, decl):
         if found("grep", "-q", "-w", "-F", "-e", name, start) is not False:
             decl["inputs"].add(name)
         else:
-            errors.append(f"`- 同じ入力:` の名前 {name} が、init の時点の commit のどこにも無い（新しく作る入力なら `なし` と書く）")
+            errors.append(f"`- 同じ入力:` の名前 {name} が、{o}のどこにも無い（新しく作る入力なら `なし` と書く）")
     return False, errors
 
 
-def _changed_names(found, start, path, m, decl):
-    """`- 変える:` の名前が init の時点の commit の path の中にあるかを見て、ERROR の一覧を返す。"""
+def _changed_names(found, start, o, path, m, decl):
+    """`- 変える:` の名前が照合の起点の commit の path の中にあるかを見て、ERROR の一覧を返す。"""
     errors = []
     if m.group("names") == "全体":
         return errors
@@ -308,22 +308,22 @@ def _changed_names(found, start, path, m, decl):
         if found("grep", "-q", "-w", "-F", "-e", name, start, "--", path) is not False:
             decl["names"].add(name)
         else:
-            errors.append(f"`- 変える:` の名前 {name} が、init の時点の commit の {path} の中に無い")
+            errors.append(f"`- 変える:` の名前 {name} が、{o}の {path} の中に無い")
     return errors
 
 
-def _path_row(found, start, role, m, decl):
+def _path_row(found, start, o, role, m, decl):
     """`- 変える:`・`- 新規:`・`- 呼び出し元:`・`- 別の実装:` の 1 行を読み、ERROR の一覧を返す。"""
     path = os.path.normpath(m.group("path"))
     exists = found("cat-file", "-e", f"{start}:{path}")
     if role == "新規":
         decl["paths"].add(path)
-        return [f"`- 新規:` の {path} は init の時点の commit にもうある（`- 変える:` に書く）"] if exists else []
+        return [f"`- 新規:` の {path} は {o}にもうある（`- 変える:` に書く）"] if exists else []
     if exists is False:
-        return [f"`- {role}:` の {path} が init の時点の commit に無い（新しく作るなら `- 新規:` に書く）"]
+        return [f"`- {role}:` の {path} が {o}に無い（新しく作るなら `- 新規:` に書く）"]
     if role == "変える":
         decl["paths"].add(path)
-        return _changed_names(found, start, path, m, decl)
+        return _changed_names(found, start, o, path, m, decl)
     decl["callers" if role == "呼び出し元" else "others"].add(path)
     return []
 
@@ -360,10 +360,10 @@ def found_at(root, start, commit, *args):
     return at_start(root, start, *args) if commit else None
 
 
-def impact(root, start, text, commit=True):
-    """影響範囲の行を許可リストで読み、init の時点（start）の commit と突き合わせる。(書いたもの, ERROR の一覧) を返す。
+def impact(root, start, text, commit=True, *, origin_word=premises.ORIGIN_INIT):
+    """影響範囲の行を許可リストで読み、照合の起点（start の commit。origin_word は init の時点か依る spec の先端）と突き合わせる。(書いたもの, ERROR の一覧) を返す。
     commit が偽なら突き合わせを外し、行の形と必須の行だけを見る（依る spec の承認。着手のときに当て直す）。"""
-    found = functools.partial(found_at, root, start, commit)
+    found, o = functools.partial(found_at, root, start, commit), premises.origin(start, origin_word)
     rows, bad = classify(text, IMPACT_KINDS)
     errors = [f"影響範囲の行の形が読めない（`- 変える: <path>:<行>（<名前>、…）` か `（全体）`、`- 新規: <path>`、"
               f"`- 呼び出し元: <path>:<行>` か `なし`、`- 別の実装: <path>:<行>`、`- 同じ入力: <名前>、…` か `なし`、`- 手本:`、`- 回帰テスト:`、`  - メモ:` の形で 1 行に 1 つ）: {line}"
@@ -374,10 +374,10 @@ def impact(root, start, text, commit=True):
         if role in ("自由", "メモ", "呼び出し元なし"):
             continue
         if role == "同じ入力":
-            said, more = _input_row(found, start, m, decl)
+            said, more = _input_row(found, start, o, m, decl)
             none_said = none_said or said
         else:
-            more = _path_row(found, start, role, m, decl)
+            more = _path_row(found, start, o, role, m, decl)
         errors += more
     return decl, errors + _impact_gaps(rows, decl, none_said)
 
@@ -447,7 +447,7 @@ def counted_size(d, text, tip=None):
         raise RuntimeError("init の時点の commit が state.json に無い（init し直す）")
     root = repo_root(d)
     try:
-        decl, errors = impact(root, start, text)
+        decl, errors = impact(root, start, text, origin_word=premises.origin_kind(load_state(d)))
         size, counts, diffed = diff_size(root, start, tip, decl)
     except (OSError, RuntimeError) as e:
         raise RuntimeError(f"差分を数えられない（git が失敗した: {e}）") from e
@@ -538,7 +538,7 @@ def _premise_lint(d, text, base):
     premise_text = COMMENT_BLOCK.sub("", section(text, "前提") or "")
     if not premise_text.strip():
         return ["「## 前提」を書く（目的に届くか・運用・普通のやり方・過去・既存の振る舞いについての前提）"], []
-    return premises.check(repo_root(d), load_state(d).get("start"), premise_text, commit=base)
+    return premises.check(repo_root(d), load_state(d).get("start"), premise_text, commit=base, origin_word=premises.origin_kind(load_state(d)))
 
 
 def _goal_way(d, stated):
@@ -731,7 +731,7 @@ def check(d, stage="all"):
     if sha(d) != s.get("spec_sha256"):
         errors.append("spec.md の要件・QA の方向性・制約などが承認の後に変わった。"
                       "spec.md を承認の時点に戻す。1 つの要件だけを変える必要があるなら `overnight.py park` でその要件を積む。"
-                      "どの要件も進められないときだけ block する（作り方の節と、先頭の `- ADR:` 行の番号〔改番〕は変えてよい）")
+                      "どの要件も進められないときだけ block する（直してよいのは「## 作り方」の節と、先頭の `- ADR:` 行の番号〔改番〕だけ。「## 要件と作り方」の節は直さない）")
     adr = adr_error(d)
     if adr:
         errors.append(f"{adr}（ADR を改番したなら、先頭の `- ADR:` 行をファイルの名前に合わせる）")
@@ -910,10 +910,10 @@ def cmd_init(a):
     d.mkdir(parents=True)
     for name in ARTIFACTS:
         (__import__("ladder").write_spec if name == "spec.md" else shutil.copy)(TEMPLATES / name, d / name)
-    s = {"phase": "discovery", "slug": a.slug, "created_at": time.time(), "existing": existing}
+    s = {"phase": "discovery", "slug": a.slug, "created_at": time.time(), "existing": existing, "init_start": None}  # init_start は start の控え（置き換わらない。照合の起点が置き換わったかを見る）
     if existing:
         out = try_git(root, ["rev-parse", "--verify", "HEAD"])  # git を呼べなければ None（git の外でファイルを数えたとき）
-        s["start"] = out.stdout.strip() if out and out.returncode == 0 else None  # 無ければ lint が大きさを数えられずに止める
+        s["start"] = s["init_start"] = out.stdout.strip() if out and out.returncode == 0 else None  # 無ければ lint が大きさを数えられずに止める
     if s.get("start"):
         # spec を commit する慣行の無い repo（init の時点で docs/specs・docs/adr の下を 1 つも追っていない）では、その置き場を commit から外す
         tracked = git_lines(root, "ls-files", "--", "docs/specs/", "docs/adr/")
@@ -968,7 +968,7 @@ def exclude_check_scripts(root):
 
 def cmd_lint(a):
     try:
-        errors, warnings = lint(Path(a.dir), preflight=True, goal=a.goal)
+        errors, warnings = lint(Path(a.dir), preflight=True, goal=a.goal, ahead=ahead_minutes(Path(a.dir)) if a.queue else 0)
     except OSError as e:  # spec.md や state.json を開けない（読み取り権が無い）。traceback にせず、lint を通せないと返す
         return report([f"spec.md を読めない（{type(e).__name__}）。{a.dir} の権限を確かめる"], [], "")
     code = report(errors, warnings, "lint: OK")
@@ -988,12 +988,14 @@ def session_of(d):
     return os.environ.get("CLAUDE_CODE_SESSION_ID") or last_user_prompt(d)[1]
 
 
+def ahead_minutes(d):  # このセッションで d の前に並ぶ spec（queued と building）の見込みの合計。lint --queue と approve --queue が使う
+    return sum(queue_minutes(x) for x in recorded_specs(session_of(d)) if x.resolve() != d.resolve() and load_state(x).get("phase") in ("queued", "building"))
+
+
 def queue_lint(d):
     """approve --queue の lint。前に並ぶ spec の予算を足して夜通しの前提を見る。依る spec があれば、
     init の時点との突き合わせ（前提の path・影響範囲・大きさ）は着手のときに回す。"""
-    ahead = [x for x in recorded_specs(session_of(d)) if x.resolve() != d.resolve()
-             and load_state(x).get("phase") in ("queued", "building")]
-    extra = sum(queue_minutes(x) for x in ahead)
+    extra = ahead_minutes(d)
     name = after_name(d)
     if name is None:
         return lint(d, at_approve=True, ahead=extra)
@@ -1067,6 +1069,11 @@ def human_errors(s, scope):
     return []
 
 
+def reply_needed(s, d):  # block の後の spec が、相談役で承認し直せず人の返事が要る形か。承認の門（cmd_approve）と同じ 3 つ（軽量フローの大きさ・範囲の節・満たすかの列）を見る。block と status の案内が使う
+    text = (d / "spec.md").read_text(encoding="utf-8")
+    return reapproval_errors(s, text) or human_errors(s, scope_sha(section(text, "自走の範囲"))) or __import__("advisor_approval").fulfil_errors(s, text)
+
+
 def cmd_approve(a):
     d = Path(a.dir)
     import advisor_approval, goal  # noqa: E401
@@ -1080,7 +1087,7 @@ def cmd_approve(a):
     text = (d / "spec.md").read_text(encoding="utf-8")
     scope = scope_sha(section(text, "自走の範囲"))
     child = a.by_advisor and a.queue and s.get("phase") == "discovery"  # 目的の spec の子の承認（親の記録と相談役 2 本で通す）
-    if a.by_advisor and not child and (errors := reapproval_errors(s, text) + human_errors(s, scope)):
+    if a.by_advisor and not child and (errors := reapproval_errors(s, text) + (human_errors(s, scope) or advisor_approval.fulfil_errors(s, text))):
         return report(errors, warnings, "")
     if s.get("phase") not in ("discovery", "blocked", "done"):
         sys.exit(f"approve は壁打ち中（discovery）・block の後・done の後だけ受ける（phase={s.get('phase')}）")
@@ -1092,7 +1099,7 @@ def cmd_approve(a):
         return report(errors, warnings, "")
     by = advisor_approval.BY_PREFIX + a.by if a.by_advisor else a.by
     if a.goal: return goal.approve(d, by, scope, warnings)  # noqa: E701
-    s["scope_sha256"] = scope  # 次の --by-advisor が「最後の承認のときの節」と突き合わせる（enqueue・begin はそのまま save する）
+    s.update(fulfil=advisor_approval.fulfil_of(text), scope_sha256=scope)  # fulfil: 同じく、満たすかの列が 全部 から 一部 に動いたかを見る控え。scope_sha256: 次の --by-advisor が「最後の承認のときの節」と突き合わせる（enqueue・begin はそのまま save する）
     if a.queue:
         return enqueue(d, s, by, session, warnings)
     budget = begin(d, s, by, s.get("phase"))
@@ -1134,7 +1141,7 @@ def cmd_done(a):
     s = load_state(d)
     was_done = s.get("phase") == "done"
     s.update(phase="done", done_at=time.time())
-    s["anomalies"] = done_anomalies(s)
+    s["anomalies"] = done_anomalies(s, session_transcript())
     save_state(d, s)
     release(d)
     if not was_done:
@@ -1164,10 +1171,11 @@ def cmd_block(a):
     wait_at = float(s["wait"]["at"]) if s.get("phase") == "wait" and s.get("wait") else None
     s.update(phase="blocked", blocked={"req": a.req, "reason": a.reason, "evidence": a.evidence, "at": time.time(),
                                        **({"no_rollback": a.no_rollback} if gate else {})})
+    s["anomalies"] = done_anomalies(s, session_transcript())  # 朝の報告に出す前に、Stop hook が数えた発言を判定し直す（done と同じ）
     save_state(d, s)
     release(d)
     __import__("runlog").record(d, s, "block", s["blocked"]["at"], top_end=wait_at or s["blocked"]["at"])
-    print(f"blocked: {a.req}。" + ("人に示す前に、spec を直し、fable-advisor → advice-checker を起動して `approve --by-advisor` で承認し直すのを試す（数えられるのは spec を直した後に起動した相談役だけ）。通らなければ `lineup.py next` で次に進み、人に 1 通で示す" if not human_errors(s, scope_sha(section((d / "spec.md").read_text(encoding="utf-8"), "自走の範囲"))) else "人に 1 通で示して返事を待つ（この spec は相談役で承認し直せない）"))
+    print(f"blocked: {a.req}。" + ("人に示す前に、spec を直し、fable-advisor → advice-checker を起動して `approve --by-advisor` で承認し直すのを試す（数えられるのは spec を直した後に起動した相談役だけ）。通らなければ `lineup.py next` で次に進み、人に 1 通で示す" if not reply_needed(s, d) else "人に 1 通で示して返事を待つ（この spec は相談役で承認し直せない）"))
     morning.notify(d)
     return 0
 
@@ -1242,7 +1250,7 @@ def status(d):
                      + (f"。今は待つ: {w}（戻れば次の next が着手する）" if w else ""))
     elif phase == "blocked":
         b = s.get("blocked") or {}
-        lines.append(f"人に戻した: {b.get('req')}（{b.get('reason')}）。" + ("まず spec を直して approve --by-advisor の承認し直しを試し、通らなければ人に 1 通で示して人の返事を待ち、/autopilot の「人に戻るとき」の手順に従う" if not human_errors(s, scope_sha(section((d / "spec.md").read_text(encoding="utf-8"), "自走の範囲"))) else "人の返事を待ち、返事を受けたら /autopilot の「人に戻るとき」の手順に従う"))
+        lines.append(f"人に戻した: {b.get('req')}（{b.get('reason')}）。" + ("まず spec を直して approve --by-advisor の承認し直しを試し、通らなければ人に 1 通で示して人の返事を待ち、/autopilot の「人に戻るとき」の手順に従う" if not reply_needed(s, d) else "人の返事を待ち、返事を受けたら /autopilot の「人に戻るとき」の手順に従う"))
     elif phase == "discovery":
         lines.append("壁打ち中: /autopilot の A・B の手順で spec を詰める")
     elif phase == "done":
@@ -1397,8 +1405,7 @@ def cmd_rework(a):
         sys.exit(f"{a.req} は作り直しを {MAX_REWORKS} 回した。autopilot.py block {d} --req {a.req} で人に戻す")
     root = repo_root(d).resolve()
     head = (d / "spec.md").read_text(encoding="utf-8").split("\n## ", 1)[0]
-    used = {(root / m.group(1)).resolve() for m in ADR_LINE.finditer(head)}
-    used |= {(root / p).resolve() for ps in reworks.values() for p in ps}
+    used = {(root / m.group(1)).resolve() for m in ADR_LINE.finditer(head)} | {(root / p).resolve() for ps in reworks.values() for p in ps}
     adr = (root / a.adr).resolve()  # 別名（./・絶対パス・..）を同じ ADR として比べる
     if adr in used:
         sys.exit(f"{a.adr} は前に使った ADR。作り方の変更は新しい ADR に書く")
@@ -1408,7 +1415,7 @@ def cmd_rework(a):
     reworks.setdefault(a.req, []).append(str(adr.relative_to(root)))
     s.setdefault("streak", {})[a.req] = 0
     save_state(d, s)
-    print(f"rework: {a.req} の {len(reworks[a.req])} 回目の作り直し。spec の作り方の節と tasks.md を直して進む（tasks.md の `  - メモ: 前提:` の行は消さない）")
+    print(f"rework: {a.req} の {len(reworks[a.req])} 回目の作り直し。spec の「## 作り方」の節と tasks.md を直して進む（「## 要件と作り方」の節は直さない）（tasks.md の `  - メモ: 前提:` の行は消さない）")
     return 0
 
 
@@ -1423,19 +1430,6 @@ def session_transcript():
     return p if isinstance(p, str) and p else None
 
 
-def done_anomalies(s):
-    """done が出す件数。Stop hook の記録と、done の時点までの transcript の数え直しの、型ごとの大きいほう。"""
-    counts = dict(s.get("anomalies") or {})
-    path = session_transcript()
-    try:
-        now = anomalies(path, since=float(s["approved_at"])) if path else None
-    except (OSError, ValueError, KeyError, TypeError):
-        now = None
-    for k, v in (now or {}).items():
-        counts[k] = max(v, counts.get(k, 0))
-    return counts
-
-
 def main(argv=None):
     p = argparse.ArgumentParser(prog="autopilot.py")
     sub = p.add_subparsers(dest="cmd", required=True)
@@ -1444,6 +1438,7 @@ def main(argv=None):
         sub.add_parser(name).add_argument("dir")
     lp = sub.add_parser("lint")
     lp.add_argument("dir")
+    lp.add_argument("--queue", action="store_true")  # approve --queue と同じく、前に並ぶ spec の分を足して夜通しの前提を見る
     lp.add_argument("--goal", action="store_true")  # 目的の spec: approve --goal と同じ判定で ERROR を数える（大きさ L を止めない）
     cp = sub.add_parser("check")
     cp.add_argument("dir")

@@ -1,0 +1,24 @@
+- commit: bed17132f35a042b7bbc99e95da6a9c8a4642caa
+
+$ git grep -n "init の時点の commit" plugins/spec-autopilot/scripts
+plugins/spec-autopilot/scripts/autopilot.py:447:        raise RuntimeError("init の時点の commit が state.json に無い（init し直す）")
+plugins/spec-autopilot/scripts/premises.py:82:            errors.append(f"確かめ方の {path} は、init の時点の commit が無い（新しく作る repo）ので path では確かめられない。コマンドか未確認で書く")
+（当たりは start が無いときの例外と新しく作る repo の文だけで、照合の ERROR でない）
+
+$ git diff --word-diff=plain 579ff84..bed1713 -- plugins/spec-autopilot/references plugins/spec-autopilot/templates（変わった語だけ）
+[-が求め、形の合わない行・init の時点の-]{+が求め、形の合わない行・照合の起点の+}
+[-にする）-]{+にする。照合の起点は init の時点の commit で、依る spec の着手では依る spec の先端に置き換わる。ERROR の文は起点の commit の sha と種類を言う）+}
+[-のパスと、init の時点の commit から今の作業ツリーまでの差分 ...-]{+のパスと、照合の起点の commit（init の時点。依る spec の着手では依る spec の先端）から今の作業ツリーまでの差分 ...+}
+[-メモ:`。ほかの形の行と、init-]{+メモ:`。ほかの形の行と、照合の起点の commit〔init+}
+[-commit と合わない行は-]{+commit。依る spec の着手では依る spec の先端〕と合わない行は+}
+[-メモ:`。ほかの形の行、確かめ方の無い前提、init-]{+メモ:`。ほかの形の行、確かめ方の無い前提、照合の起点の commit〔init+}
+[-commit に無い-]{+commit。依る spec の着手では依る spec の先端〕に無い+}
+
+$ git diff 579ff84..bed1713 -- plugins/spec-autopilot/README.md（29 行目）
++| `scripts/autopilot.py lint` | ...確かめ方の無い前提、照合の起点の commit〔init の時点の commit。依る spec の着手では依る spec の先端〕に無い path を含む）...
+
+$ sed -n 87p plugins/spec-autopilot/commands/autopilot.md（「先端」の前後）
+...スと名前・数えた大きさ）を外して書式だけを見る（前の spec が作るものを書けるように。着手のときに依る spec の先端で当て直す）。承認の後に spec.md を変えた spec は、着手せずに b...
+
+$ git diff --stat 579ff84..bed1713 -- plugins/spec-autopilot/commands/autopilot.md
+（出力なし: commands/autopilot.md は変えていない）

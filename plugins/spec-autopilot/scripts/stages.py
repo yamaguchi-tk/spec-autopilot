@@ -432,14 +432,19 @@ def _local_error(d, rid, reviews, approved_at, root):
     return None
 
 
-def _deployed_error(d, rid, deployed_at, merge_sha):
-    """段がデプロイ後の要件の証拠の検査（baseline〔R<n>.baseline.txt など〕と分けて R<n>.txt を見る）。最初に当たったエラーの文か None。"""
+def _deployed_error(d, rid, deployed_at, merge_sha, no_deploy=False):
+    """段がデプロイ後の要件の証拠の検査（baseline〔R<n>.baseline.txt など〕と分けて R<n>.txt を見る）。最初に当たったエラーの文か None。
+    no_deploy（デプロイの起動が「なし」）なら、QA の起点はデプロイでなくマージの記録なので、文はマージで言う。"""
     f = d / "evidence" / f"{rid}.txt"
     if deployed_at is None:
+        if no_deploy:
+            return f"{rid} は段がデプロイ後なのに、最後のマージの記録が無い（pass にできない。マージした後に、その commit で確かめる）"
         return f"{rid} は段がデプロイ後なのに、最後のマージの commit のデプロイを確かめた記録が無い（pass にできない）"
     if not f.is_file() or f.stat().st_size == 0:
         return f"{rid} は段がデプロイ後なので、実環境の出力を {d.name}/evidence/{rid}.txt に残す（空でないファイル）"
     if f.stat().st_mtime <= deployed_at:
+        if no_deploy:
+            return f"{rid} の evidence/{rid}.txt がマージの前のもの。マージした commit で確かめ直して書き直す"
         return f"{rid} の evidence/{rid}.txt がデプロイの前のもの。デプロイの後に実環境で確かめ直して書き直す"
     if not declared_for(read_head(f), merge_sha):
         return (f"{rid} の evidence/{rid}.txt の頭に `- commit: <最後のマージの sha>` と `- 結果: Confirmed` が 1 本ずつ無い"
@@ -449,7 +454,7 @@ def _deployed_error(d, rid, deployed_at, merge_sha):
     return None
 
 
-def check(d, rows, parked_reqs, deployed_at, stage="all", merge_sha=None, reviews=(), approved_at=0):
+def check(d, rows, parked_reqs, deployed_at, stage="all", merge_sha=None, reviews=(), approved_at=0, no_deploy=False):
     """qa.md の行（{要件: (結果, 証拠)}）に段ごとの要求を当てる。deployed_at は最後のマージの commit のデプロイが通った時刻か None。
     stage が pr（PR の前）なら、デプロイ後の要件はまだ確かめられないので unverified を通し、pass を落とす。
     段の列の無い旧い spec には当てない（承認したときの規則のまま）。"""
@@ -471,7 +476,7 @@ def check(d, rows, parked_reqs, deployed_at, stage="all", merge_sha=None, review
         if result != "pass" or stage_of not in (LOCAL, DEPLOYED):
             continue
         error = (_local_error(d, rid, reviews, approved_at, root) if stage_of == LOCAL
-                 else _deployed_error(d, rid, deployed_at, merge_sha))
+                 else _deployed_error(d, rid, deployed_at, merge_sha, no_deploy))
         if error:
             errors.append(error)
     return errors
