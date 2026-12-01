@@ -1,0 +1,40 @@
+- commit: f7e3774
+
+実の CLI（autopilot.py approve）を、一時の CLAUDE_CONFIG_DIR・SPEC_AUTOPILOT_HOME（.autopilot-qa/tmp/ の下）と一時の git repo で動かした。
+相談役・検証役の記録は host と同じ形（subagents/agent-*.meta.json と .jsonl。最初の user の行が起動の prompt）で置いた。
+
+$ .venv/bin/python3 .autopilot-qa/check.py
+[R1]
+  R1 否の後の聞き直しを断る: ok
+    出力: ERROR: fable-advisor が 2026-12-02-game について否を返している（fable-advisor の最後の返答に `承認: 可` の行が無い（承認: 否）） / ERROR: spec を直して聞き直しても、否の後は相談役では通さない。人に 1 通で示し、`lineup.py next` で次の spec に進む
+  R1 --by の人の承認は通る: ok
+  R1 別の spec の否だけなら通る: ok
+  R1 行の無い可は数えない: ok
+  R1 末尾の / と空白と相対パスの行でも当たる: ok
+  R1 行が 2 本の否は数えない: ok
+  R1 子: 確かめられない 1 の後の聞き直しを断る: ok
+（R2 の行は evidence/R2.txt）
+R1 pass
+exit=0
+
+変異（.autopilot-qa/mut-R1-3.patch: no_errors の照合を `if False and ...` にして否を数えない）:
+$ bash -c '... git apply .autopilot-qa/mut-R1-3.patch && python3 -m pytest <下の 3 本> -q -p no:xdist; git apply -R ...'
+PRE-OK
+6 passed in 6.86s        （変異の前）
+E       assert (0 == 1)   （×6）
+6 failed in 7.07s        （変異の後）
+REVERTED
+テスト: plugins/spec-autopilot/tests/test_advisor_approval.py::test_approve_by_advisor_refuses_a_re_ask_after_a_no_about_the_same_spec、
+plugins/spec-autopilot/tests/test_goal_child.py::test_child_re_asked_after_a_no_from_the_advisor_about_it_is_refused_and_stays_discovery、
+plugins/spec-autopilot/tests/test_goal_child.py::test_child_re_asked_after_a_refuted_checker_about_it_is_refused
+
+実の記録の読み取り（読み取りだけ。本文は出さない）:
+$ .venv/bin/python3 .autopilot-qa/real_prompts.py
+('advice-checker', '読めた', '行なし') 117
+('fable-advisor', '読めた', '行あり') 6
+('fable-advisor', '読めた', '行なし') 140
+
+前提「cna-4 が reply_verdict(role, reply, d) と reply_errors(session, since, d) を入れる」:
+$ git grep -n "^def reply_verdict(role, reply, d)\|^def reply_errors(session, since, d)" 14676d5 -- plugins/spec-autopilot/scripts/advisor_approval.py
+14676d5:plugins/spec-autopilot/scripts/advisor_approval.py:191:def reply_verdict(role, reply, d):
+14676d5:plugins/spec-autopilot/scripts/advisor_approval.py:223:def reply_errors(session, since, d):
