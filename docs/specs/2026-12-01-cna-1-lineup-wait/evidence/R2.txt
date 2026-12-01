@@ -1,0 +1,52 @@
+- commit: 5a78ff360c7d5fcbe3139982992d34935fffe0ef
+
+一時 repo（<repo>/.autopilot-qa/cna1-run/r2a・r2b）で、a に着手して終え、a に依る b を別の worktree（wb）に置いて実物の lineup.py next を回した（.autopilot-qa/check_cna1.py の R2 の部分）。
+
+$ git status --short  # b の worktree（着手の前）
+rc=0
+M docs/specs/2026-12-01-b/state.json
+?? docs/adr/
+?? docs/specs/other-child/
+
+$ lineup.py next  # docs/specs の下だけが変わったまま
+rc=0
+started: <tmp>/wb/docs/specs/2026-12-01-b。予算 30 分。/autopilot の C の手順で進める
+
+$ git log --oneline --stat <a の先端>..HEAD
+rc=0
+ad7bb2c spec: 載せ替えの前に docs/specs の変更を commit する
+ docs/specs/2026-12-01-b/state.json | 14 +-------------
+ 1 file changed, 1 insertion(+), 13 deletions(-)
+94e95f0 spec b
+ docs/specs/2026-12-01-b/qa.md      |  5 ++++
+ docs/specs/2026-12-01-b/spec.md    | 55 ++++++++++++++++++++++++++++++++++++++
+ docs/specs/2026-12-01-b/state.json | 13 +++++++++
+ docs/specs/2026-12-01-b/tasks.md   |  3 +++
+ 4 files changed, 76 insertions(+)
+
+$ git status --short  # 着手の後（state.json の M は着手が書いた分。docs/specs/other-child は未追跡のまま）
+rc=0
+M docs/specs/2026-12-01-b/state.json
+?? docs/adr/
+?? docs/specs/other-child/
+
+検査: merge-base --is-ancestor <a の先端> HEAD が 0、<a の先端>..HEAD の commit の state.json に keep-this-change がある、git ls-files docs/specs/other-child が空
+
+$ lineup.py next  # 置き場の外（README.md）も変わったまま
+rc=0
+blocked: 2026-12-01-b（依る spec の先端 48063ebc の上に載せ替えられない（git rebase の終了コード 1））
+着手できる spec は無い
+error: cannot rebase: You have unstaged changes.
+error: Please commit or stash them.
+
+b: phase=blocked blocked=依る spec の先端 48063ebc の上に載せ替えられない（git rebase の終了コード 1）
+
+R2 pass
+
+境界（.autopilot-qa/probe_cna1.py の P2）: docs/specs の変更 + 載せ替え先と同じパスの未追跡 core.js
+$ lineup.py next
+rc=0
+blocked: 2026-12-01-b（依る spec の先端 f3ec5605 の上に載せ替えられない（git rebase の終了コード 1））
+error: The following untracked working tree files would be overwritten by checkout:
+	core.js
+P2 pass（state.json の変更は commit に残り、未追跡の core.js も残る）

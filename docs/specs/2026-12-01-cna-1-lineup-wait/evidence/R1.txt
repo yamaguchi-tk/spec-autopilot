@@ -1,0 +1,86 @@
+- commit: 5ff99e278711acc8fc3bc58925dc30391baa8c13
+
+一時 repo（<repo>/.autopilot-qa/cna1-run/ の下）で、実物の lineup.py・autopilot.py・stop.py・overnight.py を回した（python3 .autopilot-qa/check.py）。<tmp> は .autopilot-qa/cna1-run。
+
+$ lineup.py next  # a に着手
+rc=0
+started: <tmp>/r1/repo/docs/specs/2026-12-01-a。予算 30 分。/autopilot の C の手順で進める
+
+$ autopilot.py block a --req R1 --reason x --evidence y
+rc=0
+blocked: R1。人に示す前に、spec を直し、fable-advisor → advice-checker を起動して `approve --by-advisor` で承認し直すのを試す（数えられるのは spec を直した後に起動した相談役だけ）。通らなければ `lineup.py next` で次に進み、人に 1 通で示す
+
+$ lineup.py next  # 1 回目
+rc=0
+waiting: 2026-12-01-b（依る spec 2026-12-01-a が block）
+着手できる spec は無い
+
+b: phase=queued waiting_on={'reason': '依る spec 2026-12-01-a が block', 'at': 1796125812.210801} runs.jsonl の行数=1（block の前は 1）
+
+$ lineup.py next  # 2 回目
+rc=0
+waiting: 2026-12-01-b（依る spec 2026-12-01-a が block）
+着手できる spec は無い
+
+b: phase=queued waiting_on={'reason': '依る spec 2026-12-01-a が block', 'at': 1796125812.210801} runs.jsonl の行数=1（block の前は 1）
+
+$ stop.py（Stop hook）
+rc=0
+(出力なし)
+
+$ autopilot.py status b
+rc=0
+<tmp>/r1/repo/docs/specs/2026-12-01-b: phase=queued
+承認者: 人
+承認済みで着手待ち: lineup.py next で承認した順に着手する（人の発言は要らない）。今は待つ: 依る spec 2026-12-01-a が block（戻れば次の next が着手する）
+
+$ overnight.py report b
+rc=0
+## 朝の報告: 2026-12-01-b
+承認者: 人
+本番: この夜はデプロイしていない
+人の判断を待つもの: 着手待ち: 依る spec 2026-12-01-a が block
+- R1: まだ動いている。マージ: なし。直した欠陥 0。積んだ操作: なし
+- R2: まだ動いている。マージ: なし。直した欠陥 0。積んだ操作: なし
+- 範囲: PR まで。マージ: なし
+- 待ち: 0 回（通らなかった 0 回）
+- 積んだ操作: 0 件。異常: なし
+
+$ autopilot.py approve a --by OK  # 承認し直し
+rc=0
+dispatch を引き継がなかった: 前の巡に dispatch が無い
+approved: 予算 30 分。ここから自走する
+
+$ autopilot.py done a（make_done の成果物を置いて）
+rc=0
+
+$ lineup.py next  # 3 回目（a が戻った後）
+rc=0
+started: <tmp>/r1/repo/docs/specs/2026-12-01-b。予算 30 分。/autopilot の C の手順で進める
+
+b: phase=building waiting_on=None
+
+前の巡の high（依る spec の名前が記録に 2 本あり、lineup-after.json が壊れている）の確かめ直し。後ろに依る spec の無い c を並べた。
+
+$ lineup.py next  # a が記録に 2 本、lineup-after.json='{broken'
+rc=0
+blocked: 2026-12-01-b（lineup-after.json が読めない（JSONDecodeError））
+started: <tmp>/r1-twin/repo/docs/specs/2026-12-01-c。予算 30 分。/autopilot の C の手順で進める
+
+b: phase=blocked blocked=lineup-after.json が読めない（JSONDecodeError） / c: phase=building
+
+$ lineup.py next  # a が記録に 2 本、lineup-after.json='[]'
+rc=0
+blocked: 2026-12-01-b（lineup-after.json の形が読めない）
+started: <tmp>/r1-twin/repo/docs/specs/2026-12-01-c。予算 30 分。/autopilot の C の手順で進める
+
+b: phase=blocked blocked=lineup-after.json の形が読めない / c: phase=building
+
+$ lineup.py next  # a が記録に 2 本、lineup-after.json は正しい
+rc=0
+waiting: 2026-12-01-b（依る spec 2026-12-01-a を名前で 1 本に決められない（このセッションの記録に無いか、2 本以上ある））
+着手できる spec は無い
+
+b: phase=queued waiting_on={'reason': '依る spec 2026-12-01-a を名前で 1 本に決められない（このセッションの記録に無いか、2 本以上ある）', 'at': 1796125821.703831}
+
+R1 pass

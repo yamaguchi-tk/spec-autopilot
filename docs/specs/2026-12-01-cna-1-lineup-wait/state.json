@@ -4,7 +4,7 @@
   "created_at": 1796115575.182625,
   "existing": true,
   "start": "a3025d89888b33b659297b2875a76e19d428b2d9",
-  "last_active_at": 1796123539.720581,
+  "last_active_at": 1796125893.004904,
   "consent": {
     "sha256": "07d3054435a2cf6f6533f59ece9da66c2d7d236f2a131ed2d4a9845a6b28da98",
     "at": 1796116754.560298
@@ -20,8 +20,139 @@
   "history": [],
   "blocked": null,
   "paused_sec": 0,
-  "reviews": [],
-  "fails": {},
-  "streak": {},
-  "reworks": {}
+  "reviews": [
+    {
+      "high": [
+        "R1"
+      ],
+      "at": 1796125144.175879,
+      "sha": "5a78ff360c7d5fcbe3139982992d34935fffe0ef"
+    },
+    {
+      "high": [],
+      "at": 1796125877.851124,
+      "sha": "5ff99e278711acc8fc3bc58925dc30391baa8c13"
+    }
+  ],
+  "fails": {
+    "R1": [
+      {
+        "from": "review",
+        "evidence": "最後のレビューの high",
+        "at": 1796125144.1758761
+      }
+    ]
+  },
+  "streak": {
+    "R1": 1
+  },
+  "reworks": {},
+  "dispatches": [
+    {
+      "base": "caf6d82ba4cf5d456c815eacbeb67d6fe00f4ad0",
+      "tasks": [
+        "T1"
+      ],
+      "reqs": [
+        "R1",
+        "R2"
+      ],
+      "agent": "autopilot-implementer",
+      "at": 1796123560.048695,
+      "session": "f77c4945-c8ea-4408-b354-f96ca7b6f03a"
+    },
+    {
+      "base": "5eed2e99aae1c3a4ad94385bdef067ca28e985d6",
+      "tasks": [
+        "T2"
+      ],
+      "reqs": [
+        "R1",
+        "R2"
+      ],
+      "agent": "autopilot-implementer",
+      "at": 1796123754.636479,
+      "session": "f77c4945-c8ea-4408-b354-f96ca7b6f03a"
+    },
+    {
+      "base": "bf6ae044c6d47f2f880eda8112350b395929998b",
+      "tasks": [
+        "T3"
+      ],
+      "reqs": [
+        "R1",
+        "R2"
+      ],
+      "agent": "autopilot-implementer",
+      "at": 1796124225.001961,
+      "session": "f77c4945-c8ea-4408-b354-f96ca7b6f03a"
+    },
+    {
+      "base": "5a78ff360c7d5fcbe3139982992d34935fffe0ef",
+      "tasks": [
+        "T2"
+      ],
+      "reqs": [
+        "R1",
+        "R2"
+      ],
+      "agent": "autopilot-implementer",
+      "at": 1796125145.3541162,
+      "session": "f77c4945-c8ea-4408-b354-f96ca7b6f03a"
+    }
+  ],
+  "handoffs": [
+    {
+      "tip": "5eed2e99aae1c3a4ad94385bdef067ca28e985d6",
+      "tasks": [
+        "T1"
+      ],
+      "dispatch": 0,
+      "at": 1796123754.449646
+    },
+    {
+      "tip": "bf6ae044c6d47f2f880eda8112350b395929998b",
+      "tasks": [
+        "T2"
+      ],
+      "dispatch": 1,
+      "at": 1796124224.6071901
+    },
+    {
+      "tip": "5a78ff360c7d5fcbe3139982992d34935fffe0ef",
+      "tasks": [
+        "T3"
+      ],
+      "dispatch": 2,
+      "at": 1796124577.369313
+    },
+    {
+      "tip": "5ff99e278711acc8fc3bc58925dc30391baa8c13",
+      "tasks": [
+        "T2"
+      ],
+      "dispatch": 3,
+      "at": 1796125616.78619
+    }
+  ],
+  "review_launches": [
+    1796124584.0537999,
+    1796125623.238465
+  ],
+  "lenses": [
+    {
+      "name": "同じ種類の箇所",
+      "found": 1,
+      "reproduced": 1,
+      "fixed": 0,
+      "at": 1796125144.651636
+    },
+    {
+      "name": "同じ種類の箇所",
+      "found": 0,
+      "reproduced": 0,
+      "fixed": 0,
+      "at": 1796125893.004902
+    }
+  ]
 }
