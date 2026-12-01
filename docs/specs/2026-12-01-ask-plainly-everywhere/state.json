@@ -1,10 +1,10 @@
 {
-  "phase": "building",
+  "phase": "done",
   "slug": "ask-plainly-everywhere",
   "created_at": 1796088298.099211,
   "existing": true,
   "start": "4ec112919dc932a68d85e05f91ca39de94d7e885",
-  "last_active_at": 1796092604.098172,
+  "last_active_at": 1796093326.9095838,
   "consent": {
     "sha256": "80fe02440443f4979bb28229d9e02bcc2cb9ed125b73d31438b34c5d7bec582d",
     "at": 1796088571.151482
@@ -62,5 +62,16 @@
   ],
   "review_launches": [
     1796092380.205067
-  ]
+  ],
+  "merges": [
+    {
+      "pr": 220,
+      "at": 1796093326.283715,
+      "sha": "2093b7e79421fb0de6e2427077095c1fb5146cb6",
+      "head": "70489b7883da8928669fe7ac9cda104599b80255"
+    }
+  ],
+  "merged_at": 1796093326.2837179,
+  "paused_at_merge": 0.0,
+  "done_at": 1796093326.843363
 }
