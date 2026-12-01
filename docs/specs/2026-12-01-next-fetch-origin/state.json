@@ -1,0 +1,25 @@
+{
+  "phase": "building",
+  "slug": "next-fetch-origin",
+  "created_at": 1796123211.195792,
+  "existing": true,
+  "start": "513b04a61c662bf2fd1ad79a559d16179af35b9a",
+  "last_active_at": 1796123531.607999,
+  "consent": {
+    "sha256": "4c3d321ee7381ce16114d5e83d7168b938e34c17a866a0a58ef52e5b39279f36",
+    "at": 1796123484.803383
+  },
+  "scope_sha256": "1a9c028a687024056a498af0a42e9744633c44fbccccd24a2a9929cd4d7d3d1e",
+  "approved_at": 1796123531.6070242,
+  "approved_by": "OK、承認（#227: next が着手の前に origin を fetch する）",
+  "spec_sha256": "75332c4d362cf7a293fc5deec4d9060bb6ae1c1c13d5614d5e5f8aed58b8fc73",
+  "budget_min": 60,
+  "post_budget_min": 60,
+  "history": [],
+  "blocked": null,
+  "paused_sec": 0,
+  "reviews": [],
+  "fails": {},
+  "streak": {},
+  "reworks": {}
+}
