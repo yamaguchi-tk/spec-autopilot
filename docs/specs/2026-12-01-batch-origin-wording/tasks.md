@@ -4,7 +4,7 @@
 - [x] T1: 再現の手順を、落ちる自動テストにして先に commit する [R1]
   - メモ: base で落ちることを確かめてから commit する
   - メモ: QA の方向性の 4 つの形（依る spec の着手・依る spec の無い lint・着手の前に block した依る spec の lint・新しく作る repo の依る spec の着手）を見る
-- [ ] T2: 根本の原因を直す [R1, R2]
+- [x] T2: 根本の原因を直す [R1, R2]
   - メモ: 否定された仮説から足したコードは戻す
   - メモ: 起点の種類の語は keyword-only 引数で、既定値は「init の時点」（tests/test_import_layers.py が premises.check の位置引数の並びを固定している）
   - メモ: autopilot.py は 2 本目の子のマージの後で 1500 行ちょうど。行が増えるなら、挙動を変えない別の commit で先に関数を下の層（premises.py など）に移してから直す

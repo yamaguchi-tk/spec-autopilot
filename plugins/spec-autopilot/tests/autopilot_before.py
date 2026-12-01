@@ -11,7 +11,7 @@ from autopilot import (  # noqa: F401（星の import は _ で始まる名前�
 import premises_before as premises  # noqa: F401,E402
 
 
-def impact(root, start, text, commit=True):
+def impact(root, start, text, commit=True, *, origin_word="init の時点"):
     """影響範囲の行を許可リストで読み、init の時点（start）の commit と突き合わせる。(書いたもの, ERROR の一覧) を返す。
     commit が偽なら突き合わせを外し、行の形と必須の行だけを見る（依る spec の承認。着手のときに当て直す）。"""
     def found(*args):
@@ -33,17 +33,17 @@ def impact(root, start, text, commit=True):
                 if found("grep", "-q", "-w", "-F", "-e", name, start) is not False:
                     decl["inputs"].add(name)
                 else:
-                    errors.append(f"`- 同じ入力:` の名前 {name} が、init の時点の commit のどこにも無い（新しく作る入力なら `なし` と書く）")
+                    errors.append(f"`- 同じ入力:` の名前 {name} が、照合の起点の commit {start[:12]}（{origin_word}）のどこにも無い（新しく作る入力なら `なし` と書く）")
             continue
         path = os.path.normpath(m.group("path"))
         exists = found("cat-file", "-e", f"{start}:{path}")
         if role == "新規":
             if exists:
-                errors.append(f"`- 新規:` の {path} は init の時点の commit にもうある（`- 変える:` に書く）")
+                errors.append(f"`- 新規:` の {path} は 照合の起点の commit {start[:12]}（{origin_word}）にもうある（`- 変える:` に書く）")
             decl["paths"].add(path)
             continue
         if exists is False:
-            errors.append(f"`- {role}:` の {path} が init の時点の commit に無い（新しく作るなら `- 新規:` に書く）")
+            errors.append(f"`- {role}:` の {path} が 照合の起点の commit {start[:12]}（{origin_word}）に無い（新しく作るなら `- 新規:` に書く）")
             continue
         if role == "変える":
             decl["paths"].add(path)
@@ -52,7 +52,7 @@ def impact(root, start, text, commit=True):
                     if found("grep", "-q", "-w", "-F", "-e", name, start, "--", path) is not False:
                         decl["names"].add(name)
                     else:
-                        errors.append(f"`- 変える:` の名前 {name} が、init の時点の commit の {path} の中に無い")
+                        errors.append(f"`- 変える:` の名前 {name} が、照合の起点の commit {start[:12]}（{origin_word}）の {path} の中に無い")
         elif role == "呼び出し元":
             decl["callers"].add(path)
         else:

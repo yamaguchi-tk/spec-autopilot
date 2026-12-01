@@ -63,3 +63,13 @@ def test_next_names_the_dependency_tip_for_a_premise_path_in_a_new_repo(repo):
     assert state(b)["phase"] == "blocked" and "src/lines.js" in reason, reason
     assert "照合の起点の commit " + head(repo)[:12] in reason and "依る spec の先端" in reason, reason
     assert "init の時点" not in reason, reason
+
+
+def test_origin_kind_reads_init_start_and_treats_a_missing_field_as_init(repo):
+    import premises
+    d = existing_spec(repo, size="- 大きさ: M")
+    s = state(d)
+    assert s["init_start"] == s["start"] and premises.origin_kind(s) == "init の時点"
+    assert premises.origin_kind({**s, "start": "b" * 40}) == "依る spec の先端"
+    del s["init_start"]
+    assert premises.origin_kind({**s, "start": "b" * 40}) == "init の時点"

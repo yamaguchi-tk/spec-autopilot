@@ -286,7 +286,7 @@ def counted(path):
     return not TEST_PATH.search(path) and not NOT_CODE.search(path)
 
 
-def _input_row(found, start, m, decl):
+def _input_row(found, start, o, m, decl):
     """`- 同じ入力:` の 1 行を読む。(`なし` と書いたか, ERROR の一覧) を返す。"""
     if m.group("inputs") == "なし":
         return True, []
@@ -295,12 +295,12 @@ def _input_row(found, start, m, decl):
         if found("grep", "-q", "-w", "-F", "-e", name, start) is not False:
             decl["inputs"].add(name)
         else:
-            errors.append(f"`- 同じ入力:` の名前 {name} が、init の時点の commit のどこにも無い（新しく作る入力なら `なし` と書く）")
+            errors.append(f"`- 同じ入力:` の名前 {name} が、{o}のどこにも無い（新しく作る入力なら `なし` と書く）")
     return False, errors
 
 
-def _changed_names(found, start, path, m, decl):
-    """`- 変える:` の名前が init の時点の commit の path の中にあるかを見て、ERROR の一覧を返す。"""
+def _changed_names(found, start, o, path, m, decl):
+    """`- 変える:` の名前が照合の起点の commit の path の中にあるかを見て、ERROR の一覧を返す。"""
     errors = []
     if m.group("names") == "全体":
         return errors
@@ -308,22 +308,22 @@ def _changed_names(found, start, path, m, decl):
         if found("grep", "-q", "-w", "-F", "-e", name, start, "--", path) is not False:
             decl["names"].add(name)
         else:
-            errors.append(f"`- 変える:` の名前 {name} が、init の時点の commit の {path} の中に無い")
+            errors.append(f"`- 変える:` の名前 {name} が、{o}の {path} の中に無い")
     return errors
 
 
-def _path_row(found, start, role, m, decl):
+def _path_row(found, start, o, role, m, decl):
     """`- 変える:`・`- 新規:`・`- 呼び出し元:`・`- 別の実装:` の 1 行を読み、ERROR の一覧を返す。"""
     path = os.path.normpath(m.group("path"))
     exists = found("cat-file", "-e", f"{start}:{path}")
     if role == "新規":
         decl["paths"].add(path)
-        return [f"`- 新規:` の {path} は init の時点の commit にもうある（`- 変える:` に書く）"] if exists else []
+        return [f"`- 新規:` の {path} は {o}にもうある（`- 変える:` に書く）"] if exists else []
     if exists is False:
-        return [f"`- {role}:` の {path} が init の時点の commit に無い（新しく作るなら `- 新規:` に書く）"]
+        return [f"`- {role}:` の {path} が {o}に無い（新しく作るなら `- 新規:` に書く）"]
     if role == "変える":
         decl["paths"].add(path)
-        return _changed_names(found, start, path, m, decl)
+        return _changed_names(found, start, o, path, m, decl)
     decl["callers" if role == "呼び出し元" else "others"].add(path)
     return []
 
@@ -360,10 +360,10 @@ def found_at(root, start, commit, *args):
     return at_start(root, start, *args) if commit else None
 
 
-def impact(root, start, text, commit=True):
-    """影響範囲の行を許可リストで読み、init の時点（start）の commit と突き合わせる。(書いたもの, ERROR の一覧) を返す。
+def impact(root, start, text, commit=True, *, origin_word=premises.ORIGIN_INIT):
+    """影響範囲の行を許可リストで読み、照合の起点（start の commit。origin_word は init の時点か依る spec の先端）と突き合わせる。(書いたもの, ERROR の一覧) を返す。
     commit が偽なら突き合わせを外し、行の形と必須の行だけを見る（依る spec の承認。着手のときに当て直す）。"""
-    found = functools.partial(found_at, root, start, commit)
+    found, o = functools.partial(found_at, root, start, commit), premises.origin(start, origin_word)
     rows, bad = classify(text, IMPACT_KINDS)
     errors = [f"影響範囲の行の形が読めない（`- 変える: <path>:<行>（<名前>、…）` か `（全体）`、`- 新規: <path>`、"
               f"`- 呼び出し元: <path>:<行>` か `なし`、`- 別の実装: <path>:<行>`、`- 同じ入力: <名前>、…` か `なし`、`- 手本:`、`- 回帰テスト:`、`  - メモ:` の形で 1 行に 1 つ）: {line}"
@@ -374,10 +374,10 @@ def impact(root, start, text, commit=True):
         if role in ("自由", "メモ", "呼び出し元なし"):
             continue
         if role == "同じ入力":
-            said, more = _input_row(found, start, m, decl)
+            said, more = _input_row(found, start, o, m, decl)
             none_said = none_said or said
         else:
-            more = _path_row(found, start, role, m, decl)
+            more = _path_row(found, start, o, role, m, decl)
         errors += more
     return decl, errors + _impact_gaps(rows, decl, none_said)
 
@@ -447,7 +447,7 @@ def counted_size(d, text, tip=None):
         raise RuntimeError("init の時点の commit が state.json に無い（init し直す）")
     root = repo_root(d)
     try:
-        decl, errors = impact(root, start, text)
+        decl, errors = impact(root, start, text, origin_word=premises.origin_kind(load_state(d)))
         size, counts, diffed = diff_size(root, start, tip, decl)
     except (OSError, RuntimeError) as e:
         raise RuntimeError(f"差分を数えられない（git が失敗した: {e}）") from e
@@ -538,7 +538,7 @@ def _premise_lint(d, text, base):
     premise_text = COMMENT_BLOCK.sub("", section(text, "前提") or "")
     if not premise_text.strip():
         return ["「## 前提」を書く（目的に届くか・運用・普通のやり方・過去・既存の振る舞いについての前提）"], []
-    return premises.check(repo_root(d), load_state(d).get("start"), premise_text, commit=base)
+    return premises.check(repo_root(d), load_state(d).get("start"), premise_text, commit=base, origin_word=premises.origin_kind(load_state(d)))
 
 
 def _goal_way(d, stated):
@@ -910,10 +910,10 @@ def cmd_init(a):
     d.mkdir(parents=True)
     for name in ARTIFACTS:
         (__import__("ladder").write_spec if name == "spec.md" else shutil.copy)(TEMPLATES / name, d / name)
-    s = {"phase": "discovery", "slug": a.slug, "created_at": time.time(), "existing": existing}
+    s = {"phase": "discovery", "slug": a.slug, "created_at": time.time(), "existing": existing, "init_start": None}  # init_start は start の控え（置き換わらない。照合の起点が置き換わったかを見る）
     if existing:
         out = try_git(root, ["rev-parse", "--verify", "HEAD"])  # git を呼べなければ None（git の外でファイルを数えたとき）
-        s["start"] = out.stdout.strip() if out and out.returncode == 0 else None  # 無ければ lint が大きさを数えられずに止める
+        s["start"] = s["init_start"] = out.stdout.strip() if out and out.returncode == 0 else None  # 無ければ lint が大きさを数えられずに止める
     if s.get("start"):
         # spec を commit する慣行の無い repo（init の時点で docs/specs・docs/adr の下を 1 つも追っていない）では、その置き場を commit から外す
         tracked = git_lines(root, "ls-files", "--", "docs/specs/", "docs/adr/")

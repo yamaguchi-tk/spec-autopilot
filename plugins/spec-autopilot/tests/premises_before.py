@@ -36,7 +36,7 @@ def at_start(root, start, *args):
     return out.returncode == 0
 
 
-def check(root, start, text, commit=True):
+def check(root, start, text, commit=True, *, origin_word="init の時点"):
     """前提の行を許可リストで読み、(ERROR の一覧, NOTE の一覧) を返す。確かめ方（運用では出どころ）は直前の `- 前提:` か、なしでない `- 運用:` に結びつけ、`- 運用:` の `未確認` は NOTE にし、path は並べたものを全部 init の時点（start）の commit で確かめ、ファイルでないもの（ディレクトリ）も ERROR にする。"""
     rows, bad = classify(text, PREMISE_KINDS)
     errors = [f"前提の行の形が読めない（`- 目的に届く:`・`- 運用:`・`- 普通のやり方:`・`- 過去:` は値か `なし（<理由>）`、`- 前提: <言い切り>` か `- 前提: なし（<理由>）`。なしで始める行は `なし（<理由>）` だけで、理由の中に `）` は書けない。"
@@ -71,7 +71,7 @@ def check(root, start, text, commit=True):
                 continue
             try:
                 if not at_start(root, start, "cat-file", "-e", f"{start}:{path}"):
-                    errors.append(f"`- {owner or '前提'}:` の確かめ方の {path} が init の時点の commit に無い")
+                    errors.append(f"`- {owner or '前提'}:` の確かめ方の {path} が 照合の起点の commit {start[:12]}（{origin_word}）に無い")
                 elif at_start(root, start, "cat-file", "-e", f"{start}:{path}/"):  # tree なら、末尾の / でも引ける
                     errors.append(f"`- {owner or '前提'}:` の確かめ方の {path} がファイルでない（読んだファイルと行を書く）")
             except (OSError, RuntimeError, ValueError) as e:
