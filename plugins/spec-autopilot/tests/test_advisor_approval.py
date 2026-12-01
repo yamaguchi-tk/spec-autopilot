@@ -436,3 +436,75 @@ def test_approve_by_advisor_uses_the_last_advisor_record_across_the_stage_names(
     subagent_ran("advice-checker", OK_CHECKER)
     r = by_advisor(repo, d)
     assert r.returncode == 1 and "承認: 可" in out(r) and state(d)["phase"] == "blocked"
+
+
+# --- 要件と作り方の満たすかの列（全部 から 一部 に動いた承認し直しは人の返事が要る） ---
+
+R1_ROW = "| R1 | 規則を純粋な JS に分け、列の判定をそこに置く | 全部 |"
+R2_ROW = "| R2 | 盤面の状態を作り直す関数を Enter に結ぶ | 全部 |"
+R1_PARTIAL_ROW = R1_ROW.replace("全部", "一部（Enter 以外のキーでは再開できない）")
+RELAX_R1 = "- 緩めた案: R1（列の判定は Enter だけに緩める。得るもの: キー設定の画面が要らない。失うもの: 別のキーで再開できない）"
+
+
+def set_fulfil(d, partial):
+    """spec.md の R1 の満たすかを、全部（partial=False）か 一部（True。緩めた案の行も足す）にする。"""
+    text = (d / "spec.md").read_text(encoding="utf-8").replace(R1_PARTIAL_ROW, R1_ROW).replace(f"\n\n{RELAX_R1}\n", "\n")
+    if partial:
+        text = text.replace(R1_ROW, R1_PARTIAL_ROW).replace(f"{R2_ROW}\n", f"{R2_ROW}\n\n{RELAX_R1}\n")
+    (d / "spec.md").write_text(text, encoding="utf-8")
+
+
+def blocked_fulfil(repo, before, after):
+    """満たすかの列が before（一部なら True）で承認した spec が block し、列を after にして spec.md を直した後。"""
+    d = init_spec(repo)
+    set_fulfil(d, before)
+    user_says(repo)
+    assert run(repo, "approve", str(d), "--by", "OK").returncode == 0
+    assert run(repo, "block", str(d), "--req", "R1", "--reason", "前提の取り違え", "--evidence", "x").returncode == 0
+    time.sleep(0.02)
+    set_fulfil(d, after)
+    (d / "spec.md").write_text((d / "spec.md").read_text(encoding="utf-8").replace("休憩中に遊べる", "休憩中に手軽に遊べる"), encoding="utf-8")
+    time.sleep(0.02)
+    return d
+
+
+def test_approve_by_advisor_refuses_a_requirement_that_moved_from_full_to_partial_and_names_it(repo):
+    d = blocked_fulfil(repo, False, True)
+    both_ran()
+    r = by_advisor(repo, d)
+    assert r.returncode == 1 and "人の返事" in out(r) and "R1" in out(r) and state(d)["phase"] == "blocked", out(r)
+
+
+def test_approve_by_advisor_refuses_a_state_without_the_fulfil_record_of_the_last_approval(repo):
+    d = blocked_fulfil(repo, False, False)
+    s = state(d)
+    s.pop("fulfil", None)  # この版より前の承認（満たすかの列の控えが無い）
+    (d / "state.json").write_text(json.dumps(s), encoding="utf-8")
+    both_ran()
+    r = by_advisor(repo, d)
+    assert r.returncode == 1 and "人の返事" in out(r) and state(d)["phase"] == "blocked", out(r)
+
+
+@pytest.mark.parametrize("before, after", [(False, False), (True, False), (True, True)])
+def test_approve_by_advisor_accepts_a_fulfil_column_that_did_not_move_to_partial(repo, before, after):
+    d = blocked_fulfil(repo, before, after)
+    both_ran()
+    r = by_advisor(repo, d)
+    assert r.returncode == 0, out(r)
+    assert state(d)["phase"] == "building"
+
+
+def test_block_and_status_say_the_spec_cannot_be_reapproved_by_the_advisor_when_a_requirement_moved_to_partial(repo):
+    d = approved(repo)
+    set_fulfil(d, True)
+    r = run(repo, "block", str(d), "--req", "R1", "--reason", "満たせない", "--evidence", "x")
+    assert r.returncode == 0 and "相談役で承認し直せない" in r.stdout and "--by-advisor" not in r.stdout, r.stdout
+    st = run(repo, "status", str(d))
+    assert "人の返事を待ち" in st.stdout and "--by-advisor" not in st.stdout, st.stdout
+
+
+def test_block_and_status_still_offer_the_advisor_reapproval_when_the_fulfil_column_did_not_move(repo):
+    d = approved(repo)
+    r = run(repo, "block", str(d), "--req", "R1", "--reason", "x", "--evidence", "x")
+    assert r.returncode == 0 and "--by-advisor" in r.stdout and "相談役で承認し直せない" not in r.stdout, r.stdout
+    assert "--by-advisor" in run(repo, "status", str(d)).stdout
