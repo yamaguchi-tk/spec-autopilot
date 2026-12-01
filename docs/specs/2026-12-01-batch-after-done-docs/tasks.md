@@ -6,7 +6,7 @@
   - メモ: 直しは文書（commands/autopilot.md・評価役の定義 3 本）だけ。文書に語や文があるかだけを assert するテストは書かない（repo の CLAUDE.md）。自動テストにできる再現が無ければ、再現の手順（一時の repo で壊れた patch に git apply を当てると印が残る形など）をメモに残し、テストは足さずに T1 を閉じる
   - メモ(T1 の結果): 自動テストは足さない。変異の印を作る・読むコードは scripts・hooks に無く（`grep -rn '\.applied\|mut-R' plugins/` は agents 3 本と commands/autopilot.md の文書だけに当たる）、直す先は文書の手順だけなので、落ちるテストにできる再現が無い（文書の語を assert するテストは書かない、CLAUDE.md）
   - メモ(再現の手順): R2・R3 は、一時の repo で見出しの行数が本文と合わない patch（`@@ -1,5 +1,4 @@` で本文が 4 行）を作り、`git apply --check`・`git apply`・`git apply -R` を回すと 3 つとも corrupt patch で rc=128（spec の前提の節で確かめ済み）。評価役の今の手順は印を `git apply` の前に書くので、この patch で印が残り、C の 3 が block する。R1 は、done の後の main の問いの次に人が「推奨で」と返す場面で、今の C の 6 が一律に相づちとして扱う
-- [ ] T2: 根本の原因を直す [R1, R2, R3]
+- [x] T2: 根本の原因を直す [R1, R2, R3]
   - メモ: 否定された仮説から足したコードは戻す
   - メモ: 評価役の定義 3 本の本文は同じに保つ（tests/test_ladder.py が段の本文の一致を見る）。frontmatter と出力の節は変えない
 - [ ] T3: 同じ種類の箇所を洗い出し、同じ直しを当てる（当てないなら理由をメモに書く） [R1, R2, R3]
