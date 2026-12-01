@@ -59,7 +59,7 @@ import review_rules  # noqa: E402（overnight.py から出した review の前�
 from out import AFTER_DONE, refuse, report  # noqa: E402（goal.py が autopilot に依らないよう下の層に移した名前。テストは autopilot.<名前> で使い続ける）
 from session import recorded_specs, release, session_file  # noqa: E402
 from state import approver_line, load_state, save_state  # noqa: E402
-from transcript import _iso_epoch, anomalies, anomaly_line, transcript_lines  # noqa: E402
+from transcript import _iso_epoch, anomalies, anomaly_line, cmd_anomalies, transcript_lines  # noqa: E402
 
 TEMPLATES = Path(__file__).resolve().parents[1] / "templates"
 ARTIFACTS = ("spec.md", "tasks.md", "qa.md")
@@ -1432,17 +1432,6 @@ def done_anomalies(s):
     for k, v in (now or {}).items():
         counts[k] = max(v, counts.get(k, 0))
     return counts
-
-
-def cmd_anomalies(a):
-    for p in a.paths:
-        try:
-            c = anomalies(p)
-        except OSError as e:
-            print(f"{p}: 読めない（{type(e).__name__}）")
-            continue
-        print(f"{p}: 承認なし" if c is None else f"{p}: " + "、".join(f"{k} {v}" for k, v in c.items()))
-    return 0
 
 
 def main(argv=None):
