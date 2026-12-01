@@ -731,7 +731,7 @@ def check(d, stage="all"):
     if sha(d) != s.get("spec_sha256"):
         errors.append("spec.md の要件・QA の方向性・制約などが承認の後に変わった。"
                       "spec.md を承認の時点に戻す。1 つの要件だけを変える必要があるなら `overnight.py park` でその要件を積む。"
-                      "どの要件も進められないときだけ block する（作り方の節と、先頭の `- ADR:` 行の番号〔改番〕は変えてよい）")
+                      "どの要件も進められないときだけ block する（直してよいのは「## 作り方」の節と、先頭の `- ADR:` 行の番号〔改番〕だけ。「## 要件と作り方」の節は直さない）")
     adr = adr_error(d)
     if adr:
         errors.append(f"{adr}（ADR を改番したなら、先頭の `- ADR:` 行をファイルの名前に合わせる）")
@@ -968,7 +968,7 @@ def exclude_check_scripts(root):
 
 def cmd_lint(a):
     try:
-        errors, warnings = lint(Path(a.dir), preflight=True, goal=a.goal)
+        errors, warnings = lint(Path(a.dir), preflight=True, goal=a.goal, ahead=ahead_minutes(Path(a.dir)) if a.queue else 0)
     except OSError as e:  # spec.md や state.json を開けない（読み取り権が無い）。traceback にせず、lint を通せないと返す
         return report([f"spec.md を読めない（{type(e).__name__}）。{a.dir} の権限を確かめる"], [], "")
     code = report(errors, warnings, "lint: OK")
@@ -988,12 +988,14 @@ def session_of(d):
     return os.environ.get("CLAUDE_CODE_SESSION_ID") or last_user_prompt(d)[1]
 
 
+def ahead_minutes(d):  # このセッションで d の前に並ぶ spec（queued と building）の見込みの合計。lint --queue と approve --queue が使う
+    return sum(queue_minutes(x) for x in recorded_specs(session_of(d)) if x.resolve() != d.resolve() and load_state(x).get("phase") in ("queued", "building"))
+
+
 def queue_lint(d):
     """approve --queue の lint。前に並ぶ spec の予算を足して夜通しの前提を見る。依る spec があれば、
     init の時点との突き合わせ（前提の path・影響範囲・大きさ）は着手のときに回す。"""
-    ahead = [x for x in recorded_specs(session_of(d)) if x.resolve() != d.resolve()
-             and load_state(x).get("phase") in ("queued", "building")]
-    extra = sum(queue_minutes(x) for x in ahead)
+    extra = ahead_minutes(d)
     name = after_name(d)
     if name is None:
         return lint(d, at_approve=True, ahead=extra)
@@ -1067,6 +1069,11 @@ def human_errors(s, scope):
     return []
 
 
+def reply_needed(s, d):  # block の後の spec が、相談役で承認し直せず人の返事が要る形か（範囲の節が変わった・満たすかの列が動いた）。block と status の案内が使う
+    text = (d / "spec.md").read_text(encoding="utf-8")
+    return human_errors(s, scope_sha(section(text, "自走の範囲"))) or __import__("advisor_approval").fulfil_errors(s, text)
+
+
 def cmd_approve(a):
     d = Path(a.dir)
     import advisor_approval, goal  # noqa: E401
@@ -1080,7 +1087,7 @@ def cmd_approve(a):
     text = (d / "spec.md").read_text(encoding="utf-8")
     scope = scope_sha(section(text, "自走の範囲"))
     child = a.by_advisor and a.queue and s.get("phase") == "discovery"  # 目的の spec の子の承認（親の記録と相談役 2 本で通す）
-    if a.by_advisor and not child and (errors := reapproval_errors(s, text) + human_errors(s, scope)):
+    if a.by_advisor and not child and (errors := reapproval_errors(s, text) + (human_errors(s, scope) or advisor_approval.fulfil_errors(s, text))):
         return report(errors, warnings, "")
     if s.get("phase") not in ("discovery", "blocked", "done"):
         sys.exit(f"approve は壁打ち中（discovery）・block の後・done の後だけ受ける（phase={s.get('phase')}）")
@@ -1092,7 +1099,7 @@ def cmd_approve(a):
         return report(errors, warnings, "")
     by = advisor_approval.BY_PREFIX + a.by if a.by_advisor else a.by
     if a.goal: return goal.approve(d, by, scope, warnings)  # noqa: E701
-    s["scope_sha256"] = scope  # 次の --by-advisor が「最後の承認のときの節」と突き合わせる（enqueue・begin はそのまま save する）
+    s.update(fulfil=advisor_approval.fulfil_of(text), scope_sha256=scope)  # fulfil: 同じく、満たすかの列が 全部 から 一部 に動いたかを見る控え。scope_sha256: 次の --by-advisor が「最後の承認のときの節」と突き合わせる（enqueue・begin はそのまま save する）
     if a.queue:
         return enqueue(d, s, by, session, warnings)
     budget = begin(d, s, by, s.get("phase"))
@@ -1167,7 +1174,7 @@ def cmd_block(a):
     save_state(d, s)
     release(d)
     __import__("runlog").record(d, s, "block", s["blocked"]["at"], top_end=wait_at or s["blocked"]["at"])
-    print(f"blocked: {a.req}。" + ("人に示す前に、spec を直し、fable-advisor → advice-checker を起動して `approve --by-advisor` で承認し直すのを試す（数えられるのは spec を直した後に起動した相談役だけ）。通らなければ `lineup.py next` で次に進み、人に 1 通で示す" if not human_errors(s, scope_sha(section((d / "spec.md").read_text(encoding="utf-8"), "自走の範囲"))) else "人に 1 通で示して返事を待つ（この spec は相談役で承認し直せない）"))
+    print(f"blocked: {a.req}。" + ("人に示す前に、spec を直し、fable-advisor → advice-checker を起動して `approve --by-advisor` で承認し直すのを試す（数えられるのは spec を直した後に起動した相談役だけ）。通らなければ `lineup.py next` で次に進み、人に 1 通で示す" if not reply_needed(s, d) else "人に 1 通で示して返事を待つ（この spec は相談役で承認し直せない）"))
     morning.notify(d)
     return 0
 
@@ -1240,7 +1247,7 @@ def status(d):
         lines.append("承認済みで着手待ち: lineup.py next で承認した順に着手する（人の発言は要らない）")
     elif phase == "blocked":
         b = s.get("blocked") or {}
-        lines.append(f"人に戻した: {b.get('req')}（{b.get('reason')}）。" + ("まず spec を直して approve --by-advisor の承認し直しを試し、通らなければ人に 1 通で示して人の返事を待ち、/autopilot の「人に戻るとき」の手順に従う" if not human_errors(s, scope_sha(section((d / "spec.md").read_text(encoding="utf-8"), "自走の範囲"))) else "人の返事を待ち、返事を受けたら /autopilot の「人に戻るとき」の手順に従う"))
+        lines.append(f"人に戻した: {b.get('req')}（{b.get('reason')}）。" + ("まず spec を直して approve --by-advisor の承認し直しを試し、通らなければ人に 1 通で示して人の返事を待ち、/autopilot の「人に戻るとき」の手順に従う" if not reply_needed(s, d) else "人の返事を待ち、返事を受けたら /autopilot の「人に戻るとき」の手順に従う"))
     elif phase == "discovery":
         lines.append("壁打ち中: /autopilot の A・B の手順で spec を詰める")
     elif phase == "done":
@@ -1395,8 +1402,7 @@ def cmd_rework(a):
         sys.exit(f"{a.req} は作り直しを {MAX_REWORKS} 回した。autopilot.py block {d} --req {a.req} で人に戻す")
     root = repo_root(d).resolve()
     head = (d / "spec.md").read_text(encoding="utf-8").split("\n## ", 1)[0]
-    used = {(root / m.group(1)).resolve() for m in ADR_LINE.finditer(head)}
-    used |= {(root / p).resolve() for ps in reworks.values() for p in ps}
+    used = {(root / m.group(1)).resolve() for m in ADR_LINE.finditer(head)} | {(root / p).resolve() for ps in reworks.values() for p in ps}
     adr = (root / a.adr).resolve()  # 別名（./・絶対パス・..）を同じ ADR として比べる
     if adr in used:
         sys.exit(f"{a.adr} は前に使った ADR。作り方の変更は新しい ADR に書く")
@@ -1406,7 +1412,7 @@ def cmd_rework(a):
     reworks.setdefault(a.req, []).append(str(adr.relative_to(root)))
     s.setdefault("streak", {})[a.req] = 0
     save_state(d, s)
-    print(f"rework: {a.req} の {len(reworks[a.req])} 回目の作り直し。spec の作り方の節と tasks.md を直して進む（tasks.md の `  - メモ: 前提:` の行は消さない）")
+    print(f"rework: {a.req} の {len(reworks[a.req])} 回目の作り直し。spec の「## 作り方」の節と tasks.md を直して進む（「## 要件と作り方」の節は直さない）（tasks.md の `  - メモ: 前提:` の行は消さない）")
     return 0
 
 
@@ -1442,6 +1448,7 @@ def main(argv=None):
         sub.add_parser(name).add_argument("dir")
     lp = sub.add_parser("lint")
     lp.add_argument("dir")
+    lp.add_argument("--queue", action="store_true")  # approve --queue と同じく、前に並ぶ spec の分を足して夜通しの前提を見る
     lp.add_argument("--goal", action="store_true")  # 目的の spec: approve --goal と同じ判定で ERROR を数える（大きさ L を止めない）
     cp = sub.add_parser("check")
     cp.add_argument("dir")
