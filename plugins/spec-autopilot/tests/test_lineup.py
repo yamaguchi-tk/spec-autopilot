@@ -659,3 +659,172 @@ def test_adopt_takes_over_a_queued_spec(repo):
     r = run(repo, "adopt", str(a), session="s2")
     assert r.returncode == 0, r.stdout + r.stderr
     assert str(a.resolve()) in record("s2")
+
+
+# --- 載せ替えの fetch が、設定の prune で remote の ref を消さない（Issue #202） ---
+
+def _g(cwd, *args):
+    out = subprocess.run(["git", "-c", "user.name=t", "-c", "user.email=t@example.com", "-c", "commit.gpgsign=false",
+                          *args], cwd=cwd, capture_output=True, text=True, stdin=subprocess.DEVNULL, timeout=60)
+    assert out.returncode == 0, out.stderr
+    return out.stdout.strip()
+
+
+def _origin_and_clone(tmp_path, prune_key):
+    origin, clone = tmp_path / "origin.git", tmp_path / "clone"
+    _g(tmp_path, "init", "-q", "--bare", "-b", "main", str(origin))
+    _g(tmp_path, "clone", "-q", str(origin), str(clone))
+    _g(clone, "config", prune_key, "true")
+    _g(clone, "commit", "-q", "--allow-empty", "-m", "base")
+    _g(clone, "push", "-q", "origin", "HEAD:refs/heads/main", "HEAD:refs/heads/child")
+    _g(clone, "fetch", "-q", "--no-prune")
+    return origin, clone
+
+
+@pytest.mark.parametrize("prune_key", ["fetch.prune", "remote.origin.prune"])
+def test_put_on_fetch_keeps_remote_refs_even_when_prune_is_configured(tmp_path, prune_key):
+    """merged_child.py は、マージ後に remote で消えた子のブランチの refs/remotes から done の記録を読む。"""
+    sys.path.insert(0, str(PLUGIN / "scripts"))
+    import lineup
+    origin, clone = _origin_and_clone(tmp_path, prune_key)
+    _g(origin, "update-ref", "-d", "refs/heads/child")  # マージ後に remote で消えたブランチ
+    base = _next_on_origin(origin)
+
+    lineup.put_on(clone, base)
+
+    _g(clone, "cat-file", "-e", f"{base}^{{commit}}")  # fetch が走った
+    assert _g(clone, "for-each-ref", "--format=%(refname)", "refs/remotes/origin/child") == "refs/remotes/origin/child"
+
+
+def _next_on_origin(origin):
+    tree = _g(origin, "hash-object", "-t", "tree", "--stdin", "-w")  # origin にだけある commit
+    base = _g(origin, "commit-tree", tree, "-p", "main", "-m", "next")
+    _g(origin, "update-ref", "refs/heads/next", base)
+    return base
+
+
+def test_put_on_says_the_fetch_failed_without_writing_local_paths(tmp_path):
+    """理由は commit される state.json に残るので、git の stderr（手元のパスを含む）を入れない。"""
+    sys.path.insert(0, str(PLUGIN / "scripts"))
+    import lineup
+    _, clone = _origin_and_clone(tmp_path, "fetch.prune")
+    _g(clone, "remote", "set-url", "origin", str(tmp_path / "missing.git"))
+
+    err = lineup.put_on(clone, "1" * 40)
+
+    assert err and "fetch できない" in err and str(tmp_path) not in err
+
+
+def test_put_on_says_the_fetch_failed_when_it_times_out(tmp_path, monkeypatch):
+    sys.path.insert(0, str(PLUGIN / "scripts"))
+    import lineup
+    _, clone = _origin_and_clone(tmp_path, "fetch.prune")
+    real = lineup.git
+
+    def slow(root, *args):
+        if args[0] == "fetch":
+            raise subprocess.TimeoutExpired(["git", *args], 120)
+        return real(root, *args)
+    monkeypatch.setattr(lineup, "git", slow)
+
+    err = lineup.put_on(clone, "1" * 40)
+
+    assert err and "fetch できない（timeout）" in err
+
+
+def test_put_on_goes_on_when_the_fetch_fails_but_the_base_arrived(tmp_path, monkeypatch):
+    """fetch は object を取り込んでから ref を書き換えるので、ref の書き換えだけが失敗しても base は届いている。"""
+    sys.path.insert(0, str(PLUGIN / "scripts"))
+    import lineup
+    origin, clone = _origin_and_clone(tmp_path, "fetch.prune")
+    base = _next_on_origin(origin)
+    lock = clone / ".git" / "refs" / "remotes" / "origin" / "next.lock"
+    lock.parent.mkdir(parents=True, exist_ok=True)
+    lock.write_text("", encoding="utf-8")  # 別の git が ref を書いている途中
+    real, codes = lineup.git, []
+
+    def spy(root, *args):
+        out = real(root, *args)
+        if args[0] == "fetch":
+            codes.append(out.returncode)
+        return out
+    monkeypatch.setattr(lineup, "git", spy)
+
+    assert lineup.put_on(clone, base) is None
+    assert codes and codes[0] != 0  # fetch は本当に失敗した（ref を files 形式で持つ repo の前提）
+    _g(clone, "merge-base", "--is-ancestor", base, "HEAD")
+
+
+def test_put_on_does_not_write_the_rebase_stderr_into_the_reason(tmp_path):
+    """理由は commit される state.json に残るので、rebase の stderr（手元のパスを含みうる）も入れない。"""
+    sys.path.insert(0, str(PLUGIN / "scripts"))
+    import lineup
+    origin, clone = _origin_and_clone(tmp_path, "fetch.prune")
+    base = _next_on_origin(origin)
+    _g(clone, "fetch", "-q", "--no-prune")
+    _g(clone, "commit", "-q", "--allow-empty", "-m", "local")  # base の祖先でない HEAD なので rebase が要る
+    (clone / ".git" / "index.lock").write_text("", encoding="utf-8")  # rebase が手元のパスを出して失敗する
+
+    err = lineup.put_on(clone, base)
+
+    assert err and "載せ替えられない" in err and str(tmp_path) not in err
+
+
+def test_block_does_not_write_local_paths_into_the_reason_of_state_json(repo, monkeypatch):
+    import lineup
+    import overnight
+    a = spec(repo, "a")
+    queue(repo, a)
+    home = repo.parent
+    monkeypatch.setenv("HOME", str(home))
+    monkeypatch.setattr(overnight, "notify", lambda d: None)
+    root = repo.resolve()
+    reason = (f"着手の時点で lint が通らない: fatal: Unable to create '{root}/.git/index.lock': File exists."
+              f" / '{repo}/x' / '{home.resolve()}/other/y' / '{home}/z'")
+    lineup.block(a, state(a), reason)
+    got = state(a)["blocked"]["reason"]
+    assert str(repo) not in got and str(root) not in got and str(home) not in got and str(home.resolve()) not in got
+    assert "'<repo>/.git/index.lock'" in got and "'<repo>/x'" in got and "'~/other/y'" in got and "'~/z'" in got
+
+
+def test_masked_replaces_the_root_of_the_main_worktree_seen_from_a_linked_worktree(repo, tmp_path, monkeypatch):
+    import lineup
+    _g(repo, "commit", "-q", "--allow-empty", "-m", "base")
+    wt = tmp_path / "wt"
+    _g(repo, "worktree", "add", "-q", str(wt))
+    monkeypatch.setenv("HOME", str(tmp_path / "elsewhere"))
+    got = lineup.masked(wt, f"'{repo}/.git/worktrees/wt/index.lock' / '{wt}/x'")
+    assert str(tmp_path) not in got and "'<repo>/.git/worktrees/wt/index.lock'" in got and "'<repo>/x'" in got
+
+
+def test_masked_replaces_a_symlinked_home_and_leaves_a_sibling_named_like_the_repo(repo, tmp_path, monkeypatch):
+    import lineup
+    link = tmp_path / "link"
+    link.symlink_to(repo.parent)
+    monkeypatch.setenv("HOME", str(link))
+    got = lineup.masked(repo, f"'{link}/a' / '{repo}2/x' / '{repo}-old/y' / '{repo}.bak'")
+    assert str(tmp_path) not in got and str(repo.parent) not in got
+    assert "'~/a'" in got and "'~/repo2/x'" in got and "'~/repo-old/y'" in got and "'~/repo.bak'" in got and "<repo>" not in got
+
+
+def test_masked_still_replaces_the_directory_when_git_cannot_be_called(repo, tmp_path, monkeypatch):
+    import lineup
+
+    def no_git(*a, **k):
+        raise OSError("no git")
+    monkeypatch.setattr(subprocess, "run", no_git)
+    monkeypatch.setenv("HOME", str(tmp_path / "elsewhere"))
+    assert lineup.masked(repo, f"'{repo}/x'") == "'<repo>/x'"
+
+
+def test_masked_replaces_the_git_dir_of_a_worktree_made_from_a_bare_repo(tmp_path, monkeypatch):
+    import lineup
+    bare = tmp_path / "proj.git"
+    _g(tmp_path, "init", "-q", "--bare", str(bare))
+    tree = _g(bare, "hash-object", "-t", "tree", "-w", "--stdin")
+    _g(bare, "update-ref", "refs/heads/main", _g(bare, "commit-tree", tree, "-m", "a"))
+    wt = tmp_path / "w"
+    _g(bare, "worktree", "add", "-q", str(wt), "main")
+    monkeypatch.setenv("HOME", str(tmp_path / "elsewhere"))
+    got = lineup.masked(wt, f"'{bare}/worktrees/w/index.lock' / '{wt}/x' / '{tmp_path}/other'")
+    assert "'<git-dir>/worktrees/w/index.lock'" in got and "'<repo>/x'" in got and f"'{tmp_path}/other'" in got

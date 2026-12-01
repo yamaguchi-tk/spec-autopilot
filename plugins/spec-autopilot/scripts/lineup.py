@@ -14,6 +14,7 @@
 """
 import argparse
 import os
+import re
 import subprocess
 import sys
 import time
@@ -32,8 +33,24 @@ from session import recorded_specs, release  # noqa: E402（引数・局所変�
 WAITING = ("queued", "building", "wait")  # 依る spec がこの phase なら、まだ着手しない
 
 
+def masked(d, text):
+    """手元のパス（repo の root、git の dir、ホーム）を `<repo>`・`<git-dir>`・`~` に替える。理由は commit される state.json に残るため。"""
+    root = stages.repo_root(d)
+    out = stages.try_git(root, ["rev-parse", "--git-common-dir"])  # linked worktree の git の stderr は main 側の git の dir を指す
+    common = (root / out.stdout.strip()).resolve() if out and out.returncode == 0 and out.stdout.strip() else None
+    marks = [(root, "<repo>"), (Path.home(), "~")]
+    if common:
+        marks.append((common.parent, "<repo>") if common.name == ".git" else (common, "<git-dir>"))  # bare・submodule は git の dir そのもの
+    pairs = {(v, mark) for p, mark in marks for v in (str(p), str(p.resolve()))}
+    for v, mark in sorted(pairs, key=lambda x: len(x[0]), reverse=True):  # 長い（内側の）パスから替える
+        text = re.sub(re.escape(v) + r"(?![\w.-])", lambda _, m=mark: m, text)  # 名前の続く別のディレクトリ（repo2 など）は替えない
+    return text
+
+
 def block(d, s, reason):
     import overnight
+
+    reason = masked(d, reason)
 
     if s.get("queued_from", "discovery") != "discovery" and (s.get("approved_at") is not None or s.get("blocked")):
         # 前の巡（最上位の approved_at・blocked・paused_sec）を history に移し、最上位は空ける。次の begin が同じ巡を移し直さない
@@ -65,14 +82,22 @@ def base_of(dep, ds):
 def put_on(d, base):
     """spec の repo の HEAD を base の上に載せる。誤りの文か None。"""
     root = stages.repo_root(d)
-    if git(root, "cat-file", "-e", f"{base}^{{commit}}").returncode != 0:
-        git(root, "fetch", "--quiet", "--no-prune")  # 設定の prune で、merged_child が読む消えた子の ref を消さない
+    has_base = lambda: git(root, "cat-file", "-e", f"{base}^{{commit}}").returncode == 0  # noqa: E731
+    if not has_base():
+        try:  # 設定の prune も効かせない（merged_child.py が消えたブランチの refs/remotes を読む）
+            code = git(root, "fetch", "--quiet", "--no-prune").returncode
+            why = f"git fetch の終了コード {code}" if code else "fetch は通ったが remote に無い"
+        except subprocess.TimeoutExpired:
+            why = "timeout"
+        if not has_base():  # ref の書き換えだけが失敗しても base は届きうるので、終了コードでなく base の有無で決める
+            return f"依る spec の先端 {base[:8]} を fetch できない（{why}）"  # stderr は手元のパスを含みうるので、commit する state に残さない
     if git(root, "merge-base", "--is-ancestor", base, "HEAD").returncode == 0:
         return None
     out = git(root, "rebase", base)
     if out.returncode != 0:
         git(root, "rebase", "--abort")
-        return f"依る spec の先端 {base[:8]} の上に載せ替えられない（{(out.stderr or out.stdout).strip()[:200]}）"
+        print((out.stderr or out.stdout).strip()[:200], file=sys.stderr)  # 手元のパスを含みうるので、state には残さない
+        return f"依る spec の先端 {base[:8]} の上に載せ替えられない（git rebase の終了コード {out.returncode}）"
     return None
 
 
