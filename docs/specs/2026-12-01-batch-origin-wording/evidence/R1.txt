@@ -1,0 +1,15 @@
+- commit: bed17132f35a042b7bbc99e95da6a9c8a4642caa
+
+$ python3 -m pytest plugins/spec-autopilot/tests/test_autopilot.py plugins/spec-autopilot/tests/test_autopilot_equivalence.py plugins/spec-autopilot/tests/test_lineup.py plugins/spec-autopilot/tests/test_import_layers.py plugins/spec-autopilot/tests/test_origin_wording.py -q -n auto
+1038 passed in 101.05s (0:01:41)
+
+$ python3 -m pytest plugins/spec-autopilot/tests/test_origin_wording.py plugins/spec-autopilot/tests/test_autopilot_equivalence.py -q -n auto
+372 passed in 343.41s (0:05:43)
+（test_origin_wording.py の 4 つの形: 依る spec の着手の lineup.py next、依る spec の無い lint、着手の前に block した依る spec の lint、新しく作る repo の依る spec の着手。同値のテストも通る）
+
+$ python3 .autopilot-qa/check_origin.py
+R1 pass
+（lint の入口から、影響範囲の 5 役〔新規・変える の path・変える の名前・呼び出し元・別の実装・同じ入力〕と前提の path の 7 つの ERROR が、start を置き換えないときは「照合の起点の commit <start 先頭 12 字>（init の時点）」を言い「依る spec の先端」を言わず、start を別の commit に置き換えたときは「（依る spec の先端）」を言い「init の時点」を言わない）
+
+$ wc -l plugins/spec-autopilot/scripts/autopilot.py
+    1500 plugins/spec-autopilot/scripts/autopilot.py
