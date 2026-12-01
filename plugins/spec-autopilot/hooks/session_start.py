@@ -24,6 +24,7 @@ PAUSING = ("startup", "resume")  # セッションの外で止まっていた時
 OTHERS = ("spec-autopilot: このセッションが自走を引き受けていない spec がある（fork・同じ repo の別のセッションなど）。"
           "このセッションでは続けず、Stop hook も止めない。人がこのセッションで引き継ぐと言ったときだけ、"
           "先に autopilot.py adopt <dir> を実行してから /autopilot の手順で続ける。")
+ADVISE_FILE = Path(__file__).resolve().parents[1] / "references" / "advisor-rule.md"
 ADVISE = ("spec-autopilot の相談役の規則: main は案（作り方・直し方・人に戻るときの選択肢）を作る前に価値観（repo と利用者の CLAUDE.md の設計原則、"
           "spec・ADR の人の決定、目的・非目標）を読み、価値観に反する案は選択肢に並べず、退けた理由を 1 行だけ "
           "ADR の `- 価値観で退けた: <案>（<当たる価値観>）` の行かタスクのメモに残す。案の数をそろえるために案を作らない。"
@@ -35,31 +36,12 @@ ADVISE = ("spec-autopilot の相談役の規則: main は案（作り方・直�
           "(2) 価値観で残る案が 2 つ以上のとき・人に戻るときの選択肢・レビュー指摘の直し方では、相談役を回さず、main が価値観で選んだ案の"
           " `推奨:`・`理由:`・`引いた決定:` の欄を spec-autopilot:advice-checker に 1 本だけ渡して反証を探させる"
           "（依頼の原文と材料の場所も渡す）。根拠に repo の事実（path:行・コード・引いた決定）があるときだけで、無ければ回さずに進む。"
-          "advice-checker は main の案を確かめる役で、新しい案は出さない。`判定: 反証なし` なら人に問わず進む。"
-          "反証ありなら、自走中（spec の phase が building でこのセッションが引き受けている。状態の行で分かる）は当たる要件だけ park に積んで他を続け、"
-          "自走していないときは反証（判定と根拠）と自分の案を添えて人に問う。反証は main が自分でしない（main は案の作り手で、自分の案に寄るため）。"
           "(3) 1 段目の相談役（spec-autopilot:fable-advisor）を回すのは、目的の spec の子の承認（`approve --queue --by-advisor`）、"
           "block の後の承認し直し（`approve --by-advisor`）、軽量フローの M の承認（`light.py approve`）、"
           "人が相談役を名指ししたとき、IaC の初回の apply を含む spec の 5 つだけ。"
-          "この 5 つは次の 2 段の相談で決める。"
-          "相談役は main の代わりに選ぶ役ではなく、main が価値観で選んだ案が人の選びと同じかを確かめる役。"
-          "1 段目は spec-autopilot:fable-advisor を 1 本、main の案を渡さず（案に寄らせないため）材料を場所で渡して起動し、推奨を先に出させる。"
-          "main は推奨を受け取った後に、自分の案と並べて比べる。2 段目は、その推奨の `推奨:`・`理由:`・`引いた決定:` の欄だけ"
-          "（推論の過程・比較の軸は渡さない）と、依頼の原文と材料の場所を spec-autopilot:advice-checker に渡して 1 本起動し、"
-          "根拠を repo の事実に当てて反証を探させる。`判定: 反証あり` なら、最初の材料の場所・最初の推奨・成り立たない主張を"
-          "渡して最初の推奨を出した相談役を 1 本起動し、1 回だけ推奨を直させ、検証はし直さない（段は 2 段で止める）。"
-          "main の案と相談役の推奨が同じで advice-checker が `判定: 反証なし` なら人に問わず進む。"
-          "違うか反証ありなら、自走中は当たる要件だけ park に積んで他を続け、"
-          "自走していないときは食い違い（推奨・反証の判定と根拠・自分の案）を添えて人に問う。推奨を直したときは最初の推奨と並べて、直した推奨が検証されていないと書く。"
-          "推奨の反証は main が自分でしない。"
-          "案か推奨が `引いた決定:` を持つとき、advice-checker がその主張を `成り立つ` としたならその検証で読み直しに代える。"
-          "反証ありで直させた推奨と、`確かめられない` とされた主張は、main が引かれた行を読み直してから使う。"
-          "advice-checker を回さなかった・起動できなかったときも、main が引いた行を読み直してから使う。"
-          "fable-advisor か advice-checker を起動できないとき（再試行は 1 回まで）は、本文に `<agent>: unavailable（理由）` と書いて進む。"
-          "2 段目を起動できなければ、推奨が検証されていないと書く。"
-          "spec-autopilot:opus-advisor は、人が名指ししたときだけ起動する。名指しのときは opus-advisor を 1 段目にし、"
-          "2 段目の advice-checker は同じく回し、反証ありの直しは最初の推奨を出した opus-advisor にさせる。"
-          "1 つの確認に 1 回で、人の直しを受けた示し直しでは相談し直さない。決めることの無い報告は相談の対象にしない。"
+          "この 5 つは次の 2 段の相談で決める（fable-advisor → advice-checker）。"
+          "spec-autopilot:opus-advisor は、人が名指ししたときだけ起動する。"
+          f"(2)・(3) で相談役か検証役を起動する前に、渡すもの・反証ありのときの扱いの手順を {ADVISE_FILE} で読む。"
           "repo の規則か手順（CLAUDE.md・/gdd-dev など）に別の相談の規定があれば、問う範囲の 3 つも含めてそちらに従う。")
 ASK_FILE = Path(__file__).resolve().parents[1] / "commands" / "spec.md"
 ASK_HEADING = "## 問いの書き方"
@@ -86,7 +68,7 @@ def advisor_setting(session=None):
     if swaps:  # 読み替えに寄与した層だけを挙げる
         where = "と".join(name for tag, name in [("base", f"手元の設定（{ladder.config_path()}）"),
                                                  ("session", f"このセッションの上書き（{ladder.session_path(session)}）")] if tag in layers)
-        out.append(f"spec-autopilot の{where}で相談役・検証役・照合役の段が既定でない。上の規則と /autopilot の本文の名前を次のように読み替えて起動する: "
+        out.append(f"spec-autopilot の{where}で相談役・検証役・照合役の段が既定でない。上の規則と指す文書と /autopilot の本文の名前を次のように読み替えて起動する: "
                    + "、".join(swaps) + "（人が opus-advisor を名指ししたときは今のとおり）。")
     for layer, path, errors in bad:
         fix = "`setup --session` で書き直すか `setup --session --reset` で消す" if layer == "セッションの上書き" else "`setup` で書き直すか `setup --reset` で消す"

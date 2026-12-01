@@ -1,0 +1,5 @@
+- commit: aa6d5c6
+
+$ python3 .autopilot-qa/check.py   # a998627 の ADVISE を「。」で切った断片を、変えた後の ADVISE と references/advisor-rule.md（空白を除いて）の中で字のまま探す
+[R2] 変える前の文（。で切った断片）38 個、本文にも文書にも字のまま無いもの 0 個
+R2 pass

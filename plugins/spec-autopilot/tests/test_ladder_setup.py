@@ -383,6 +383,12 @@ def start_text(tmp_path, session="sess-1", source="compact"):
     return context(session_start(cwd, source, session=session))
 
 
+def test_session_start_applies_the_swap_to_the_advisor_rule_document_too(home, tmp_path):
+    ladder("setup", "--advisor", "fable-high")
+    text = start_text(tmp_path)
+    assert "上の規則と指す文書と /autopilot の本文の名前を次のように読み替えて" in text
+
+
 def test_session_start_names_the_agent_of_the_session_stage_over_the_default_one(home, tmp_path):
     base = start_text(tmp_path)
     ladder("setup", "--advisor", "fable-high", "--checker", "fable-high")

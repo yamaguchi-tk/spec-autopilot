@@ -1,0 +1,13 @@
+- commit: aa6d5c6
+
+$ python3 .autopilot-qa/check.py   # spec の無いディレクトリ（/usr）・自走中の spec のある repo（この worktree）・壊れた入力（not json）で hook を起動し、残す句 12 個・3 つの agent・文書の絶対パスとファイルの有無を見る
+[R1] spec の無いディレクトリ(startup): len(additionalContext)=1549
+[R1] spec の無いディレクトリ(startup): 文書のパス <worktree>/plugins/spec-autopilot/references/advisor-rule.md
+[R1] 自走中の spec のある repo(compact): len(additionalContext)=4278
+[R1] 自走中の spec のある repo(compact): 文書のパス <worktree>/plugins/spec-autopilot/references/advisor-rule.md
+[R1] 壊れた入力(not json): len(additionalContext)=1549 systemMessage あり
+[R1] 壊れた入力(not json): 文書のパス <worktree>/plugins/spec-autopilot/references/advisor-rule.md
+R1 pass
+
+$ python3 -m pytest "plugins/spec-autopilot/tests/test_autopilot.py::test_session_start_names_the_advisor_procedure_doc_that_autopilot_md_points_at" "plugins/spec-autopilot/tests/test_autopilot.py::test_session_start_gives_the_advisor_rule_outside_any_spec" "plugins/spec-autopilot/tests/test_autopilot.py::test_session_start_gives_the_advisor_rule_next_to_a_building_spec" "plugins/spec-autopilot/tests/test_autopilot.py::test_session_start_points_to_the_ask_plainly_section_outside_any_spec" "plugins/spec-autopilot/tests/test_ladder_setup.py::test_session_start_applies_the_swap_to_the_advisor_rule_document_too" -q
+8 passed in 173.63s (0:02:53)
