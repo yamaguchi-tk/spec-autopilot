@@ -5,7 +5,7 @@ import json
 import pytest
 
 from test_autopilot import approved, repo, run, stop_hook  # noqa: F401
-from test_goal_stop import feedback_row, human_row, stop, write_transcript  # noqa: F401
+from test_goal_stop import demand, feedback_row, goal_with_children, human_row, stop, write_transcript  # noqa: F401
 from test_watch import home
 
 GOOD = (
@@ -153,3 +153,8 @@ def test_stop_puts_the_check_reason_of_a_building_spec_before_the_question_shape
     out = asked(repo, tmp_path, ASK)
     assert blocked(out) and d.name in out["reason"] and ASK not in out["reason"]
 
+
+
+def test_goal_demand_tells_to_write_the_spec_directory_line_in_both_advisor_prompts(repo, tmp_path):
+    goal_with_children(repo, ("c1", "R1", "discovery"))
+    assert "行の先頭が `spec のディレクトリ:" in demand(repo, tmp_path)

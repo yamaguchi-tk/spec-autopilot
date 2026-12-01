@@ -485,7 +485,8 @@ def goal_demand(autopilot, payload, deadline=None):
     if not lines:
         return None
     text = ("\n".join(lines) + "。子を作る（子の無い要件）か、残る子を spec-autopilot:fable-advisor・advice-checker の 2 段で承認し"
-            "（`autopilot.py approve <dir> --by \"<要約>\" --queue --by-advisor`）、`lineup.py next` で進める（人に聞かずに続ける）")
+            "（`autopilot.py approve <dir> --by \"<要約>\" --queue --by-advisor`。両方の起動の prompt に、行の先頭が "
+            "`spec のディレクトリ: <承認する spec のディレクトリ>` の行を 1 本書く）、`lineup.py next` で進める（人に聞かずに続ける）")
     path = payload.get("transcript_path")
     try:
         if not isinstance(path, str) or not path or transcript.pushed_streak(path, text, deadline) >= 2:
