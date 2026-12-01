@@ -1,24 +1,58 @@
 {
-  "phase": "queued",
+  "phase": "building",
   "slug": "batch-origin-wording",
   "created_at": 1796092308.753933,
   "existing": true,
   "start": "6a53309ae5bf8a4be72a88c7e15b0f0eaa886f5f",
-  "last_active_at": 1796107847.37123,
+  "last_active_at": 1796112097.24613,
   "consent": {
     "sha256": "f81217f973b4672478188318253c72ef5f732615e97320674ec01c273aec2472",
     "at": 1796102707.5922508
   },
   "scope_sha256": "1a9c028a687024056a498af0a42e9744633c44fbccccd24a2a9929cd4d7d3d1e",
-  "queued_from": "blocked",
   "queued_at": 1796107847.370523,
   "approved_by": "人: 4 本とも承認し直す（古い origin/main で L と数えた block の後、中身は変えずに承認し直し）",
   "spec_sha256": "5926e1848182cba2293a7be0500958e2670c53b818c079c417166bd45467f097",
   "after": null,
-  "blocked": {
-    "req": "着手",
-    "reason": "着手の時点で lint が通らない: 大きさ L の spec は 1 本のまま合意しない。呼び出しの関係でまとまるファイルの塊ごとに spec を分け、それぞれを S か M にする（申告 M・数えた大きさ L（変える 9・呼び出し元 17・別の実装 4））",
-    "evidence": "lineup.py next",
-    "at": 1796106525.376332
-  }
+  "blocked": null,
+  "approved_at": 1796112097.2456782,
+  "budget_min": 60,
+  "post_budget_min": 60,
+  "history": [
+    {
+      "approved_at": null,
+      "approved_by": "人: 4 本とも承認し直す（古い origin/main で L と数えた block の後、中身は変えずに承認し直し）",
+      "blocked": {
+        "req": "着手",
+        "reason": "着手の時点で lint が通らない: 大きさ L の spec は 1 本のまま合意しない。呼び出しの関係でまとまるファイルの塊ごとに spec を分け、それぞれを S か M にする（申告 M・数えた大きさ L（変える 9・呼び出し元 17・別の実装 4））",
+        "evidence": "lineup.py next",
+        "at": 1796106525.376332
+      },
+      "done_at": null,
+      "anomalies": null,
+      "reviews": null,
+      "fails": null,
+      "streak": null,
+      "reworks": null,
+      "post_budget_min": null,
+      "paused_sec": null,
+      "light": null,
+      "merges": null,
+      "merged_at": null,
+      "paused_at_merge": null,
+      "parked": null,
+      "qa_runs": null,
+      "handoffs": null,
+      "dispatches": null,
+      "lenses": null,
+      "rolled_back": null,
+      "review_launches": null,
+      "phase": "blocked"
+    }
+  ],
+  "paused_sec": 0,
+  "reviews": [],
+  "fails": {},
+  "streak": {},
+  "reworks": {}
 }
