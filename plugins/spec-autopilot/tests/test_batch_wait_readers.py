@@ -54,6 +54,27 @@ def test_stage_failures_reads_only_the_rows_outside_a_multiline_comment(repo, gh
     assert deploy.stage_failures(d, state(d)) == want
 
 
+def check_late_lines(repo, d):
+    out = run(repo, "check", str(d))
+    return [ln for ln in (out.stdout + out.stderr).splitlines() if "作り直しを" in ln and "R2" in ln]
+
+
+def test_check_names_the_post_deploy_requirement_whose_table_fail_is_followed_by_a_comment_pass(repo, gh):
+    d = full_spec(repo)
+    merged(repo, gh, d)
+    qa_with(d, "| R2 | fail | x |", "| R2 | pass | y |")
+    set_state(d, reworks={"R2": ["a", "b"]})
+    assert check_late_lines(repo, d), run(repo, "check", str(d)).stdout
+
+
+def test_check_does_not_name_the_requirement_whose_fail_is_only_inside_a_comment(repo, gh):
+    d = full_spec(repo)
+    merged(repo, gh, d)
+    qa_with(d, None, "| R2 | fail | y |")
+    set_state(d, reworks={"R2": ["a", "b"]})
+    assert not check_late_lines(repo, d), check_late_lines(repo, d)
+
+
 # --- R2: デプロイの起動が「なし」の check は、デプロイを待てと言わない ---
 
 def r2_errors(r):
@@ -206,3 +227,18 @@ def test_a_failure_while_building_the_await_sentence_still_stops(repo, gh, monke
     monkeypatch.setattr(deploy, "production_errors", boom)
     why, _ = stop.judge(autopilot, d, record=False)
     assert why and d.name in why
+
+
+def test_a_failure_inside_production_errors_names_its_type_in_the_stop_text_for_a_merge_only_spec(repo, monkeypatch):
+    import autopilot
+    import deploy
+    import stop
+    d = full_spec(repo, "マージまで")
+    bad_awaits(d, 1)
+
+    def boom(*_a, **_k):
+        raise RuntimeError("boom")
+    monkeypatch.setattr(deploy, "production_errors", boom)
+    why, _ = stop.judge(autopilot, d, record=False)
+    assert "本番を調べられない（RuntimeError）" in why, why
+    assert "行を消さず" in why and "autopilot.py block" in why, why

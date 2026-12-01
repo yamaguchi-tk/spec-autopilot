@@ -82,14 +82,16 @@ def unreadable_awaits(d, s, e):
 
     text = (f"{d.name}: {e.name}:{e.line} の待ちの記録が読めないので、数えずに止める。行を消さずに（agent が消すと数え漏れる）"
             "autopilot.py block で人に戻す")
+    failed = ""
     try:
         refused = bool(deploy.production_errors(d, s, done=False))
-    except Exception:
+    except Exception as err:  # 種類だけを文に出す（例外の文には絶対パスが入りうる）
         refused = True
+        failed = f"本番を調べられない（{type(err).__name__}）ので、断られる側に倒す。"
     if not refused:
         return text + "。"
     first = "マージの後なので、先に spec の `- ロールバック:` でロールバックするか、" if s.get("merges") and not deploy.going_back(s) else ""
-    return text + f"（本番が良くないと block に断られる。{first}戻せない理由を --no-rollback に書く）。"
+    return text + f"（{failed}本番が良くないと block に断られる。{first}戻せない理由を --no-rollback に書く）。"
 
 
 def judge_building(autopilot, d, s, record=True):
