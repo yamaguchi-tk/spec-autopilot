@@ -1,0 +1,18 @@
+{
+  "phase": "queued",
+  "slug": "batch-approval-texts",
+  "created_at": 1796092128.8179278,
+  "existing": true,
+  "start": "6a53309ae5bf8a4be72a88c7e15b0f0eaa886f5f",
+  "last_active_at": 1796093759.316416,
+  "consent": {
+    "sha256": "3b03499f139cad215e8cadab65a445912a2fe8d7f4625a19874355f51dff4cbd",
+    "at": 1796093580.19937
+  },
+  "scope_sha256": "1a9c028a687024056a498af0a42e9744633c44fbccccd24a2a9929cd4d7d3d1e",
+  "queued_from": "discovery",
+  "queued_at": 1796093759.315562,
+  "approved_by": "相談役（fable-advisor・advice-checker 反証なし）: 相談役 2 段（fable-advisor 可・advice-checker 反証なし 0/10）。親の承認「OK、承認」の子",
+  "spec_sha256": "473ed72c9f3606944dac3f6a1635a5699dd7845d38e697755885bdf3cffb89f0",
+  "after": null
+}

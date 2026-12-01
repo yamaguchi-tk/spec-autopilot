@@ -1,0 +1,18 @@
+{
+  "phase": "queued",
+  "slug": "batch-origin-wording",
+  "created_at": 1796092308.753933,
+  "existing": true,
+  "start": "6a53309ae5bf8a4be72a88c7e15b0f0eaa886f5f",
+  "last_active_at": 1796102892.895638,
+  "consent": {
+    "sha256": "f81217f973b4672478188318253c72ef5f732615e97320674ec01c273aec2472",
+    "at": 1796102707.5922508
+  },
+  "scope_sha256": "1a9c028a687024056a498af0a42e9744633c44fbccccd24a2a9929cd4d7d3d1e",
+  "queued_from": "discovery",
+  "queued_at": 1796102892.893919,
+  "approved_by": "相談役（fable-advisor・advice-checker 反証なし）: 目的の spec の子。相談役 5 回目で可、検証役は反証なし（0/13）",
+  "spec_sha256": "5926e1848182cba2293a7be0500958e2670c53b818c079c417166bd45467f097",
+  "after": null
+}

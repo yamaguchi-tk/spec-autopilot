@@ -1,0 +1,18 @@
+{
+  "phase": "queued",
+  "slug": "batch-wait-readers",
+  "created_at": 1796092128.6270678,
+  "existing": true,
+  "start": "6a53309ae5bf8a4be72a88c7e15b0f0eaa886f5f",
+  "last_active_at": 1796093176.867986,
+  "consent": {
+    "sha256": "cf084ab556a9c8a5c3746a073071a60ef84f69d3261900b6683475daf8641552",
+    "at": 1796093026.6959648
+  },
+  "scope_sha256": "1a9c028a687024056a498af0a42e9744633c44fbccccd24a2a9929cd4d7d3d1e",
+  "queued_from": "discovery",
+  "queued_at": 1796093176.866938,
+  "approved_by": "相談役（fable-advisor・advice-checker 反証なし）: 相談役 2 段（fable-advisor 可・advice-checker 反証なし 0/13）。親の承認「OK、承認」の子",
+  "spec_sha256": "fdd1c6e3b332f2a776816bcd18e2bcd3e85b11f93805a0aed30bfcadfaf2dbad",
+  "after": null
+}
