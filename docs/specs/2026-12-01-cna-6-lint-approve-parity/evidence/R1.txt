@@ -1,0 +1,38 @@
+- commit: 56e9ad1849456c4c54c417f240cfdec0423a847e
+
+$ .venv/bin/python3 .autopilot-qa/check.py
+  ok  [R1-after] lint rc=1 ['依る spec のある spec は --queue で承認する（着手のときに lineup.py next が依る spec の先端に載せ替える）'] / approve rc=1 ['依る spec のある spec は --queue で承認する（着手のときに lineup.py next が依る spec の先端に載せ替える）'] dup=False
+  ok  [R1-after 行を消した後] lint rc=0 [] / approve rc=0 [] 認した（phase は discovery のまま。子の spec は main が分けて --queue で承認する）
+  ok  [R1-adr-none] lint rc=1 ['spec.md の先頭に `- ADR: docs/adr/<file>.md` が無い。作り方の選択を ADR に書いてから承認する'] / approve rc=1 ['spec.md の先頭に `- ADR: docs/adr/<file>.md` が無い。作り方の選択を ADR に書いてから承認する'] dup=False
+  ok  [R1-adr-none 直した後] lint rc=0 [] / approve rc=0 [] 認した（phase は discovery のまま。子の spec は main が分けて --queue で承認する）
+  ok  [R1-adr-missing] lint rc=1 ['ADR docs/adr/2026-01-01-missing.md が無い。作り方の選択を ADR に書いてから承認する'] / approve rc=1 ['ADR docs/adr/2026-01-01-missing.md が無い。作り方の選択を ADR に書いてから承認する'] dup=False
+  ok  [R1-adr-missing 直した後] lint rc=0 [] / approve rc=0 [] 認した（phase は discovery のまま。子の spec は main が分けて --queue で承認する）
+  ok  [R1-small --goal なし lint] rc=0 []
+  ok  [R1-small] lint rc=1 ['大きさ S を確かめる試作の差分が無い。承認の前に試作を作って数えるか、大きさを M 以上にする'] / approve rc=1 ['大きさ S を確かめる試作の差分が無い。承認の前に試作を作って数えるか、大きさを M 以上にする'] dup=False
+  ok  [R1-phase=building] lint rc=1 ['approve --goal は壁打ち中（discovery）だけ受ける（phase=building）'] / approve rc=1 ['approve --goal は壁打ち中（discovery）だけ受ける（phase=building）'] dup=False
+  ok  [R1-phase=building 発言なし] rc=1 ['ERROR: approve --goal は壁打ち中（discovery）だけ受ける（phase=building）']
+  ok  [R1-phase=done] lint rc=1 ['approve --goal は壁打ち中（discovery）だけ受ける（phase=done）'] / approve rc=1 ['approve --goal は壁打ち中（discovery）だけ受ける（phase=done）'] dup=False
+  ok  [R1-phase=done 発言なし] rc=1 ['ERROR: approve --goal は壁打ち中（discovery）だけ受ける（phase=done）']
+  ok  [R1-phase=blocked] lint rc=1 ['approve --goal は壁打ち中（discovery）だけ受ける（phase=blocked）'] / approve rc=1 ['approve --goal は壁打ち中（discovery）だけ受ける（phase=blocked）'] dup=False
+  ok  [R1-phase=blocked 発言なし] rc=1 ['ERROR: approve --goal は壁打ち中（discovery）だけ受ける（phase=blocked）']
+  ok  [R1-phase=done(承認後)] lint rc=1 ['approve --goal は壁打ち中（discovery）だけ受ける（phase=done）'] / approve rc=1 ['approve --goal は壁打ち中（discovery）だけ受ける（phase=done）'] dup=False
+  ok  [R1-combined lint 全部] ['依る spec のある spec は --queue で承認する（着手のときに lineup.py next が依る spec の先端に載せ替える）', 'spec.md の先頭に `- ADR: docs/adr/<file>.md` が無い。作り方の選択を ADR に書いてから承認する']
+  ok  [R1-combined 直した後] lint rc=0 [] / approve rc=0 [] 認した（phase は discovery のまま。子の spec は main が分けて --queue で承認する）
+  ok  [R1-plain --goal なし lint に依る spec の ERROR が無い] []
+  ok  [R1-mix lint --goal --queue] rc=1
+  ok  [R1-plain approve building] rc=1 ['ERROR: approve は壁打ち中（discovery）・block の後・done の後だけ受ける（phase=building）']
+INFO queue-parity: lint --queue rc=0 [] / approve --queue rc=1 ['ERROR: 大きさ S を確かめる試作の差分が無い。承認の前に試作を作って数えるか、大きさを M 以上にする']
+R1 pass
+
+$ .venv/bin/python3 -m pytest plugins/spec-autopilot/tests/ -q -n auto
+3055 passed in 576.51s (0:09:36)
+
+$ .venv/bin/python3 -m pytest plugins/spec-autopilot/tests/test_advisor_approval.py::test_approve_by_advisor_refuses_a_queued_spec plugins/spec-autopilot/tests/test_advisor_approval.py::test_approve_by_advisor_refuses_the_first_approval_of_a_discovery_spec plugins/spec-autopilot/tests/test_goal.py::test_lint_goal_errors_for_a_spec_that_is_not_in_discovery -q -n auto
+4 passed in 37.89s
+
+$ git apply .autopilot-qa/mut-R1-1.patch && .venv/bin/python3 -m pytest plugins/spec-autopilot/tests/test_goal.py::test_lint_goal_errors_for_a_dependent_spec_like_approve_and_passes_once_the_line_is_removed -q -p no:xdist; git apply -R .autopilot-qa/mut-R1-1.patch
+（変異: consent.refusals を phase_errors だけ返す形にし、lint --goal から依る spec の ERROR を外す。変異の前は 1 passed）
+>       assert code == 1 and any("--queue で承認する" in e for e in errors), errors
+E       assert (0 == 1)
+1 failed in 12.16s
+restored
