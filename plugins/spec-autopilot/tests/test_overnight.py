@@ -33,6 +33,7 @@ ans = seq[0] if len(seq) == 1 else seq.pop(0)
 json.dump(script, open(path, "w"))
 out = ans.get("out", "")
 sys.stdout.write(out if isinstance(out, str) else json.dumps(out))
+sys.stderr.write(ans.get("err", ""))
 sys.exit(ans.get("code", 0))
 '''
 

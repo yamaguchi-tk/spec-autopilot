@@ -1,0 +1,9 @@
+- commit: 5e166c4fd158848e541d76476d0021c544bbcb39
+
+$ .venv/bin/python3 -m pytest -p no:cacheprovider -v plugins/spec-autopilot/tests/test_batch_wait_readers.py::test_check_without_a_merge_record_names_the_merge_only_when_there_is_no_deploy plugins/spec-autopilot/tests/test_batch_wait_readers.py::test_check_with_evidence_older_than_the_origin_names_the_merge_only_when_there_is_no_deploy plugins/spec-autopilot/tests/test_lower_modules_equivalence.py
+plugins/spec-autopilot/tests/test_batch_wait_readers.py::test_check_without_a_merge_record_names_the_merge_only_when_there_is_no_deploy[なし（マージした commit で QA）-マージの記録が無い-デプロイを確かめた記録] PASSED
+plugins/spec-autopilot/tests/test_batch_wait_readers.py::test_check_without_a_merge_record_names_the_merge_only_when_there_is_no_deploy[マージで自動-デプロイを確かめた記録が無い-マージの記録が無い] PASSED
+plugins/spec-autopilot/tests/test_batch_wait_readers.py::test_check_with_evidence_older_than_the_origin_names_the_merge_only_when_there_is_no_deploy[なし（マージした commit で QA）-マージの前のもの-デプロイの前] PASSED
+plugins/spec-autopilot/tests/test_batch_wait_readers.py::test_check_with_evidence_older_than_the_origin_names_the_merge_only_when_there_is_no_deploy[マージで自動-デプロイの前のもの-マージの前のもの] PASSED
+============================= 115 passed in 12.06s =============================
+（autopilot.py check の CLI を、起動が「なし」と「マージで自動」の spec で実際に回すテスト。test_lower_modules_equivalence.py の今の文の期待もすべて通った）

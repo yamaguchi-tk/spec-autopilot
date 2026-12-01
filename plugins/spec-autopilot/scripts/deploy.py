@@ -336,7 +336,7 @@ def stage_errors(d, s, rows, stage="all"):
     deployed = qa_origins(d, s)
     merges = s.get("merges") or []
     errors = stages.check(d, rows, parked, max(deployed) if deployed else None, stage,
-                          merges[-1].get("sha") if merges else None, s.get("reviews") or [], s.get("approved_at"))
+                          merges[-1].get("sha") if merges else None, s.get("reviews") or [], s.get("approved_at"), no_deploy(d))
     if going_back(s):
         late = stages.deployed_reqs((d / "spec.md").read_text(encoding="utf-8"))
         errors += [f"{rid} は段がデプロイ後で、本番は spec のマージを戻した後なので pass にしない（unverified にして park で積む）"
@@ -497,7 +497,7 @@ def stage_failures(d, s):
     text = (d / "spec.md").read_text(encoding="utf-8")
     rows = {}
     qa = d / "qa.md"
-    for line in (qa.read_text(encoding="utf-8") if qa.exists() else "").splitlines():
+    for line in COMMENT_BLOCK.sub("", qa.read_text(encoding="utf-8") if qa.exists() else "").splitlines():  # コメントの中の行は数えない
         m = QA_ROW.match(line)
         if m:
             rows[m.group(1)] = m.group(2)
@@ -568,7 +568,12 @@ UNREADABLE_PROD = "待ちの記録が読めないので分からない"  # 読�
 
 
 class UnreadableAwaits(ValueError):
-    """awaits.jsonl に記録として読めない行がある（production_errors が「本番が良くない」として受け、block で人に戻せるようにする）。"""
+    """awaits.jsonl に記録として読めない行がある（production_errors が「本番が良くない」として受け、block で人に戻せるようにする）。
+    文（str）には絶対パスが入るので、絶対パスを出したくない読み手（Stop hook）には name（ファイル名）と line（行番号）を使う。"""
+
+    def __init__(self, message, name=None, line=None):
+        super().__init__(message)
+        self.name, self.line = name, line
 
 
 def _awaits(d, strict=True):
@@ -590,7 +595,7 @@ def _awaits(d, strict=True):
                 continue
             raise UnreadableAwaits(f"{f}:{n} の待ちの記録が読めないので、数えずに止める。行は人が直すか消す"
                                    "（agent が消すと数え漏れる）。autopilot.py block で人に示す"
-                                   "（本番が良くないと断られたら、先に戻すか、戻せない理由を --no-rollback に書く）")
+                                   "（本番が良くないと断られたら、先に戻すか、戻せない理由を --no-rollback に書く）", f.name, n)
         out.append(r)
     return out
 
