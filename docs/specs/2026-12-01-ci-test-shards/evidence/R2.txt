@@ -1,4 +1,4 @@
-- commit: f67a3f464fb006d883e81d2efe00565c578de8ce
+- commit: 2ed4a8e416ab425004facba16b69a5b2da140561
 
 $ python3 .autopilot-qa/check.py
   R2 ok: value='abc' rc=4
@@ -12,7 +12,10 @@ $ python3 .autopilot-qa/check.py
   R2 ok: value='1.5/4' rc=4
 R2 pass
 
-$ git apply .autopilot-qa/mut-R2-1.patch && python3 -m pytest plugins/spec-autopilot/tests/test_shard.py::test_malformed_shard_value_stops_with_usage_error_and_runs_no_test -q -p no:cacheprovider; git apply -R .autopilot-qa/mut-R2-1.patch
+$ bash .autopilot-qa/mut.sh R2-2 plugins/spec-autopilot/tests/test_shard.py::test_malformed_shard_value_stops_with_usage_error_and_runs_no_test 2ed4a8e416ab425004facba16b69a5b2da140561
+summary: []
+pre: 5 passed in 3.67s
 >       assert proc.returncode == 4
 E       AssertionError: assert 5 == 4
-1 failed, 4 passed in 1.30s
+1 failed, 4 passed in 4.98s
+（変異 `1 <= i` を `0 <= i` にすると落ち、戻した後 `git diff --quiet HEAD -- plugins` は通り、*.applied は残っていない）

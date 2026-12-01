@@ -1,11 +1,14 @@
-- commit: f67a3f464fb006d883e81d2efe00565c578de8ce
+- commit: 2ed4a8e416ab425004facba16b69a5b2da140561
+
+$ git diff f67a3f4 2ed4a8e --stat -- plugins .github
+（出力なし。前の巡の tip とコードは同じ）
 
 $ python3 -m pytest plugins/spec-autopilot/tests/test_ci_workflow.py plugins/spec-autopilot/tests/test_shard.py -q -n auto
-16 passed in 12.26s
+16 passed in 4.79s
 
 $ python3 .autopilot-qa/check.py
   R1 ok: collect 2/3 3 of 8
   R1 ok: collect env=None -> 8
   R1 ok: collect env='' -> 8
-  R1 ok: run -n 2 2/3: rc=0 tail=['3 passed in 14.83s']
+  R1 ok: run -n 2 2/3: rc=0 tail=['3 passed in 5.50s']
 R1 pass

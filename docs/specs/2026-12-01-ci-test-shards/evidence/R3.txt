@@ -1,15 +1,21 @@
-- commit: f67a3f464fb006d883e81d2efe00565c578de8ce
+- commit: 2ed4a8e416ab425004facba16b69a5b2da140561
 
-$ python3 .autopilot-qa/check.py --run
+$ python3 .autopilot-qa/check.py
   R3 ok: collect all=3011 parts=[753, 753, 753, 752] sum=3011
-  R3 ok: run 1/4 rc=0 753 passed in 88.04s (0:01:28)
-  R3 ok: run 2/4 rc=0 753 passed in 163.71s (0:02:43)
-  R3 ok: run 3/4 rc=0 753 passed in 198.64s (0:03:18)
-  R3 ok: run 4/4 rc=0 752 passed, 1 warning in 180.89s (0:03:00)
-  R3 ok: run sum passed+skipped+failed=3011 collect=3011
 R3 pass
 
-$ git apply .autopilot-qa/mut-R3-1.patch && python3 -m pytest plugins/spec-autopilot/tests/test_shard.py::test_four_shards_together_collect_every_test_exactly_once -q -p no:cacheprovider; git apply -R .autopilot-qa/mut-R3-1.patch
+$ bash .autopilot-qa/mut.sh R3-2 plugins/spec-autopilot/tests/test_shard.py::test_four_shards_together_collect_every_test_exactly_once 2ed4a8e416ab425004facba16b69a5b2da140561
+summary: []
+pre: 1 passed in 6.48s
 >       assert set(merged) == set(everything) and len(merged) == len(everything)
 E       AssertionError: assert ({'test_adviso...d_stage', ...} == {'test_adviso...d_stage', ...}
-1 failed in 7.26s
+E         Extra items in the right set:
+E         'test_watch.py::test_preflight_notes_a_missing_watcher'
+（変異「最後の 1 本を黙って落とす」で落ち、戻した後 `git diff --quiet HEAD -- plugins` は通り、*.applied は残っていない）
+
+$ cd <main と合わせた worktree 97cf2af> && python3 -m pytest plugins/spec-autopilot/tests/ --collect-only -q（環境変数なしと 1/4〜4/4）
+3034 tests collected in 4.30s
+759/3034 tests collected (2275 deselected) in 4.11s
+759/3034 tests collected (2275 deselected) in 3.30s
+758/3034 tests collected (2276 deselected) in 3.65s
+758/3034 tests collected (2276 deselected) in 4.03s

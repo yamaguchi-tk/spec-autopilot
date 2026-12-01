@@ -1,4 +1,4 @@
-- commit: f67a3f464fb006d883e81d2efe00565c578de8ce
+- commit: 2ed4a8e416ab425004facba16b69a5b2da140561
 
 $ python3 .autopilot-qa/check.py
   R4 ok: matrix.shard=[1, 2, 3, 4]
@@ -8,7 +8,37 @@ $ python3 .autopilot-qa/check.py
   R4 ok: no removed lines in workflow []
 R4 pass
 
-$ python3 -m pytest plugins/spec-autopilot/tests/test_ci_workflow.py -q -n auto
-（回帰テストの実行に含む: 16 passed in 12.26s）
+$ python3 -m pytest plugins/spec-autopilot/tests/test_ci_workflow.py plugins/spec-autopilot/tests/test_shard.py -q -n auto
+16 passed in 4.79s
 
-PR の CI の部分（4 本の job が通る・passed と skipped の合計・run 全体が 373 秒より短い）は PR を作った後の CI で確かめる（未実施）。
+$ gh run list --branch claude/ci-test-shards --workflow test.yml --json databaseId,event,headSha,status,conclusion,createdAt,updatedAt
+{"conclusion":"success","createdAt":"2026-12-01T12:42:53Z","databaseId":46648884555,"event":"pull_request","headSha":"2ed4a8e416ab425004facba16b69a5b2da140561","status":"completed","updatedAt":"2026-12-01T12:45:25Z"}
+{"conclusion":"cancelled","createdAt":"2026-12-01T12:42:40Z","databaseId":46648847761,"event":"pull_request","headSha":"d793f2a47759730a3f7de71cf939f834ea60f27d",...}
+{"conclusion":"success","createdAt":"2026-12-01T12:34:59Z","databaseId":46647562010,"event":"pull_request","headSha":"b1a138868c0f0fb168ecd24fe028d7b36f273cc2",...}
+
+$ gh run view 46648884555 --json createdAt,updatedAt,headSha,event,jobs --jq '{createdAt,updatedAt,headSha,event, jobs:[.jobs[]|{name,conclusion,startedAt,completedAt}]}'
+{"createdAt":"2026-12-01T12:42:53Z","updatedAt":"2026-12-01T12:45:25Z","headSha":"2ed4a8e416ab425004facba16b69a5b2da140561","event":"pull_request",
+ "jobs":[{"name":"spec-autopilot (1)","conclusion":"success","startedAt":"2026-12-01T12:43:12Z","completedAt":"2026-12-01T12:45:25Z"},
+         {"name":"spec-autopilot (3)","conclusion":"success","startedAt":"2026-12-01T12:43:12Z","completedAt":"2026-12-01T12:45:22Z"},
+         {"name":"spec-autopilot (4)","conclusion":"success","startedAt":"2026-12-01T12:43:12Z","completedAt":"2026-12-01T12:44:57Z"},
+         {"name":"spec-autopilot (2)","conclusion":"success","startedAt":"2026-12-01T12:43:12Z","completedAt":"2026-12-01T12:44:58Z"}]}
+→ run 全体 152 秒（< 373 秒）。job は 133・106・130・105 秒（1・2・3・4 の順）
+
+$ gh run view 46648884555 --log | grep -E "HEAD is now|passed"
+spec-autopilot (1)  HEAD is now at 97cf2af Merge 2ed4a8e416ab425004facba16b69a5b2da140561 into 52a7a05fb411dba0e8ab52c433a9af122346f5d2
+spec-autopilot (1)  758 passed, 1 skipped in 120.03s (0:02:00)
+spec-autopilot (3)  757 passed, 1 skipped in 120.14s (0:02:00)
+spec-autopilot (4)  757 passed, 1 skipped in 92.09s (0:01:32)
+spec-autopilot (2)  758 passed, 1 skipped in 95.68s (0:01:35)
+→ 合計 3030 passed・4 skipped = 3034（job ごと 759・759・758・758）
+
+$ git fetch origin pull/232/merge && git worktree add --detach .autopilot-qa/merge-wt 97cf2af && (cd .autopilot-qa/merge-wt && python3 -m pytest plugins/spec-autopilot/tests/ --collect-only -q -p no:cacheprovider; for i in 1 2 3 4; do SPEC_AUTOPILOT_TEST_SHARD=$i/4 python3 -m pytest plugins/spec-autopilot/tests/ --collect-only -q -p no:cacheprovider; done)
+3034 tests collected in 4.30s
+759/3034 tests collected (2275 deselected) in 4.11s
+759/3034 tests collected (2275 deselected) in 3.30s
+758/3034 tests collected (2276 deselected) in 3.65s
+758/3034 tests collected (2276 deselected) in 4.03s
+→ CI の 4 本の passed+skipped（759・759・758・758、計 3034）が、main（52a7a05）と合わせた commit の収集の本数と job ごとに一致。worktree は確かめた後に git worktree remove で消した
+
+$ gh run view 46648884555 --log | grep -iE "worker|nproc|cpu"
+（Set up job の "Worker ID: {...}" だけ。xdist の worker 数とコア数は出ない）
