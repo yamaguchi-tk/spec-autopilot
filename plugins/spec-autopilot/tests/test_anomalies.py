@@ -591,6 +591,21 @@ def test_done_drops_the_human_turns_the_stop_hook_counted_while_the_agent_was_ru
     assert r.returncode == 0 and shown in r.stdout, r.stdout
 
 
+@pytest.mark.parametrize("wrote, shown", [
+    ([-6001], "異常: なし"),  # 2 回とも、発言の後に agent が書いていた
+    ([-2001], "異常: 承認後に人へ問い 1"),  # 1 回目の発言の後だけ
+    ([], "異常: 承認後に人へ問い 2"),  # 書かなかった
+])
+def test_block_report_drops_the_human_turns_the_stop_hook_counted_while_the_agent_was_running(repo, tmp_path, wrote, shown):
+    import morning
+    d, path = counted_at_stop(repo, tmp_path)
+    if wrote:
+        agent_rows(path, "a1", 0, *wrote)
+    r = run(repo, "block", str(d), "--req", "R1", "--reason", "x", "--evidence", "y")
+    assert r.returncode == 0, r.stderr
+    assert shown in "\n".join(morning.report(d))
+
+
 def test_done_keeps_the_recorded_count_when_the_transcript_cannot_be_read(repo, tmp_path):
     d = approved(repo)
     hook(repo, transcript(tmp_path, reply("どちらにしますか？", ago=-1), say("A で", ago=-2)))
