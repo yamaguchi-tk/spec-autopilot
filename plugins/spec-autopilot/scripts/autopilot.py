@@ -1483,7 +1483,10 @@ def main(argv=None):
     cmds = {"init": cmd_init, "lint": cmd_lint, "done": cmd_done, "status": cmd_status, "goal": goal.cmd, "check": cmd_check,  # main が呼ばれたときに名前で引く（テストの差し替えが効く）
             "approve": cmd_approve, "block": cmd_block, "wait": cmd_wait, "resume": cmd_resume, "adopt": cmd_adopt, "fail": cmd_fail,
             "review": cmd_review, "rework": cmd_rework, "size": cmd_size, "active": cmd_active, "anomalies": cmd_anomalies}
-    return cmds[a.cmd](a)
+    try:
+        return cmds[a.cmd](a)
+    except PermissionError as e:  # 読めない spec のディレクトリ（chmod 0）で traceback にしない（Issue 195）
+        sys.exit(f"ERROR: {e.filename} を読めない（権限を確かめる）")
 
 
 if __name__ == "__main__":

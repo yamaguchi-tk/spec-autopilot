@@ -66,7 +66,7 @@ def put_on(d, base):
     """spec の repo の HEAD を base の上に載せる。誤りの文か None。"""
     root = stages.repo_root(d)
     if git(root, "cat-file", "-e", f"{base}^{{commit}}").returncode != 0:
-        git(root, "fetch", "--quiet")
+        git(root, "fetch", "--quiet", "--no-prune")  # 設定の prune で、merged_child が読む消えた子の ref を消さない
     if git(root, "merge-base", "--is-ancestor", base, "HEAD").returncode == 0:
         return None
     out = git(root, "rebase", base)
