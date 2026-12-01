@@ -14,6 +14,7 @@
 """
 import argparse
 import os
+import re
 import subprocess
 import sys
 import time
@@ -32,8 +33,18 @@ from session import recorded_specs, release  # noqa: E402（引数・局所変�
 WAITING = ("queued", "building", "wait")  # 依る spec がこの phase なら、まだ着手しない
 
 
+def masked(d, text):
+    """手元のパス（repo の root、次にホーム）を `<repo>`・`~` に替える。理由は commit される state.json に残るため。"""
+    for p, mark in ((stages.repo_root(d), "<repo>"), (Path.home(), "~")):
+        for v in sorted({str(p), str(p.resolve())}, key=len, reverse=True):
+            text = re.sub(re.escape(v) + r"(?![\w.-])", lambda _: mark, text)  # 名前の続く別のディレクトリ（repo2 など）は替えない
+    return text
+
+
 def block(d, s, reason):
     import overnight
+
+    reason = masked(d, reason)
 
     if s.get("queued_from", "discovery") != "discovery" and (s.get("approved_at") is not None or s.get("blocked")):
         # 前の巡（最上位の approved_at・blocked・paused_sec）を history に移し、最上位は空ける。次の begin が同じ巡を移し直さない
