@@ -461,13 +461,15 @@ def anomaly_notice(autopilot, payload, deadline=None):
         if s.get("phase") != "building":
             continue
         try:
-            counts = transcript.anomalies(path, since=float(s["approved_at"]), deadline=deadline) or {}
+            asks = {}
+            counts = transcript.anomalies(path, since=float(s["approved_at"]), deadline=deadline, asks=asks) or {}
         except transcript.Overdue:
             break
         before = s.get("anomalies") or {}
         grown = {k: v for k, v in counts.items() if v > before.get(k, 0)}
         if grown:
             s["anomalies"] = {**before, **counts}
+            s["anomaly_asks"] = asks["counted"]  # 数えた人の発言の時刻。done が transcript を読み直して、走っていたと分かったものを外す
             autopilot.save_state(d, s)
             lines.append(f"{d.name}: 自走の異常（手順の約束から外れた動き）: {transcript.anomaly_line(grown)}")
     return "\n".join(lines) or None

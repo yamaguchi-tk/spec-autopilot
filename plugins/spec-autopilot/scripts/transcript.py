@@ -8,6 +8,7 @@ from pathlib import Path
 # 自走の異常: 手順（commands/autopilot.md）の約束から外れた動きを、main の transcript から型ごとに数える。
 # 止める・放すには使わず、Stop hook の知らせ・done の報告・過去の transcript の集計にだけ使う
 ANOMALY_KINDS = ("空の turn の block", "裏で走った agent", "承認後に人へ問い", "待ちの poll")
+ASK_KIND = "承認後に人へ問い"
 EMPTY_BLOCKS = 3  # tool を呼ばない turn が続けてこの回数止められたら 1 件（待ちのたびに止め続けた ECS の型）
 POLL_SEC = 30
 APPROVED_OUT = re.compile(r"approved: 予算 \d+ 分。ここから自走する")
@@ -23,9 +24,10 @@ _NOT_HUMAN = ("<", "Stop hook feedback", "This session is being continued", "[Re
               "Another Claude session sent a message")
 # 裏で走った agent の終わりの知らせ。正規表現と定数の値は hooks/stop.py（scan・_running）と同じ。読み方は、本文のどこにあっても
 # 何件あっても拾う点は同じで、次の点が違う: summary の無い task-notification も終わりとみなす、起動は Agent・Task の
-# tool_use の結果だけを読む、meta.json の finished は読まない（終わりの知らせを読みそこねた agent は、最後に書いてから
-# ALIVE_SEC の間、本文の問いの後を除いて人の発言を数えさせない）
-ALIVE_SEC = 15 * 60  # 人の発言の時刻の ALIVE_SEC 前より後に subagent の transcript が書かれていれば、その agent は走っていた
+# tool_use の結果だけを読む。走っていたかは、数える時点に依らないよう、subagent の transcript の行の時刻と meta.json の
+# finished（時刻は meta.json の mtime）で決め、transcript の mtime は読まない（終わりの知らせを読みそこねた agent は、
+# 最後の行から ALIVE_SEC の間、本文の問いの後を除いて人の発言を数えさせない）
+ALIVE_SEC = 15 * 60  # 人の発言の時刻の ALIVE_SEC 前より後の行が subagent の transcript にあれば、その agent は走っていた
 _AGENT_ID = re.compile(r"[A-Za-z0-9_-]+")
 _NOTIFICATION = re.compile(r"<task-notification>(.*?)</task-notification>", re.S)
 _TASK_ID = re.compile(r"<task-id>\s*([A-Za-z0-9_-]+)\s*</task-id>")  # agent の知らせでは agentId
@@ -164,6 +166,8 @@ def _tool_results(st, r, content, since):
             res.get("resumedAgentId") if res.get("success") is True else None)
         if st["on"] and isinstance(agent, str) and _AGENT_ID.fullmatch(agent):
             st["running"].add(agent)  # 終わりの知らせまでは、main が待って turn を終えてよい
+            st["started"][agent] = _iso_epoch(r.get("timestamp")) or 0.0  # 起動・再開より前の finished は終わりとみなさない
+            st["interim"].pop(agent, None)
         if st["own"].get(tid) and _own_output(st, body, since):
             return True
     return False
@@ -185,24 +189,67 @@ def _finish(st, r):
     ended = set(_HAND_BACK.findall(text))
     for note in _NOTIFICATION.findall(text):
         task, summary = _TASK_ID.search(note), _SUMMARY.search(note)
-        if task and not (summary and summary.group(1).strip().endswith(INTERIM_SUMMARY)):
+        if not task:
+            continue
+        if summary and summary.group(1).strip().endswith(INTERIM_SUMMARY):
+            st["interim"][task.group(1)] = _iso_epoch(r.get("timestamp")) or 0.0  # 途中の完了の後の finished は終わりとみなさない
+        else:
             ended.add(task.group(1))
     st["running"] -= ended
 
 
+def _finished_at(st, agent):
+    """meta.json の finished が真なら、それを書いた時刻（meta.json の mtime）。起動・再開より前のものと、途中の完了の知らせが
+    最後に届いた agent のもの（host は途中でも finished を書く）は終わりとみなさず None。stop.py の _running と同じ扱い。"""
+    if agent in st["interim"]:
+        return None
+    meta = st["subagents"] / f"agent-{agent}.meta.json"
+    try:
+        d = json.loads(meta.read_text(encoding="utf-8"))
+        at = meta.stat().st_mtime
+    except (OSError, ValueError):
+        return None
+    if not isinstance(d, dict) or d.get("finished") in (None, False) or at < st["started"].get(agent, 0.0):
+        return None
+    return at
+
+
+def _last_row(st, agent):
+    """subagent の transcript の行の時刻（timestamp）の最後。行が無い・読めなければ None。transcript の mtime は読まない。"""
+    if agent not in st["rows"]:
+        last = None
+        try:
+            for line in transcript_lines(st["subagents"] / f"agent-{agent}.jsonl", st["deadline"]):
+                try:
+                    row = json.loads(line)
+                except ValueError:
+                    continue
+                at = _iso_epoch(row.get("timestamp")) if isinstance(row, dict) else None
+                if at is not None and (last is None or at > last):
+                    last = at
+        except OSError:
+            pass
+        st["rows"][agent] = last
+    return st["rows"][agent]
+
+
 def _alive(st, r):
-    """人の発言の時点で走っていた agent があるか。subagent の transcript が、その時点の ALIVE_SEC 前より後に書かれたもの
-    だけを数える（Stop hook は発言の直後に数えるので、走っていても書いていない間がある。ALIVE_SEC より前に知らせを残さず
-    消えた agent・transcript の無い agent は走っていない）。"""
+    """人の発言の時点で走っていた agent があるか。meta.json の finished が発言より前なら終わっている（後なら走っていた）。
+    finished が無ければ、subagent の transcript に、発言の ALIVE_SEC 前より後の行（発言の後の行も）があるものだけを数える
+    （Stop hook は発言の直後に数えるので、走っていても書いていない間がある。ALIVE_SEC より前に知らせを残さず消えた agent・
+    行の無い agent は走っていない）。"""
     at = _iso_epoch(r.get("timestamp"))
     if at is None or not st["running"]:
         return False
     for agent in st["running"]:
-        try:
-            if (st["subagents"] / f"agent-{agent}.jsonl").stat().st_mtime >= at - ALIVE_SEC:
+        end = _finished_at(st, agent)
+        if end is not None:
+            if end >= at:
                 return True
-        except OSError:
             continue
+        last = _last_row(st, agent)
+        if last is not None and last >= at - ALIVE_SEC:
+            return True
     return False
 
 
@@ -220,20 +267,28 @@ def _human(st, r, content):
         if st["streak"] == EMPTY_BLOCKS:
             st["counts"]["空の turn の block"] += 1
     elif text and _from_human(r) and not text.startswith(_NOT_HUMAN) and not _HAND_BACK.search(text):
-        if st["ended"] and not st["waiting"] and (st["asked"] or not _alive(st, r)):
-            st["counts"]["承認後に人へ問い"] += 1
+        if st["ended"] and not st["waiting"]:
+            alive = not st["asked"] and _alive(st, r)
+            at = _iso_epoch(r.get("timestamp"))
+            if at is not None:
+                st["asks"]["alive" if alive else "counted"].append(at)
+            st["counts"]["承認後に人へ問い"] += not alive
         st["asked"] = False
     if text:
         st["tools"], st["ended"] = 0, False
 
 
-def anomalies(path, since=None, deadline=None):
+def anomalies(path, since=None, deadline=None, asks=None):
     """型ごとの件数を返す。since（epoch）があればその時刻から、無ければ transcript の中の approve の出力から、
     done の出力までを数える。approve が見つからなければ None。subagent の行は数えない。読めなければ例外を投げる。
-    deadline を過ぎたら Overdue を投げる（途中までの件数は返さない）。"""
+    deadline を過ぎたら Overdue を投げる（途中までの件数は返さない）。asks（dict）を渡すと、人の発言のうち数えたもの（counted）と、
+    裏の agent が走っていたので数えなかったもの（alive）の時刻（epoch）の並びを、その dict に入れる。"""
+    asks = {} if asks is None else asks
+    asks.update(counted=[], alive=[])
     st = {"counts": dict.fromkeys(ANOMALY_KINDS, 0), "on": False, "own": {}, "agents": {},
           "tools": 0, "streak": 0,
           "waiting": False,  # wait（1 操作ごとの確認）から resume までの人の返事は、問いに数えない
+          "asks": asks, "deadline": deadline, "started": {}, "interim": {}, "rows": {},  # 起動・再開と途中の完了の時刻、subagent の transcript の最後の行の時刻
           "running": set(), "subagents": Path(path).parent / Path(path).stem / "subagents",  # 裏で走っていて、終わりの知らせがまだの agent。その間の人の発言は、本文の問いの後を除いて問いへの返事ではない
           "ended": False,  # 直前の assistant が turn を終えたか
           "asked": False}  # 最後の人の発言の後に、main が本文の問いで turn を終えたか
@@ -255,12 +310,17 @@ def anomalies(path, since=None, deadline=None):
 
 
 def done_anomalies(s, path):
-    """done が出す件数。Stop hook の記録と、done の時点までの transcript（path）の数え直しの、型ごとの大きいほう。"""
+    """done が出す件数。Stop hook の記録（数えた発言のうち、transcript を読み直して走っていたと分かったものを外す）と、done の
+    時点までの transcript（path）の数え直しの、型ごとの大きいほう。"""
     counts = dict(s.get("anomalies") or {})
+    asks = {}
     try:
-        now = anomalies(path, since=float(s["approved_at"])) if path else None
+        now = anomalies(path, since=float(s["approved_at"]), asks=asks) if path else None
     except (OSError, ValueError, KeyError, TypeError):
         now = None
+    stamps = s.get("anomaly_asks")  # Stop hook が数えた人の発言の時刻。無い（この版より前の記録）ときは大きいほうだけ
+    if isinstance(stamps, list) and now is not None and ASK_KIND in counts:
+        counts[ASK_KIND] = max(0, counts[ASK_KIND] - sum(t in asks["alive"] for t in stamps))  # 走っていたと分かった発言を外す
     for k, v in (now or {}).items():
         counts[k] = max(v, counts.get(k, 0))
     return counts

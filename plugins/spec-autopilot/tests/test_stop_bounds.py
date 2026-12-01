@@ -80,10 +80,11 @@ def test_the_notice_keeps_what_it_counted_before_the_budget(repo, tmp_path, monk
     path = transcript(tmp_path, launched("a1"))
     calls = []
 
-    def counted(p, since=None, deadline=None):
+    def counted(p, since=None, deadline=None, asks=None):
         calls.append(1)
         if len(calls) > 1:
             raise tr.Overdue()
+        asks.update(counted=[], alive=[])
         return {"裏で走った agent": 1}
 
     monkeypatch.setattr(tr, "anomalies", counted)
