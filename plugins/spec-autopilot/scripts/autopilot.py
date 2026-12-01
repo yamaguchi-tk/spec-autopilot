@@ -1033,7 +1033,7 @@ def enqueue(d, s, by, session, warnings):
     deps = [x for x in recorded_specs(session) if x.name == name]
     if name and len(deps) == 1:  # 依る spec が done・block で記録から外れても引けるよう、承認のときに対を残す
         remember(d, deps[0])
-    s.update(phase="queued", queued_from=s.get("phase"), queued_at=time.time(), approved_by=by, spec_sha256=sha(d), after=name)  # state.json は commit されるので、パスは書かず名前だけ
+    s.update(phase="queued", queued_from=s.get("phase"), queued_at=time.time(), approved_by=by, spec_sha256=sha(d), after=name)  # 手元のパスを残さないため名前だけ（利用する repo では state.json が commit されうる）
     take_over(d, session, "承認")
     save_state(d, s)
     return report([], warnings, f"queued: 承認した。{NEXT} で承認した順に着手する（人の発言は要らない）")

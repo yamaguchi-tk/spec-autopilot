@@ -7,7 +7,7 @@
 
 - 順はこのセッションの記録の並び（承認した順）。依る spec は spec.md の「## 制約」の `- 依る spec: <ディレクトリ名>` に書く
 - 着手は、承認のときのハッシュが同じで、着手の時点の lint が通るときだけ。通らなければ blocked にする（queued のまま残さない）
-- state.json の `after` は依る spec のディレクトリ名だけ（パスは commit されるので書かない）。このセッションの記録から名前で引く。
+- state.json の `after` は依る spec のディレクトリ名だけ（手元のパスを残さない。利用する repo では、追ったままの state.json が commit されうる）。このセッションの記録から名前で引く。
   done・block で記録から外れた依る spec は、承認のときに repo の外（SPEC_AUTOPILOT_HOME の lineup-after.json）に書いた「後の spec → 依る spec」の対から引く
 - 1 本に決まらないとき・依る spec が block のときは、後の spec を block にせず queued のまま待たせる（理由を state.json の waiting_on に 1 回だけ書き、runs.jsonl には書かない）。
   依る spec が着手できる状態に戻れば、次の next が着手する。対のファイルか依る spec の state.json が読めないとき・対の先のディレクトリが消えたときは、戻らない待ちなので blocked にする
@@ -36,7 +36,7 @@ WAITING = ("queued", "building", "wait")  # 依る spec がこの phase なら�
 
 
 def masked(d, text):
-    """手元のパス（repo の root、git の dir、ホーム）を `<repo>`・`<git-dir>`・`~` に替える。理由は commit される state.json に残るため。"""
+    """手元のパス（repo の root、git の dir、ホーム）を `<repo>`・`<git-dir>`・`~` に替える。理由は state.json（利用する repo では commit されうる）と人への報告に残るため。"""
     root = stages.repo_root(d)
     out = stages.try_git(root, ["rev-parse", "--git-common-dir"])  # linked worktree の git の stderr は main 側の git の dir を指す
     common = (root / out.stdout.strip()).resolve() if out and out.returncode == 0 and out.stdout.strip() else None
@@ -102,13 +102,13 @@ def put_on(d, base):
     root = stages.repo_root(d)
     has_base = lambda: git(root, "cat-file", "-e", f"{base}^{{commit}}").returncode == 0  # noqa: E731
     if not has_base():
-        try:  # 設定の prune も効かせない（merged_child.py が消えたブランチの refs/remotes を読む）
+        try:  # 設定の prune も効かせない（ほかのブランチの refs/remotes を消さないため）
             code = git(root, "fetch", "--quiet", "--no-prune").returncode
             why = f"git fetch の終了コード {code}" if code else "fetch は通ったが remote に無い"
         except subprocess.TimeoutExpired:
             why = "timeout"
         if not has_base():  # ref の書き換えだけが失敗しても base は届きうるので、終了コードでなく base の有無で決める
-            return f"依る spec の先端 {base[:8]} を fetch できない（{why}）"  # stderr は手元のパスを含みうるので、commit する state に残さない
+            return f"依る spec の先端 {base[:8]} を fetch できない（{why}）"  # stderr は手元のパスを含みうるので、state（利用する repo では commit されうる）に残さない
     if git(root, "merge-base", "--is-ancestor", base, "HEAD").returncode == 0:
         return None
     err = commit_spec_changes(root)
@@ -124,7 +124,7 @@ def put_on(d, base):
 
 def fetch_origin(d):
     """着手の lint が数える大きさの統合先（refs/remotes/origin/HEAD）を最新にする。失敗しても着手は止めず、1 行だけ出す。"""
-    try:  # 設定の prune も効かせない（put_on と同じ。merged_child.py が消えたブランチの refs/remotes を読む）
+    try:  # 設定の prune も効かせない（put_on と同じ。ほかのブランチの refs/remotes を消さないため）
         code = git(stages.repo_root(d), "fetch", "--quiet", "--no-prune", "origin").returncode
         why = f"終了コード {code}" if code else None
     except subprocess.TimeoutExpired:
