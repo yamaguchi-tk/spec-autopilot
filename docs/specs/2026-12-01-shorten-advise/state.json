@@ -1,0 +1,25 @@
+{
+  "phase": "building",
+  "slug": "shorten-advise",
+  "created_at": 1796132313.159002,
+  "existing": true,
+  "start": "a998627a8ee5705a9b988aa9bfe753eea5da5117",
+  "last_active_at": 1796133058.88781,
+  "consent": {
+    "sha256": "1642cbe4fdd6835ac96eff37c4526e04d27ed048498c3fcd455b06f815366fe4",
+    "at": 1796132901.388048
+  },
+  "scope_sha256": "1a9c028a687024056a498af0a42e9744633c44fbccccd24a2a9929cd4d7d3d1e",
+  "approved_at": 1796133058.885103,
+  "approved_by": "OK、承認（自走の範囲はマージまで）",
+  "spec_sha256": "ee0e04d25443b656a93acd70ee81ead5f486bda70b8003bf7fbbd06eadce675d",
+  "budget_min": 60,
+  "post_budget_min": 60,
+  "history": [],
+  "blocked": null,
+  "paused_sec": 0,
+  "reviews": [],
+  "fails": {},
+  "streak": {},
+  "reworks": {}
+}
