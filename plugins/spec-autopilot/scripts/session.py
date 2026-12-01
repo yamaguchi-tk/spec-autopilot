@@ -25,6 +25,36 @@ def recorded_specs(session):
     return [Path(x) for x in paths]
 
 
+def record_spec(d, session):
+    """spec をセッションの記録に足す。セッションが分からなければ False。"""
+    f = session_file(session)
+    if f is None:
+        return False
+    try:
+        paths = [str(x) for x in recorded_specs(session)]
+    except (OSError, ValueError):
+        paths = []
+    if str(d.resolve()) not in paths:
+        paths.append(str(d.resolve()))
+    f.parent.mkdir(parents=True, exist_ok=True)
+    f.write_text(json.dumps(paths, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    return True
+
+
+def open_record(session):
+    """記録のファイルが無ければ空の並びで作る（init。spec は足さない。Stop hook が問いの形を見る対象にする）。
+    セッションが分からないときと書けないときは何もしない。ある記録は変えない。"""
+    f = session_file(session)
+    try:
+        if f is not None and not f.exists():
+            f.parent.mkdir(parents=True, exist_ok=True)
+            tmp = f.with_name(f.name + ".tmp")
+            tmp.write_text("[]\n", encoding="utf-8")
+            tmp.replace(f)
+    except OSError:
+        pass
+
+
 def release(d):
     """done・block の後に、このセッション（CLAUDE_CODE_SESSION_ID）の記録から spec を外す（take_over の対）。
     外せないときは記録を残して NOTE を出す（残るのは止める側。壊れた記録は書き直さない）。"""

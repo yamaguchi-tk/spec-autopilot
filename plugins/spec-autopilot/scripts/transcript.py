@@ -146,6 +146,30 @@ def _asks(text):
     return i > 0 and text[i - 1] in "？?"
 
 
+def question_lines(text):
+    """本文から問いの行（末尾の空白・強調・閉じ括弧を除いて全角の ？ で終わる行）を、原文のまま並べる。
+    コードブロックの中の行、先頭の空白の後が > の引用の行、| の表の行は読み飛ばす。"""
+    out, fenced = [], False
+    for line in text.split("\n"):
+        s = line.strip()
+        if s.startswith("```"):
+            fenced = not fenced
+        elif not fenced and not s.startswith((">", "|")) and s.rstrip(_QUESTION_TAIL + " \t\u3000").endswith("？"):
+            out.append(s)
+    return out
+
+
+def last_reply(path, deadline=None):
+    """最後の assistant の行（subagent の行を除く）の本文。無ければ空。読めなければ OSError、deadline を過ぎれば Overdue を投げる。"""
+    text = ""
+    for line in transcript_lines(path, deadline):
+        r = _record(line)
+        m = r.get("message") if r and r.get("type") == "assistant" else None
+        if isinstance(m, dict):
+            text = _text(m.get("content"))
+    return text
+
+
 def _assistant(st, m, content):
     for b in content if isinstance(content, list) else []:
         if isinstance(b, dict) and b.get("type") == "tool_use":

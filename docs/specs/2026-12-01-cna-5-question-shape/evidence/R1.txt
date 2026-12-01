@@ -1,0 +1,28 @@
+- commit: 4d5facd31d2ccbfd46aff5775f84a606f3c7f4ca
+
+本物の autopilot.py（init・approve・block）と hooks/stop.py を、.autopilot-qa/tmp-r1 の下の一時の SPEC_AUTOPILOT_HOME・git repo・transcript で回した。
+
+$ .venv/bin/python3 .autopilot-qa/check_r1.py; echo exit=$?
+  recorded 1_three_lines: go (期待 go) ok
+  recorded 2_no_lines: block (期待 block) ok reason頭='人への問いの形が決まりに合っていない。問いの行: この草案で承認してよいですか？'
+  reason に問いの行の原文と『問わずに進』: ok
+  recorded 3_two_question_lines: block (期待 block) ok reason頭='人への問いの形が決まりに合っていない。問いの行: この草案で承認してよいですか？'
+  recorded 4_report: go (期待 go) ok
+  recorded 5_code_quote_table: go (期待 go) ok
+  recorded 2_no_lines pushes=0: block (期待 block) ok reason頭='人への問いの形が決まりに合っていない。問いの行: この草案で承認してよいですか？'
+  recorded 2_no_lines pushes=1: block (期待 block) ok reason頭='人への問いの形が決まりに合っていない。問いの行: この草案で承認してよいですか？'
+  recorded 2_no_lines pushes=2: go (期待 go) ok
+  recorded rewritten after 2 pushes: block (期待 block) ok reason頭='人への問いの形が決まりに合っていない。問いの行: 別の聞き方で進めてよいですか？'
+  init 後の記録 = [] rc=0 ok
+  init-only 2_no_lines: block (期待 block) ok reason頭='人への問いの形が決まりに合っていない。問いの行: この草案で承認してよいですか？'
+  init-only 1_three_lines: go (期待 go) ok
+  approve rc=0 block rc=0 block 後の記録 = [] ok
+  after-block 2_no_lines: block (期待 block) ok reason頭='人への問いの形が決まりに合っていない。問いの行: この草案で承認してよいですか？'
+  no-record 2_no_lines: go (期待 go) ok
+R1 pass
+  question_lines が TypeError を投げたときの decide: out=None raised=TypeError stderr=''
+R1-swallow pass
+exit=0
+
+$ .venv/bin/python3 -m pytest plugins/spec-autopilot/tests/test_autopilot.py plugins/spec-autopilot/tests/test_stop_bounds.py plugins/spec-autopilot/tests/test_anomalies.py plugins/spec-autopilot/tests/test_spec_command.py plugins/spec-autopilot/tests/test_small_fixes_2.py plugins/spec-autopilot/tests/test_watch.py plugins/spec-autopilot/tests/test_lineup.py plugins/spec-autopilot/tests/test_ladder_setup.py plugins/spec-autopilot/tests/test_question_shape.py plugins/spec-autopilot/tests/test_goal_stop.py -q -n auto
+964 passed in 73.74s (0:01:13)
