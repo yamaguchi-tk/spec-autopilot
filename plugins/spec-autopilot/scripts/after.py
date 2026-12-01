@@ -20,7 +20,7 @@ def pairs_file():
 
 
 def pairs():
-    """「後の spec の絶対パス → 依る spec の絶対パス」。repo の外に置く（state.json にはパスを書かない）。無ければ {}、壊れていれば例外。"""
+    """「後の spec の絶対パス → 依る spec の絶対パス」。repo の外に置く（state.json は利用する repo で commit されうるので、パスは書けない）。無ければ {}、壊れていれば例外。"""
     f = pairs_file()
     if not f.exists():
         return {}
