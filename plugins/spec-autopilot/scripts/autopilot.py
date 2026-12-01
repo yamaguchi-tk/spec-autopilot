@@ -1085,7 +1085,7 @@ def cmd_approve(a):
     import advisor_approval, goal  # noqa: E401
     goal.refuse_mix(a)
     errors, warnings = queue_lint(d) if a.queue else lint(d, at_approve=True, goal=a.goal)
-    errors += consent.refusals(d, a.goal, a.queue)
+    errors += consent.after_errors(d, a.queue)
     if errors:
         return report(errors, warnings, "")
     s = load_state(d)
@@ -1093,6 +1093,8 @@ def cmd_approve(a):
     scope = scope_sha(section(text, "自走の範囲"))
     child = a.by_advisor and a.queue and s.get("phase") == "discovery"  # 目的の spec の子の承認（親の記録と相談役 2 本で通す）
     if a.by_advisor and not child and (errors := reapproval_errors(s, text) + (human_errors(s, scope) or advisor_approval.fulfil_errors(s, text))):
+        return report(errors, warnings, "")
+    if errors := consent.phase_errors(d, a.goal):  # 相談役の検査の後、人の発言の門の前
         return report(errors, warnings, "")
     since, what = since_of(s, consent.origin(d, s))
     session = os.environ.get("CLAUDE_CODE_SESSION_ID") if a.by_advisor else require_user_after(d, since, what)
