@@ -1,0 +1,9 @@
+- commit: ff2c0b07391f49e1e080d9a27c05ee94357d9a9b
+
+$ python3 -m pytest plugins/spec-autopilot/tests/test_autopilot.py plugins/spec-autopilot/tests/test_goal_done.py -q -n auto -k "run_record or untrack or commit_qa_and_tasks or not_commit_the_state or child_done_only_on_its_own_branch or two_lines or gitignore"
+.......                                                                  [100%]
+7 passed in 94.18s (0:01:34)
+
+$ python3 .autopilot-qa/check.py
+R2 pass
+（記録を 3 本追う一時の repo で init: rc=0、rm --cached の NOTE は 1 行で 3 件、git ls-files は前後で同じ）

@@ -1,0 +1,24 @@
+- commit: 3f3ae3e533d5b43e5b79e8b079478c0539b99db3
+$ python3 .autopilot-qa/check.py && python3 -m pytest plugins/spec-autopilot/tests/test_autopilot.py plugins/spec-autopilot/tests/test_goal_command.py plugins/spec-autopilot/tests/test_goal_done.py plugins/spec-autopilot/tests/test_lineup.py plugins/spec-autopilot/tests/test_small_fixes_2.py plugins/spec-autopilot/tests/test_small_fixes.py plugins/spec-autopilot/tests/test_rollback.py plugins/spec-autopilot/tests/test_outside_resume.py plugins/spec-autopilot/tests/test_shard.py -q -n auto
+R1 pass
+R2 pass
+R3 pass
+R4 pass
+R5 pass
+R6 pass
+bringing up nodes...
+bringing up nodes...
+
+........................................................................ [  8%]
+........................................................................ [ 17%]
+........................................................................ [ 26%]
+........................................................................ [ 35%]
+........................................................................ [ 43%]
+........................................................................ [ 52%]
+........................................................................ [ 61%]
+........................................................................ [ 70%]
+........................................................................ [ 78%]
+........................................................................ [ 87%]
+........................................................................ [ 96%]
+..............................                                           [100%]
+822 passed in 235.23s (0:03:55)

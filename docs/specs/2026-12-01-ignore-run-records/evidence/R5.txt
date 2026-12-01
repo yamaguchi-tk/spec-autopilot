@@ -1,0 +1,8 @@
+- commit: ff2c0b07391f49e1e080d9a27c05ee94357d9a9b
+
+$ git grep -n -e "state.json を commit" -e merged_child -- plugins/spec-autopilot/commands plugins/spec-autopilot/references; echo rc=$?
+rc=1
+
+$ python3 .autopilot-qa/check.py
+R5 pass
+（autopilot.md に `*/state.json`・`*/awaits.jsonl`・git rm --cached・「ほかのブランチの refs/remotes を消さないため」・--no-prune・「qa.md・tasks.md を commit する」があり、after-pr.md に --no-prune と「qa.md・tasks.md を commit する」がある。main の取り込みの後も同じ）
