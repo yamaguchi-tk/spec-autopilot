@@ -71,8 +71,8 @@ def blocked_premise_spec(repo):
 
 
 def reapprove(repo, d, checker):
-    subagent_ran("fable-advisor", OK_ADVISOR)
-    subagent_ran("advice-checker", checker)
+    subagent_ran("fable-advisor", OK_ADVISOR, asked=d)
+    subagent_ran("advice-checker", checker, asked=d)
     return run(repo, "approve", str(d), "--by", "前提を直した", "--by-advisor")
 
 
@@ -116,8 +116,8 @@ def test_reapproval_still_counts_an_unverified_claim_that_does_not_meet_every_co
 def test_child_approval_records_the_excused_claim_in_state_json(repo):
     parent = parent_goal(repo)  # 親は、既存の code の無い repo で承認する
     d = premise_spec(repo, parent=parent)
-    subagent_ran("fable-advisor", OK_ADVISOR)
-    subagent_ran("advice-checker", verdict(1, CLAIM_BOARD))
+    subagent_ran("fable-advisor", OK_ADVISOR, asked=d)
+    subagent_ran("advice-checker", verdict(1, CLAIM_BOARD), asked=d)
     r = queue_by_advisor(repo, d)
     assert r.returncode == 0, r.stdout + r.stderr
     assert state(d)["phase"] == "queued"
@@ -130,8 +130,8 @@ def test_light_m_approve_still_returns_a_spec_with_an_unverified_premise_to_a_hu
     text = GOOD_SPEC.replace("- 大きさ: S", "- 大きさ: M").replace("- 前提: なし（新しく作るので、頼る既存の振る舞いが無い）", f"- 前提: {STORE}\n  - 未確認: legacy.json の形式を読めていない")
     (d / "spec.md").write_text(text, encoding="utf-8")
     time.sleep(0.02)
-    subagent_ran("fable-advisor", OK_ADVISOR)
-    subagent_ran("advice-checker", verdict(1, CLAIM_STORE))
+    subagent_ran("fable-advisor", OK_ADVISOR, asked=d)
+    subagent_ran("advice-checker", verdict(1, CLAIM_STORE), asked=d)
     r = light(repo, "approve", str(d), "--source", "依頼文")
     assert r.returncode == 1 and "未確認" in r.stdout and state(d)["phase"] == "discovery", r.stdout + r.stderr
 
@@ -184,8 +184,8 @@ def test_reply_verdict_reports_an_unreadable_spec_md_as_the_reason_not_as_a_wron
 def test_child_queue_with_an_excused_claim_lists_it_with_the_premise_line_in_the_morning_report(repo):
     parent = parent_goal(repo)
     d = premise_spec(repo, parent=parent)
-    subagent_ran("fable-advisor", OK_ADVISOR)
-    subagent_ran("advice-checker", verdict(1, CLAIM_BOARD))
+    subagent_ran("fable-advisor", OK_ADVISOR, asked=d)
+    subagent_ran("advice-checker", verdict(1, CLAIM_BOARD), asked=d)
     r = queue_by_advisor(repo, d)
     assert r.returncode == 0, r.stdout + r.stderr
     r = subprocess.run([sys.executable, str(OVERNIGHT), "report", str(d)], cwd=repo, capture_output=True, text=True, env={**os.environ, "CLAUDE_CODE_SESSION_ID": "s1"})
@@ -196,8 +196,8 @@ def test_child_queue_with_an_excused_claim_lists_it_with_the_premise_line_in_the
 def test_child_queue_refuses_when_the_verdict_count_and_the_unverified_lines_differ(repo):
     parent = parent_goal(repo)
     d = premise_spec(repo, parent=parent)
-    subagent_ran("fable-advisor", OK_ADVISOR)
-    subagent_ran("advice-checker", verdict(2, CLAIM_BOARD))
+    subagent_ran("fable-advisor", OK_ADVISOR, asked=d)
+    subagent_ran("advice-checker", verdict(2, CLAIM_BOARD), asked=d)
     r = queue_by_advisor(repo, d)
     assert r.returncode == 1 and r.stdout.startswith("ERROR") and "確かめられない" in r.stdout, r.stdout + r.stderr
     assert state(d)["phase"] == "discovery" and "excused_unverified" not in state(d)

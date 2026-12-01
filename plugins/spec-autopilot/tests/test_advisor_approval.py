@@ -82,7 +82,7 @@ def out(r):
 @pytest.mark.parametrize("form", ["text", "handback"])
 def test_approve_by_advisor_returns_a_blocked_spec_to_building(repo, form):
     d = blocked_spec(repo)
-    both_ran(form=form)
+    both_ran(form=form, asked=d)
     r = by_advisor(repo, d)
     assert r.returncode == 0, out(r)
     s = state(d)
@@ -93,8 +93,8 @@ def test_approve_by_advisor_returns_a_blocked_spec_to_building(repo, form):
 
 def test_approve_by_advisor_counts_a_fable_checker_record_as_the_second_stage(repo):
     d = blocked_spec(repo)
-    subagent_ran("fable-advisor", OK_ADVISOR)
-    subagent_ran("advice-checker-fable", OK_CHECKER)
+    subagent_ran("fable-advisor", OK_ADVISOR, asked=d)
+    subagent_ran("advice-checker-fable", OK_CHECKER, asked=d)
     r = by_advisor(repo, d)
     assert r.returncode == 0, out(r)
     assert state(d)["phase"] == "building"
@@ -174,9 +174,9 @@ def test_approve_by_advisor_needs_the_last_yes_launches_to_name_the_spec_directo
 
 def test_approve_by_advisor_refuses_when_the_later_advisor_reply_is_no(repo):
     d = blocked_spec(repo)
-    both_ran()
-    subagent_ran("fable-advisor", "承認: 否\n")
-    subagent_ran("advice-checker", OK_CHECKER)
+    both_ran(asked=d)
+    subagent_ran("fable-advisor", "承認: 否\n", asked=d)
+    subagent_ran("advice-checker", OK_CHECKER, asked=d)
     r = by_advisor(repo, d)
     assert r.returncode == 1 and "承認: 可" in out(r) and state(d)["phase"] == "blocked"
 
@@ -193,9 +193,9 @@ def test_approve_by_advisor_refuses_when_the_later_advisor_reply_is_no(repo):
 def test_approve_by_advisor_refuses_when_a_condition_is_missing(repo, missing, advisor, checker, word):
     d = blocked_spec(repo)
     if advisor is not None:
-        subagent_ran("fable-advisor", advisor)
+        subagent_ran("fable-advisor", advisor, asked=d)
     if checker is not None:
-        subagent_ran("advice-checker", checker)
+        subagent_ran("advice-checker", checker, asked=d)
     r = by_advisor(repo, d)
     assert r.returncode == 1 and r.stdout.startswith("ERROR") and word in r.stdout, out(r)
     assert state(d)["phase"] == "blocked"
@@ -214,8 +214,8 @@ def test_approve_by_advisor_refuses_when_a_condition_is_missing(repo, missing, a
 ])
 def test_approve_by_advisor_needs_exactly_one_approval_line_and_one_verdict_line(repo, name, advisor, checker, word):
     d = blocked_spec(repo)
-    subagent_ran("fable-advisor", advisor)
-    subagent_ran("advice-checker", checker)
+    subagent_ran("fable-advisor", advisor, asked=d)
+    subagent_ran("advice-checker", checker, asked=d)
     r = by_advisor(repo, d)
     assert r.returncode == 1 and r.stdout.startswith("ERROR") and word in r.stdout, out(r)
     assert state(d)["phase"] == "blocked"
@@ -224,7 +224,7 @@ def test_approve_by_advisor_needs_exactly_one_approval_line_and_one_verdict_line
 @pytest.mark.parametrize("late_name, late_reply", [("fable-advisor", "承認: 否\n"), ("advice-checker", OK_CHECKER)])
 def test_approve_by_advisor_refuses_when_a_later_record_has_an_unreadable_meta_json(repo, late_name, late_reply):
     d = blocked_spec(repo)
-    both_ran()
+    both_ran(asked=d)
     sub = Path(os.environ["CLAUDE_CONFIG_DIR"]) / "projects" / "p" / "s1" / "subagents"
     for bad in ("{", "[]", '{"agentType": 3}', ""):
         (sub / "agent-zzmeta.meta.json").write_text(bad, encoding="utf-8")
@@ -243,14 +243,14 @@ def test_approve_by_advisor_ignores_an_unreadable_meta_json_written_before_the_l
     time.sleep(0.02)
     (d / "spec.md").write_text((d / "spec.md").read_text(encoding="utf-8").replace("休憩中に遊べる", "休憩中に手軽に遊べる"), encoding="utf-8")
     time.sleep(0.02)
-    both_ran()
+    both_ran(asked=d)
     assert by_advisor(repo, d).returncode == 0
 
 
 def test_approve_by_advisor_refuses_a_checker_launched_before_the_advisor(repo):
     d = blocked_spec(repo)
-    subagent_ran("advice-checker", OK_CHECKER)
-    subagent_ran("fable-advisor", OK_ADVISOR)
+    subagent_ran("advice-checker", OK_CHECKER, asked=d)
+    subagent_ran("fable-advisor", OK_ADVISOR, asked=d)
     r = by_advisor(repo, d)
     assert r.returncode == 1 and "advice-checker" in r.stdout and "より前" in r.stdout
     assert state(d)["phase"] == "blocked"
@@ -258,7 +258,7 @@ def test_approve_by_advisor_refuses_a_checker_launched_before_the_advisor(repo):
 
 def test_approve_by_advisor_ignores_records_older_than_the_last_change_of_spec_md(repo):
     d = approved(repo)
-    both_ran()  # spec.md の最後の変更より前
+    both_ran(asked=d)  # spec.md の最後の変更より前
     assert run(repo, "block", str(d), "--req", "R1", "--reason", "x", "--evidence", "y").returncode == 0
     time.sleep(0.02)
     (d / "spec.md").write_text((d / "spec.md").read_text(encoding="utf-8").replace("休憩中に遊べる", "休憩中に手軽に遊べる"), encoding="utf-8")
@@ -271,7 +271,7 @@ def test_approve_by_advisor_ignores_records_older_than_the_block(repo):
     d = approved(repo)
     (d / "spec.md").write_text((d / "spec.md").read_text(encoding="utf-8").replace("休憩中に遊べる", "休憩中に手軽に遊べる"), encoding="utf-8")
     time.sleep(0.02)
-    both_ran()
+    both_ran(asked=d)
     time.sleep(0.02)
     assert run(repo, "block", str(d), "--req", "R1", "--reason", "x", "--evidence", "y").returncode == 0
     r = by_advisor(repo, d)
@@ -280,17 +280,17 @@ def test_approve_by_advisor_ignores_records_older_than_the_block(repo):
 
 def test_approve_by_advisor_ignores_records_of_another_session_and_another_agent(repo):
     d = blocked_spec(repo)
-    subagent_ran("fable-advisor", OK_ADVISOR, session="other")
-    subagent_ran("advice-checker", OK_CHECKER, session="other")
-    subagent_ran("fable-advisor", OK_ADVISOR, agent_type="plain:not-fable-advisor")
-    subagent_ran("advice-checker", OK_CHECKER, agent_type="plain:advice-checker-2")
+    subagent_ran("fable-advisor", OK_ADVISOR, session="other", asked=d)
+    subagent_ran("advice-checker", OK_CHECKER, session="other", asked=d)
+    subagent_ran("fable-advisor", OK_ADVISOR, agent_type="plain:not-fable-advisor", asked=d)
+    subagent_ran("advice-checker", OK_CHECKER, agent_type="plain:advice-checker-2", asked=d)
     r = by_advisor(repo, d)
     assert r.returncode == 1 and state(d)["phase"] == "blocked"
 
 
 def test_approve_by_advisor_refuses_an_unreadable_record(repo):
     d = blocked_spec(repo)
-    both_ran()
+    both_ran(asked=d)
     sub = Path(os.environ["CLAUDE_CONFIG_DIR"]) / "projects" / "p" / "s1" / "subagents"
     (sub / "agent-zzbad.meta.json").write_text(json.dumps({"agentType": "spec-autopilot:fable-advisor"}), encoding="utf-8")
     (sub / "agent-zzbad.jsonl").write_text('{"type":"user","timestamp":"2099-01-01T00:00:00Z"}\n{"type":"assis', encoding="utf-8")
@@ -306,7 +306,7 @@ LINE_SEPARATORS = ["\u2028", "\u2029", "\x85"]
 def test_approve_by_advisor_reads_a_record_whose_tool_result_holds_a_line_separator(repo, sep):
     """読んだファイルの中身（user の tool_result の行）に生の改行に似た文字があっても、1 行として読み、返答の行で判定する。"""
     d = blocked_spec(repo)
-    both_ran(tool_output=f"読んだ行 a{sep}b 終わり")
+    both_ran(tool_output=f"読んだ行 a{sep}b 終わり", asked=d)
     sub = Path(os.environ["CLAUDE_CONFIG_DIR"]) / "projects" / "p" / "s1" / "subagents"
     assert any(sep in f.read_text(encoding="utf-8") for f in sub.glob("*.jsonl"))  # 生の文字がファイルに残っている
     r = by_advisor(repo, d)
@@ -317,7 +317,7 @@ def test_approve_by_advisor_reads_a_record_whose_tool_result_holds_a_line_separa
 def test_approve_by_advisor_still_refuses_a_cut_line_in_a_record_with_a_line_separator(repo):
     """生の U+2028 を持つ行と、途中で切れた行が混ざる記録は、読めない記録として止める。"""
     d = blocked_spec(repo)
-    both_ran(tool_output="a\u2028b")
+    both_ran(tool_output="a\u2028b", asked=d)
     sub = Path(os.environ["CLAUDE_CONFIG_DIR"]) / "projects" / "p" / "s1" / "subagents"
     (sub / "agent-zzbad.meta.json").write_text(json.dumps({"agentType": "spec-autopilot:advice-checker"}), encoding="utf-8")
     good = json.dumps({"type": "user", "timestamp": "2099-01-01T00:00:00Z", "message": {"content": "a\u2028b"}}, ensure_ascii=False)
@@ -328,7 +328,7 @@ def test_approve_by_advisor_still_refuses_a_cut_line_in_a_record_with_a_line_sep
 
 def test_approve_by_advisor_without_a_session_id_is_refused(repo):
     d = blocked_spec(repo)
-    both_ran()
+    both_ran(asked=d)
     r = run(repo, "approve", str(d), "--by", "x", "--by-advisor", session=None)
     assert r.returncode == 1 and state(d)["phase"] == "blocked"
 
@@ -337,7 +337,7 @@ def test_approve_by_advisor_without_a_session_id_is_refused(repo):
 
 def test_approve_by_advisor_refuses_the_first_approval_of_a_discovery_spec(repo):
     d = init_spec(repo)
-    both_ran()
+    both_ran(asked=d)
     r = by_advisor(repo, d)
     assert r.returncode == 1 and "人の返事" in out(r) and state(d)["phase"] == "discovery"
 
@@ -346,7 +346,7 @@ def test_approve_by_advisor_refuses_a_queued_spec(repo):
     d = init_spec(repo)
     user_says(repo)
     assert run(repo, "approve", str(d), "--by", "OK", "--queue").returncode == 0
-    both_ran()
+    both_ran(asked=d)
     r = by_advisor(repo, d, "--queue")
     assert r.returncode == 1 and "人の返事" in out(r) and state(d)["phase"] == "queued"
 
@@ -356,7 +356,7 @@ def test_approve_by_advisor_refuses_a_changed_scope_section(repo):
     text = (d / "spec.md").read_text(encoding="utf-8").replace("- 範囲: PR まで", "- 範囲: マージまで")
     (d / "spec.md").write_text(text, encoding="utf-8")
     time.sleep(0.02)
-    both_ran()
+    both_ran(asked=d)
     r = by_advisor(repo, d)
     assert r.returncode == 1 and "自走の範囲" in out(r) and "人の返事" in out(r) and state(d)["phase"] == "blocked"
 
@@ -366,7 +366,7 @@ def test_approve_by_advisor_accepts_a_scope_section_that_only_gained_a_comment(r
     text = (d / "spec.md").read_text(encoding="utf-8").replace("- 範囲: PR まで", "<!-- 注 -->\n- 範囲: PR まで")
     (d / "spec.md").write_text(text, encoding="utf-8")
     time.sleep(0.02)
-    both_ran()
+    both_ran(asked=d)
     assert by_advisor(repo, d).returncode == 0
 
 
@@ -375,7 +375,7 @@ def test_approve_by_advisor_refuses_a_spec_approved_before_the_scope_was_recorde
     s = state(d)
     del s["scope_sha256"]
     (d / "state.json").write_text(json.dumps(s), encoding="utf-8")
-    both_ran()
+    both_ran(asked=d)
     r = by_advisor(repo, d)
     assert r.returncode == 1 and "人の返事" in out(r) and state(d)["phase"] == "blocked"
 
@@ -385,7 +385,7 @@ def test_approve_by_advisor_refuses_a_done_spec(repo):
     s = state(d)
     s.update(phase="done", done_at=time.time())
     (d / "state.json").write_text(json.dumps(s), encoding="utf-8")
-    both_ran()
+    both_ran(asked=d)
     r = by_advisor(repo, d)
     assert r.returncode == 1 and "人の返事" in out(r) and state(d)["phase"] == "done"
 
@@ -419,14 +419,14 @@ def test_queue_approval_records_the_scope_hash_and_survives_a_lineup_block(repo)
     time.sleep(0.02)
     (d / "spec.md").write_text((d / "spec.md").read_text(encoding="utf-8") + "\n", encoding="utf-8")
     time.sleep(0.02)
-    both_ran()
+    both_ran(asked=d)
     assert by_advisor(repo, d).returncode == 0
     assert state(d)["phase"] == "building"
 
 
 def test_approve_without_by_advisor_still_needs_a_human_utterance_after_block(repo):
     d = blocked_spec(repo)
-    both_ran()
+    both_ran(asked=d)
     r = run(repo, "approve", str(d), "--by", "自分で")
     assert r.returncode != 0 and state(d)["phase"] == "blocked"
 
@@ -438,12 +438,12 @@ def test_launches_read_the_last_reply_in_text_and_handback_forms(repo):
         subagent_ran("fable-advisor", "承認: 可\n日本語の返答", form, session=f"x-{form}")
     for form in ("text", "handback"):
         got = advisor_approval.launches(f"x-{form}", 0.0)
-        assert [(n, r) for n, _, r in got] == [("fable-advisor", "承認: 可\n日本語の返答")]
+        assert [(n, r) for n, _, r, _ in got] == [("fable-advisor", "承認: 可\n日本語の返答")]
 
 
 def test_reply_errors_is_a_function_of_the_session_since_and_the_spec_dir_only(repo):
     d = blocked_spec(repo)
-    both_ran()
+    both_ran(asked=d)
     assert advisor_approval.reply_errors("s1", 0.0, d) == ([], [])
     errors, excused = advisor_approval.reply_errors("s1", time.time() + 10, d)  # 記録より後の since なら、起動の記録が無い
     assert errors and excused == []
@@ -456,16 +456,15 @@ def _advisor_output_section():
     return text.split("\n## 出力", 1)[1]
 
 
-def test_fable_advisor_definition_names_the_approval_lines_the_code_reads(repo):
+@pytest.mark.parametrize("line, ok", [("承認: 否", False), ("承認: 可", True)])
+def test_fable_advisor_definition_names_the_approval_lines_the_code_reads(repo, line, ok):
     """fable-advisor.md の出力の欄に書いた `承認: 可`・`承認: 否` の文字列を、そのまま返答に使うと、コードがそのとおりに読む。"""
     section = _advisor_output_section()
     assert "`承認: 可`" in section and "`承認: 否`" in section
     d = blocked_spec(repo)
-    both_ran(advisor="推奨: 案 A\n" + "承認: 否" + "\n")
+    both_ran(advisor="推奨: 案 A\n" + line + "\n", asked=d)
     r = by_advisor(repo, d)
-    assert r.returncode != 0 and "承認: 可" in out(r) and state(d)["phase"] == "blocked"
-    both_ran(advisor="推奨: 案 A\n" + "承認: 可" + "\n")
-    assert by_advisor(repo, d).returncode == 0
+    assert (r.returncode == 0) == ok and (ok or "承認: 可" in out(r)) and state(d)["phase"] == ("building" if ok else "blocked")
 
 
 def test_commands_autopilot_gives_the_two_stage_night_procedure_with_flags_the_cli_accepts(repo):
@@ -485,7 +484,7 @@ def test_advice_checker_definition_gives_one_verdict_line_form_that_the_gate_acc
     label, verdict, paren = head.groups()
     line = label + " " + verdict + paren.replace("<n>", "0").replace("<主張の数>", "3")
     d = blocked_spec(repo)
-    both_ran(checker=line + "\n主張ごとの結果:\n- 主張: 成り立つ — spec.md:3\n")
+    both_ran(checker=line + "\n主張ごとの結果:\n- 主張: 成り立つ — spec.md:3\n", asked=d)
     r = by_advisor(repo, d)
     assert r.returncode == 0, out(r)
     assert state(d)["phase"] == "building"
@@ -495,8 +494,8 @@ def test_advice_checker_definition_gives_one_verdict_line_form_that_the_gate_acc
 @pytest.mark.parametrize("advisor_name", ["fable-advisor-high", "fable-advisor-opus"])
 def test_approve_by_advisor_counts_the_advisor_of_every_stage_in_the_table(repo, advisor_name):
     d = blocked_spec(repo)
-    subagent_ran(advisor_name, OK_ADVISOR)
-    subagent_ran("advice-checker", OK_CHECKER)
+    subagent_ran(advisor_name, OK_ADVISOR, asked=d)
+    subagent_ran("advice-checker", OK_CHECKER, asked=d)
     r = by_advisor(repo, d)
     assert r.returncode == 0, out(r)
     assert state(d)["phase"] == "building"
@@ -505,17 +504,17 @@ def test_approve_by_advisor_counts_the_advisor_of_every_stage_in_the_table(repo,
 @pytest.mark.parametrize("other", ["opus-advisor", "fable-advisor-xhigh", "autopilot-reviewer"])
 def test_approve_by_advisor_does_not_count_an_agent_that_is_not_in_the_stage_table(repo, other):
     d = blocked_spec(repo)
-    subagent_ran(other, OK_ADVISOR)
-    subagent_ran("advice-checker", OK_CHECKER)
+    subagent_ran(other, OK_ADVISOR, asked=d)
+    subagent_ran("advice-checker", OK_CHECKER, asked=d)
     r = by_advisor(repo, d)
     assert r.returncode == 1 and "fable-advisor" in r.stdout and state(d)["phase"] == "blocked"
 
 
 def test_approve_by_advisor_uses_the_last_advisor_record_across_the_stage_names(repo):
     d = blocked_spec(repo)
-    subagent_ran("fable-advisor-high", OK_ADVISOR)
-    subagent_ran("fable-advisor-opus", "承認: 否\n")
-    subagent_ran("advice-checker", OK_CHECKER)
+    subagent_ran("fable-advisor-high", OK_ADVISOR, asked=d)
+    subagent_ran("fable-advisor-opus", "承認: 否\n", asked=d)
+    subagent_ran("advice-checker", OK_CHECKER, asked=d)
     r = by_advisor(repo, d)
     assert r.returncode == 1 and "承認: 可" in out(r) and state(d)["phase"] == "blocked"
 
@@ -552,7 +551,7 @@ def blocked_fulfil(repo, before, after):
 
 def test_approve_by_advisor_refuses_a_requirement_that_moved_from_full_to_partial_and_names_it(repo):
     d = blocked_fulfil(repo, False, True)
-    both_ran()
+    both_ran(asked=d)
     r = by_advisor(repo, d)
     assert r.returncode == 1 and "人の返事" in out(r) and "R1" in out(r) and state(d)["phase"] == "blocked", out(r)
 
@@ -562,7 +561,7 @@ def test_approve_by_advisor_refuses_a_state_without_the_fulfil_record_of_the_las
     s = state(d)
     s.pop("fulfil", None)  # この版より前の承認（満たすかの列の控えが無い）
     (d / "state.json").write_text(json.dumps(s), encoding="utf-8")
-    both_ran()
+    both_ran(asked=d)
     r = by_advisor(repo, d)
     assert r.returncode == 1 and "人の返事" in out(r) and state(d)["phase"] == "blocked", out(r)
 
@@ -570,7 +569,7 @@ def test_approve_by_advisor_refuses_a_state_without_the_fulfil_record_of_the_las
 @pytest.mark.parametrize("before, after", [(False, False), (True, False), (True, True)])
 def test_approve_by_advisor_accepts_a_fulfil_column_that_did_not_move_to_partial(repo, before, after):
     d = blocked_fulfil(repo, before, after)
-    both_ran()
+    both_ran(asked=d)
     r = by_advisor(repo, d)
     assert r.returncode == 0, out(r)
     assert state(d)["phase"] == "building"

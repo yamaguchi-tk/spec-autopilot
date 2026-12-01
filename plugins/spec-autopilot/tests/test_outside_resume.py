@@ -67,7 +67,7 @@ def test_advisor_reapproval_resets_the_outside_count(repo):
     assert run(repo, "resume", str(d)).returncode == 0
     outside(repo, d)
     edit(d, "休憩中に遊べる", "休憩中に手軽に遊べる")
-    both_ran()
+    both_ran(asked=d)
     assert by_advisor(repo, d).returncode == 0
     outside(repo, d)
     assert run(repo, "resume", str(d)).returncode == 0

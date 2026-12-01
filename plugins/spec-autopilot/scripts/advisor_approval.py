@@ -9,6 +9,8 @@
   `判定: 反証なし（確かめられない <k> / <n>）` の行が、行の先頭が `承認:`・`判定:` の行のうち
   ちょうど 1 本としてあり、k から、spec の未確認の前提と同じ点を指す主張（reply_verdict の除外。外した主張は state.json の
   excused_unverified に残り、朝の報告に並ぶ）を引いた数が 0 であること。許可の形はこの 1 つだけで、ほかは全部止める
+- 数えるのは、prompt に行の先頭が `spec のディレクトリ:` の行をちょうど 1 本持ち、その値の最後のパスの部分が承認する spec のディレクトリ名と同じ起動だけ（asked_spec）。
+  可として数える最後の起動はこの行が要り、block の後（子の承認なら親の目的の承認の後）にその spec について否を返した起動が 1 本でもあれば、聞き直して可が出ても断る（no_errors）
 - 返答は subagent の transcript の最後の assistant の行の text か、SubagentHandback の `input.message`
 - 想定するのは事故（main が人の返事も相談役の検証も無いまま承認し直すこと）。subagent の記録の偽造は守らない
 """
@@ -24,6 +26,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import ladder  # noqa: E402
 import premises  # noqa: E402
 import stages  # noqa: E402
+import state  # noqa: E402
 
 ADVISOR, CHECKER = "fable-advisor", "advice-checker"  # 既定の名前（BY_PREFIX・エラーの文言の呼び名）
 # 数える記録の名前は、相談・検証の段の表（ladder.ADVISORS）の agent の名前だけ
@@ -31,6 +34,7 @@ NAMES = {label: {agent for agent, _, _ in ladder.ADVISORS[role].values()} for la
 BY_PREFIX = f"相談役（{ADVISOR}・{CHECKER} 反証なし）: "
 CLAIM_QUOTE = re.compile(r"（spec の未確認: (.+)）\s*$")  # 確かめられないの主張に添える、spec の前提の原文
 CLAIM_UNVERIFIED = re.compile(r": 確かめられない[ \t]*—")  # 確かめられないの主張の行
+ASKED = "spec のディレクトリ:"  # 起動の prompt に、どの spec についての相談かを書く行の頭（commands/autopilot.md）
 READ_ERRORS = (OSError, ValueError, KeyError, IndexError, TypeError, AttributeError)
 
 
@@ -90,8 +94,23 @@ def _written_since(path, since):
         return True
 
 
+def prompt_of(row):
+    """起動の最初の user の行の本文（text の文字列か、text ブロックをつないだもの）。"""
+    content = row["message"]["content"]
+    if isinstance(content, str):
+        return content
+    return "\n".join(b["text"] for b in content if isinstance(b, dict) and b.get("type") == "text" and isinstance(b.get("text"), str))
+
+
+def asked_spec(prompt):
+    """起動の prompt が指す spec のディレクトリ名。行の先頭が `spec のディレクトリ:` の行がちょうど 1 本のときだけ、
+    その値（前後の空白と末尾の `/` を除く）の最後のパスの部分。行が無い・2 本以上・値が空なら None（どの spec についての起動でもない）。"""
+    values = [x[len(ASKED):] for x in prompt.splitlines() if x.startswith(ASKED)]
+    return (Path(values[0].strip().rstrip("/")).name or None) if len(values) == 1 else None
+
+
 def launches(session, since):
-    """session で since 以後に起動した相談役・検証役（段の表の名前）の [(ADVISOR か CHECKER, 起動の時刻, 最後の返答)]。
+    """session で since 以後に起動した相談役・検証役（段の表の名前）の [(ADVISOR か CHECKER, 起動の時刻, 最後の返答, 起動の prompt)]。
     記録は overnight.launches と同じ <config>/projects/*/<session>/subagents/。形が読めない記録は、since の後に
     書かれたなら ValueError（照合できないまま通さない）、前なら読み飛ばす。"""
     home = Path(os.environ.get("CLAUDE_CONFIG_DIR") or Path.home() / ".claude")
@@ -111,7 +130,7 @@ def launches(session, since):
             rows = [json.loads(x) for x in log.read_bytes().decode("utf-8").split("\n") if x.strip()]  # "\n" だけで割る（本文の U+2028 で割らない）
             start = datetime.fromisoformat(rows[0]["timestamp"].replace("Z", "+00:00")).timestamp()
             if start >= since:
-                out.append((role, start, reply_of(rows)))
+                out.append((role, start, reply_of(rows), prompt_of(rows[0])))
         except READ_ERRORS:
             if _written_since(log if log.exists() else meta, since):
                 raise ValueError(f"{log.stem} の記録が読めない") from None
@@ -220,9 +239,29 @@ def reply_verdict(role, reply, d):
     return errors, excused
 
 
+def no_errors(session, at, d):
+    """at 以後に、d の spec についての起動（prompt の `spec のディレクトリ:` の行が d を指すもの）で、reply_verdict が否と見たものの errors の一覧。
+    空でなければ、spec を直して聞き直した後でも `approve --by-advisor` を断る。起動の記録が読めないときも断る側に倒す。"""
+    if not session:
+        return []
+    try:
+        found = launches(session, at)
+    except ValueError as e:
+        return [str(e)]
+    errors = []
+    for role, _, reply, prompt in sorted(found, key=lambda x: x[1]):
+        if asked_spec(prompt) == Path(d).name and (errs := reply_verdict(role, reply, d)[0]):
+            errors.append(f"{role} が {Path(d).name} について否を返している（{errs[0]}）")
+    if errors:
+        errors.append("spec を直して聞き直しても、否の後は相談役では通さない。人に 1 通で示し、`lineup.py next` で次の spec に進む")
+    return errors
+
+
 def reply_errors(session, since, d):
     """相談役の条件（起動の順と 2 つの行）を満たさないものと、数えなかった確かめられないの主張の (errors, excused)。errors が空なら通る。
-    phase と自走の範囲は見ない（autopilot.human_errors）。d は承認する spec のディレクトリ（R1 の除外が前提の節を読む）。"""
+    phase と自走の範囲は見ない（autopilot.human_errors）。d は承認する spec のディレクトリ（R1 の除外が前提の節を読む）。
+    block の後（d の phase が blocked）なら、block の時刻以後の d についての否も断る（since は spec を直すと後ろへずれるので、block の時刻で別に見る）。
+    可として数える最後の起動の prompt も、`spec のディレクトリ:` の行が d を指すことを求める。"""
     if not session:
         return ["セッションの id（CLAUDE_CODE_SESSION_ID）が無いので、このセッションの相談役の記録を探せない"], []
     try:
@@ -236,7 +275,16 @@ def reply_errors(session, since, d):
     excused = []
     for n in (ADVISOR, CHECKER):
         if last[n]:
+            if asked_spec(last[n][3]) != Path(d).name:
+                errors.append(f"{n} の最後の起動の prompt に、行の先頭が `{ASKED} <承認する spec のディレクトリ>` の行がちょうど 1 本ない（どの spec の相談か分からない起動は可に数えない）")
             errs, exc = reply_verdict(n, last[n][2], d)
             errors += errs
             excused += exc
+    try:
+        s = state.load_state(Path(d))
+    except (OSError, ValueError) as e:
+        return errors + [f"{Path(d).name} の state.json が読めない（{type(e).__name__}）ので、block より前の否を数えられない"], []
+    at = (s.get("blocked") or {}).get("at") if s.get("phase") == "blocked" and isinstance(s.get("blocked"), dict) else None
+    if isinstance(at, (int, float)) and not isinstance(at, bool):
+        errors += no_errors(session, float(at), d)
     return errors, [] if errors else excused

@@ -41,7 +41,7 @@ def queue_by_advisor(repo, d, by="子 OK"):
 def test_child_is_queued_by_advisor_records_when_the_parent_is_a_goal(repo):
     parent = parent_goal(repo)
     d = child_spec(repo, parent)
-    both_ran()
+    both_ran(asked=d)
     r = queue_by_advisor(repo, d)
     assert r.returncode == 0, out(r)
     s = state(d)
@@ -122,14 +122,14 @@ def test_child_needs_no_human_prompt(repo):
     """子の承認は人の発言の代わりに相談役を受ける（人の発言は 1 つも無い）。"""
     parent = parent_goal(repo)
     d = child_spec(repo, parent)
-    both_ran()
+    both_ran(asked=d)
     assert queue_by_advisor(repo, d).returncode == 0
 
 
 def test_child_without_a_parent_line_is_refused_and_stays_discovery(repo):
     parent_goal(repo)
     d = child_spec(repo, None, reqs=None)
-    both_ran()
+    both_ran(asked=d)
     r = queue_by_advisor(repo, d)
     assert r.returncode == 1 and r.stdout.startswith("ERROR") and "親 spec" in r.stdout, out(r)
     assert state(d)["phase"] == "discovery"
@@ -139,7 +139,7 @@ def test_child_whose_parent_directory_does_not_exist_is_refused(repo):
     parent = parent_goal(repo)
     d = child_spec(repo, parent)
     (d / "spec.md").write_text((d / "spec.md").read_text(encoding="utf-8").replace(parent.name, "2026-01-01-nothing"), encoding="utf-8")
-    both_ran()
+    both_ran(asked=d)
     r = queue_by_advisor(repo, d)
     assert r.returncode == 1 and "2026-01-01-nothing" in r.stdout and "目的として承認されていない" in r.stdout, out(r)
     assert state(d)["phase"] == "discovery"
@@ -148,7 +148,7 @@ def test_child_whose_parent_directory_does_not_exist_is_refused(repo):
 def test_child_of_a_parent_that_was_not_approved_as_a_goal_is_refused(repo):
     parent = init_spec(repo, "parent")
     d = child_spec(repo, parent)
-    both_ran()
+    both_ran(asked=d)
     r = queue_by_advisor(repo, d)
     assert r.returncode == 1 and "目的として承認されていない" in r.stdout, out(r)
     assert state(d)["phase"] == "discovery"
@@ -157,7 +157,7 @@ def test_child_of_a_parent_that_was_not_approved_as_a_goal_is_refused(repo):
 def test_child_whose_scope_section_differs_from_the_parent_is_refused(repo):
     parent = parent_goal(repo)
     d = child_spec(repo, parent, scope_line="- 通知: デスクトップ")
-    both_ran()
+    both_ran(asked=d)
     r = queue_by_advisor(repo, d)
     assert r.returncode == 1 and "自走の範囲" in r.stdout and "親" in r.stdout, out(r)
     assert state(d)["phase"] == "discovery"
@@ -173,7 +173,7 @@ def test_child_whose_scope_section_differs_from_the_parent_is_refused(repo):
 def test_child_with_a_requirement_the_parent_does_not_have_is_refused(repo, reqs, word):
     parent = parent_goal(repo)
     d = child_spec(repo, parent, reqs=reqs)
-    both_ran()
+    both_ran(asked=d)
     r = queue_by_advisor(repo, d)
     assert r.returncode == 1 and r.stdout.startswith("ERROR") and word in r.stdout, out(r)
     assert state(d)["phase"] == "discovery"
@@ -190,9 +190,9 @@ def test_child_is_refused_when_an_advisor_condition_is_missing(repo, advisor, ch
     parent = parent_goal(repo)
     d = child_spec(repo, parent)
     if advisor is not None:
-        subagent_ran("fable-advisor", advisor)
+        subagent_ran("fable-advisor", advisor, asked=d)
     if checker is not None:
-        subagent_ran("advice-checker", checker)
+        subagent_ran("advice-checker", checker, asked=d)
     r = queue_by_advisor(repo, d)
     assert r.returncode == 1 and r.stdout.startswith("ERROR") and word in r.stdout, out(r)
     assert state(d)["phase"] == "discovery" and "approved_by" not in state(d)
@@ -210,7 +210,7 @@ def test_child_refusal_lists_every_missing_condition_at_once(repo):
 def test_child_records_made_before_the_last_spec_change_do_not_count(repo):
     parent = parent_goal(repo)
     d = child_spec(repo, parent)
-    both_ran()
+    both_ran(asked=d)
     time.sleep(0.02)
     (d / "spec.md").write_text((d / "spec.md").read_text(encoding="utf-8") + "\n", encoding="utf-8")
     r = queue_by_advisor(repo, d)
@@ -224,7 +224,7 @@ def test_child_is_queued_when_only_the_mtime_of_a_linted_spec_changed_after_the_
     r = run(repo, "lint", str(d))
     assert r.returncode == 0, out(r)
     time.sleep(0.02)
-    both_ran()
+    both_ran(asked=d)
     later = time.time() + 5
     os.utime(d / "spec.md", (later, later))
     r = queue_by_advisor(repo, d)
@@ -237,13 +237,13 @@ def test_second_child_needs_its_own_consultation_after_the_first_child_was_appro
     parent = parent_goal(repo)
     first, second = child_spec(repo, parent, "first", "R1"), child_spec(repo, parent, "second", "R2")
     time.sleep(0.02)
-    both_ran()
+    both_ran(asked=first)
     assert queue_by_advisor(repo, first).returncode == 0
     r = queue_by_advisor(repo, second)
     assert r.returncode == 1 and "fable-advisor" in r.stdout and "advice-checker" in r.stdout, out(r)
     assert state(second)["phase"] == "discovery"
     time.sleep(0.02)
-    both_ran()
+    both_ran(asked=second)
     assert queue_by_advisor(repo, second).returncode == 0, out(r)
     assert state(second)["phase"] == "queued"
 
@@ -252,15 +252,17 @@ def test_a_child_of_another_parent_does_not_move_the_start_of_the_records(repo):
     parent, other = parent_goal(repo), parent_goal(repo, "other")
     a, b = child_spec(repo, parent, "a"), child_spec(repo, other, "b")
     time.sleep(0.02)
-    both_ran()
-    assert queue_by_advisor(repo, a).returncode == 0
+    both_ran(asked=b)
+    time.sleep(0.02)
+    user_says(repo, prompt="a OK")
+    assert run(repo, "approve", str(a), "--by", "a OK", "--queue").returncode == 0  # 別の親の子が先に queued になっても、b の起点は動かない
     assert queue_by_advisor(repo, b).returncode == 0
 
 
 def test_by_advisor_without_queue_still_refuses_a_discovery_spec(repo):
     parent = parent_goal(repo)
     d = child_spec(repo, parent)
-    both_ran()
+    both_ran(asked=d)
     r = run(repo, "approve", str(d), "--by", "子 OK", "--by-advisor")
     assert r.returncode == 1 and "人の返事が要る" in r.stdout, out(r)
     assert state(d)["phase"] == "discovery"
