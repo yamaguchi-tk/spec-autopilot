@@ -1,8 +1,12 @@
-- commit: ff2c0b07391f49e1e080d9a27c05ee94357d9a9b
-
-$ git grep -n -e "state.json を commit" -e merged_child -- plugins/spec-autopilot/commands plugins/spec-autopilot/references; echo rc=$?
-rc=1
-
-$ python3 .autopilot-qa/check.py
-R5 pass
-（autopilot.md に `*/state.json`・`*/awaits.jsonl`・git rm --cached・「ほかのブランチの refs/remotes を消さないため」・--no-prune・「qa.md・tasks.md を commit する」があり、after-pr.md に --no-prune と「qa.md・tasks.md を commit する」がある。main の取り込みの後も同じ）
+- commit: ddf592bfd8e3ec13f77565afa3a1fff1e57ac282
+$ git grep -n -e 'state.json を commit' -e merged_child -- plugins/spec-autopilot/commands plugins/spec-autopilot/references; echo hits=$?
+hits=1
+$ git grep -n -e 'refs/remotes を消さないため' -e 'qa.md・tasks.md を commit' -e 'git rm --cached' -- plugins/spec-autopilot/commands/autopilot.md plugins/spec-autopilot/references/after-pr.md | cut -c1-160
+plugins/spec-autopilot/commands/autopilot.md:25:1. worktree で始める（main・master と、ほかのセッションの checkout で作業しない）。comm
+plugins/spec-autopilot/commands/autopilot.md:29:5. 依頼が Issue の番号を名指ししたら、最初の返事と `CLI init` の前に、`git fetch --all -
+plugins/spec-autopilot/commands/autopilot.md:110:4. **完了の検査**: `rm -rf .autopilot-qa` で評価役の検査スクリプトを消し、`CLI check <dir>
+plugins/spec-autopilot/references/after-pr.md:17:   - マージの直前に既定のブランチを fetch し（`git fetch --quiet --no-prune origin <既定の�
+plugins/spec-autopilot/references/after-pr.md:26:7. **完了**: `CLI check <dir>` が通ったら `CLI done <dir>` を実行し、書き換わった qa.md・tas
+$ git grep -c -e '--no-prune' -- plugins/spec-autopilot/commands/autopilot.md plugins/spec-autopilot/references/after-pr.md
+plugins/spec-autopilot/commands/autopilot.md:1
+plugins/spec-autopilot/references/after-pr.md:1

@@ -1,18 +1,18 @@
-- commit: ff2c0b07391f49e1e080d9a27c05ee94357d9a9b
-
-$ git ls-files docs/specs | grep -cE "/(state\.json|awaits\.jsonl)$"
+- commit: ddf592bfd8e3ec13f77565afa3a1fff1e57ac282
+$ git ls-files docs/specs | grep -cE '/(state\.json|awaits\.jsonl)$'
 0
 $ ls docs/specs/*/state.json | wc -l; ls docs/specs/*/awaits.jsonl | wc -l
-     111
-      83
-$ git show --name-status --format= ff2c0b0 | grep -cE "^D.*/(state\.json|awaits\.jsonl)$"
-13
-$ git show --name-only --format= ff2c0b0 | while read f; do test -f "$f" && echo ok || echo "missing $f"; done | sort | uniq -c
-  13 ok
-$ git check-ignore -v docs/specs/2026-12-01-cut-needless-approvals/state.json docs/specs/2026-12-01-cna-2-outside-resume/awaits.jsonl
-docs/specs/.gitignore:1:*/state.json	docs/specs/2026-12-01-cut-needless-approvals/state.json
-docs/specs/.gitignore:2:*/awaits.jsonl	docs/specs/2026-12-01-cna-2-outside-resume/awaits.jsonl
-
+     112
+      85
+$ git ls-tree -r --name-only origin/main -- docs/specs | grep -E '/(state\.json|awaits\.jsonl)$' | while read f; do git show "origin/main:$f" | cmp -s - "$f" || echo "DIFF $f"; done; echo compared-with-main
+compared-with-main
+$ git check-ignore -v docs/specs/2026-12-01-shorten-advise/state.json docs/specs/2026-12-01-shorten-advise/awaits.jsonl
+docs/specs/.gitignore:1:*/state.json	docs/specs/2026-12-01-shorten-advise/state.json
+docs/specs/.gitignore:2:*/awaits.jsonl	docs/specs/2026-12-01-shorten-advise/awaits.jsonl
 $ python3 .autopilot-qa/check.py
+(記録: base と main の 195 本が作業ツリーにある。作業ツリーの 197 本が ignore に当たる)
+R1 pass
+R2 pass
+R4 pass
+R5 pass
 R6 pass
-（base で追っていた 180 本が全部作業ツリーに残り、作業ツリーの state.json・awaits.jsonl は全部 git check-ignore で外れる）
