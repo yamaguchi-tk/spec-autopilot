@@ -1,18 +1,27 @@
 {
-  "phase": "queued",
+  "phase": "building",
   "slug": "cna-1-lineup-wait",
   "created_at": 1796115575.182625,
   "existing": true,
   "start": "a3025d89888b33b659297b2875a76e19d428b2d9",
-  "last_active_at": 1796123517.459126,
+  "last_active_at": 1796123539.720581,
   "consent": {
     "sha256": "07d3054435a2cf6f6533f59ece9da66c2d7d236f2a131ed2d4a9845a6b28da98",
     "at": 1796116754.560298
   },
   "scope_sha256": "1a9c028a687024056a498af0a42e9744633c44fbccccd24a2a9929cd4d7d3d1e",
-  "queued_from": "discovery",
   "queued_at": 1796123517.458444,
   "approved_by": "利用者が子 8 本をこの内容で承認（入口の検査は残す・依る spec を足した版）",
   "spec_sha256": "28bbcd09637920fad9fa1487c8594764bd701b2306eb34adede77a3b2f0eb925",
-  "after": null
+  "after": null,
+  "approved_at": 1796123539.720136,
+  "budget_min": 90,
+  "post_budget_min": 30,
+  "history": [],
+  "blocked": null,
+  "paused_sec": 0,
+  "reviews": [],
+  "fails": {},
+  "streak": {},
+  "reworks": {}
 }
