@@ -1121,8 +1121,7 @@ def cmd_approve(a):
     budget = begin(d, s, by, s.get("phase"))
     take_over(d, session, "承認")
     save_state(d, s)
-    report([], warnings, f"approved: 予算 {budget} 分。ここから自走する")
-    return 0
+    return report([], warnings, f"approved: 予算 {budget} 分。ここから自走する")
 
 
 def cmd_size(a):
