@@ -159,7 +159,7 @@ def check(d, stage="all"):
     if sha(d) != s.get("spec_sha256"):
         errors.append("spec.md の要件・QA の方向性・制約などが承認の後に変わった。"
                       "spec.md を承認の時点に戻す。1 つの要件だけを変える必要があるなら `overnight.py park` でその要件を積む。"
-                      "どの要件も進められないときだけ block する（作り方の節と、先頭の `- ADR:` 行の番号〔改番〕は変えてよい）")
+                      "どの要件も進められないときだけ block する（直してよいのは「## 作り方」の節と、先頭の `- ADR:` 行の番号〔改番〕だけ。「## 要件と作り方」の節は直さない）")
     adr = adr_error(d)
     if adr:
         errors.append(f"{adr}（ADR を改番したなら、先頭の `- ADR:` 行をファイルの名前に合わせる）")

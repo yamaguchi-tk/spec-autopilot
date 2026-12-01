@@ -1,10 +1,10 @@
 {
-  "phase": "building",
+  "phase": "done",
   "slug": "batch-wait-readers",
   "created_at": 1796092128.6270678,
   "existing": true,
   "start": "6a53309ae5bf8a4be72a88c7e15b0f0eaa886f5f",
-  "last_active_at": 1796105571.899436,
+  "last_active_at": 1796106479.39596,
   "consent": {
     "sha256": "cf084ab556a9c8a5c3746a073071a60ef84f69d3261900b6683475daf8641552",
     "at": 1796093026.6959648
@@ -169,5 +169,22 @@
       "fixed": 0,
       "at": 1796105571.899435
     }
-  ]
+  ],
+  "merges": [
+    {
+      "pr": 222,
+      "at": 1796106469.203143,
+      "sha": "c1de498d44194df30e2da73d529839aac45a73f8",
+      "head": "f3e19254e362c34ea810d3388eee97a4293f2f20"
+    }
+  ],
+  "merged_at": 1796106469.2031438,
+  "paused_at_merge": 0.0,
+  "done_at": 1796106479.370601,
+  "anomalies": {
+    "空の turn の block": 0,
+    "裏で走った agent": 0,
+    "承認後に人へ問い": 0,
+    "待ちの poll": 0
+  }
 }

@@ -3690,3 +3690,21 @@ def test_autopilot_md_points_at_advisor_rule_phrases_that_session_start_gives(tm
     for named in ("2 段の相談", "規則の 2 段目"):  # autopilot.md の承認し直しが名指しする指し先
         assert named in command
     assert "2 段の相談" in text and "2 段目は、その推奨の" in text
+
+
+def test_rework_output_says_which_section_may_be_fixed_and_which_not(repo):
+    d = approved(repo)
+    make_done(repo, d)
+    three_fails(repo, d)
+    r = run(repo, "rework", str(d), "--req", "R1", "--adr", new_adr(repo, "sections.md"))
+    assert r.returncode == 0, r.stdout + r.stderr
+    assert "「## 作り方」の節" in r.stdout and "「## 要件と作り方」の節は直さない" in r.stdout, r.stdout
+
+
+def test_check_error_after_spec_md_changed_says_which_section_may_be_fixed_and_which_not(repo):
+    d = approved(repo)
+    make_done(repo, d)
+    (d / "spec.md").write_text((d / "spec.md").read_text(encoding="utf-8").replace("休憩中に遊べる", "休憩中に手軽に遊べる"), encoding="utf-8")
+    r = run(repo, "check", str(d))
+    assert r.returncode == 1 and "承認の後に変わった" in r.stdout, r.stdout
+    assert "「## 作り方」の節" in r.stdout and "「## 要件と作り方」の節は直さない" in r.stdout, r.stdout

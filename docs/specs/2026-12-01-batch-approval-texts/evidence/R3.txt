@@ -1,0 +1,5 @@
+- commit: 8626d74d6f82016b706129b20bcbc3ab59d5e6ad
+
+$ python3 -m pytest -p no:cacheprovider -q -rA plugins/spec-autopilot/tests/test_autopilot.py::test_rework_output_says_which_section_may_be_fixed_and_which_not plugins/spec-autopilot/tests/test_autopilot.py::test_check_error_after_spec_md_changed_says_which_section_may_be_fixed_and_which_not
+PASSED plugins/spec-autopilot/tests/test_autopilot.py::test_rework_output_says_which_section_may_be_fixed_and_which_not
+PASSED plugins/spec-autopilot/tests/test_autopilot.py::test_check_error_after_spec_md_changed_says_which_section_may_be_fixed_and_which_not
