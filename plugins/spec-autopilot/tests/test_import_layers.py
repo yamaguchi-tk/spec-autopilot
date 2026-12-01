@@ -165,8 +165,12 @@ def test_evidence_and_size_note_are_folded_into_autopilot():
     assert {"evidence_items", "size_notes"} <= names
 
 
-def test_autopilot_imports_twenty_one_scripts_modules():
-    assert len(imported(tree("autopilot.py")) & MODULES) == 21
+def test_autopilot_imports_twenty_two_scripts_modules():
+    assert len(imported(tree("autopilot.py")) & MODULES) == 22
+
+
+def test_run_records_imports_only_stages_and_never_autopilot():
+    assert imported(tree("run_records.py")) & MODULES == {"stages"}
 
 
 def test_outside_imports_only_building_and_never_autopilot():
