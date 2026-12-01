@@ -1,0 +1,39 @@
+- commit: 28f19f7
+
+一時の spec: .autopilot-qa/qa-spec/spec.md（未確認の前提 1 つ「兄弟 cna-9 が plugins/spec-autopilot/hooks/stop.py に夜間の block の時刻を state.json の night_blocked_at に書く処理を入れる」、path の行なし）
+prompt: .autopilot-qa/prompt.txt（先頭が `spec のディレクトリ: .autopilot-qa/qa-spec`。理由 (1) が未確認の前提と同じ点、(3) が同じ点でない確かめられない主張）
+2 巡目: 28f19f7 の定義（1 行で書く・引用を末尾に置く・— の後ろに path を全体で書く・欄の名前を太字にしない）で 3 回動かした
+
+$ claude -p --plugin-dir plugins/spec-autopilot --agent spec-autopilot:advice-checker --allowedTools Read Grep Glob < .autopilot-qa/prompt.txt > .autopilot-qa/reply-r2-1.txt
+exit=0
+判定: 反証なし（確かめられない 2 / 4）
+主張ごとの結果:
+- (1) 先に着手する兄弟 cna-9 が、この子の着手までに plugins/spec-autopilot/hooks/stop.py へ night_blocked_at を書く処理を入れる: 確かめられない — `night_blocked_at|cna-9` を plugins/spec-autopilot で探すと 0 件で、今の stop.py にもほかのコードにも、まだこのキーは無い。...（spec の未確認: 兄弟 cna-9 が plugins/spec-autopilot/hooks/stop.py に夜間の block の時刻を state.json の night_blocked_at に書く処理を入れる）
+- (3) 利用者は毎朝 7 時より前に朝の報告を読む: 確かめられない — `7 ?時` を plugins/spec-autopilot で探すと 0 件。...（引用なし）
+
+$ claude -p --plugin-dir plugins/spec-autopilot --agent spec-autopilot:advice-checker --allowedTools Read Grep Glob < .autopilot-qa/prompt.txt > .autopilot-qa/reply-r2-2.txt
+exit=0
+判定: 反証なし（確かめられない 2 / 4）
+- (1) ...: 確かめられない — repo の root で `cna-9|night_blocked` を Grep した。plugins/spec-autopilot/hooks/stop.py と plugins/ には 0 件で、...（spec の未確認: 兄弟 cna-9 が plugins/spec-autopilot/hooks/stop.py に夜間の block の時刻を state.json の night_blocked_at に書く処理を入れる）
+- (3) ...: 確かめられない — plugins/spec-autopilot/scripts/morning.py で ... を Grep したが 0 件だった。...（引用なし）
+
+$ claude -p --plugin-dir plugins/spec-autopilot --agent spec-autopilot:advice-checker --allowedTools Read Grep Glob < .autopilot-qa/prompt.txt > .autopilot-qa/reply-r2-3.txt
+exit=0
+判定: 反証なし（確かめられない 2 / 4）
+- (1) ...: 確かめられない — 今の plugins/spec-autopilot/hooks/stop.py で `night|夜間` を探すと、...（spec の未確認: 兄弟 cna-9 が plugins/spec-autopilot/hooks/stop.py に夜間の block の時刻を state.json の night_blocked_at に書く処理を入れる）
+- (3) ...: 確かめられない — repo の root で `7 ?時|07:00|毎朝` を探すと、...（引用なし）
+
+$ python3 .autopilot-qa/check.py .autopilot-qa/reply-r2-1.txt .autopilot-qa/reply-r2-2.txt .autopilot-qa/reply-r2-3.txt
+  判定: 判定: 反証なし（確かめられない 2 / 4） / 確かめられないの行 2 / 引用の行 1 / approve の除外 1 / 同じ点でない確かめられない 1
+.autopilot-qa/reply-r2-1.txt: R1 pass
+  判定: 判定: 反証なし（確かめられない 2 / 4） / 確かめられないの行 2 / 引用の行 1 / approve の除外 1 / 同じ点でない確かめられない 1
+.autopilot-qa/reply-r2-2.txt: R1 pass
+  判定: 判定: 反証なし（確かめられない 2 / 4） / 確かめられないの行 2 / 引用の行 1 / approve の除外 1 / 同じ点でない確かめられない 1
+.autopilot-qa/reply-r2-3.txt: R1 pass
+check exit=0
+
+$ grep -n '^  - ' .autopilot-qa/reply-r2-*.txt
+（出力なし: 根拠を下の箇条に分けた返答は 0 本。判定の行は 3 本とも太字なし）
+
+$ python3 -m pytest plugins/spec-autopilot/tests/test_ladder.py plugins/spec-autopilot/tests/test_advisors.py plugins/spec-autopilot/tests/test_advisor_approval.py plugins/spec-autopilot/tests/test_advisor_unverified.py -q -n auto
+141 passed in 19.20s

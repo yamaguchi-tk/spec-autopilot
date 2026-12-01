@@ -2,6 +2,7 @@
 検証役の記録は fixture で置く。入口（autopilot.py approve --by-advisor・light.py approve・overnight.py report）から通す。"""
 import json
 import os
+import re
 import subprocess
 import sys
 import time
@@ -58,9 +59,9 @@ def premise_spec(repo, premises=PREMISES, parent=None, size="M"):
     return d
 
 
-def blocked_premise_spec(repo):
+def blocked_premise_spec(repo, premises=PREMISES):
     """人が承認した spec が block し、spec.md を直した後（相談役の承認し直しが要る）。"""
-    d = premise_spec(repo)
+    d = premise_spec(repo, premises)
     user_says(repo)
     assert run(repo, "approve", str(d), "--by", "OK").returncode == 0
     assert run(repo, "block", str(d), "--req", "R1", "--reason", "前提の取り違え", "--evidence", "x").returncode == 0
@@ -201,3 +202,39 @@ def test_child_queue_refuses_when_the_verdict_count_and_the_unverified_lines_dif
     r = queue_by_advisor(repo, d)
     assert r.returncode == 1 and r.stdout.startswith("ERROR") and "確かめられない" in r.stdout, r.stdout + r.stderr
     assert state(d)["phase"] == "discovery" and "excused_unverified" not in state(d)
+
+
+@pytest.mark.parametrize("agent", ["advice-checker", "advice-checker-fable"])
+def test_checker_definition_gives_the_unverified_quote_form_that_approve_reads(repo, agent):
+    """検証役の定義の出力の節に書いた `（spec の未確認: <前提の行の原文>）` の形を、spec の前提の原文で埋めて確かめられないの行に添えると、approve が数えない（cna-7 の R1）。"""
+    section = (PLUGIN / "agents" / f"{agent}.md").read_text(encoding="utf-8").split("\n## 出力", 1)[1]
+    form = re.search(r"（spec の未確認: <前提の行の原文>）", section)
+    assert form, f"{agent} の出力の節から `（spec の未確認: <前提の行の原文>）` の形が読み出せない"
+    claim = "列の消去: 確かめられない — src/board.js:1 を読んだが呼び出し元を探し切れていない" + form.group(0).replace("<前提の行の原文>", BOARD)
+    d = blocked_premise_spec(repo)
+    r = reapprove(repo, d, verdict(1, claim))
+    assert r.returncode == 0, r.stdout + r.stderr
+    [e] = excused_of(d)
+    assert claim in e["claim"] and BOARD in e["premise"]
+
+
+IN_SENTENCE = "兄弟が src/board.js に列を消す処理を入れる"  # 未確認・前提の文に path が全体で出る・`path:` の行なし
+IN_SENTENCE_PREMISES = PREMISES.replace(f"- 前提: {STORE}\n  - 未確認: legacy.json の形式を読めていない", f"- 前提: {IN_SENTENCE}\n  - 未確認: 先に着手する兄弟がまだ入れていない")
+
+
+@pytest.mark.parametrize("written,accepted", [("board.js", False), ("src/board.js", True)], ids=["basename_only_is_not_excused", "whole_path_is_excused"])
+@pytest.mark.parametrize("agent", ["advice-checker", "advice-checker-fable"])
+def test_checker_definition_example_line_with_the_path_written_whole_is_excused_and_basename_only_is_not(repo, agent, written, accepted):
+    """定義の例の 1 行（`—` の後ろに path、末尾に引用）を、前提の文の全体の path に替えると approve が除き、basename だけに替えると除かない（cna-7 の R1）。"""
+    section = (PLUGIN / "agents" / f"{agent}.md").read_text(encoding="utf-8").split("\n## 出力", 1)[1]
+    [example] = re.findall(r"`- ([^`\n]*確かめられない — [^`\n]*（spec の未確認: [^`\n]*）)`", section)
+    head = example.split("—", 1)[0]
+    claim = f"{head}— {written} を読んだ（spec の未確認: {IN_SENTENCE}）"
+    d = blocked_premise_spec(repo, IN_SENTENCE_PREMISES)
+    r = reapprove(repo, d, verdict(1, claim))
+    if accepted:
+        assert r.returncode == 0, r.stdout + r.stderr
+        [e] = excused_of(d)
+        assert claim in e["claim"] and IN_SENTENCE in e["premise"]
+    else:
+        assert r.returncode == 1 and "確かめられない" in r.stdout, r.stdout + r.stderr
