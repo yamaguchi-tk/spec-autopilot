@@ -1,11 +1,12 @@
-- commit: 80817d420210b44aca57f110b93ffff31f59476c
+- commit: d1f6ebf923fccb6a9d17f5cde17c00bcbf07a805
 
-3 巡目（origin/main を merge した 80817d4）。worktree の HEAD が評価の途中で 4e279f7 に進んだので、80817d4 の plugins を git archive で <repo>/.autopilot-qa/tip-80817d4 に出し、その実物の lineup.py・autopilot.py・stop.py・overnight.py を一時 repo（<tmp> は <repo>/.autopilot-qa/cna1-run の下）で回した。
+4 巡目（origin/main の merge 2 回と test_lineup.py の line() に git の identity を渡す直しの後の d1f6ebf）。worktree の HEAD（d1f6ebf）の実物の lineup.py・autopilot.py・stop.py・overnight.py を、一時 repo（<tmp> は <repo>/.autopilot-qa/cna1-run の下）で回した。
 
-$ CNA1_ROOT=.autopilot-qa/tip-80817d4 .venv/bin/python -m pytest .autopilot-qa/test_check_cna1.py -s -q -p no:xdist -p no:cacheprovider --basetemp=.autopilot-qa/cna1-run
+$ .venv/bin/python -m pytest .autopilot-qa/test_check_cna1.py -s -q -p no:xdist -p no:cacheprovider --basetemp=.autopilot-qa/cna1-run
 
 $ lineup.py next  # a に着手
 rc=0
+origin の fetch に失敗した（終了コード 128）。手元の ref のまま着手の lint を続ける
 started: <tmp>/repo/docs/specs/2026-12-01-a。予算 30 分。/autopilot の C の手順で進める
 
 $ autopilot.py block a --req R1 --reason x --evidence y
@@ -17,14 +18,14 @@ rc=0
 waiting: 2026-12-01-b（依る spec 2026-12-01-a が block）
 着手できる spec は無い
 
-b: phase=queued waiting_on={'reason': '依る spec 2026-12-01-a が block', 'at': 1796126824.138838} runs.jsonl の行数=1（block の後は 1）
+b: phase=queued waiting_on={'reason': '依る spec 2026-12-01-a が block', 'at': 1796128155.1479611} runs.jsonl の行数=1（block の後は 1）
 
 $ lineup.py next  # 2 回目
 rc=0
 waiting: 2026-12-01-b（依る spec 2026-12-01-a が block）
 着手できる spec は無い
 
-b: phase=queued waiting_on={'reason': '依る spec 2026-12-01-a が block', 'at': 1796126824.138838} runs.jsonl の行数=1（block の後は 1）
+b: phase=queued waiting_on={'reason': '依る spec 2026-12-01-a が block', 'at': 1796128155.1479611} runs.jsonl の行数=1（block の後は 1）
 
 $ stop.py（Stop hook）
 rc=0
@@ -60,13 +61,14 @@ done: 承認から 0.0 分（確認待ちを除く）、着手から 0.1 分。�
 
 $ lineup.py next  # 3 回目（a が戻った後）
 rc=0
+origin の fetch に失敗した（終了コード 128）。手元の ref のまま着手の lint を続ける
 started: <tmp>/repo/docs/specs/2026-12-01-b。予算 30 分。/autopilot の C の手順で進める
 
 b: phase=building waiting_on=None
 
 R1 pass
 
-同じ検査を、評価の途中で進んだ worktree の HEAD（4e279f7、origin/main の lineup.py next の origin の fetch を含む）でも回し、R1 pass（各 next に「origin の fetch に失敗した（終了コード 128）」の 1 行が増えただけ）。
+（fetch の失敗の 1 行は、一時 repo に origin が無いため。PR 229 の lineup.py next の origin の fetch によるもので、着手は止めない）
 
-$ python3 -m pytest <回帰テスト 9 本> plugins/spec-autopilot/tests/test_batch_wait_readers.py -q -n auto  # 80817d4 の写しで
-931 passed in 137.25s
+$ GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1 GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=user.useConfigOnly GIT_CONFIG_VALUE_0=true .venv/bin/python -m pytest <回帰テスト 9 本> plugins/spec-autopilot/tests/test_batch_wait_readers.py plugins/spec-autopilot/tests/test_goal_command.py plugins/spec-autopilot/tests/test_advisor_approval.py -q -n auto -p no:cacheprovider  # CI と同じく git の identity が無い環境
+1002 passed in 158.40s (0:02:38)
