@@ -3650,6 +3650,16 @@ def test_init_notes_how_to_untrack_the_run_records_it_finds_tracked_and_leaves_t
     assert (repo / "docs/specs/2026-01-01-old/state.json").exists()
 
 
+def test_init_untracking_note_counts_only_records_directly_under_a_spec_directory(repo):
+    """pathspec の `*` は `/` をまたぐので、evidence の下の state.json を数えない `:(glob)` の形にする（.gitignore の `*/state.json` と同じ範囲）。"""
+    existing_repo(repo)
+    commit_files(repo, {"docs/specs/2026-01-01-old/state.json": "{}\n", "docs/specs/2026-01-01-old/evidence/state.json": "{}\n",
+                        "docs/specs/2026-01-01-old/evidence/deep/awaits.jsonl": "{}\n"})
+    note = [ln for ln in run(repo, "init", "game").stderr.splitlines() if "git rm --cached" in ln]
+    assert len(note) == 1 and "を git がまだ 1 件追っている" in note[0], note
+    assert ":(glob)docs/specs/*/state.json" in note[0] and ":(glob)docs/specs/*/awaits.jsonl" in note[0]
+
+
 def test_init_does_not_note_untracking_when_no_run_record_is_tracked(repo):
     existing_repo(repo)
     commit_files(repo, {"docs/specs/2026-01-01-old/spec.md": "# old\n"})

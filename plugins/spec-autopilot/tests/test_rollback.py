@@ -114,7 +114,7 @@ def rollback_pr(repo, gh, sha, good=True, base=None):
 
 
 def d_of(repo):
-    return next((repo / "docs" / "specs").iterdir())
+    return next(p for p in (repo / "docs" / "specs").iterdir() if p.is_dir())  # .gitignore は数えない
 
 
 def test_ready_refuses_a_fix_while_production_is_broken(repo, gh, tmp_path):

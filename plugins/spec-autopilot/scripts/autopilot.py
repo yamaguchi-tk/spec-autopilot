@@ -921,25 +921,15 @@ def cmd_init(a):
         if uncommitted:
             s["uncommitted"] = uncommitted
         keep_out_of_commits(root, uncommitted)
-    tracks_specs = "docs/specs/" not in (s.get("uncommitted") or [])
-    if tracks_specs:
-        keep_run_records_out(root)
     save_state(d, s)
     exclude_check_scripts(root)
-    tracked_records = tracks_specs and tracked_run_records(root)
-    if tracked_records:
-        print(f"NOTE: 実行の記録（state.json・awaits.jsonl）を git がまだ {tracked_records} 件追っている。ファイルは消さずに外すには "
-              "`git ls-files -z -- 'docs/specs/*/state.json' 'docs/specs/*/awaits.jsonl' | xargs -0 git rm --cached -q --` を回す（init は index を変えない）",
-              file=sys.stderr)
+    keep_run_records_out(root, s)
     if s.get("uncommitted"):
         print(f"NOTE: この repo は {'・'.join(s['uncommitted'])} の下を commit していない。{'・'.join(s['uncommitted'])} は "
               "commit しない（置き場に中身が `*` の .gitignore を書いた。git add -f もしない）。spec を commit しないときは要件の要約を、"
               "ADR を commit しないときは作り方の選択を、PR の本文に書く", file=sys.stderr)
     print(d)
     return 0
-
-
-IGNORE_ALL = "*\n"
 
 
 def keep_out_of_commits(root, uncommitted):
@@ -949,29 +939,23 @@ def keep_out_of_commits(root, uncommitted):
         p = root / k / ".gitignore"
         if k in uncommitted:
             p.parent.mkdir(parents=True, exist_ok=True)
-            p.write_text(IGNORE_ALL, encoding="utf-8")
-        elif p.is_file() and p.read_text(encoding="utf-8") == IGNORE_ALL and not git_lines(root, "ls-files", "--", str(p.relative_to(root))):
+            p.write_text("*\n", encoding="utf-8")
+        elif p.is_file() and p.read_text(encoding="utf-8") == "*\n" and not git_lines(root, "ls-files", "--", str(p.relative_to(root))):
             p.unlink()
 
 
-RUN_RECORD_LINES = ("*/state.json", "*/awaits.jsonl")
-RUN_RECORD_PATHSPEC = ("docs/specs/*/state.json", "docs/specs/*/awaits.jsonl")
-
-
-def keep_run_records_out(root):
-    """docs/specs を追う repo の置き場の .gitignore に、実行の記録の 2 行を足す（ファイルが無ければ作り、あれば重ねず、ほかの行は残す）。"""
+def keep_run_records_out(root, s):
+    """docs/specs を追う repo だけ、置き場の .gitignore に実行の記録の 2 行を足し（重ねず、ほかの行は残す）、git がまだ追う分は外し方を NOTE に出す。"""
+    if "docs/specs/" in (s.get("uncommitted") or []):
+        return
+    ignore = ("*/state.json", "*/awaits.jsonl")
+    spec = [f":(glob)docs/specs/{ln}" for ln in ignore]  # pathspec の `*` は `/` をまたぐので glob にして .gitignore の行と同じ範囲にする
     p = root / "docs" / "specs" / ".gitignore"
-    text = p.read_text(encoding="utf-8") if p.is_file() else ""
-    missing = [ln for ln in RUN_RECORD_LINES if ln not in text.splitlines()]
-    if missing:
-        p.parent.mkdir(parents=True, exist_ok=True)
-        p.write_text(text + ("" if not text or text.endswith("\n") else "\n") + "".join(f"{ln}\n" for ln in missing), encoding="utf-8")
-
-
-def tracked_run_records(root):
-    """git がまだ追っている実行の記録の件数（git を呼べなければ 0）。"""
-    out = try_git(root, ["ls-files", "-z", "--", *RUN_RECORD_PATHSPEC])
-    return len([f for f in out.stdout.split("\0") if f]) if out and out.returncode == 0 else 0
+    lines = p.read_text(encoding="utf-8").splitlines() if p.is_file() else []
+    p.write_text("".join(f"{ln}\n" for ln in [*lines, *(x for x in ignore if x not in lines)]), encoding="utf-8")
+    out = try_git(root, ["ls-files", "-z", "--", *spec])
+    if n := len([f for f in out.stdout.split("\0") if f]) if out and out.returncode == 0 else 0:
+        print(f"NOTE: 実行の記録（state.json・awaits.jsonl）を git がまだ {n} 件追っている。ファイルは消さずに外すには `git ls-files -z -- {' '.join(map(repr, spec))} | xargs -0 git rm --cached -q --` を回す（init は index を変えない）", file=sys.stderr)
 
 
 def commit_note(s):
