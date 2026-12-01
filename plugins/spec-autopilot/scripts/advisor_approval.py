@@ -46,11 +46,15 @@ def fulfil_of(text):
 
 def record_approval(s, text, scope, excused):
     """承認のとき state に置く控え。fulfil: 満たすかの列が 全部 から 一部 に動いたかを次の承認し直しが見る。scope_sha256: 「最後の承認のときの節」。
-    excused_unverified: R1 で数えなかった確かめられないの主張（朝の報告に並ぶ）。承認のたびに入れ替え、無ければ消す。"""
+    excused_unverified: R1 で数えなかった確かめられないの主張（朝の報告に並ぶ）。承認のたびに足していく（前の承認で外した主張は残し、同じ claim・premise の組は 1 件）。"""
     s.update(fulfil=fulfil_of(text), scope_sha256=scope)
-    s.pop("excused_unverified", None)
-    if excused:
-        s["excused_unverified"] = excused
+    prev = s.pop("excused_unverified", None)
+    kept = []
+    for e in [*(prev if isinstance(prev, list) else []), *excused]:
+        if e not in kept:
+            kept.append(e)
+    if kept:
+        s["excused_unverified"] = kept
 
 
 def fulfil_errors(s, text):
@@ -168,14 +172,14 @@ def _excuse(claim, blocks, used):
 
 def checker_excused(reply, unverified, d):
     """検証役の返答の確かめられないの行のうち、spec の未確認の前提と同じ点を指すので数えない主張 [{"claim", "premise"}]。
-    判定の行の数（unverified）と確かめられないの行の数が合わないときは外さない。1 つの前提で外すのは 1 件まで。"""
+    判定の行の数（unverified）と確かめられないの行の数が合わないときは外さない。1 つの前提で外すのは 1 件まで。spec.md が読めないときは ValueError。"""
     claims = [y for y in (x.strip() for x in reply.splitlines()) if CLAIM_UNVERIFIED.search(y)]
     if len(claims) != unverified:
         return []
     try:
         blocks = premise_blocks((Path(d) / "spec.md").read_text(encoding="utf-8"))
-    except READ_ERRORS:
-        return []
+    except READ_ERRORS as e:
+        raise ValueError(f"spec.md が読めない（{type(e).__name__}）ので、未確認の前提と同じ点を指す主張を外せない") from None
     out, used = [], set()
     for c in claims:
         if hit := _excuse(c, blocks, used):
@@ -204,9 +208,15 @@ def reply_verdict(role, reply, d):
         errors.append(f"{CHECKER} の判定が反証あり")
     elif not (c := re.fullmatch(r"（確かめられない (\d+) / \d+）", m.group(2))):
         errors.append(f"{CHECKER} の判定が `判定: 反証なし（確かめられない 0 / <n>）` の形でない（確かめられない 1 以上か、形が違う: {judged[0]}）")
-    elif int(c.group(1)) and len(excused := checker_excused(reply, int(c.group(1)), d)) != int(c.group(1)):
-        excused = []
-        errors.append(f"{CHECKER} の判定が `判定: 反証なし（確かめられない 0 / <n>）` の形でない（確かめられない 1 以上か、形が違う: {judged[0]}）")
+    elif int(c.group(1)):
+        try:
+            excused = checker_excused(reply, int(c.group(1)), d)
+        except ValueError as e:
+            errors.append(f"{CHECKER} の判定を確かめられない: {e}")
+        else:
+            if len(excused) != int(c.group(1)):
+                excused = []
+                errors.append(f"{CHECKER} の判定が `判定: 反証なし（確かめられない 0 / <n>）` の形でない（確かめられない 1 以上か、形が違う: {judged[0]}）")
     return errors, excused
 
 

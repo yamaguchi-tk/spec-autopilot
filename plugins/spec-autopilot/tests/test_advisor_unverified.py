@@ -146,3 +146,36 @@ def test_morning_report_lists_the_excused_claim_with_the_premise_line(repo):
     r = subprocess.run([sys.executable, str(OVERNIGHT), "report", str(d)], cwd=repo, capture_output=True, text=True, env={**os.environ, "CLAUDE_CODE_SESSION_ID": "s1"})
     line = next((x for x in r.stdout.splitlines() if x.startswith("未確認の前提で数えなかった確かめられない: ")), None)
     assert line and CLAIM_BOARD in line and "（前提: " in line and BOARD in line, r.stdout + r.stderr
+
+
+def block_and_touch(repo, d):
+    assert run(repo, "block", str(d), "--req", "R1", "--reason", "別の取り違え", "--evidence", "y").returncode == 0
+    time.sleep(0.02)
+    (d / "spec.md").write_text((d / "spec.md").read_text(encoding="utf-8") + "\n", encoding="utf-8")
+    time.sleep(0.02)
+
+
+def test_excused_claim_from_an_earlier_approval_stays_after_a_later_reapproval_with_no_excused_claim(repo):
+    d = blocked_premise_spec(repo)
+    assert reapprove(repo, d, verdict(1, CLAIM_BOARD)).returncode == 0
+    block_and_touch(repo, d)
+    r = reapprove(repo, d, verdict(0))
+    assert r.returncode == 0, r.stdout + r.stderr
+    [e] = excused_of(d)
+    assert CLAIM_BOARD in e["claim"] and BOARD in e["premise"]
+
+
+def test_excused_claims_of_two_approvals_are_both_kept_and_the_same_claim_and_premise_is_kept_once(repo):
+    d = blocked_premise_spec(repo)
+    assert reapprove(repo, d, verdict(1, CLAIM_BOARD)).returncode == 0
+    block_and_touch(repo, d)
+    assert reapprove(repo, d, verdict(1, CLAIM_STORE)).returncode == 0
+    block_and_touch(repo, d)
+    assert reapprove(repo, d, verdict(1, CLAIM_BOARD)).returncode == 0
+    got = excused_of(d)
+    assert len(got) == 2 and CLAIM_BOARD in got[0]["claim"] and CLAIM_STORE in got[1]["claim"], got
+
+
+def test_reply_verdict_reports_an_unreadable_spec_md_as_the_reason_not_as_a_wrong_verdict_form(tmp_path):
+    errors, excused = advisor_approval.reply_verdict(advisor_approval.CHECKER, verdict(1, CLAIM_BOARD), tmp_path / "missing")
+    assert excused == [] and len(errors) == 1 and "spec.md が読めない" in errors[0], errors
