@@ -815,3 +815,16 @@ def test_masked_still_replaces_the_directory_when_git_cannot_be_called(repo, tmp
     monkeypatch.setattr(subprocess, "run", no_git)
     monkeypatch.setenv("HOME", str(tmp_path / "elsewhere"))
     assert lineup.masked(repo, f"'{repo}/x'") == "'<repo>/x'"
+
+
+def test_masked_replaces_the_git_dir_of_a_worktree_made_from_a_bare_repo(tmp_path, monkeypatch):
+    import lineup
+    bare = tmp_path / "proj.git"
+    _g(tmp_path, "init", "-q", "--bare", str(bare))
+    tree = _g(bare, "hash-object", "-t", "tree", "-w", "--stdin")
+    _g(bare, "update-ref", "refs/heads/main", _g(bare, "commit-tree", tree, "-m", "a"))
+    wt = tmp_path / "w"
+    _g(bare, "worktree", "add", "-q", str(wt), "main")
+    monkeypatch.setenv("HOME", str(tmp_path / "elsewhere"))
+    got = lineup.masked(wt, f"'{bare}/worktrees/w/index.lock' / '{wt}/x' / '{tmp_path}/other'")
+    assert "'<git-dir>/worktrees/w/index.lock'" in got and "'<repo>/x'" in got and f"'{tmp_path}/other'" in got
