@@ -2,6 +2,7 @@
 検証役の記録は fixture で置く。入口（autopilot.py approve --by-advisor・light.py approve・overnight.py report）から通す。"""
 import json
 import os
+import re
 import subprocess
 import sys
 import time
@@ -201,3 +202,17 @@ def test_child_queue_refuses_when_the_verdict_count_and_the_unverified_lines_dif
     r = queue_by_advisor(repo, d)
     assert r.returncode == 1 and r.stdout.startswith("ERROR") and "確かめられない" in r.stdout, r.stdout + r.stderr
     assert state(d)["phase"] == "discovery" and "excused_unverified" not in state(d)
+
+
+@pytest.mark.parametrize("agent", ["advice-checker", "advice-checker-fable"])
+def test_checker_definition_gives_the_unverified_quote_form_that_approve_reads(repo, agent):
+    """検証役の定義の出力の節に書いた `（spec の未確認: <前提の行の原文>）` の形を、spec の前提の原文で埋めて確かめられないの行に添えると、approve が数えない（cna-7 の R1）。"""
+    section = (PLUGIN / "agents" / f"{agent}.md").read_text(encoding="utf-8").split("\n## 出力", 1)[1]
+    form = re.search(r"（spec の未確認: <前提の行の原文>）", section)
+    assert form, f"{agent} の出力の節から `（spec の未確認: <前提の行の原文>）` の形が読み出せない"
+    claim = "列の消去: 確かめられない — src/board.js:1 を読んだが呼び出し元を探し切れていない" + form.group(0).replace("<前提の行の原文>", BOARD)
+    d = blocked_premise_spec(repo)
+    r = reapprove(repo, d, verdict(1, claim))
+    assert r.returncode == 0, r.stdout + r.stderr
+    [e] = excused_of(d)
+    assert claim in e["claim"] and BOARD in e["premise"]
