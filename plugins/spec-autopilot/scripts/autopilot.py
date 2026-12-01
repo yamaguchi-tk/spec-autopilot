@@ -1069,9 +1069,9 @@ def human_errors(s, scope):
     return []
 
 
-def reply_needed(s, d):  # block の後の spec が、相談役で承認し直せず人の返事が要る形か（範囲の節が変わった・満たすかの列が動いた）。block と status の案内が使う
+def reply_needed(s, d):  # block の後の spec が、相談役で承認し直せず人の返事が要る形か。承認の門（cmd_approve）と同じ 3 つ（軽量フローの大きさ・範囲の節・満たすかの列）を見る。block と status の案内が使う
     text = (d / "spec.md").read_text(encoding="utf-8")
-    return human_errors(s, scope_sha(section(text, "自走の範囲"))) or __import__("advisor_approval").fulfil_errors(s, text)
+    return reapproval_errors(s, text) or human_errors(s, scope_sha(section(text, "自走の範囲"))) or __import__("advisor_approval").fulfil_errors(s, text)
 
 
 def cmd_approve(a):

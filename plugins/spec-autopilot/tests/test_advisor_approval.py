@@ -503,6 +503,17 @@ def test_block_and_status_say_the_spec_cannot_be_reapproved_by_the_advisor_when_
     assert "人の返事を待ち" in st.stdout and "--by-advisor" not in st.stdout, st.stdout
 
 
+def test_block_and_status_say_the_spec_cannot_be_reapproved_by_the_advisor_when_the_fulfil_record_is_missing(repo):
+    d = approved(repo)
+    s = state(d)
+    s.pop("fulfil", None)  # この版より前の承認（満たすかの列の控えが無い）
+    (d / "state.json").write_text(json.dumps(s), encoding="utf-8")
+    r = run(repo, "block", str(d), "--req", "R1", "--reason", "x", "--evidence", "x")
+    assert r.returncode == 0 and "相談役で承認し直せない" in r.stdout and "--by-advisor" not in r.stdout, r.stdout
+    st = run(repo, "status", str(d))
+    assert "人の返事を待ち" in st.stdout and "--by-advisor" not in st.stdout, st.stdout
+
+
 def test_block_and_status_still_offer_the_advisor_reapproval_when_the_fulfil_column_did_not_move(repo):
     d = approved(repo)
     r = run(repo, "block", str(d), "--req", "R1", "--reason", "x", "--evidence", "x")

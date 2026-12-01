@@ -110,6 +110,20 @@ def test_block_and_status_of_a_light_approved_spec_show_the_advisor_reapproval(r
     assert "--by-advisor" in st.stdout
 
 
+def test_block_and_status_of_a_light_spec_resized_to_l_wait_for_the_human_like_the_approve_gate(repo):
+    """approve --by-advisor が reapproval_errors（大きさ）で人に戻すとき、block・status も相談役の承認し直しを勧めず人の返事を待つ（reply_needed が門と同じ 3 つを見る）。"""
+    d = light_approved(repo)
+    (d / "spec.md").write_text((d / "spec.md").read_text(encoding="utf-8").replace("- 大きさ: S", "- 大きさ: L"), encoding="utf-8")
+    r = run(repo, "block", str(d), "--req", "R1", "--reason", "x", "--evidence", "x")
+    assert r.returncode == 0 and "相談役で承認し直せない" in r.stdout and "--by-advisor" not in r.stdout, r.stdout
+    st = run(repo, "status", str(d))
+    assert "人の返事を待ち" in st.stdout and "--by-advisor" not in st.stdout, st.stdout
+    time.sleep(0.02)
+    both_ran()
+    g = run(repo, "approve", str(d), "--by", "直した", "--by-advisor")
+    assert g.returncode == 1 and "人の返事" in g.stdout and state(d)["phase"] == "blocked", g.stdout + g.stderr
+
+
 def test_light_block_reapproved_by_advisor_keeps_the_light_mark(repo):
     d = light_approved(repo)
     assert run(repo, "block", str(d), "--req", "R1", "--reason", "R2 の文を直す必要", "--evidence", "x").returncode == 0
