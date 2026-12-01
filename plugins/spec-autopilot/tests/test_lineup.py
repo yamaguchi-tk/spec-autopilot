@@ -50,6 +50,28 @@ def set_phase(d, **kv):
     (d / "state.json").write_text(json.dumps(s), encoding="utf-8")
 
 
+def runs():
+    f = Path(os.environ["SPEC_AUTOPILOT_HOME"]) / "runs.jsonl"
+    return [json.loads(x) for x in f.read_text(encoding="utf-8").splitlines()] if f.exists() else []
+
+
+def waits_with(d, *words):
+    """d が queued のまま、state.json の waiting_on に理由の文と時刻があり、理由が words を全部含む。理由を返す。"""
+    s = state(d)
+    w = s.get("waiting_on") or {}
+    assert s["phase"] == "queued" and not s.get("blocked"), s
+    assert isinstance(w.get("reason"), str) and isinstance(w.get("at"), float), w
+    assert all(x in w["reason"] for x in words), w["reason"]
+    return w["reason"]
+
+
+def block_it(d):
+    set_phase(d, phase="blocked", blocked={"req": "R1", "reason": "x", "evidence": "y", "at": time.time()})
+
+
+SLACK = GOOD_SPEC.replace("- AWS の profile: なし", "- 通知: Slack の DM\n- AWS の profile: なし")
+
+
 # --- まとめて承認する ---
 
 def test_one_utterance_queues_several_specs_without_starting_the_clock(repo):
@@ -163,15 +185,132 @@ def test_next_blocks_a_spec_whose_check_at_the_start_fails(repo):
     assert state(a)["phase"] == "blocked" and "GDD" in state(a)["blocked"]["reason"]
 
 
-def test_next_blocks_the_spec_that_depends_on_a_blocked_spec(repo):
+def test_next_keeps_the_spec_that_depends_on_a_blocked_spec_queued_and_writes_no_block_row(repo):
     a = spec(repo, "a")
     queue(repo, a)
     b = spec(repo, "b", after=a, size="M")
     queue(repo, b)
-    set_phase(a, phase="blocked", blocked={"req": "R1", "reason": "x", "evidence": "y", "at": time.time()})
+    block_it(a)
+    before = runs()
     r = line(repo, "next")
     assert r.returncode == 0, r.stdout + r.stderr
-    assert state(b)["phase"] == "blocked" and a.name in state(b)["blocked"]["reason"]
+    reason = waits_with(b, a.name, "block")
+    assert f"waiting: {b.name}（{reason}）" in r.stdout, r.stdout  # 待つ spec ごとに 1 行を出す
+    assert runs() == before
+    assert str(repo) not in reason and str(Path.home()) not in reason
+
+
+def test_next_does_not_rewrite_the_waiting_reason_nor_notify_again_while_the_reason_stays(repo):
+    a = spec(repo, "a")
+    queue(repo, a)
+    b = spec(repo, "b", after=a, size="M", text=SLACK)
+    queue(repo, b)
+    block_it(a)
+    first = line(repo, "next")
+    waits_with(b, a.name)
+    written = state(b)["waiting_on"]
+    assert first.stdout.count("NOTE: Slack の MCP") == 1, first.stdout  # 理由を初めて書いたとき、block と同じ知らせ方で知らせる
+    second = line(repo, "next")
+    assert second.returncode == 0, second.stdout + second.stderr
+    assert state(b)["waiting_on"] == written  # 時刻も同じ（書き直さない）
+    assert "NOTE: Slack の MCP" not in second.stdout and f"waiting: {b.name}" in second.stdout
+    assert [x for x in runs() if x["kind"] == "block" and x["spec"] == b.name] == []
+
+
+def test_next_rewrites_the_waiting_reason_and_notifies_when_the_reason_changes(repo):
+    a = spec(repo, "a")
+    queue(repo, a)
+    b = spec(repo, "b", after=a, size="M", text=SLACK)
+    queue(repo, b)
+    block_it(a)
+    line(repo, "next")
+    old = state(b)["waiting_on"]
+    set_phase(b, after="2026-01-01-no-such-spec")
+    r = line(repo, "next")
+    assert r.returncode == 0, r.stdout + r.stderr
+    reason = waits_with(b, "2026-01-01-no-such-spec")
+    assert reason != old["reason"] and "NOTE: Slack の MCP" in r.stdout
+
+
+def test_next_starts_the_waiting_spec_once_its_dependency_is_done_and_clears_the_reason(repo, tmp_path):
+    subprocess.run([*GIT, "commit", "-q", "--allow-empty", "-m", "c0"], cwd=repo, check=True)
+    a = spec(repo, "a")
+    queue(repo, a)
+    b = spec(repo, "b", after=a, size="M")
+    queue(repo, b)
+    block_it(a)
+    line(repo, "next")
+    line(repo, "next")
+    waits_with(b, a.name)
+    set_phase(a, phase="done", done_at=time.time())  # 依る spec が着手できる状態に戻った
+    r = line(repo, "next")
+    assert r.returncode == 0, r.stdout + r.stderr
+    assert state(b)["phase"] == "building" and not state(b).get("waiting_on"), state(b)
+
+
+def test_next_clears_the_waiting_reason_when_it_no_longer_holds_and_passes_over_the_spec(repo):
+    a = spec(repo, "a")
+    queue(repo, a)
+    b = spec(repo, "b", after=a, size="M")
+    queue(repo, b)
+    block_it(a)
+    line(repo, "next")
+    waits_with(b, a.name)
+    set_phase(a, phase="wait", wait={"reason": "確認", "at": time.time()})  # block でなくなり、人を待つ形に変わった
+    r = line(repo, "next")
+    assert r.returncode == 0, r.stdout + r.stderr
+    assert state(b)["phase"] == "queued" and not state(b).get("waiting_on"), state(b)
+
+
+def test_status_and_report_and_notify_of_a_waiting_spec_show_the_reason(repo):
+    a = spec(repo, "a")
+    queue(repo, a)
+    b = spec(repo, "b", after=a, size="M")
+    queue(repo, b)
+    block_it(a)
+    line(repo, "next")
+    reason = waits_with(b, a.name)
+    status = run(repo, "status", str(b)).stdout
+    assert reason in [x for x in status.splitlines() if "着手待ち" in x][0], status
+    overnight = PLUGIN / "scripts" / "overnight.py"
+    report = subprocess.run([sys.executable, str(overnight), "report", str(b)], cwd=repo, capture_output=True, text=True)
+    assert report.returncode == 0, report.stdout + report.stderr
+    assert reason in [x for x in report.stdout.splitlines() if x.startswith("人の判断を待つもの")][0], report.stdout
+    note = subprocess.run([sys.executable, str(overnight), "notify", str(b)], cwd=repo, capture_output=True, text=True)
+    assert note.returncode == 0 and reason in note.stdout, note.stdout + note.stderr
+
+
+def test_status_and_report_ignore_a_stale_waiting_reason_when_the_spec_is_not_queued(repo):
+    a = spec(repo, "a")
+    queue(repo, a)
+    stale = "古い待つ理由 stale-marker"
+    set_phase(a, phase="wait", wait={"reason": "確認", "at": time.time()}, waiting_on={"reason": stale, "at": time.time()})
+    assert stale not in run(repo, "status", str(a)).stdout
+    report = subprocess.run([sys.executable, str(PLUGIN / "scripts" / "overnight.py"), "report", str(a)], cwd=repo, capture_output=True, text=True)
+    assert report.returncode == 0 and stale not in report.stdout, report.stdout + report.stderr
+
+
+def test_demand_does_not_count_a_spec_that_depends_on_a_blocked_spec(repo):
+    sys.path.insert(0, str(PLUGIN / "scripts"))
+    import lineup
+
+    a = spec(repo, "a")
+    queue(repo, a)
+    b = spec(repo, "b", after=a, size="M")
+    queue(repo, b)
+    set_phase(a, phase="done", done_at=time.time())
+    assert lineup.demand([(a, state(a)), (b, state(b))], set()) is not None
+    block_it(a)
+    assert lineup.demand([(a, state(a)), (b, state(b))], set()) is None
+
+
+def test_stop_hook_does_not_demand_next_for_a_spec_waiting_on_a_blocked_dependency(repo):
+    a = spec(repo, "a")
+    queue(repo, a)
+    b = spec(repo, "b", after=a, size="M")
+    queue(repo, b)
+    block_it(a)
+    assert "lineup.py next" not in decision(repo).get("reason", "")
 
 
 def test_next_passes_over_a_spec_whose_dependency_is_waiting_for_a_person(repo):
@@ -227,6 +366,75 @@ def test_next_blocks_a_dependent_spec_that_cannot_be_put_on_its_dependency(repo,
     assert state(b)["phase"] == "blocked" and "載せ" in state(b)["blocked"]["reason"]
 
 
+def tracked_dependent(repo, tmp_path):
+    """a に着手し、b（a に依る）の spec の置き場を commit した worktree を作り、a を終えて返す。返すのは (a, b, wb, a の先端)。"""
+    subprocess.run([*GIT, "commit", "-q", "--allow-empty", "-m", "c0"], cwd=repo, check=True)
+    a = spec(repo, "a")
+    queue(repo, a)
+    wb = tmp_path / "wb"
+    subprocess.run([*GIT, "worktree", "add", "-q", "-b", "b", str(wb)], cwd=repo, check=True)
+    b = spec(wb, "b", after=a, size="M")
+    queue(wb, b)
+    subprocess.run([*GIT, "add", "docs/specs"], cwd=wb, check=True)
+    subprocess.run([*GIT, "commit", "-q", "-m", "spec b"], cwd=wb, check=True)
+    assert line(repo, "next").returncode == 0
+    (repo / "core.js").write_text("// a\n", encoding="utf-8")
+    subprocess.run([*GIT, "add", "core.js"], cwd=repo, check=True)
+    subprocess.run([*GIT, "commit", "-q", "-m", "impl a"], cwd=repo, check=True)
+    tip = subprocess.run(["git", "rev-parse", "HEAD"], cwd=repo, capture_output=True, text=True).stdout.strip()
+    set_phase(a, phase="done", done_at=time.time())
+    return a, b, wb, tip
+
+
+def head_of(root):
+    return subprocess.run(["git", "rev-parse", "HEAD"], cwd=root, capture_output=True, text=True).stdout.strip()
+
+
+def test_next_commits_the_uncommitted_change_under_docs_specs_and_puts_the_spec_on_its_dependency(repo, tmp_path):
+    a, b, wb, tip = tracked_dependent(repo, tmp_path)
+    set_phase(b, memo="keep-this-change")  # 追跡済みの state.json の、commit していない変更
+    other = wb / "docs" / "specs" / "other-child"  # 同じ worktree に置いたほかの子の spec の置き場（未追跡）
+    other.mkdir()
+    (other / "spec.md").write_text("# other\n", encoding="utf-8")
+    r = line(repo, "next")
+    assert r.returncode == 0, r.stdout + r.stderr
+    assert state(b)["phase"] == "building" and state(b)["start"] == tip, state(b).get("blocked")
+    assert subprocess.run(["git", "merge-base", "--is-ancestor", tip, "HEAD"], cwd=wb).returncode == 0
+    commits = subprocess.run(["git", "rev-list", f"{tip}..HEAD"], cwd=wb, capture_output=True, text=True).stdout.split()
+    rel = f"docs/specs/{b.name}/state.json"
+    assert any("keep-this-change" in subprocess.run(["git", "show", f"{c}:{rel}"], cwd=wb, capture_output=True, text=True).stdout
+               for c in commits), "変更した state.json の中身が commit に残らない"
+    tracked = subprocess.run(["git", "ls-files", "docs/specs/other-child"], cwd=wb, capture_output=True, text=True).stdout
+    assert tracked == "" and (other / "spec.md").read_text(encoding="utf-8") == "# other\n"  # 未追跡のまま残る
+
+
+def test_next_still_blocks_when_a_tracked_file_outside_docs_specs_is_also_changed(repo, tmp_path):
+    a, b, wb, tip = tracked_dependent(repo, tmp_path)
+    (wb / "README.md").write_text("0\n", encoding="utf-8")
+    subprocess.run([*GIT, "add", "README.md"], cwd=wb, check=True)
+    subprocess.run([*GIT, "commit", "-q", "-m", "readme"], cwd=wb, check=True)
+    (wb / "README.md").write_text("dirty\n", encoding="utf-8")  # 置き場の外の、追跡済みのファイルの変更
+    set_phase(b, memo="keep-this-change")
+    head = head_of(wb)
+    r = line(repo, "next")
+    assert r.returncode == 0, r.stdout + r.stderr
+    assert state(b)["phase"] == "blocked" and "載せ" in state(b)["blocked"]["reason"]
+    assert head_of(wb) == head  # docs/specs の分も commit しない
+
+
+def test_next_blocks_without_no_verify_when_the_commit_before_the_rebase_fails(repo, tmp_path):
+    a, b, wb, tip = tracked_dependent(repo, tmp_path)
+    hook = repo / ".git" / "hooks" / "pre-commit"
+    hook.write_text("#!/bin/sh\nexit 1\n", encoding="utf-8")
+    hook.chmod(0o755)
+    set_phase(b, memo="keep-this-change")
+    head = head_of(wb)
+    r = line(repo, "next")
+    assert r.returncode == 0, r.stdout + r.stderr
+    assert state(b)["phase"] == "blocked" and "載せ" in state(b)["blocked"]["reason"]
+    assert head_of(wb) == head
+
+
 # --- 依る spec は state.json に名前で書く ---
 
 def test_queue_writes_only_the_directory_name_of_the_dependency_to_state_json(repo, tmp_path):
@@ -263,26 +471,28 @@ def test_next_still_reads_an_absolute_path_left_in_after_by_the_earlier_version(
     queue(repo, a)
     b = spec(repo, "b", after=a, size="M")
     queue(repo, b)
-    set_phase(a, phase="blocked", blocked={"req": "R1", "reason": "x", "evidence": "y", "at": time.time()})
+    block_it(a)
     set_phase(b, after=str(a.resolve()))
     r = line(repo, "next")
     assert r.returncode == 0, r.stdout + r.stderr
-    assert state(b)["phase"] == "blocked" and a.name in state(b)["blocked"]["reason"]
+    waits_with(b, a.name, "block")
 
 
-def test_next_blocks_a_dependent_spec_whose_dependency_is_not_in_the_session_record(repo):
+def test_next_keeps_a_dependent_spec_queued_when_its_dependency_is_not_in_the_session_record(repo):
     a = spec(repo, "a")
     queue(repo, a)
     b = spec(repo, "b", after=a, size="M")
     queue(repo, b)
     set_phase(a, phase="done", done_at=time.time())
     set_phase(b, after="2026-01-01-no-such-spec")
+    before = runs()
     r = line(repo, "next")
     assert r.returncode == 0, r.stdout + r.stderr
-    assert state(b)["phase"] == "blocked" and "2026-01-01-no-such-spec" in state(b)["blocked"]["reason"]
+    waits_with(b, "2026-01-01-no-such-spec", "1 本に決められない")
+    assert runs() == before
 
 
-def test_next_blocks_a_dependent_spec_whose_dependency_name_matches_two_specs(repo, tmp_path):
+def test_next_keeps_a_dependent_spec_queued_when_its_dependency_name_matches_two_specs(repo, tmp_path):
     subprocess.run([*GIT, "commit", "-q", "--allow-empty", "-m", "c0"], cwd=repo, check=True)
     a = spec(repo, "a")
     queue(repo, a)
@@ -297,7 +507,7 @@ def test_next_blocks_a_dependent_spec_whose_dependency_name_matches_two_specs(re
     set_phase(twin, phase="done", done_at=time.time())
     r = line(repo, "next")
     assert r.returncode == 0, r.stdout + r.stderr
-    assert state(b)["phase"] == "blocked" and a.name in state(b)["blocked"]["reason"]
+    waits_with(b, a.name, "1 本に決められない")
 
 
 def test_demand_does_not_count_a_dependent_spec_whose_dependency_cannot_be_found(repo):
@@ -363,14 +573,15 @@ def test_next_starts_a_dependent_spec_after_cmd_done_dropped_its_dependency_from
     assert state(b)["phase"] == "building" and state(b)["after"] == a.name, state(b).get("blocked", {}).get("reason")
 
 
-def test_next_blocks_a_dependent_spec_after_cmd_block_dropped_its_dependency_from_the_record(repo, tmp_path):
+def test_next_keeps_a_dependent_spec_queued_after_cmd_block_dropped_its_dependency_from_the_record(repo, tmp_path):
     a, b = dependent_pair(repo, tmp_path, True)
     r = run(repo, "block", str(a), "--req", "R1", "--reason", "x", "--evidence", "y")
     assert r.returncode == 0, r.stdout + r.stderr
     assert str(a.resolve()) not in record()
     r = line(repo, "next")
     assert r.returncode == 0, r.stdout + r.stderr
-    assert state(b)["phase"] == "blocked" and "が block" in state(b)["blocked"]["reason"]
+    waits_with(b, "が block")
+    assert [x for x in runs() if x["kind"] == "block" and x["spec"] == b.name] == []
 
 
 @pytest.mark.parametrize("end", ["done", "block"])
@@ -384,19 +595,19 @@ def test_no_state_json_of_the_dependent_pair_holds_a_local_path_after_queue_star
     else:
         assert run(repo, "block", str(a), "--req", "R1", "--reason", "x", "--evidence", "y").returncode == 0
     assert line(repo, "next").returncode == 0
-    assert state(b)["phase"] == ("building" if end == "done" else "blocked")
+    assert state(b)["phase"] == ("building" if end == "done" else "queued")  # block の後は待つ理由を書いて queued のまま
     for d in (a, b):
         raw = (d / "state.json").read_text(encoding="utf-8")
         assert str(tmp_path) not in raw and str(repo) not in raw and str(Path.home()) not in raw, d.name
 
 
-def test_next_blocks_when_the_pair_written_at_the_queue_names_another_spec_than_after(repo, tmp_path):
+def test_next_keeps_queued_when_the_pair_written_at_the_queue_names_another_spec_than_after(repo, tmp_path):
     a, b = dependent_pair(repo, tmp_path, True)
     finish(repo, a)
     set_phase(b, after="2026-01-01-no-such-spec")  # 対の先の名前が after と違うので使わない
     r = line(repo, "next")
     assert r.returncode == 0, r.stdout + r.stderr
-    assert state(b)["phase"] == "blocked" and "2026-01-01-no-such-spec" in state(b)["blocked"]["reason"]
+    waits_with(b, "2026-01-01-no-such-spec")
 
 
 def test_next_blocks_when_the_dependency_directory_of_the_pair_is_gone(repo, tmp_path):
