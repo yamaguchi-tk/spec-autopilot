@@ -254,6 +254,18 @@ def anomalies(path, since=None, deadline=None):
     return st["counts"] if st["on"] else None
 
 
+def done_anomalies(s, path):
+    """done が出す件数。Stop hook の記録と、done の時点までの transcript（path）の数え直しの、型ごとの大きいほう。"""
+    counts = dict(s.get("anomalies") or {})
+    try:
+        now = anomalies(path, since=float(s["approved_at"])) if path else None
+    except (OSError, ValueError, KeyError, TypeError):
+        now = None
+    for k, v in (now or {}).items():
+        counts[k] = max(v, counts.get(k, 0))
+    return counts
+
+
 def anomaly_line(counts):
     hits = [f"{k} {v}" for k, v in counts.items() if v]
     return "、".join(hits) if hits else "なし"
