@@ -1,0 +1,55 @@
+- commit: d1f6ebf923fccb6a9d17f5cde17c00bcbf07a805
+
+4 巡目（d1f6ebf）。worktree の HEAD の実物の lineup.py を、一時 repo（<tmp> は <repo>/.autopilot-qa/cna1-run の下）で回した。a に着手して終え、a に依る b を別の worktree（wb）に置いて lineup.py next を回した（.autopilot-qa/test_check_cna1.py の test_r2・test_r2_outside）。
+
+$ .venv/bin/python -m pytest .autopilot-qa/test_check_cna1.py -s -q -p no:xdist -p no:cacheprovider --basetemp=.autopilot-qa/cna1-run
+
+$ git status --short  # b の worktree（着手の前）
+rc=0
+M docs/specs/2026-12-01-b/state.json
+?? docs/adr/
+?? docs/specs/other-child/
+
+$ lineup.py next  # docs/specs の下だけが変わったまま
+rc=0
+origin の fetch に失敗した（終了コード 128）。手元の ref のまま着手の lint を続ける
+started: <tmp>/wb/docs/specs/2026-12-01-b。予算 30 分。/autopilot の C の手順で進める
+
+$ git log --oneline --stat <a の先端>..HEAD
+rc=0
+d02961a spec: 載せ替えの前に docs/specs の変更を commit する
+ docs/specs/2026-12-01-b/state.json | 19 +------------------
+ 1 file changed, 1 insertion(+), 18 deletions(-)
+3e5e898 spec b
+ docs/specs/2026-12-01-b/qa.md      |  5 ++++
+ docs/specs/2026-12-01-b/spec.md    | 55 ++++++++++++++++++++++++++++++++++++++
+ docs/specs/2026-12-01-b/state.json | 18 +++++++++++++
+ docs/specs/2026-12-01-b/tasks.md   |  3 +++
+ 4 files changed, 81 insertions(+)
+
+$ git status --short  # 着手の後（state.json の M は着手が書いた分）
+rc=0
+M docs/specs/2026-12-01-b/state.json
+?? docs/adr/
+?? docs/specs/other-child/
+
+検査: b の phase=building、merge-base --is-ancestor=0、commit に keep-this-change=True、other-child は未追跡のまま=True
+
+R2 前者 pass
+
+$ lineup.py next  # 置き場の外（README.md）も変わったまま
+rc=0
+origin の fetch に失敗した（終了コード 128）。手元の ref のまま着手の lint を続ける
+blocked: 2026-12-01-b（依る spec の先端 8161dc36 の上に載せ替えられない（git rebase の終了コード 1））
+着手できる spec は無い
+error: cannot rebase: You have unstaged changes.
+error: Please commit or stash them.
+
+b: phase=blocked blocked=依る spec の先端 8161dc36 の上に載せ替えられない（git rebase の終了コード 1） HEAD 不変=True README.md=dirty:True memo=keep-this-change
+
+R2 後者 pass
+
+R2 pass
+
+$ GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1 GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=user.useConfigOnly GIT_CONFIG_VALUE_0=true .venv/bin/python -m pytest <回帰テスト 9 本> plugins/spec-autopilot/tests/test_batch_wait_readers.py plugins/spec-autopilot/tests/test_goal_command.py plugins/spec-autopilot/tests/test_advisor_approval.py -q -n auto -p no:cacheprovider  # CI と同じく git の identity が無い環境（同じ環境で git commit は "Author identity unknown" で rc=128 になることを確かめた）
+1002 passed in 158.40s (0:02:38)

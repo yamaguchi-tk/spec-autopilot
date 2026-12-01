@@ -1,0 +1,74 @@
+- commit: d1f6ebf923fccb6a9d17f5cde17c00bcbf07a805
+
+4 巡目（origin/main の merge 2 回と test_lineup.py の line() に git の identity を渡す直しの後の d1f6ebf）。worktree の HEAD（d1f6ebf）の実物の lineup.py・autopilot.py・stop.py・overnight.py を、一時 repo（<tmp> は <repo>/.autopilot-qa/cna1-run の下）で回した。
+
+$ .venv/bin/python -m pytest .autopilot-qa/test_check_cna1.py -s -q -p no:xdist -p no:cacheprovider --basetemp=.autopilot-qa/cna1-run
+
+$ lineup.py next  # a に着手
+rc=0
+origin の fetch に失敗した（終了コード 128）。手元の ref のまま着手の lint を続ける
+started: <tmp>/repo/docs/specs/2026-12-01-a。予算 30 分。/autopilot の C の手順で進める
+
+$ autopilot.py block a --req R1 --reason x --evidence y
+rc=0
+blocked: R1。人に示す前に、spec を直し、fable-advisor → advice-checker を起動して `approve --by-advisor` で承認し直すのを試す（数えられるのは spec を直した後に起動した相談役だけ）。通らなければ `lineup.py next` で次に進み、人に 1 通で示す
+
+$ lineup.py next  # 1 回目
+rc=0
+waiting: 2026-12-01-b（依る spec 2026-12-01-a が block）
+着手できる spec は無い
+
+b: phase=queued waiting_on={'reason': '依る spec 2026-12-01-a が block', 'at': 1796128155.1479611} runs.jsonl の行数=1（block の後は 1）
+
+$ lineup.py next  # 2 回目
+rc=0
+waiting: 2026-12-01-b（依る spec 2026-12-01-a が block）
+着手できる spec は無い
+
+b: phase=queued waiting_on={'reason': '依る spec 2026-12-01-a が block', 'at': 1796128155.1479611} runs.jsonl の行数=1（block の後は 1）
+
+$ stop.py（Stop hook）
+rc=0
+(出力なし)
+
+$ autopilot.py status b
+rc=0
+<tmp>/repo/docs/specs/2026-12-01-b: phase=queued
+承認者: 人
+承認済みで着手待ち: lineup.py next で承認した順に着手する（人の発言は要らない）。今は待つ: 依る spec 2026-12-01-a が block（戻れば次の next が着手する）
+
+$ overnight.py report b
+rc=0
+## 朝の報告: 2026-12-01-b
+承認者: 人
+本番: この夜はデプロイしていない
+人の判断を待つもの: 着手待ち: 依る spec 2026-12-01-a が block
+- R1: まだ動いている。マージ: なし。直した欠陥 0。積んだ操作: なし
+- R2: まだ動いている。マージ: なし。直した欠陥 0。積んだ操作: なし
+- 範囲: PR まで。マージ: なし
+- 待ち: 0 回（通らなかった 0 回）
+- 積んだ操作: 0 件。異常: なし
+
+$ autopilot.py approve a --by OK  # 承認し直し
+rc=0
+dispatch を引き継がなかった: 前の巡に dispatch が無い
+approved: 予算 30 分。ここから自走する
+
+$ autopilot.py done a（make_done の成果物を置いて）
+rc=0
+check: OK
+done: 承認から 0.0 分（確認待ちを除く）、着手から 0.1 分。異常: なし。state.json を commit する
+
+$ lineup.py next  # 3 回目（a が戻った後）
+rc=0
+origin の fetch に失敗した（終了コード 128）。手元の ref のまま着手の lint を続ける
+started: <tmp>/repo/docs/specs/2026-12-01-b。予算 30 分。/autopilot の C の手順で進める
+
+b: phase=building waiting_on=None
+
+R1 pass
+
+（fetch の失敗の 1 行は、一時 repo に origin が無いため。PR 229 の lineup.py next の origin の fetch によるもので、着手は止めない）
+
+$ GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1 GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=user.useConfigOnly GIT_CONFIG_VALUE_0=true .venv/bin/python -m pytest <回帰テスト 9 本> plugins/spec-autopilot/tests/test_batch_wait_readers.py plugins/spec-autopilot/tests/test_goal_command.py plugins/spec-autopilot/tests/test_advisor_approval.py -q -n auto -p no:cacheprovider  # CI と同じく git の identity が無い環境
+1002 passed in 158.40s (0:02:38)
