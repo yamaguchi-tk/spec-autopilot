@@ -361,10 +361,12 @@ def test_launches_read_the_last_reply_in_text_and_handback_forms(repo):
         assert [(n, r) for n, _, r in got] == [("fable-advisor", "承認: 可\n日本語の返答")]
 
 
-def test_reply_errors_is_a_function_of_the_session_and_since_only(repo):
+def test_reply_errors_is_a_function_of_the_session_since_and_the_spec_dir_only(repo):
+    d = blocked_spec(repo)
     both_ran()
-    assert advisor_approval.reply_errors("s1", 0.0) == []
-    assert advisor_approval.reply_errors("s1", time.time() + 10)  # 記録より後の since なら、起動の記録が無い
+    assert advisor_approval.reply_errors("s1", 0.0, d) == ([], [])
+    errors, excused = advisor_approval.reply_errors("s1", time.time() + 10, d)  # 記録より後の since なら、起動の記録が無い
+    assert errors and excused == []
 
 
 # --- 文書の形とコードが読む形の突き合わせ ---
