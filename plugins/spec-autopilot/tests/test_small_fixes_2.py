@@ -103,7 +103,7 @@ def test_await_leaves_no_temporary_file_when_writing_fails(tmp_path, monkeypatch
 
 @pytest.mark.parametrize("err, shown", [(PermissionError(13, "Permission denied", "/x/state.json"), "/x/state.json に権限が無い（Permission denied）"),
                                         (PermissionError("x"), "PermissionError に権限が無い（x）")])
-def test_cli_permission_error_line(monkeypatch, capsys, err, shown):
+def test_cli_permission_error_line(monkeypatch, err, shown):
     """ファイル名や OS の文を持たない PermissionError でも、元の文を落とさずに 1 行で終える。"""
     import autopilot
 
