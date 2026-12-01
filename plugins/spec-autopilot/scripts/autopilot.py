@@ -921,8 +921,16 @@ def cmd_init(a):
         if uncommitted:
             s["uncommitted"] = uncommitted
         keep_out_of_commits(root, uncommitted)
+    tracks_specs = "docs/specs/" not in (s.get("uncommitted") or [])
+    if tracks_specs:
+        keep_run_records_out(root)
     save_state(d, s)
     exclude_check_scripts(root)
+    tracked_records = tracks_specs and tracked_run_records(root)
+    if tracked_records:
+        print(f"NOTE: 実行の記録（state.json・awaits.jsonl）を git がまだ {tracked_records} 件追っている。ファイルは消さずに外すには "
+              "`git ls-files -z -- 'docs/specs/*/state.json' 'docs/specs/*/awaits.jsonl' | xargs -0 git rm --cached -q --` を回す（init は index を変えない）",
+              file=sys.stderr)
     if s.get("uncommitted"):
         print(f"NOTE: この repo は {'・'.join(s['uncommitted'])} の下を commit していない。{'・'.join(s['uncommitted'])} は "
               "commit しない（置き場に中身が `*` の .gitignore を書いた。git add -f もしない）。spec を commit しないときは要件の要約を、"
@@ -946,11 +954,31 @@ def keep_out_of_commits(root, uncommitted):
             p.unlink()
 
 
+RUN_RECORD_LINES = ("*/state.json", "*/awaits.jsonl")
+RUN_RECORD_PATHSPEC = ("docs/specs/*/state.json", "docs/specs/*/awaits.jsonl")
+
+
+def keep_run_records_out(root):
+    """docs/specs を追う repo の置き場の .gitignore に、実行の記録の 2 行を足す（ファイルが無ければ作り、あれば重ねず、ほかの行は残す）。"""
+    p = root / "docs" / "specs" / ".gitignore"
+    text = p.read_text(encoding="utf-8") if p.is_file() else ""
+    missing = [ln for ln in RUN_RECORD_LINES if ln not in text.splitlines()]
+    if missing:
+        p.parent.mkdir(parents=True, exist_ok=True)
+        p.write_text(text + ("" if not text or text.endswith("\n") else "\n") + "".join(f"{ln}\n" for ln in missing), encoding="utf-8")
+
+
+def tracked_run_records(root):
+    """git がまだ追っている実行の記録の件数（git を呼べなければ 0）。"""
+    out = try_git(root, ["ls-files", "-z", "--", *RUN_RECORD_PATHSPEC])
+    return len([f for f in out.stdout.split("\0") if f]) if out and out.returncode == 0 else 0
+
+
 def commit_note(s):
     """done の後に commit するものの知らせ。spec を commit しない repo では commit させない。"""
     if "docs/specs/" in (s.get("uncommitted") or []):
         return "spec・state.json・qa.md・tasks.md は commit しない（この repo は docs/specs を commit していない）"
-    return "state.json を commit する"
+    return "state.json・awaits.jsonl は commit しない（docs/specs/.gitignore で外してある）。qa.md・tasks.md を commit する"
 
 
 def exclude_check_scripts(root):
