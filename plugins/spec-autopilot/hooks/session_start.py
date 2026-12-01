@@ -61,6 +61,11 @@ ADVISE = ("spec-autopilot の相談役の規則: main は案（作り方・直�
           "2 段目の advice-checker は同じく回し、反証ありの直しは最初の推奨を出した opus-advisor にさせる。"
           "1 つの確認に 1 回で、人の直しを受けた示し直しでは相談し直さない。決めることの無い報告は相談の対象にしない。"
           "repo の規則か手順（CLAUDE.md・/gdd-dev など）に別の相談の規定があれば、問う範囲の 3 つも含めてそちらに従う。")
+ASK_FILE = Path(__file__).resolve().parents[1] / "commands" / "spec.md"
+ASK_HEADING = "## 問いの書き方"
+ADVISE += (f" /autopilot・/spec の流れの外で人に判断を求める文（pre-pr-review で止まったときの相談など）も、{ASK_FILE} の「{ASK_HEADING}」の 1〜5"
+           "（内部の呼び名を説明なしで使わない・問う理由の具体例を先に書く・推奨を 1 つ先頭に置く・選ぶと何が変わるかで選択肢を書き分ける・"
+           "「わからない」と返されたら具体例から書き直す）に従って書く。/autopilot・/spec の流れの中（done の後を含む）は、その流れの決まりに従う。")
 
 
 def advisor_setting(session=None):
