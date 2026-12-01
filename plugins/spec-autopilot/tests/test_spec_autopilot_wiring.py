@@ -59,8 +59,9 @@ def test_hooks_json_points_to_existing_scripts():
 
 def test_cli_messages_point_to_existing_command_sections():
     """CLI の案内が指す /autopilot の節が、command の見出しにある。"""
-    names = set(re.findall(r"/autopilot の「([^」]+)」", (PLUGIN / "scripts" / "autopilot.py").read_text(encoding="utf-8")))
-    assert names, "autopilot.py に /autopilot の節を指す案内が無い"
+    # 案内の文は autopilot.py のほか、移した先（outside.py・out.py など）にもある。scripts 全体を読む
+    names = {n for f in sorted((PLUGIN / "scripts").glob("*.py")) for n in re.findall(r"/autopilot の「([^」]+)」", f.read_text(encoding="utf-8"))}
+    assert names, "scripts に /autopilot の節を指す案内が無い"
     heads = {m.strip() for m in re.findall(r"^#+ (?:[A-Z0-9]+\. )?(.+)$", (PLUGIN / "commands" / "autopilot.md").read_text(encoding="utf-8"), re.M)}
     assert not names - heads, f"見出しに無い節: {sorted(names - heads)}"
 
