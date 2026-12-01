@@ -1,10 +1,10 @@
 {
-  "phase": "building",
+  "phase": "done",
   "slug": "ci-test-shards",
   "created_at": 1796126621.407873,
   "existing": true,
   "start": "e373ed1d2b005091ff36789c44493cdfcd384fce",
-  "last_active_at": 1796129628.906692,
+  "last_active_at": 1796129854.128271,
   "consent": {
     "sha256": "3f5bc57428839feebbfddb40b496b44df000c277636d54d6447cb95943a02248",
     "at": 1796126970.111388
@@ -111,5 +111,22 @@
   "review_launches": [
     1796127578.634989,
     1796129185.2963562
-  ]
+  ],
+  "anomalies": {
+    "空の turn の block": 0,
+    "裏で走った agent": 0,
+    "承認後に人へ問い": 0,
+    "待ちの poll": 1
+  },
+  "merges": [
+    {
+      "pr": 232,
+      "at": 1796129847.204948,
+      "sha": "7121a87abfeea1025cf4763db1be251e35cfd993",
+      "head": "2d2ab667bbcd6437e789f83dc21927c6ed9dd505"
+    }
+  ],
+  "merged_at": 1796129847.204951,
+  "paused_at_merge": 0.0,
+  "done_at": 1796129854.0823019
 }
