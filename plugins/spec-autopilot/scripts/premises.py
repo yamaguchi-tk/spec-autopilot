@@ -60,8 +60,21 @@ def _next_claim(kind, m, claim, owner, checked):
     return errors, owner, (m.group(0).strip() if owner else None)
 
 
-def _path_errors(root, start, how, owner):
-    """path の行に並べたものを init の時点（start）の commit で確かめ、ERROR の一覧を返す。"""
+ORIGIN_INIT, ORIGIN_TIP = "init の時点", "依る spec の先端"  # 照合の起点の種類。依る spec の着手では起点が依る spec の先端に置き換わる（lineup.py が start を書き換える）
+
+
+def origin_kind(s):
+    """state.json から照合の起点の種類を返す。init が控えた init_start と start が違えば置き換わった（依る spec の先端）。欄が無い（前の版で init した）ときは init の時点。"""
+    return ORIGIN_TIP if "init_start" in s and s.get("start") != s["init_start"] else ORIGIN_INIT
+
+
+def origin(start, kind=ORIGIN_INIT):
+    """照合の ERROR の文が言う起点。照合に使った commit の先頭 12 字と種類。"""
+    return f"照合の起点の commit {(start or '')[:12]}（{kind}）"
+
+
+def _path_errors(root, start, how, owner, kind=ORIGIN_INIT):
+    """path の行に並べたものを照合の起点（start の commit）で確かめ、ERROR の一覧を返す。"""
     errors = []
     for p in HOW_PATH.finditer(how):
         path = os.path.normpath(p.group("p"))
@@ -70,7 +83,7 @@ def _path_errors(root, start, how, owner):
             continue
         try:
             if not at_start(root, start, "cat-file", "-e", f"{start}:{path}"):
-                errors.append(f"`- {owner or '前提'}:` の確かめ方の {path} が init の時点の commit に無い")
+                errors.append(f"`- {owner or '前提'}:` の確かめ方の {path} が {origin(start, kind)}に無い")
             elif at_start(root, start, "cat-file", "-e", f"{start}:{path}/"):  # tree なら、末尾の / でも引ける
                 errors.append(f"`- {owner or '前提'}:` の確かめ方の {path} がファイルでない（読んだファイルと行を書く）")
         except (OSError, RuntimeError, ValueError) as e:
@@ -78,7 +91,7 @@ def _path_errors(root, start, how, owner):
     return errors
 
 
-def check(root, start, text, commit=True):
+def check(root, start, text, commit=True, *, origin_word=ORIGIN_INIT):
     """前提の行を許可リストで読み、(ERROR の一覧, NOTE の一覧) を返す。確かめ方（運用では出どころ）は直前の `- 前提:` か、なしでない `- 運用:` に結びつけ、`- 運用:` の `未確認` は NOTE にし、path は並べたものを全部 init の時点（start）の commit で確かめ、ファイルでないもの（ディレクトリ）も ERROR にする。"""
     rows, bad = classify(text, PREMISE_KINDS)
     errors = [f"前提の行の形が読めない（`- 目的に届く:`・`- 運用:`・`- 普通のやり方:`・`- 過去:` は値か `なし（<理由>）`、`- 前提: <言い切り>` か `- 前提: なし（<理由>）`。なしで始める行は `なし（<理由>）` だけで、理由の中に `）` は書けない。"
@@ -95,5 +108,5 @@ def check(root, start, text, commit=True):
             errors += more
             checked = False
         if kind == "path" and commit:  # commit が偽なら path の突き合わせを外す（依る spec の承認）
-            errors += _path_errors(root, start, m.group("how"), owner)
+            errors += _path_errors(root, start, m.group("how"), owner, origin_word)
     return errors, notes

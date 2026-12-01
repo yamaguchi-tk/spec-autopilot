@@ -3276,7 +3276,7 @@ def test_lint_checks_every_listed_path_at_init(repo):
     d = premise_spec(repo, checked_by("  - path: src/board.js:1、src/nowhere.js:2"))
     r = run(repo, "lint", str(d))
     assert r.returncode == 1
-    assert "src/nowhere.js が init の時点の commit に無い" in r.stdout
+    assert f"src/nowhere.js が 照合の起点の commit {state(d)['start'][:12]}（init の時点）に無い" in r.stdout
 
 
 def test_lint_refuses_a_path_added_after_init(repo):
@@ -3285,7 +3285,7 @@ def test_lint_refuses_a_path_added_after_init(repo):
     commit_files(repo, {"src/later.js": "x\n"})
     r = run(repo, "lint", str(d))
     assert r.returncode == 1
-    assert "src/later.js が init の時点の commit に無い" in r.stdout
+    assert f"src/later.js が 照合の起点の commit {state(d)['start'][:12]}（init の時点）に無い" in r.stdout
 
 
 def test_lint_new_repo_refuses_a_premise_checked_at_a_path(repo):
@@ -3441,7 +3441,7 @@ def test_lint_checks_a_path_under_an_operation_premise_at_init(repo):
     d = operation_spec(repo, "  - path: src/nowhere.js:2")
     r = run(repo, "lint", str(d))
     assert r.returncode == 1
-    assert "`- 運用:` の確かめ方の src/nowhere.js が init の時点の commit に無い" in r.stdout
+    assert f"`- 運用:` の確かめ方の src/nowhere.js が 照合の起点の commit {state(d)['start'][:12]}（init の時点）に無い" in r.stdout
 
 
 def test_lint_keeps_an_operation_source_off_the_premise_after_it(repo):
@@ -3503,7 +3503,7 @@ def test_lint_checks_an_impact_line_range_exists_at_start(repo):
     d = existing_spec(repo, impact="- 呼び出し元: `src/nowhere.js:1〜2`\n")
     r = run(repo, "lint", str(d))
     assert r.returncode == 1
-    assert "`- 呼び出し元:` の src/nowhere.js が init の時点の commit に無い" in r.stdout, r.stdout
+    assert f"`- 呼び出し元:` の src/nowhere.js が 照合の起点の commit {state(d)['start'][:12]}（init の時点）に無い" in r.stdout, r.stdout
 
 
 def test_lint_reads_git_errors_in_english_under_a_translated_git(repo, tmp_path):

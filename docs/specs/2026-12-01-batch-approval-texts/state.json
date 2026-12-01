@@ -1,10 +1,10 @@
 {
-  "phase": "building",
+  "phase": "done",
   "slug": "batch-approval-texts",
   "created_at": 1796092128.8179278,
   "existing": true,
   "start": "6a53309ae5bf8a4be72a88c7e15b0f0eaa886f5f",
-  "last_active_at": 1796111219.915919,
+  "last_active_at": 1796112070.739604,
   "consent": {
     "sha256": "3b03499f139cad215e8cadab65a445912a2fe8d7f4625a19874355f51dff4cbd",
     "at": 1796093580.19937
@@ -203,5 +203,22 @@
       "fixed": 0,
       "at": 1796111219.915918
     }
-  ]
+  ],
+  "merges": [
+    {
+      "pr": 223,
+      "at": 1796112065.315238,
+      "sha": "7313c1d0406b8e2f731ce4f42e35cf4486023b5a",
+      "head": "a5087d127e0bc1c228574f645e76f2073a9a8aaa"
+    }
+  ],
+  "merged_at": 1796112065.31524,
+  "paused_at_merge": 0.0,
+  "done_at": 1796112070.706508,
+  "anomalies": {
+    "空の turn の block": 0,
+    "裏で走った agent": 0,
+    "承認後に人へ問い": 0,
+    "待ちの poll": 0
+  }
 }
