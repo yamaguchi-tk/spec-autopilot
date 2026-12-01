@@ -4,7 +4,7 @@
   "created_at": 1796092128.8179278,
   "existing": true,
   "start": "6a53309ae5bf8a4be72a88c7e15b0f0eaa886f5f",
-  "last_active_at": 1796107863.9553652,
+  "last_active_at": 1796109984.8860009,
   "consent": {
     "sha256": "3b03499f139cad215e8cadab65a445912a2fe8d7f4625a19874355f51dff4cbd",
     "at": 1796093580.19937
@@ -51,8 +51,111 @@
     }
   ],
   "paused_sec": 0,
-  "reviews": [],
-  "fails": {},
-  "streak": {},
-  "reworks": {}
+  "reviews": [
+    {
+      "high": [
+        "R2"
+      ],
+      "at": 1796109982.729988,
+      "sha": "8626d74d6f82016b706129b20bcbc3ab59d5e6ad"
+    }
+  ],
+  "fails": {
+    "R2": [
+      {
+        "from": "review",
+        "evidence": "最後のレビューの high",
+        "at": 1796109982.729985
+      }
+    ]
+  },
+  "streak": {
+    "R2": 1
+  },
+  "reworks": {},
+  "dispatches": [
+    {
+      "base": "f75939575915279d5bc94dc8bccf52f9730b8ae5",
+      "tasks": [
+        "T1"
+      ],
+      "reqs": [
+        "R1",
+        "R2",
+        "R3",
+        "R4"
+      ],
+      "agent": "autopilot-implementer",
+      "at": 1796107905.77471,
+      "session": "ccfb2dc4-5e0e-4a20-9980-07dbe6a5d19f"
+    },
+    {
+      "base": "4a676954fe16b190c36b6a9940fe70b5a1850daa",
+      "tasks": [
+        "T2"
+      ],
+      "reqs": [
+        "R1",
+        "R2",
+        "R3",
+        "R4"
+      ],
+      "agent": "autopilot-implementer",
+      "at": 1796108438.424659,
+      "session": "ccfb2dc4-5e0e-4a20-9980-07dbe6a5d19f"
+    },
+    {
+      "base": "87c111fff5661943396911ed5e511db6a9279ffe",
+      "tasks": [
+        "T3"
+      ],
+      "reqs": [
+        "R1",
+        "R2",
+        "R3",
+        "R4"
+      ],
+      "agent": "autopilot-implementer",
+      "at": 1796108955.869469,
+      "session": "ccfb2dc4-5e0e-4a20-9980-07dbe6a5d19f"
+    }
+  ],
+  "handoffs": [
+    {
+      "tip": "4a676954fe16b190c36b6a9940fe70b5a1850daa",
+      "tasks": [
+        "T1"
+      ],
+      "dispatch": 0,
+      "at": 1796108425.123379
+    },
+    {
+      "tip": "87c111fff5661943396911ed5e511db6a9279ffe",
+      "tasks": [
+        "T2"
+      ],
+      "dispatch": 1,
+      "at": 1796108951.927561
+    },
+    {
+      "tip": "8626d74d6f82016b706129b20bcbc3ab59d5e6ad",
+      "tasks": [
+        "T3"
+      ],
+      "dispatch": 2,
+      "at": 1796109256.2479732
+    }
+  ],
+  "review_launches": [
+    1796109279.479164
+  ],
+  "lenses": [
+    {
+      "name": "同じ種類の箇所",
+      "found": 1,
+      "reproduced": 1,
+      "fixed": 0,
+      "at": 1796109984.8859992
+    }
+  ]
 }
