@@ -1,26 +1,27 @@
-- commit: e1a6f2ec3aafc99d91173d78377e03fdf34d5ff7
+- commit: e6e665122e766ccd97664d18d0032e1f048871aa
 
-$ .venv/bin/python3 -m pytest plugins/spec-autopilot/tests/test_advisor_approval.py plugins/spec-autopilot/tests/test_overnight.py plugins/spec-autopilot/tests/test_goal_child.py plugins/spec-autopilot/tests/test_light.py plugins/spec-autopilot/tests/test_autopilot.py plugins/spec-autopilot/tests/test_autopilot_r3_equivalence.py plugins/spec-autopilot/tests/test_import_layers.py plugins/spec-autopilot/tests/test_advisor_unverified.py -q -n auto -p no:cacheprovider
-969 passed in 182.71s (0:03:02)
+$ .venv/bin/python3 -m pytest plugins/spec-autopilot/tests/ -q -n auto -p no:cacheprovider
+3044 passed in 261.94s (0:04:21)
 
 $ .venv/bin/python3 .autopilot-qa/check.py
-PASSED .autopilot-qa/qa_r1_test.py::test_finding_unreadable_spec_is_reported_as_such
-PASSED .autopilot-qa/qa_r1_test.py::test_light_m_with_unverified_premise_refused_at_entry
-PASSED .autopilot-qa/qa_r1_test.py::test_child_queue_still_refuses[count_less]
-PASSED .autopilot-qa/qa_r1_test.py::test_child_queue_still_refuses[no_quote]
-PASSED .autopilot-qa/qa_r1_test.py::test_child_queue_still_refuses[no_overlap]
-PASSED .autopilot-qa/qa_r1_test.py::test_child_queue_still_refuses[unknown_premise]
-PASSED .autopilot-qa/qa_r1_test.py::test_child_queue_still_refuses[count_more]
-PASSED .autopilot-qa/qa_r1_test.py::test_child_queue_still_refuses[same_premise_twice]
 PASSED .autopilot-qa/qa_r1_test.py::test_child_queue_excuses_and_morning_report_lists[path_overlap]
 PASSED .autopilot-qa/qa_r1_test.py::test_child_queue_excuses_and_morning_report_lists[word_in_unverified]
-PASSED .autopilot-qa/qa_r1_test.py::test_finding_excused_claim_survives_a_later_reapproval
-11 passed in 9.06s
-R1 pass (11 件)
+PASSED .autopilot-qa/qa_r1_test.py::test_child_queue_still_refuses[no_quote]
+PASSED .autopilot-qa/qa_r1_test.py::test_child_queue_still_refuses[unknown_premise]
+PASSED .autopilot-qa/qa_r1_test.py::test_child_queue_still_refuses[no_overlap]
+PASSED .autopilot-qa/qa_r1_test.py::test_child_queue_still_refuses[no_unverified_line]
+PASSED .autopilot-qa/qa_r1_test.py::test_child_queue_still_refuses[same_premise_twice]
+PASSED .autopilot-qa/qa_r1_test.py::test_child_queue_still_refuses[count_more]
+PASSED .autopilot-qa/qa_r1_test.py::test_child_queue_still_refuses[count_less]
+PASSED .autopilot-qa/qa_r1_test.py::test_reapproval_excuses_saves_and_morning_report_lists
+PASSED .autopilot-qa/qa_r1_test.py::test_excused_survives_lineup_next_start
+PASSED .autopilot-qa/qa_r1_test.py::test_light_m_with_unverified_premise_refused_at_entry
+12 passed in 29.14s
+R1 pass (12 件)
 
-$ git apply .autopilot-qa/mut-R1-2.patch && perl -e 'alarm 240; exec @ARGV' -- .venv/bin/python3 -m pytest plugins/spec-autopilot/tests/test_advisor_unverified.py -q -n auto -p no:cacheprovider; git apply -R .autopilot-qa/mut-R1-2.patch
-（変異: checker_excused の used.add(hit[0]) を pass にし、1 つの前提で外すのは 1 件までを外す。変異の前: 17 passed in 21.88s）
+$ git apply .autopilot-qa/mut-R1-3.patch && perl -e 'alarm 200; exec @ARGV' -- .venv/bin/python3 -m pytest plugins/spec-autopilot/tests/test_advisor_unverified.py -q -n auto -p no:cacheprovider; git apply -R .autopilot-qa/mut-R1-3.patch
+（変異: _excuse の `or not b["unverified"]` を外し、`  - 未確認:` を持たない前提を引く主張も外す。変異の前: 17 passed in 22.48s）
 plugins/spec-autopilot/tests/test_advisor_unverified.py:112: AssertionError
-FAILED plugins/spec-autopilot/tests/test_advisor_unverified.py::test_reapproval_still_counts_an_unverified_claim_that_does_not_meet_every_condition[同じ前提を 2 件が引く-...]
-1 failed, 16 passed in 9.22s
+FAILED plugins/spec-autopilot/tests/test_advisor_unverified.py::test_reapproval_still_counts_an_unverified_claim_that_does_not_meet_every_condition[未確認の行を持たない前提を引く-...]
+1 failed, 16 passed in 5.23s
 RESTORED
