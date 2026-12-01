@@ -14,3 +14,6 @@
   - メモ: R2 の stages.check の呼び出し元は deploy.stage_errors の 1 か所だけで、no_deploy を渡し済み。起動が「なし」でデプロイを待たせる文はほかに無い（deploy.py:219・234 の _deploy_errors は no_deploy の spec では呼ばれない）。当てる箇所なし
   - メモ: R3 の gh pr checks の呼び出しは overnight.poll の 1 か所だけ（bucket・checks を grep で探した）。run の kind は gh run list の空の配列で未報告を返すので、同じ直しは要らない。当てる箇所なし
   - メモ: R4 の UnreadableAwaits を受ける読み手は stop.judge（直し済み）・deploy.production_errors（本番の文。str(e) のまま）・morning（朝の報告と通知。人が読むので str(e) のまま）・overnight.cmd_qa（記録は済んでいて表示だけ）・deploy.deploy_floor（mtime で受ける）。agent を「直して続ける」に導くのは judge の 1 文だけで、当てる箇所なし
+- [ ] T4: 評価役の high を直す（R1 の入口から通るテスト、R4 の production_errors の例外の種類を文に出す） [R1, R4]
+  - メモ: R1 は `autopilot.py check` か Stop hook を回すテストを足す。表の fail と後ろのコメントの pass がある qa.md で作り直しの尽きた行が出ること、コメントの中だけの fail では出ないこと。手本は評価役の .autopilot-qa/test_qa_batch.py の test_r1_entry_*
+  - メモ: R4 は stop.py の `except Exception:` を `except Exception as err:` にし、「本番を調べられない（<type(err).__name__>）」と文に出す。止める側に倒す動きは残す
