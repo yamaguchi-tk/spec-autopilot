@@ -1,0 +1,6 @@
+- commit: aa6d5c6
+
+$ python3 .autopilot-qa/check.py   # autopilot.md の名指しの行を数え、SPEC_AUTOPILOT_HOME を .autopilot-qa/home にして `ladder.py setup --advisor fable-high` の後に hook を起動し、読み替えの 1 行を読む（終わりに setup --reset）
+[R5] autopilot.md で文書の「2 段の相談」を名指す行: [84, 167, 171]
+[R5] setup rc=0 読み替えの block: spec-autopilot の手元の設定（<worktree>/.autopilot-qa/home/models.md）で相談役・検証役・照合役の段が既定でない。上の規則と指す文書と /autopilot の本文の名前を次のように読み替えて起動する: fable-advisor → spec-autopilot:fable-advisor-high（人が opus-advisor を名指ししたときは今のとおり）。
+R5 pass

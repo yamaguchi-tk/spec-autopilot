@@ -1,0 +1,10 @@
+- commit: aa6d5c6
+
+$ python3 .autopilot-qa/check.py   # 問いの書き方の 1 文（" /autopilot・/spec の流れの外で" から末尾）を、変える前と後の ADVISE で字のまま比べる
+R4 pass
+
+$ git diff a998627..aa6d5c6 -- plugins/spec-autopilot/tests/test_autopilot.py | grep -n 'ask_plainly'
+（出力なし: ask_plainly_rule とそれを使う 3 つのテストは差分に無い）
+
+$ python3 -m pytest plugins/spec-autopilot/tests/test_autopilot.py plugins/spec-autopilot/tests/test_ladder_setup.py plugins/spec-autopilot/tests/test_lineup.py plugins/spec-autopilot/tests/test_watch.py plugins/spec-autopilot/tests/test_advisor_approval.py plugins/spec-autopilot/tests/test_spec_autopilot_wiring.py plugins/spec-autopilot/tests/test_spec_command.py plugins/spec-autopilot/tests/test_goal_command.py plugins/spec-autopilot/tests/test_light.py -q -n auto
+938 passed in 229.69s (0:03:49)
