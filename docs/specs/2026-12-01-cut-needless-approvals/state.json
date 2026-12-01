@@ -1,0 +1,17 @@
+{
+  "phase": "discovery",
+  "slug": "cut-needless-approvals",
+  "created_at": 1796106061.876353,
+  "existing": true,
+  "start": "8b207a13662c5654a53dabe66c46cc6d57bca9b8",
+  "last_active_at": 1796115558.920179,
+  "consent": {
+    "sha256": "e37fb87127e52bdd9b4d25f8c9504c3b7c59da8af4bc782f268cd18c79390d1f",
+    "at": 1796114575.291703
+  },
+  "goal": {
+    "at": 1796115558.920177,
+    "by": "利用者が R9 を足した目的の spec を承認",
+    "scope_sha256": "1a9c028a687024056a498af0a42e9744633c44fbccccd24a2a9929cd4d7d3d1e"
+  }
+}

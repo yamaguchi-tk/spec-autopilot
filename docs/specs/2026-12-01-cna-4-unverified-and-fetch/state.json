@@ -1,0 +1,18 @@
+{
+  "phase": "queued",
+  "slug": "cna-4-unverified-and-fetch",
+  "created_at": 1796115617.160712,
+  "existing": true,
+  "start": "a3025d89888b33b659297b2875a76e19d428b2d9",
+  "last_active_at": 1796123523.244087,
+  "consent": {
+    "sha256": "39d9d1979869efcaa76d9fc2395460596f143b0f59beef40170a14f4bc3036cb",
+    "at": 1796123332.305714
+  },
+  "scope_sha256": "1a9c028a687024056a498af0a42e9744633c44fbccccd24a2a9929cd4d7d3d1e",
+  "queued_from": "discovery",
+  "queued_at": 1796123523.2433028,
+  "approved_by": "利用者が子 8 本をこの内容で承認（入口の検査は残す・依る spec を足した版）",
+  "spec_sha256": "df2126aadae39fcca63ba3e20e9e30f61998ae506bb4b1fdb9e751d907cbc98e",
+  "after": null
+}
