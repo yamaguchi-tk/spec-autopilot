@@ -6,5 +6,6 @@
   - 測定（変える前）: `cd plugins/spec-autopilot/hooks && python3 -c "import session_start as s; print(len(s.ADVISE))"` → 2622（前提の 2,622 と一致。前提は直さない）
 - [x] T2: 構造を直す [R1, R2, R4, R5]
   - メモ: 既存のテストを書き換えて通さない。挙動を固定するテストを足すなら、先に足して通ることを確かめてから直す
-- [ ] T3: 変えた後の値を同じコマンドで測り、前の値と比べる [R3]
+- [x] T3: 変えた後の値を同じコマンドで測り、前の値と比べる [R3]
   - メモ: 指標ごとに前と後を並べて書く。悪化したもの、目標に届かないものは、そのまま報告に書く
+  - 測定（変えた後）: `cd plugins/spec-autopilot/hooks && python3 -c "import session_start as s; print(len(s.ADVISE))"` → 1549（前 2622。目標 1,800 以下を満たす。差 -1073）
