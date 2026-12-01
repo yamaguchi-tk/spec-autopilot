@@ -60,7 +60,7 @@
   - 未確認: CI のログは -q で worker の数を出さない。PR の CI で確かめる
 
 ## 作り方
-この spec の ADR のとおり、job を matrix で 4 本に分け、conftest.py の `pytest_collection_modifyitems` で、環境変数の `<i>/<n>` から、収集したテストを並べた順の番号（0 始まり）を n で割った余りが i-1 のテストだけを残す（残さないものは `config.hook.pytest_deselected` に渡す）。遅いテストはファイルにまとまっているので、ファイルごとでなく 1 本ずつ順に配って、4 本の job の重さをならす。形に合わない値は `pytest.UsageError` で止める。workflow の job は `strategy.matrix.shard: [1, 2, 3, 4]`・`fail-fast: false` にし、pytest の step に `env: SPEC_AUTOPILOT_TEST_SHARD: ${{ matrix.shard }}/4` を渡す。pip install の行と pytest のコマンドは変えない。
+この spec の ADR のとおり、job を matrix で 4 本に分け、conftest.py の `pytest_collection_modifyitems` で、環境変数の `<i>/<n>` から、収集したテストを nodeid で並べ替えた順の番号（0 始まり）を n で割った余りが i-1 のテストだけを残す（ランナーごとに収集の順が違っても、同じ nodeid の集合なら分け方が同じになるように）（残さないものは `config.hook.pytest_deselected` に渡す）。遅いテストはファイルにまとまっているので、ファイルごとでなく 1 本ずつ順に配って、4 本の job の重さをならす。形に合わない値は `pytest.UsageError` で止める。workflow の job は `strategy.matrix.shard: [1, 2, 3, 4]`・`fail-fast: false` にし、pytest の step に `env: SPEC_AUTOPILOT_TEST_SHARD: ${{ matrix.shard }}/4` を渡す。pip install の行と pytest のコマンドは変えない。
 
 PR の本文には、直す前の CI の時間（上の前提の 10 本）と、この PR の CI の時間（4 本の job のそれぞれと、run の全体）を並べる。
 
