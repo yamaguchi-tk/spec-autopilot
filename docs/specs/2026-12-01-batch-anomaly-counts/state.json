@@ -1,18 +1,18 @@
 {
-  "phase": "blocked",
+  "phase": "queued",
   "slug": "batch-anomaly-counts",
   "created_at": 1796092309.362251,
   "existing": true,
   "start": "6a53309ae5bf8a4be72a88c7e15b0f0eaa886f5f",
-  "last_active_at": 1796106527.093377,
+  "last_active_at": 1796107850.653248,
   "consent": {
     "sha256": "1716b10565107b17a457ca7836e0b2e49898a586c5ba7f4aac115534cdc4d2eb",
     "at": 1796093582.57081
   },
   "scope_sha256": "1a9c028a687024056a498af0a42e9744633c44fbccccd24a2a9929cd4d7d3d1e",
-  "queued_from": "discovery",
-  "queued_at": 1796103033.103967,
-  "approved_by": "相談役（fable-advisor・advice-checker 反証なし）: 目的の spec の子。相談役 1 回目で可、検証役は反証なし（0/10）",
+  "queued_from": "blocked",
+  "queued_at": 1796107850.6524658,
+  "approved_by": "人: 4 本とも承認し直す（古い origin/main で L と数えた block の後、中身は変えずに承認し直し）",
   "spec_sha256": "ba067ab56adf6ded8696d86502a22812412a57c8cb139b5b431ae9b2a192fcd1",
   "after": null,
   "blocked": {

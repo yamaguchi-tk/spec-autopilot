@@ -1,18 +1,18 @@
 {
-  "phase": "blocked",
+  "phase": "queued",
   "slug": "batch-after-done-docs",
   "created_at": 1796092309.8454158,
   "existing": true,
   "start": "6a53309ae5bf8a4be72a88c7e15b0f0eaa886f5f",
-  "last_active_at": 1796106528.1729531,
+  "last_active_at": 1796107852.221568,
   "consent": {
     "sha256": "256bbb56998daef6248c033caaaca991b4c96c492725c5006aa010353e32a523",
     "at": 1796103255.65363
   },
   "scope_sha256": "1a9c028a687024056a498af0a42e9744633c44fbccccd24a2a9929cd4d7d3d1e",
-  "queued_from": "discovery",
-  "queued_at": 1796103402.342437,
-  "approved_by": "相談役（fable-advisor・advice-checker 反証なし）: 目的の spec の子。相談役 2 回目で可、検証役は反証なし（0/13）",
+  "queued_from": "blocked",
+  "queued_at": 1796107852.220824,
+  "approved_by": "人: 4 本とも承認し直す（古い origin/main で L と数えた block の後、中身は変えずに承認し直し）",
   "spec_sha256": "86a03d777c1bf9a3349cb7e5aef52d99ed5dc47571c9bfc274b3a293d769e29b",
   "after": null,
   "blocked": {
