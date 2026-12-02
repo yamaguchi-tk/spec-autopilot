@@ -725,7 +725,7 @@ def check(d, stage="all"):
     rows = _qa_rows(d, errors)
     _result_problems(repo_root(d), reqs, rows, errors, notes)
     import deploy
-    errors += ladder_errors(s) + review_rules.review_errors(d, s)
+    errors += ladder_errors(s) + review_rules.review_errors(d, s) + review_rules.round_cap_errors(d, s)
     errors += deploy.stage_errors(d, s, {r: rows[r] for r in reqs if r in rows}, stage)
     return errors + (deploy.scope_errors(d, s) if stage != "pr" else []) + light_errors(d, s), notes
 
@@ -1066,6 +1066,8 @@ def human_errors(s, scope):
         return ["最後の承認のときの自走の範囲の節の記録が無い（この版より前に承認した spec）。人の返事が要る"]
     if s["scope_sha256"] != scope:
         return ["`## 自走の範囲` の節が最後の承認のときと違う（範囲を変える承認し直し）。人の返事が要る"]
+    if len(review_rules.high_rounds(s)) >= review_rules.ROUND_CAP:
+        return [f"最後の承認の後に、high のあった評価役の巡が要件によらない上限（{review_rules.ROUND_CAP} 巡）に届いた。人の返事が要る"]
     return []
 
 
@@ -1394,6 +1396,7 @@ def cmd_review(a):
             line = reason and raise_impl(d, s, rid, reason, since, reviews[-1]["at"])  # この要件について 1 巡に 1 段、上げた段を渡した後ならもう 1 段（main は何も呼ばない）
             if line:
                 msgs.append(line)
+    msgs += review_rules.round_cap_errors(d, s)
     save_state(d, s)
     print("\n".join(msgs) if msgs else "review: high なし")
     return 0

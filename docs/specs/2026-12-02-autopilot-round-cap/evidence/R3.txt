@@ -1,0 +1,19 @@
+- commit: 07402ec
+
+$ python3 -m pytest plugins/spec-autopilot/tests/test_round_cap.py -v -p no:cacheprovider -n auto   # tip 07402ec
+PASSED plugins/spec-autopilot/tests/test_round_cap.py::test_approve_by_advisor_is_refused_at_the_cap_and_names_the_human_reply
+PASSED plugins/spec-autopilot/tests/test_round_cap.py::test_human_approval_after_the_cap_returns_to_building_and_the_count_starts_from_zero
+5 passed in 5.80s
+
+$ (cd .autopilot-qa/base && python3 -m pytest plugins/spec-autopilot/tests/test_round_cap.py -q -rf --tb=line)   # base 423a9fc
+test_round_cap.py:61: AssertionError: assert (0 != 0)        # --by-advisor が base では通る
+test_round_cap.py:75: AssertionError: assert '上限' in 'R2: 失敗のあった巡が累計 2 巡。...'
+5 failed in 59.70s
+
+$ bash .autopilot-qa/mut.sh .autopilot-qa/mut-R3-2.patch plugins/spec-autopilot/scripts/autopilot.py "plugins/spec-autopilot/tests/test_round_cap.py::test_approve_by_advisor_is_refused_at_the_cap_and_names_the_human_reply" 07402ec   # 変異: human_errors の上限の if を if False: にする
+--- 変異の前
+1 passed in 6.42s
+--- 変異の後
+test_round_cap.py:61: AssertionError: assert (0 != 0)
+1 failed in 2.94s
+--- 戻した
