@@ -218,7 +218,7 @@ path は plugins/spec-autopilot の下。行の数え方: 旧版の行は hr-7 �
 | references/existing-repo.md:3（A の 0・3・B の 1） | 既存の repo の spec では | 段のファイル: references/stages/prepare-a.md（A の 0・3）・b-agree.md（B の 1） | discovery |
 | references/existing-repo.md:23・24（A の 3・C の 5） | 初回の合意で数えた大きさが L なら | 段のファイル: references/stages/prepare-a.md（A の 3）・c-build.md（C の 5） | discovery |
 | references/playbooks/feature.md:21（C の 3） | 種類に固有の観点は無い | 段のファイル: references/stages/c-build.md（C の 3） | discovery |
-| agents/autopilot-reviewer.md:11・autopilot-reviewer-fable.md:11（C の 3） | 起動の prompt に観点が渡されたら | 段のファイル: references/stages/c-build.md（C の 3。xhigh の同じ文は hr-8-status が直す） | building |
+| agents/autopilot-reviewer.md:11・autopilot-reviewer-fable.md:11・autopilot-reviewer-xhigh.md:11（C の 3） | 起動の prompt に観点が渡されたら | 段のファイル: references/stages/c-build.md（C の 3。xhigh は同じ文なので同じ PR で直した） | building |
 
 ## hr-6 T2: 動かした文と消した重複の句（行き先は原則のファイル references/principles/asking.md・no-waiting.md の path:行）
 
