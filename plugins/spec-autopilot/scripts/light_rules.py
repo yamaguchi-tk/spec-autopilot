@@ -6,6 +6,7 @@ import subprocess
 from pathlib import Path
 
 import deploy
+import stages
 from stages import COMMENT_BLOCK, classify, repo_root, section, stated_size
 
 # pattern の当て方は pathspecs() の docstring を見る
@@ -67,7 +68,7 @@ def changed(root, base, specs):
     """起点から、PR に入りうる変更（HEAD・index・作業ツリーの差と、追っていないファイル）のうち specs に当たる path。"""
     specs = ["--", *specs]
     # rename は両側の名前を出し、submodule の無視の設定（.gitmodules・diff.ignoreSubmodules）に gitlink の変更を隠させない
-    diff = ("diff", "--name-only", "--no-renames", "--ignore-submodules=none")
+    diff = ("diff", "--name-only", *stages.GATE_DIFF)
     files = set(git(root, *diff, base, *specs)) | set(git(root, *diff, "--cached", base, *specs))
     if subprocess.run(["git", "rev-parse", "--verify", "-q", "HEAD"], cwd=root, capture_output=True).returncode == 0:
         files |= set(git(root, *diff, base, "HEAD", *specs))

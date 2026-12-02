@@ -14,6 +14,7 @@ import subprocess
 from pathlib import Path
 
 import carry
+from carry import GATE_DIFF  # noqa: F401（門の diff のフラグ。stages を読む層から引く）
 
 LOCAL, DEPLOYED, STAND_IN = "手元で実物", "デプロイ後", "代役"
 STAGES = (LOCAL, DEPLOYED, STAND_IN)
@@ -193,7 +194,7 @@ def budgets(text):
 
 def only_tests_and_docs(root, a, b):
     try:
-        changed = git_lines(root, "diff", "--name-only", "--no-renames", "--ignore-submodules=none", f"{a}..{b}")
+        changed = git_lines(root, "diff", "--name-only", *carry.GATE_DIFF, f"{a}..{b}")
     except RuntimeError:
         return False
     return all(TEST_PATH.search(f) or NOT_CODE.search(f) for f in changed)
@@ -404,7 +405,7 @@ def same_outside_as(root, commit, sha):
         resolved = found.stdout.strip()
         if found.returncode != 0 or not FULL_SHA.match(resolved):
             return False
-        same = subprocess.run(["git", "diff", "--quiet", resolved, sha, "--", *carry.OUTSIDE],
+        same = subprocess.run(["git", "diff", "--quiet", *carry.GATE_DIFF, resolved, sha, "--", *carry.OUTSIDE],
                               cwd=root, capture_output=True, timeout=GIT_TIMEOUT_SEC)
     except subprocess.TimeoutExpired:
         raise
