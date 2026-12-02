@@ -1,11 +1,14 @@
-- commit: 18abee4
+- commit: a3a79a5
 
 $ python3 -m pytest plugins/spec-autopilot/tests/test_advisor_approval.py plugins/spec-autopilot/tests/test_autopilot.py plugins/spec-autopilot/tests/test_spec_autopilot_wiring.py plugins/spec-autopilot/tests/test_goal_command.py plugins/spec-autopilot/tests/test_spec_command.py -q -n auto
-640 passed in 71.39s (0:01:11)
-$ sed -n 56p plugins/spec-autopilot/templates/spec.md
-- playbook: <名前>[、<名前>]<!-- references/stages/prepare-a.md の A の 0 の索引から選ぶ（references/playbooks/ のファイル名。例: feature、external-service）。当たるものが無ければ `なし（<理由>）` -->
-$ sed -n 3p plugins/spec-autopilot/references/small-prototype.md | cut -c1-120
-次のどちらかの spec では、承認の前に動く試作を作って人に触ってもらう（`references/stages
+640 passed in 128.30s (0:02:08)
+$ python3 -m pytest plugins/spec-autopilot/tests/test_overnight.py plugins/spec-autopilot/tests/test_round_cap.py -q -n auto
+141 passed in 32.41s
 $ python3 .autopilot-qa/check.py
 R1 pass
+R1 pass
+R1 pass
+R1 pass
+R1 pass
+R1 fail: map.md の行き先が 18abee4 と違う行を指す: ['scripts/autopilot.py:1096-1097', 'scripts/autopilot.py:1448']
 R2 pass

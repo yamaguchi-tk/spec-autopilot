@@ -33,7 +33,7 @@ path は plugins/spec-autopilot の下。
 | 旧版の段と項 | 文の頭（20 字ほど） | 行き先 | 読まれる phase |
 |---|---|---|---|
 | A. 壁打ち の 3（L の項）（62 行） | （M のままだと `approve --goal` が「大きさ M は… | script: scripts/autopilot.py:487（申告が数えた大きさより小さいと「大きさ {stated} は{detail}より小さい」で止める） | discovery |
-| A. 壁打ち の 3（まとめて承認を選んだとき）（63 行） | 初回の合意（discovery）では、`CLI lint`・`CLI approve` が… | script: scripts/autopilot.py:480・559・607（SPLIT_L は L の申告か数えた大きさを初回の合意で ERROR にする。`--goal` は :1448 で外す） | discovery |
+| A. 壁打ち の 3（まとめて承認を選んだとき）（63 行） | 初回の合意（discovery）では、`CLI lint`・`CLI approve` が… | script: scripts/autopilot.py:480・559・607（SPLIT_L は L の申告か数えた大きさを初回の合意で ERROR にする。`--goal` は :1451 で外す） | discovery |
 | A. 壁打ち の 3（目的の spec）（64 行） | `--goal` を付けない approve は L で止まる | script: scripts/autopilot.py:559・607 | discovery |
 | A. 壁打ち の 3（目的の spec の (1)）（64 行） | 違えば承認が ERROR | script: scripts/goal.py:166-167（`## 自走の範囲` の節が親の承認のときと違えば子の承認を断る） | discovery |
 | A. 壁打ち の 3（目的の spec の (3)）（64 行） | 子の承認の起点（lint が通した中身を lint が… | script: scripts/goal.py:174（起点は承認の起点と先に承認した子の相談の後）・:168-170・176（親の目的の承認より後のこの子についての否を数え、あれば断る）・scripts/consent.py:3-5・97-107（起点は ADR 行の連番を外したハッシュ）・scripts/advisor_approval.py:242-257（否の後は聞き直しても断る） | discovery |
@@ -46,7 +46,7 @@ path は plugins/spec-autopilot の下。
 | B. 合意 の 3（lint と ADR の行）（82 行） | （無いと approve が通らない） | script: scripts/consent.py:34-41・50-57（先頭の `- ADR:` 行とそのファイルが無いと approve を断る） | discovery |
 | B. 合意 の 3（lint と ADR の行）（82 行） | 本文（作り方の節を除く）では自分の ADR を名前や… | script: scripts/autopilot.py:563-566・608（本文が自分の ADR を名前・番号で指すと lint が ERROR にする） | discovery |
 | B. 合意 の 4（夜通しの前提）（85 行） | GDD のワークフローが有効なら ERROR、refresh token の SSO で… | script: scripts/preflight.py:33-47（GDD の ERROR・NOTE と、夜の NOTE を出す条件）・:29（60 分）・:96-100（バッテリー）・:103（macOS の更新）・:118（keep-awake）・:131-159（SSO）・:46・51-58（keep-awake・バッテリー・更新・見回り役の NOTE は、見込みが 60 分を超えるか予算が読めないか `--goal` のときだけ）・:76-86（見回り役の NOTE）・scripts/autopilot.py:580・991-997（見込みに前に並ぶ spec の分を足す） | discovery |
-| B. 合意 の 5（承認）（86 行） | approve は、承認の起点（人に示す前に `CLI lint` が通した… | script: scripts/autopilot.py:230-257・1096-1097（人の発言が起点より後に無ければ approve を断る。origin が無い transcript も断る）・scripts/consent.py:1-12・97-107（起点）・:78-81（content_sha。`- ADR:` 行の連番の桁だけを外すので、ほかの 1 文字で起点が動く）・hooks/user_prompt.py:29 | discovery |
+| B. 合意 の 5（承認）（86 行） | approve は、承認の起点（人に示す前に `CLI lint` が通した… | script: scripts/autopilot.py:230-257・1098-1099（人の発言が起点より後に無ければ approve を断る。origin が無い transcript も断る）・scripts/consent.py:1-12・97-107（起点）・:78-81（content_sha。`- ADR:` 行の連番の桁だけを外すので、ほかの 1 文字で起点が動く）・hooks/user_prompt.py:29 | discovery |
 | B. 合意 の 5（まとめて承認する）（87 行） | 依る spec のある spec は `--queue` でだけ承認でき… | script: scripts/consent.py:44-48（`--queue` なしの承認を断る）・scripts/autopilot.py:556-559（依る spec の承認は書式だけを見る）・scripts/lineup.py:155-158（承認の後に spec.md が変われば着手せず block）・:159-170（着手のときに依る spec の先端に載せ、lint を当て直し、通らなければ block） | discovery・queued |
 | B. 合意 の 5（夜通しの前提の見回り役）（88 行） | 起こすのは、セッションを動かしていた claude の… | script: scripts/watch.py:1-20・37-40（QUIET_SEC・SILENT_SEC・MAX_WAKES・MODES）・:262-275（mode と回数）・:278-304（host が生きているか・書かれた時刻）・:156-176（reasons。Stop hook がそのとき止める判定になるセッションだけ）・:252-259（host の記録が無いセッションは、spec が 30 分書かれていなければ起こさずに報告する） | building |
 | C. 自走 の冒頭（94 行） | （tasks.md はタスクの行・見出し・この形のメモの行だけ… | script: scripts/autopilot.py:651-654（tasks.md の行の形が読めなければ ERROR） | building |
