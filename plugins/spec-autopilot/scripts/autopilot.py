@@ -725,12 +725,12 @@ def check(d, stage="all"):
     rows = _qa_rows(d, errors)
     _result_problems(repo_root(d), reqs, rows, errors, notes)
     import deploy
-    errors += ladder_errors(d, s) + review_rules.review_errors(d, s)
+    errors += ladder_errors(s) + review_rules.review_errors(d, s) + review_rules.round_cap_errors(d, s)
     errors += deploy.stage_errors(d, s, {r: rows[r] for r in reqs if r in rows}, stage)
     return errors + (deploy.scope_errors(d, s) if stage != "pr" else []) + light_errors(d, s), notes
 
 
-def ladder_errors(d, s):
+def ladder_errors(s):
     """レビューの記録と、行き詰まりの梯子（references/dead-end.md）の段を検査する。"""
     errors = []
     reviews = s.get("reviews") or []
@@ -747,7 +747,7 @@ def ladder_errors(d, s):
                           "（references/dead-end.md の 2。新しい ADR を書き、autopilot.py rework で記録する）")
         else:
             errors.append(f"{rid} は作り直しを {MAX_REWORKS} 回しても満たせない。autopilot.py block で人に戻す")
-    return errors + review_rules.round_cap_errors(d, s)
+    return errors
 
 
 def without_note(text):
