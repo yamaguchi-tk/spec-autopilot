@@ -20,7 +20,7 @@
   overnight.py ready <dir> --pr <n> [--rollback]    マージの前に、評価役が見た HEAD と PR の head が同じかを確かめる。本番が壊れたままなら、
                                                     spec のマージを戻す PR（--rollback）だけを受ける
   overnight.py merged <dir> --pr <n> [--rollback --reason <理由>]   マージを gh で確かめて記録する（冪等）。マージ後の予算はここから数える。done の後も受ける
-  overnight.py applied <dir>   done の後に apply（デプロイの完了）の時刻を残し、runs.jsonl に done まで・apply までの分を書く（冪等）
+  overnight.py applied <dir> [--at <ISO 8601>]   done の後に apply（デプロイの完了）の時刻を残し、runs.jsonl に done まで・apply までの分を書く（冪等）
   overnight.py qa <dir> --evidence <file> --smoke pass|fail|unknown   デプロイの後に実環境で QA を回した証拠と、変えない挙動の smoke を記録する
       （`- デプロイの起動: なし（マージした commit で QA）` の spec は、デプロイの代わりに最後のマージの記録の後に書いた証拠を受ける）
   overnight.py notify <dir>                         spec の `- 通知:` の先に、今の状態と本番の状態を知らせる（Slack の DM は朝の報告の行。done と block も出す）
@@ -610,7 +610,8 @@ def cmd_merged(a):
         print(f"ERROR: PR {a.pr} はマージされていない（state={v.get('state')}）。branch protection に断られたら回避せず park する")
         return 1
     sha = got(v, "mergeCommit", {}).get("oid")
-    entry = {"pr": a.pr, "at": time.time(), "sha": sha, "head": v.get("headRefOid")}
+    at = iso_time(v["mergedAt"]) if s.get("phase") == "done" else time.time()  # done の後は人が先にマージしているので GitHub の時刻。自走中は予算の時計なので打った時刻
+    entry = {"pr": a.pr, "at": at, "sha": sha, "head": v.get("headRefOid")}
     if a.rollback:
         if not (a.reason or "").strip():
             sys.exit("--rollback には --reason が要る")
@@ -621,10 +622,18 @@ def cmd_merged(a):
         entry.update(rollback=True, reason=stages.masked(d, a.reason))
     merges.append(entry)
     if s.get("merged_at") is None:  # マージ後の予算は承認のときに固めた値（spec を読み直さない）
-        s.update(merged_at=time.time(), paused_at_merge=float(s.get("paused_sec", 0)))
+        s.update(merged_at=at, paused_at_merge=float(s.get("paused_sec", 0)))
     state.save_state(d, s)
     print(f"merged: PR {a.pr}。マージ後の予算 {s.get('post_budget_min') or s['budget_min']} 分")
     return 0
+
+
+def iso_time(text):
+    """ISO 8601 の時刻（GitHub の `Z` 付きを含む）を epoch 秒にする。読めなければ止める。"""
+    try:
+        return datetime.fromisoformat(str(text).replace("Z", "+00:00")).timestamp()
+    except ValueError:
+        sys.exit(f"時刻が読めない（ISO 8601 で渡す。例 2026-12-03T10:00:00+09:00）: {text}")
 
 
 def cmd_applied(a):
@@ -636,8 +645,12 @@ def cmd_applied(a):
     if not all(isinstance(s.get(k), (int, float)) for k in ("done_at", "created_at")):
         print("ERROR: done_at か created_at が読めないので、apply までの分を出せない")
         return 1
+    at = iso_time(a.at) if a.at else time.time()
+    if s.get("applied_at") is None and at < s["done_at"]:
+        print("ERROR: --at が done より前（apply が終わった時刻を渡す）")
+        return 1
     if s.get("applied_at") is None:
-        s["applied_at"] = time.time()
+        s["applied_at"] = at
         if not __import__("runlog").record_applied(d, s):
             return 1  # runs.jsonl に書けなければ state も書かない（打ち直せば記録できる）
         state.save_state(d, s)
@@ -865,7 +878,9 @@ def main(argv=None):
         x.add_argument("--rollback", action="store_true")
         if name == "merged":
             x.add_argument("--reason")
-    sub.add_parser("applied").add_argument("dir")
+    ap = sub.add_parser("applied")
+    ap.add_argument("dir")
+    ap.add_argument("--at")  # apply が終わった時刻（ISO 8601）。無ければ打った時刻
     q = sub.add_parser("qa")
     q.add_argument("dir")
     q.add_argument("--evidence", required=True)
