@@ -1861,6 +1861,39 @@ def test_status_shows_phase_budget_and_what_is_left(repo):
     assert "done" in r.stdout
 
 
+def next_read(out):
+    lines = [l for l in out.splitlines() if l.startswith("次に読む: ")]
+    assert len(lines) == 1, out
+    path = Path(lines[0].removeprefix("次に読む: "))
+    assert path.is_absolute() and path.is_file()
+    return path
+
+
+def test_status_prints_the_next_stage_file_for_each_phase(repo):
+    d = init_spec(repo)
+    assert next_read(run(repo, "status", str(d)).stdout) == PLUGIN / "references" / "stages" / "b-agree.md"
+    user_says(repo)
+    assert run(repo, "approve", str(d), "--by", "OK").returncode == 0
+    assert next_read(run(repo, "status", str(d)).stdout) == PLUGIN / "references" / "stages" / "c-build.md"
+    s = state(d)
+    (d / "state.json").write_text(json.dumps({**s, "light": True}), encoding="utf-8")
+    assert next_read(run(repo, "status", str(d)).stdout) == PLUGIN / "references" / "stages" / "light.md"
+    assert run(repo, "wait", str(d), "--reason", "確認").returncode == 0
+    assert next_read(run(repo, "status", str(d)).stdout) == PLUGIN / "references" / "stages" / "return.md"
+    (d / "state.json").write_text(json.dumps({**s, "phase": "done"}), encoding="utf-8")
+    assert next_read(run(repo, "status", str(d)).stdout) == PLUGIN / "references" / "stages" / "c-after-done.md"
+
+
+def test_session_start_reports_the_next_stage_file_for_discovery(repo):
+    init_spec(repo)
+    assert next_read(context(session_start(repo, "startup", session="other"))) == PLUGIN / "references" / "stages" / "b-agree.md"
+
+
+def test_session_start_reports_the_next_stage_file_for_building(repo):
+    approved(repo)
+    assert next_read(context(session_start(repo, "startup"))) == PLUGIN / "references" / "stages" / "c-build.md"
+
+
 APPROVERS = [("OK", "承認者: 人"), ("相談役（fable-advisor・advice-checker 反証なし）: OK", "承認者: 相談役（人は承認していない）"),
              ("軽量フロー（人の承認なし）: 誤字を直す", "承認者: 軽量フロー（人の承認なし）")]
 
@@ -1878,7 +1911,7 @@ def test_status_shows_the_approver_kind_right_after_the_phase_line(repo, by, lin
 def test_status_shows_no_approver_line_before_approval(repo):
     d = init_spec(repo)
     r = run(repo, "status", str(d))
-    assert "承認者" not in r.stdout and len(r.stdout.splitlines()) == 2
+    assert "承認者" not in r.stdout and len(r.stdout.splitlines()) == 3  # phase の行・続け方・次に読む
 
 
 # --- Stop hook: background の agent を待つ間は止めない ---
