@@ -1,0 +1,63 @@
+- commit: 33e31c8
+
+（前の巡 a1196dc の後に origin/main を merge した。merge が変えた scripts は autopilot.py（1101 行に 1 行足し）・light.py（81 行の置き換え）・lineup.py（34 行に 1 行足し、38-51 行の masked を外す）・overnight.py・stages.py（76 行に 14 行足し）。map.md の 44 行の行き先の path:行 を全部引き、前の巡の版の map.md の path:行 が前の版のコードで指した文と、今の版の map.md の path:行 が今のコードで指す文が、一字一句同じかを比べた）
+
+$ git diff a1196dc 33e31c8 -U0 -- plugins/spec-autopilot/scripts/ | grep -E '^(\+\+\+|@@)'
++++ b/plugins/spec-autopilot/scripts/autopilot.py
+@@ -1101 +1101,2 @@ def cmd_approve(a):
+@@ -1172,2 +1173,2 @@ def cmd_block(a):
+@@ -1193 +1194 @@ def cmd_wait(a):
+@@ -1330 +1331 @@ def cmd_fail(a):
++++ b/plugins/spec-autopilot/scripts/light.py
+@@ -81 +81 @@ def cmd_approve(a):
++++ b/plugins/spec-autopilot/scripts/lineup.py
+@@ -33,0 +34 @@ from session import recorded_specs, release
+@@ -38,14 +38,0 @@ WAITING = ("queued", "building", "wait")
++++ b/plugins/spec-autopilot/scripts/overnight.py
+（9 か所。map.md に overnight.py の行は無い）
++++ b/plugins/spec-autopilot/scripts/stages.py
+@@ -75,0 +76,14 @@ def repo_root(start):
+
+$ python3 .autopilot-qa/check_map.py a1196dc 33e31c8
+参照 86 件を比べた（行 44）
+R2 pass
+R3 pass（行 44、空 0）
+R1 pass（手順書の経緯の語 0 行）
+
+$ python3 .autopilot-qa/check_map.py a1196dc ae97f89
+（行を合わせる前の merge の commit では、同じ検査が 6 件を落とす。検査が古い行を見分けることの確かめ）
+R2 fail: A. 壁打ち の 3（まとめて承認を選んだとき）（63 行） の scripts/autopilot.py:1447-1447
+R2 fail: A. 壁打ち の 3（既存の repo）（65 行） の scripts/stages.py:149-160
+R2 fail: B. 合意 の 1（要件と作り方の表）（74 行） の scripts/stages.py:255-255
+R2 fail: B. 合意 の 1（要件と作り方の表）（74 行） の scripts/stages.py:271-271
+R2 fail: B. 合意 の 5（まとめて承認する）（87 行） の scripts/lineup.py:168-171
+R2 fail: B. 合意 の 5（まとめて承認する）（87 行） の scripts/lineup.py:172-183
+
+$ sed -n 163,174p plugins/spec-autopilot/scripts/stages.py
+def stated_size(constraints):
+    """「## 制約」の大きさの行を読み、(大きさ, ERROR) を返す。行が無ければ (None, None)。1 行だけで `- 大きさ: <S|M|L>` の形のものだけを受ける。"""
+    ...
+        return None, f"大きさの行が {len(lines)} 行ある（`- 大きさ: <S|M|L>` を 1 行だけ書く）"
+    ...
+        return None, f"大きさの行の形が読めない（`- 大きさ: <S|M|L>` だけを書く）: {lines[0]}"
+
+$ sed -n 269p plugins/spec-autopilot/scripts/stages.py; sed -n 285p plugins/spec-autopilot/scripts/stages.py
+            errors.append(f"「## 要件と作り方」の読めない行（表の見出し・区切り・行と `- 緩めた案:` の行だけを書く。説明は「## 作り方」に書く）: {line.strip()}")
+            errors.append(f"「## 要件と作り方」の行の要件のセルが `R<n>` でない（番号だけを書き、太字・コード・字下げにしない）: {line.strip()}")
+
+$ sed -n 155,170p plugins/spec-autopilot/scripts/lineup.py
+    if sha(d) != s.get("spec_sha256"):
+        block(d, s, "承認の後に spec.md か ADR の先頭が変わった。示し直して承認を受ける")
+        return False
+    if dep is not None:
+        ...
+    errors, _ = ap.lint(d, at_approve=True, base=True)
+    if errors:
+        block(d, s, "着手の時点で lint が通らない: " + " / ".join(errors))
+        return False
+
+$ sed -n 1448p plugins/spec-autopilot/scripts/autopilot.py
+    lp.add_argument("--goal", action="store_true")  # 目的の spec: approve --goal と同じ判定で ERROR を数える（大きさ L を止めない）
+
+$ python3 -m pytest plugins/spec-autopilot/tests/test_advisor_approval.py plugins/spec-autopilot/tests/test_autopilot.py plugins/spec-autopilot/tests/test_spec_autopilot_wiring.py plugins/spec-autopilot/tests/test_goal_command.py plugins/spec-autopilot/tests/test_spec_command.py -q -n auto
+639 passed in 237.03s (0:03:57)

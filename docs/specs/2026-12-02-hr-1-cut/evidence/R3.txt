@@ -1,0 +1,13 @@
+- commit: 33e31c8
+
+$ awk -F' \\| ' '/^\| /{print NF, ($3==""?"EMPTY":"ok")}' docs/specs/2026-12-02-handbook-router/map.md | sort | uniq -c
+  46 4 ok
+
+$ grep -c '^| ' docs/specs/2026-12-02-handbook-router/map.md
+46
+
+$ python3 .autopilot-qa/check_map.py a1196dc 33e31c8
+参照 86 件を比べた（行 44）
+R2 pass
+R3 pass（行 44、空 0）
+R1 pass（手順書の経緯の語 0 行）
