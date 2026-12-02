@@ -28,7 +28,6 @@ def git(tmp_path):
     '# 頭のコメント\nresource "x" "a" {\n  name = "a" # 名前\n}\n',
     'resource "x" "a" {\n\n  name    = "a" # 名前\n}\n',
     'resource "x" "a" {\n  // 足したコメント\n  name = "a" # 名前\n}\n',
-    'resource "x" "a" {\n  name = "a"\n}\n',
 ])
 def test_comment_or_whitespace_only_change_is_allowed(git, after):
     root, a = git

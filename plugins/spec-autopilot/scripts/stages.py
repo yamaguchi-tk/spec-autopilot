@@ -196,19 +196,31 @@ def only_tests_and_docs(root, a, b):
         changed = git_lines(root, "diff", "--name-only", f"{a}..{b}")
     except RuntimeError:
         return False
+    if any(x.startswith(" mode change") for x in run_git(root, ["diff", "--summary", f"{a}..{b}"]).stdout.splitlines()):
+        return False  # 実行権だけの変更も数える
     return all(TEST_PATH.search(f) or NOT_CODE.search(f) or same_code(root, a, b, f) for f in changed)
 
 
-LINE_COMMENT = re.compile(r"(^|\s)(#|//).*$")
+LINE_COMMENTS = {".tf": ("#", "//"), ".hcl": ("#", "//"), ".py": ("#",), ".sh": ("#",), ".yml": ("#",), ".yaml": ("#",),
+                 ".toml": ("#",), ".js": ("//",), ".ts": ("//",), ".go": ("//",)}  # 行全体のコメントの印が分かる拡張子だけ（ほかは中身を比べない）
 
 
 def code_of(root, rev, path):
-    """行頭か空白の後の # と // からのコメントと、空白を除いた中身。ファイルが無ければ None。"""
-    out = run_git(root, ["show", f"{rev}:{path}"])
-    if out.returncode != 0:
+    """行全体のコメントと空行を除き、行の中の空白の並びを 1 つにした行（字下げは残す）。読めない・比べない拡張子なら None。"""
+    marks = LINE_COMMENTS.get(Path(path).suffix)
+    out = run_git(root, ["show", f"{rev}:{path}"], text=False) if marks else None
+    if out is None or out.returncode != 0:
         return None
-    text = out.stdout
-    return [re.sub(r"\s+", "", LINE_COMMENT.sub("", line)) for line in text.splitlines() if re.sub(r"\s+", "", LINE_COMMENT.sub("", line))]
+    try:
+        text = out.stdout.decode("utf-8")
+    except UnicodeDecodeError:
+        return None
+    lines = []
+    for line in text.splitlines():
+        body = line.strip()
+        if body and not body.startswith(marks):
+            lines.append(line[:len(line) - len(line.lstrip())] + re.sub(r"[ \t]+", " ", body))
+    return lines
 
 
 def same_code(root, a, b, path):

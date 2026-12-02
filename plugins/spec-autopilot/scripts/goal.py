@@ -145,18 +145,20 @@ def last_sibling_queued_at(d, name):
 
 
 ROLLBACK_ROW = re.compile(r"^- ロールバック:.*$", re.M)
+OWN_ROLLBACK = re.compile(r"^- ロールバック:[ \t]*手順:[ \t]*\S")
 
 
 def own_rollback_scope(d, parent):
     """子の自走の範囲の節の、ロールバックの行だけを親の今の行に差し替えたハッシュ（子はロールバックの行だけ親と違ってよい。
-    取り込みの spec の removed ブロックのように、戻し方は子ごとに違うため）。読めなければ None。"""
+    取り込みの spec の removed ブロックのように、戻し方は子ごとに違うため。子の行が「手順:」のときだけ）。読めなければ None。"""
     try:
         mine = section((d / "spec.md").read_text(encoding="utf-8"), "自走の範囲")
         rows = ROLLBACK_ROW.findall(COMMENT_BLOCK.sub("", section((parent / "spec.md").read_text(encoding="utf-8"), "自走の範囲") or ""))
     except OSError:
         return None
-    if mine is None or len(rows) != 1 or len(ROLLBACK_ROW.findall(COMMENT_BLOCK.sub("", mine))) != 1:
-        return None
+    own = ROLLBACK_ROW.findall(COMMENT_BLOCK.sub("", mine or ""))
+    if mine is None or len(rows) != 1 or len(own) != 1 or not OWN_ROLLBACK.match(own[0]):
+        return None  # 違ってよいのは agent が打たない「手順:」だけ（コマンドや revert は人が親で見た行と同じでないと通さない）
     body = ROLLBACK_ROW.sub(lambda _: rows[0], COMMENT_BLOCK.sub("", mine))
     return hashlib.sha256(body.strip().encode("utf-8")).hexdigest()
 
