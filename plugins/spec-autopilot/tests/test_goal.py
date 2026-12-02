@@ -216,3 +216,78 @@ def test_lint_with_goal_flag_counts_errors_like_approve_goal_and_records_the_con
     assert r.returncode == 0, r.stdout + r.stderr
     assert "ERROR" not in r.stdout
     assert len(state(d)["consent"]["sha256"]) == 64
+
+
+# --- cna-6: lint --goal は approve --goal が人の発言のほかの理由で断る検査を、同じ spec に全部 ERROR として出す ---
+
+def lint_goal_errors(repo, d):
+    r = run(repo, "lint", str(d), "--goal")
+    return r.returncode, [ln for ln in r.stdout.splitlines() if ln.startswith("ERROR")]
+
+
+def edit_spec(d, old, new):
+    spec = d / "spec.md"
+    spec.write_text(spec.read_text(encoding="utf-8").replace(old, new), encoding="utf-8")
+
+
+def test_lint_goal_errors_for_a_dependent_spec_like_approve_and_passes_once_the_line_is_removed(repo):
+    d = large_goal(repo)
+    edit_spec(d, "- 大きさ: L", "- 大きさ: L\n- 依る spec: 2026-11-30-earlier")
+    code, errors = lint_goal_errors(repo, d)
+    assert code == 1 and any("--queue で承認する" in e for e in errors), errors
+    user_says(repo, prompt="目的 OK")
+    refused = run(repo, "approve", str(d), "--by", "目的 OK", "--goal")
+    assert refused.returncode != 0 and "--queue で承認する" in refused.stdout + refused.stderr
+    edit_spec(d, "\n- 依る spec: 2026-11-30-earlier", "")
+    code, errors = lint_goal_errors(repo, d)
+    assert code == 0 and not errors, errors
+    assert goal_approve(repo, d).returncode == 0
+
+
+@pytest.mark.parametrize("adr_line, phrase", [
+    ("", "先頭に `- ADR:"),
+    ("- ADR: docs/adr/2026-01-01-missing.md\n\n", "2026-01-01-missing.md が無い"),
+])
+def test_lint_goal_errors_for_a_missing_adr_like_approve_and_passes_once_it_is_fixed(repo, adr_line, phrase):
+    d = large_goal(repo)
+    good = (d / "spec.md").read_text(encoding="utf-8")
+    edit_spec(d, "- ADR: docs/adr/2026-01-01-game.md\n\n", adr_line)
+    code, errors = lint_goal_errors(repo, d)
+    assert code == 1 and any(phrase in e for e in errors), errors
+    user_says(repo, prompt="目的 OK")
+    refused = run(repo, "approve", str(d), "--by", "目的 OK", "--goal")
+    assert refused.returncode != 0 and phrase in refused.stdout + refused.stderr
+    (d / "spec.md").write_text(good, encoding="utf-8")
+    code, errors = lint_goal_errors(repo, d)
+    assert code == 0 and not errors, errors
+    assert goal_approve(repo, d).returncode == 0
+
+
+def test_lint_goal_errors_for_a_small_spec_without_a_prototype_but_plain_lint_only_notes_it(repo):
+    d = existing_spec(repo)  # 大きさ S・試作の差分なし
+    plain = run(repo, "lint", str(d))
+    assert plain.returncode == 0 and "試作の差分がまだ無い" in plain.stdout, plain.stdout
+    code, errors = lint_goal_errors(repo, d)
+    assert code == 1 and any("試作の差分が無い" in e for e in errors), errors
+    user_says(repo, prompt="目的 OK")
+    refused = run(repo, "approve", str(d), "--by", "目的 OK", "--goal")
+    assert refused.returncode != 0 and "試作の差分が無い" in refused.stdout + refused.stderr
+
+
+@pytest.mark.parametrize("phase", ["building", "done"])
+def test_lint_goal_errors_for_a_spec_that_is_not_in_discovery(repo, phase):
+    from test_autopilot import done_spec
+    d = done_spec(repo) if phase == "done" else approved(repo)
+    assert state(d)["phase"] == phase
+    code, errors = lint_goal_errors(repo, d)
+    assert code == 1 and any("discovery" in e for e in errors), errors
+
+
+def test_lint_goal_with_queue_is_refused_like_approve_goal_with_queue(repo):
+    d = large_goal(repo)
+    user_says(repo, prompt="目的 OK")
+    refused = run(repo, "approve", str(d), "--by", "目的 OK", "--goal", "--queue")
+    linted = run(repo, "lint", str(d), "--goal", "--queue")
+    assert refused.returncode != 0 and linted.returncode != 0
+    assert "--goal は --queue" in refused.stdout + refused.stderr
+    assert "--goal は --queue" in linted.stdout + linted.stderr

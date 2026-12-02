@@ -3,6 +3,7 @@
 - workflow の pip install は、入れる道具をどれも `==` で版を固定する
 - workflow の pytest は `-n auto` で並列に回す
 - CLAUDE.md のテストの行は、venv を作って有効にしてから pip install とテストを回す順で書き、その venv は git が無視する
+- workflow は job を matrix の shard 1〜4 に分け、pytest の step に `<shard>/<本数>` を渡し、1 本が落ちてもほかを止めない
 - CLAUDE.md のテストのコマンドも `-n auto` 付きで、道具は workflow の行を回すと書き、版の数字は書かない
 """
 import re
@@ -61,3 +62,23 @@ def test_claude_md_venv_dir_is_ignored_by_git():
     d, _ = _venv_dir_and_steps()
     r = subprocess.run(["git", "check-ignore", "-q", f"{d}/bin/python"], cwd=REPO)
     assert r.returncode == 0, f"{d}/ が .gitignore に無い"
+
+
+def _matrix_shards():
+    m = re.search(r"^\s*shard:\s*\[([^\]]*)\]", WORKFLOW, re.M)
+    assert m, "strategy.matrix.shard が無い"
+    return [int(x) for x in m.group(1).split(",")]
+
+
+def test_workflow_matrix_lists_shards_1_to_4_without_gaps_and_does_not_fail_fast():
+    assert _matrix_shards() == [1, 2, 3, 4]
+    assert re.search(r"^\s*fail-fast:\s*false\s*$", WORKFLOW, re.M)
+
+
+def test_workflow_passes_shard_env_with_denominator_equal_to_matrix_size_to_the_pytest_step():
+    step = WORKFLOW.split("Run spec-autopilot plugin tests", 1)[1]
+    env = re.search(r"^\s*SPEC_AUTOPILOT_TEST_SHARD:\s*(.+?)\s*$", step, re.M)
+    assert env, "pytest の step に SPEC_AUTOPILOT_TEST_SHARD が無い"
+    m = re.fullmatch(r"\$\{\{\s*matrix\.shard\s*\}\}/(\d+)", env.group(1))
+    assert m, env.group(1)
+    assert int(m.group(1)) == len(_matrix_shards())

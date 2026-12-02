@@ -1,0 +1,14 @@
+- commit: a1942eee28fbe3639dc7a4a08ff7de57e51dcef0
+
+$ python3 .autopilot-qa/check.py   # block した spec を、repo とホームの下のパスを含む --by で approve --by-advisor し直し、status を読む
+R1 pass (approve --by, approve --queue, approve --goal, パスの無い要約)
+R2 pass (approve --by-advisor)
+R3 pass (light approve S, light approve M)
+
+$ bash .autopilot-qa/mut.sh a1942eee28fbe3639dc7a4a08ff7de57e51dcef0 .autopilot-qa/mut-R2-1.patch plugins/spec-autopilot/scripts/autopilot.py plugins/spec-autopilot/tests/test_mask_state_paths.py::test_approve_by_advisor_masks_the_path_after_the_advisor_mark_and_status_still_says_advisor   # 変異 = 相談役の印の後ろだけ伏せない a.by に戻す
+== 変異の前
+1 passed in 7.43s
+== 変異の後
+E       AssertionError: assert '相談役（fable-ad...ocs/a.md を直した' == '相談役（fable-ad...ocs/a.md を直した'
+1 failed in 1.89s
+== 戻した

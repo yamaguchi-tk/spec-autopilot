@@ -1,2 +1,0 @@
-{"kind": "ci", "pr": 135, "sha": "2963b2761e311d30e19a22f8b1b1b02c01060fa4", "result": "success", "started_at": 1795867851.5056021, "at": 1795868042.3729532, "detail": ["spec-autopilot"]}
-{"kind": "ci", "pr": 136, "sha": "21bfacda3d4668aaf263574ff1dff9bfe84fbb96", "result": "success", "started_at": 1795868105.904641, "at": 1795868202.254688, "detail": ["spec-autopilot"]}

@@ -1,0 +1,21 @@
+- commit: 2ed4a8e416ab425004facba16b69a5b2da140561
+
+$ python3 .autopilot-qa/check.py
+  R2 ok: value='abc' rc=4
+  R2 ok: value='0/4' rc=4
+  R2 ok: value='5/4' rc=4
+  R2 ok: value='1/0' rc=4
+  R2 ok: value='1/x' rc=4
+  R2 ok: value='-1/4' rc=4
+  R2 ok: value='1/4/2' rc=4
+  R2 ok: value='2/-4' rc=4
+  R2 ok: value='1.5/4' rc=4
+R2 pass
+
+$ bash .autopilot-qa/mut.sh R2-2 plugins/spec-autopilot/tests/test_shard.py::test_malformed_shard_value_stops_with_usage_error_and_runs_no_test 2ed4a8e416ab425004facba16b69a5b2da140561
+summary: []
+pre: 5 passed in 3.67s
+>       assert proc.returncode == 4
+E       AssertionError: assert 5 == 4
+1 failed, 4 passed in 4.98s
+（変異 `1 <= i` を `0 <= i` にすると落ち、戻した後 `git diff --quiet HEAD -- plugins` は通り、*.applied は残っていない）

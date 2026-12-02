@@ -1721,12 +1721,6 @@ def test_session_start_gives_only_the_advisor_rule_without_active_specs(repo):
     assert str(d) not in text
 
 
-def test_session_start_advisor_rule_has_no_stray_space_after_watashite(tmp_path):
-    text = context(session_start(tmp_path))
-    assert "渡して最初の推奨を出した相談役を 1 本起動し" in text
-    assert "渡して 最初" not in text
-
-
 def test_session_start_advisor_rule_asks_the_human_only_about_facts_permissions_and_purpose_changes(tmp_path):
     text = context(session_start(tmp_path))
     assert "人に問うのは (a) 答えを人しか持たない事実、(b) 利用者の規則が 1 操作ごとに求める操作の許可" in text
@@ -1739,11 +1733,6 @@ def test_session_start_advisor_rule_runs_the_first_stage_advisor_in_the_five_sce
             "block の後の承認し直し（`approve --by-advisor`）、軽量フローの M の承認（`light.py approve`）、"
             "人が相談役を名指ししたとき、IaC の初回の apply を含む spec の 5 つだけ") in text
     assert "この 5 つは次の 2 段の相談で決める" in text
-    assert text.count("1 段目は spec-autopilot:fable-advisor を 1 本") == 1  # 5 つの場面の 2 段の手順は 1 か所
-    # 2 段の相談の指し先（autopilot.md の承認し直しが名指しする語）
-    assert "2 段の相談" in text and "2 段目は、その推奨の `推奨:`・`理由:`・`引いた決定:` の欄だけ" in text
-    assert "main の案と相談役の推奨が同じで advice-checker が `判定: 反証なし` なら人に問わず進む" in text
-    assert "当たる要件だけ park に積んで他を続け" in text and "自走していないときは食い違い（推奨・反証の判定と根拠・自分の案）を添えて人に問う" in text
 
 
 def test_session_start_advisor_rule_checks_mains_option_with_one_advice_checker_only_when_a_repo_fact_backs_it(tmp_path):
@@ -1751,8 +1740,6 @@ def test_session_start_advisor_rule_checks_mains_option_with_one_advice_checker_
     assert ("価値観で残る案が 2 つ以上のとき・人に戻るときの選択肢・レビュー指摘の直し方では、相談役を回さず、main が価値観で選んだ案の"
             " `推奨:`・`理由:`・`引いた決定:` の欄を spec-autopilot:advice-checker に 1 本だけ渡して反証を探させる") in text
     assert "根拠に repo の事実（path:行・コード・引いた決定）があるときだけで、無ければ回さずに進む" in text
-    # 反証ありの扱い: 自走中は park、自走していないときは反証を添えて人に問う
-    assert "反証ありなら、自走中（spec の phase が building でこのセッションが引き受けている。状態の行で分かる）は当たる要件だけ park に積んで他を続け、自走していないときは反証（判定と根拠）と自分の案を添えて人に問う" in text
 
 
 def test_session_start_advisor_rule_runs_nothing_when_values_leave_one_option(tmp_path):
@@ -1766,13 +1753,6 @@ def test_session_start_advisor_rule_reads_values_first_and_proceeds_when_one_opt
     assert "価値観に反する案は選択肢に並べず" in text and "`- 価値観で退けた: <案>（<当たる価値観>）`" in text
     assert "案の数をそろえるために案を作らない" in text
     assert "残る案が 1 つなら人に問わずにその案で進み、理由を ADR かタスクのメモに残す" in text
-
-
-def test_session_start_advisor_rule_makes_the_advisor_check_the_option_main_chose_not_choose_for_main(tmp_path):
-    text = context(session_start(tmp_path))
-    assert "main の代わりに選ぶ役ではなく、main が価値観で選んだ案が人の選びと同じかを確かめる役" in text
-    assert "main の案を渡さず" in text  # main の案を見る前に推奨を決めさせる
-    assert "ユーザーならどの案を選ぶか" not in text
 
 
 @pytest.mark.parametrize("source", ["startup", "resume", "compact", "clear"])
@@ -3594,11 +3574,76 @@ def test_done_says_not_to_commit_the_state_when_specs_are_kept_out(repo):
     assert "state.json を commit する" not in r.stdout and "commit しない" in r.stdout, r.stdout
 
 
-def test_done_still_says_to_commit_the_state_in_a_repo_that_tracks_specs(repo):
+def test_done_says_to_commit_qa_and_tasks_but_not_the_run_records_in_a_repo_that_tracks_specs(repo):
     d = approved(repo)
     make_done(repo, d)
     r = run(repo, "done", str(d))
-    assert r.returncode == 0 and "state.json を commit する" in r.stdout, r.stdout
+    assert r.returncode == 0 and "state.json を commit する" not in r.stdout, r.stdout
+    assert "state.json・awaits.jsonl は commit しない" in r.stdout and "qa.md・tasks.md を commit する" in r.stdout, r.stdout
+
+
+RUN_RECORD_LINES = ["*/state.json", "*/awaits.jsonl"]
+
+
+def specs_ignore_lines(repo):
+    return (repo / "docs" / "specs" / ".gitignore").read_text(encoding="utf-8").splitlines()
+
+
+def test_init_ignores_run_records_in_a_new_repo(repo):
+    """新しく作る repo の init は docs/specs/.gitignore に 2 行を 1 回ずつ書き、git が state.json・awaits.jsonl を拾わない。"""
+    r = run(repo, "init", "game")
+    assert r.returncode == 0
+    assert specs_ignore_lines(repo) == RUN_RECORD_LINES
+    d = Path(r.stdout.strip())
+    (d / "awaits.jsonl").write_text("{}\n", encoding="utf-8")
+    staged = staged_after_add_all(repo)
+    assert "-game/spec.md" in staged and "state.json" not in staged and "awaits.jsonl" not in staged
+
+
+def test_init_adds_the_run_record_lines_once_and_keeps_other_lines_in_a_repo_that_tracks_specs(repo):
+    existing_repo(repo)
+    commit_files(repo, {"docs/specs/2026-01-01-old/spec.md": "# old\n", "docs/specs/.gitignore": "keep-me\n*/awaits.jsonl\n"})
+    assert run(repo, "init", "one").returncode == 0
+    assert run(repo, "init", "two").returncode == 0
+    lines = specs_ignore_lines(repo)
+    assert lines.count("*/state.json") == 1 and lines.count("*/awaits.jsonl") == 1 and "keep-me" in lines
+    for name in ("state.json", "awaits.jsonl"):
+        assert subprocess.run(["git", "check-ignore", "-q", f"docs/specs/2026-01-01-old/{name}"], cwd=repo).returncode == 0
+
+
+def test_init_writes_only_a_star_in_a_repo_that_does_not_track_specs(repo):
+    existing_repo(repo)
+    r = run(repo, "init", "game")
+    assert r.returncode == 0
+    assert (repo / "docs" / "specs" / ".gitignore").read_text(encoding="utf-8") == "*\n"
+
+
+def test_init_notes_how_to_untrack_the_run_records_it_finds_tracked_and_leaves_the_index_alone(repo):
+    existing_repo(repo)
+    commit_files(repo, {"docs/specs/2026-01-01-old/spec.md": "# old\n", "docs/specs/2026-01-01-old/state.json": "{}\n",
+                        "docs/specs/2026-01-01-old/awaits.jsonl": "{}\n", "docs/specs/2026-01-02-b/state.json": "{}\n"})
+    before = subprocess.run(["git", "ls-files"], cwd=repo, capture_output=True, text=True).stdout
+    r = run(repo, "init", "game")
+    note = [ln for ln in r.stderr.splitlines() if "git rm --cached" in ln]
+    assert len(note) == 1 and "3" in note[0], r.stderr
+    assert subprocess.run(["git", "ls-files"], cwd=repo, capture_output=True, text=True).stdout == before
+    assert (repo / "docs/specs/2026-01-01-old/state.json").exists()
+
+
+def test_init_untracking_note_counts_only_records_directly_under_a_spec_directory(repo):
+    """pathspec の `*` は `/` をまたぐので、evidence の下の state.json を数えない `:(glob)` の形にする（.gitignore の `*/state.json` と同じ範囲）。"""
+    existing_repo(repo)
+    commit_files(repo, {"docs/specs/2026-01-01-old/state.json": "{}\n", "docs/specs/2026-01-01-old/evidence/state.json": "{}\n",
+                        "docs/specs/2026-01-01-old/evidence/deep/awaits.jsonl": "{}\n"})
+    note = [ln for ln in run(repo, "init", "game").stderr.splitlines() if "git rm --cached" in ln]
+    assert len(note) == 1 and "を git がまだ 1 件追っている" in note[0], note
+    assert ":(glob)docs/specs/*/state.json" in note[0] and ":(glob)docs/specs/*/awaits.jsonl" in note[0]
+
+
+def test_init_does_not_note_untracking_when_no_run_record_is_tracked(repo):
+    existing_repo(repo)
+    commit_files(repo, {"docs/specs/2026-01-01-old/spec.md": "# old\n"})
+    assert "git rm --cached" not in run(repo, "init", "game").stderr
 
 
 def test_a_repo_that_starts_tracking_specs_commits_the_next_spec(repo):
@@ -3696,12 +3741,25 @@ def test_done_does_not_count_the_size_when_existing_is_false(repo):
     assert "大きさを数えられない" not in r.stdout
 
 
-def test_autopilot_md_points_at_advisor_rule_phrases_that_session_start_gives(tmp_path):
-    text = context(session_start(tmp_path))
+def advisor_procedure_doc(text):
+    """ADVISE が名指す、相談役か検証役を起動する前に読む文書の絶対パスから、そのファイルがあり「## 2 段の相談」の見出しを持つことを確かめ、パスを返す。"""
+    paths = re.findall(r"(/\S+/references/advisor-rule\.md)", text)
+    assert len(paths) == 1, "起動の前に読む文書のパスが 1 つ無い"
+    path = Path(paths[0])
+    assert path.is_file() and path.parent == PLUGIN / "references"
+    assert "## 2 段の相談" in path.read_text(encoding="utf-8").splitlines()
+    return path
+
+
+def test_session_start_names_the_advisor_procedure_doc_that_autopilot_md_points_at(repo, tmp_path):
     command = (PLUGIN / "commands" / "autopilot.md").read_text(encoding="utf-8")
-    for named in ("2 段の相談", "規則の 2 段目"):  # autopilot.md の承認し直しが名指しする指し先
-        assert named in command
-    assert "2 段の相談" in text and "2 段目は、その推奨の" in text
+    assert "規則の 2 段目" not in command and "規則の「2 段の相談」" not in command  # 本文に無い語を指さない
+    assert command.count("`references/advisor-rule.md` の「2 段の相談」") == 3  # 84 行・167 行・171 行の名指し
+    approved(repo)
+    broken = subprocess.run([sys.executable, str(START)], input="not json", capture_output=True, text=True, cwd=repo)
+    texts = [context(session_start(tmp_path, "startup")), context(session_start(repo, "resume")),
+             json.loads(broken.stdout)["hookSpecificOutput"]["additionalContext"]]
+    assert len({advisor_procedure_doc(t) for t in texts}) == 1  # spec の無い所・自走中の spec・hook が状態を読めないとき
 
 
 def test_rework_output_says_which_section_may_be_fixed_and_which_not(repo):

@@ -20,7 +20,7 @@ def test_init_treats_a_directory_without_git_on_path_as_outside_git(tmp_path):
     r = subprocess.run([sys.executable, str(CLI), "init", "demo"], cwd=tmp_path, capture_output=True, text=True, env=env)
     assert r.returncode == 0, r.stderr
     assert "Traceback" not in r.stderr
-    [d] = (tmp_path / "docs" / "specs").iterdir()
+    [d] = [p for p in (tmp_path / "docs" / "specs").iterdir() if p.is_dir()]  # .gitignore は数えない
     assert json.loads((d / "state.json").read_text(encoding="utf-8"))["existing"] is False
 
 
@@ -29,7 +29,7 @@ def test_init_counts_files_as_code_when_git_is_not_on_path(tmp_path):
     (tmp_path / "main.py").write_text("print(1)\n", encoding="utf-8")
     r = subprocess.run([sys.executable, str(CLI), "init", "demo"], cwd=tmp_path, capture_output=True, text=True, env=env)
     assert r.returncode == 0, r.stderr
-    [d] = (tmp_path / "docs" / "specs").iterdir()
+    [d] = [p for p in (tmp_path / "docs" / "specs").iterdir() if p.is_dir()]  # .gitignore は数えない
     assert json.loads((d / "state.json").read_text(encoding="utf-8"))["existing"] is True
 
 

@@ -270,7 +270,7 @@ def by_advisor(repo, d):
 
 def test_by_advisor_reapproval_passes_after_only_the_adr_number_is_fixed(repo):
     d = blocked_numbered(repo)
-    both_ran()
+    both_ran(asked=d)
     renumber(repo, d)
     r = by_advisor(repo, d)
     assert r.returncode == 0, out(r)
@@ -279,7 +279,7 @@ def test_by_advisor_reapproval_passes_after_only_the_adr_number_is_fixed(repo):
 
 def test_by_advisor_reapproval_refuses_a_text_change_or_an_unlinted_spec(repo):
     d = blocked_numbered(repo, "req")
-    both_ran()
+    both_ran(asked=d)
     renumber(repo, d, NUMBERED.replace("横 1 列がそろったとき", "横 2 列がそろったとき"))
     r = by_advisor(repo, d)
     assert r.returncode == 1 and "fable-advisor" in r.stdout, out(r)
@@ -291,7 +291,7 @@ def test_by_advisor_reapproval_refuses_a_text_change_or_an_unlinted_spec(repo):
     assert approve(repo, d).returncode == 0
     assert run(repo, "block", str(d), "--req", "R1", "--reason", "x", "--evidence", "y").returncode == 0
     time.sleep(0.02)
-    both_ran()
+    both_ran(asked=d)
     renumber(repo, d)
     r = by_advisor(repo, d)
     assert r.returncode == 1 and "fable-advisor" in r.stdout, out(r)
@@ -309,7 +309,7 @@ def test_child_queue_by_advisor_passes_after_only_the_adr_number_is_fixed(repo):
     parent = parent_goal(repo)
     d = numbered_child(repo, parent)
     lint_ok(repo, d)
-    both_ran()
+    both_ran(asked=d)
     renumber(repo, d, (d / "spec.md").read_text(encoding="utf-8"))
     r = queue_by_advisor(repo, d)
     assert r.returncode == 0, out(r)
@@ -320,14 +320,14 @@ def test_child_queue_by_advisor_refuses_a_text_change_or_an_unlinted_spec(repo):
     parent = parent_goal(repo)
     d = numbered_child(repo, parent, "req")
     lint_ok(repo, d)
-    both_ran()
+    both_ran(asked=d)
     renumber(repo, d, (d / "spec.md").read_text(encoding="utf-8").replace("横 1 列がそろったとき", "横 2 列がそろったとき"))
     r = queue_by_advisor(repo, d)
     assert r.returncode == 1 and "fable-advisor" in r.stdout, out(r)
     assert state(d)["phase"] == "discovery"
     (repo / NEW).rename(repo / OLD)
     d = numbered_child(repo, parent, "nolint")  # lint を回していない子は、連番だけの直しでも spec.md の最後の変更が起点
-    both_ran()
+    both_ran(asked=d)
     renumber(repo, d, (d / "spec.md").read_text(encoding="utf-8"))
     r = queue_by_advisor(repo, d)
     assert r.returncode == 1 and "fable-advisor" in r.stdout, out(r)

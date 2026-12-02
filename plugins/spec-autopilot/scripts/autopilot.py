@@ -9,9 +9,9 @@
   autopilot.py check <dir> [--stage pr]            要件→タスク→QA の証拠の対応を検査する（既定は範囲の完了条件も見る。
                                                    pr は PR を作る前の検査で、マージ・デプロイ・QA の記録を見ない）
   autopilot.py done <dir>                          check が通れば phase=done にする
-  autopilot.py block <dir> --req R<n> --reason .. --evidence ..   満たせない要件を記録する（phase=blocked）
+  autopilot.py block <dir> --req R<n> --reason .. --evidence .. [--outside]   満たせない要件を記録する（phase=blocked）。--outside は原因が spec の外のとき（outside.py）
   autopilot.py wait <dir> --reason ..             安全規則の確認を人に求める間、自走を止める（phase=wait）
-  autopilot.py resume <dir>                        人の返事の後に自走へ戻す（phase=building）
+  autopilot.py resume <dir>                        人の返事の後に自走へ戻す（phase=building）。block --outside の後は、spec が承認のときと同じなら人の発言なしに戻す
   autopilot.py adopt <dir>                         自走中・確認待ちの spec をこのセッションが引き継ぐ（以後 Stop hook が止める）
   autopilot.py status <dir>                        phase・予算・梯子・残り・続け方を出す（中断・引き継ぎ・compaction の後に読む）
   autopilot.py active                              自走中（building）の spec のディレクトリを出す
@@ -21,7 +21,7 @@
 origin が human の行の時刻で確かめる（hook は知らせや subagent の報告でも動くので、記録の時刻だけでは決めない）。
 origin が無い transcript（headless の claude -p など）では止める。人の役を agent が演じる run だけ、Claude Code を
 起動する側が選び、hook が記録に印を書く（README の「前提と制限」）。
-approve と resume は、その時刻が spec.md（block・done の後はその時刻、resume は wait）より後のときだけ通る。
+approve と resume は、その時刻が spec.md（block・done の後はその時刻、resume は wait）より後のときだけ通る。例外は block --outside の後の resume で、人の発言を求めない（spec.md・ADR の先頭・自走の範囲の節が承認のときと同じで、承認の巡に 1 回だけ。outside.py）。
 
 行の形だけを読み、形の合わない行は誤りにする（自由文は解釈しない）:
   spec.md   要件 `- R1: ...`、QA の方向性の表の行 `| R1 | ... | ... |`、予算 `- 予算: 30 分`
@@ -54,10 +54,11 @@ from stages import (  # noqa: E402（deploy.py・stages.py が autopilot に依�
     COMMENT_BLOCK, MAX_REWORKS, NOT_CODE, QA_ROW, SPEC_FILES, TASK, TEST_PATH, classify, git_lines, repo_root, try_git, requirement_lines, requirements, section, stated_size,
 )
 from light_rules import errors as light_errors, reapproval_errors  # noqa: E402（light.py の判定を下の層に出した。light.py は autopilot.py の上に立つ入口）
+import outside  # noqa: E402（外の原因の block から resume で戻す判定と案内。building・stages だけに依る下の層）
 import morning  # noqa: E402（overnight.py から出した朝の報告と通知。deploy・transcript・stages・state だけを import する下の層。`from morning import report` は out.report とぶつかるので使わない）
 import review_rules  # noqa: E402（overnight.py から出した review の前提の判定。stages・deploy だけを import する下の層）
 from out import AFTER_DONE, refuse, report  # noqa: E402（goal.py が autopilot に依らないよう下の層に移した名前。テストは autopilot.<名前> で使い続ける）
-from session import recorded_specs, release, session_file  # noqa: E402
+from session import open_record, record_spec, recorded_specs, release, session_file  # noqa: E402
 from state import approver_line, load_state, save_state  # noqa: E402
 from transcript import _iso_epoch, anomaly_line, cmd_anomalies, done_anomalies, transcript_lines  # noqa: E402
 
@@ -254,22 +255,6 @@ def require_user_after(d, since, what):
     if (max(said) if trusted else said[0]) <= since:
         sys.exit(f"{what}の後に人の発言が記録されていない（届いたのは知らせ・subagent の報告だけ）。人に示して返事を受けてから実行する")
     return session
-
-
-def record_spec(d, session):
-    """spec をセッションの記録に足す。セッションが分からなければ False。"""
-    f = session_file(session)
-    if f is None:
-        return False
-    try:
-        paths = [str(x) for x in recorded_specs(session)]
-    except (OSError, ValueError):
-        paths = []
-    if str(d.resolve()) not in paths:
-        paths.append(str(d.resolve()))
-    f.parent.mkdir(parents=True, exist_ok=True)
-    f.write_text(json.dumps(paths, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
-    return True
 
 
 def take_over(d, session, what):
@@ -922,16 +907,15 @@ def cmd_init(a):
             s["uncommitted"] = uncommitted
         keep_out_of_commits(root, uncommitted)
     save_state(d, s)
+    open_record(os.environ.get("CLAUDE_CODE_SESSION_ID"))
     exclude_check_scripts(root)
+    keep_run_records_out(root, s)
     if s.get("uncommitted"):
         print(f"NOTE: この repo は {'・'.join(s['uncommitted'])} の下を commit していない。{'・'.join(s['uncommitted'])} は "
               "commit しない（置き場に中身が `*` の .gitignore を書いた。git add -f もしない）。spec を commit しないときは要件の要約を、"
               "ADR を commit しないときは作り方の選択を、PR の本文に書く", file=sys.stderr)
     print(d)
     return 0
-
-
-IGNORE_ALL = "*\n"
 
 
 def keep_out_of_commits(root, uncommitted):
@@ -941,16 +925,30 @@ def keep_out_of_commits(root, uncommitted):
         p = root / k / ".gitignore"
         if k in uncommitted:
             p.parent.mkdir(parents=True, exist_ok=True)
-            p.write_text(IGNORE_ALL, encoding="utf-8")
-        elif p.is_file() and p.read_text(encoding="utf-8") == IGNORE_ALL and not git_lines(root, "ls-files", "--", str(p.relative_to(root))):
+            p.write_text("*\n", encoding="utf-8")
+        elif p.is_file() and p.read_text(encoding="utf-8") == "*\n" and not git_lines(root, "ls-files", "--", str(p.relative_to(root))):
             p.unlink()
+
+
+def keep_run_records_out(root, s):
+    """docs/specs を追う repo だけ、置き場の .gitignore に実行の記録の 2 行を足し（重ねず、ほかの行は残す）、git がまだ追う分は外し方を NOTE に出す。"""
+    if "docs/specs/" in (s.get("uncommitted") or []):
+        return
+    ignore = ("*/state.json", "*/awaits.jsonl")
+    spec = [f":(glob)docs/specs/{ln}" for ln in ignore]  # pathspec の `*` は `/` をまたぐので glob にして .gitignore の行と同じ範囲にする
+    p = root / "docs" / "specs" / ".gitignore"
+    lines = p.read_text(encoding="utf-8").splitlines() if p.is_file() else []
+    p.write_text("".join(f"{ln}\n" for ln in [*lines, *(x for x in ignore if x not in lines)]), encoding="utf-8")
+    out = try_git(root, ["ls-files", "-z", "--", *spec])
+    if n := len([f for f in out.stdout.split("\0") if f]) if out and out.returncode == 0 else 0:
+        print(f"NOTE: 実行の記録（state.json・awaits.jsonl）を git がまだ {n} 件追っている。ファイルは消さずに外すには `git ls-files -z -- {' '.join(map(repr, spec))} | xargs -0 git rm --cached -q --` を回す（init は index を変えない）", file=sys.stderr)
 
 
 def commit_note(s):
     """done の後に commit するものの知らせ。spec を commit しない repo では commit させない。"""
     if "docs/specs/" in (s.get("uncommitted") or []):
         return "spec・state.json・qa.md・tasks.md は commit しない（この repo は docs/specs を commit していない）"
-    return "state.json を commit する"
+    return "state.json・awaits.jsonl は commit しない（docs/specs/.gitignore で外してある）。qa.md・tasks.md を commit する"
 
 
 def exclude_check_scripts(root):
@@ -967,8 +965,10 @@ def exclude_check_scripts(root):
 
 
 def cmd_lint(a):
+    __import__("goal").refuse_mix(a)  # approve --goal と同じく --queue と一緒には使えない
     try:
-        errors, warnings = lint(Path(a.dir), preflight=True, goal=a.goal, ahead=ahead_minutes(Path(a.dir)) if a.queue else 0)
+        errors, warnings = lint(Path(a.dir), at_approve=a.goal, preflight=True, goal=a.goal, ahead=ahead_minutes(Path(a.dir)) if a.queue else 0)
+        errors += consent.refusals(Path(a.dir), goal=True) if a.goal else []  # approve --goal が人の発言のほかで断る検査（依る spec・phase・ADR 行）
     except OSError as e:  # spec.md や state.json を開けない（読み取り権が無い）。traceback にせず、lint を通せないと返す
         return report([f"spec.md を読めない（{type(e).__name__}）。{a.dir} の権限を確かめる"], [], "")
     code = report(errors, warnings, "lint: OK")
@@ -1033,7 +1033,7 @@ def enqueue(d, s, by, session, warnings):
     deps = [x for x in recorded_specs(session) if x.name == name]
     if name and len(deps) == 1:  # 依る spec が done・block で記録から外れても引けるよう、承認のときに対を残す
         remember(d, deps[0])
-    s.update(phase="queued", queued_from=s.get("phase"), queued_at=time.time(), approved_by=by, spec_sha256=sha(d), after=name)  # state.json は commit されるので、パスは書かず名前だけ
+    s.update(phase="queued", queued_from=s.get("phase"), queued_at=time.time(), approved_by=by, spec_sha256=sha(d), after=name)  # 手元のパスを残さないため名前だけ（利用する repo では state.json が commit されうる）
     take_over(d, session, "承認")
     save_state(d, s)
     return report([], warnings, f"queued: 承認した。{NEXT} で承認した順に着手する（人の発言は要らない）")
@@ -1069,6 +1069,9 @@ def human_errors(s, scope):
     return []
 
 
+def scope_of(d): return scope_sha(section((d / "spec.md").read_text(encoding="utf-8"), "自走の範囲"))  # 今の節のハッシュ。承認のときの scope_sha256 と突き合わせる
+
+
 def reply_needed(s, d):  # block の後の spec が、相談役で承認し直せず人の返事が要る形か。承認の門（cmd_approve）と同じ 3 つ（軽量フローの大きさ・範囲の節・満たすかの列）を見る。block と status の案内が使う
     text = (d / "spec.md").read_text(encoding="utf-8")
     return reapproval_errors(s, text) or human_errors(s, scope_sha(section(text, "自走の範囲"))) or __import__("advisor_approval").fulfil_errors(s, text)
@@ -1079,8 +1082,7 @@ def cmd_approve(a):
     import advisor_approval, goal  # noqa: E401
     goal.refuse_mix(a)
     errors, warnings = queue_lint(d) if a.queue else lint(d, at_approve=True, goal=a.goal)
-    if not a.queue and after_name(d) and load_state(d).get("phase") == "discovery":
-        errors.append("依る spec のある spec は --queue で承認する（着手のときに lineup.py next が依る spec の先端に載せ替える）")
+    errors += consent.after_errors(d, a.queue)
     if errors:
         return report(errors, warnings, "")
     s = load_state(d)
@@ -1089,24 +1091,23 @@ def cmd_approve(a):
     child = a.by_advisor and a.queue and s.get("phase") == "discovery"  # 目的の spec の子の承認（親の記録と相談役 2 本で通す）
     if a.by_advisor and not child and (errors := reapproval_errors(s, text) + (human_errors(s, scope) or advisor_approval.fulfil_errors(s, text))):
         return report(errors, warnings, "")
-    if s.get("phase") not in ("discovery", "blocked", "done"):
-        sys.exit(f"approve は壁打ち中（discovery）・block の後・done の後だけ受ける（phase={s.get('phase')}）")
-    if adr := adr_error(d):
-        sys.exit(f"{adr}。作り方の選択を ADR に書いてから承認する")
+    if errors := consent.phase_errors(d, a.goal):  # 相談役の検査の後、人の発言の門の前
+        return report(errors, warnings, "")
     since, what = since_of(s, consent.origin(d, s))
     session = os.environ.get("CLAUDE_CODE_SESSION_ID") if a.by_advisor else require_user_after(d, since, what)
-    if a.by_advisor and (errors := goal.child_errors(d, scope, session, since) if child else advisor_approval.reply_errors(session, since)):
+    errors, excused = (goal.child_errors(d, scope, session, since) if child else advisor_approval.reply_errors(session, since, d)) if a.by_advisor else ([], [])
+    if errors:
         return report(errors, warnings, "")
-    by = advisor_approval.BY_PREFIX + a.by if a.by_advisor else a.by
-    if a.goal: return goal.approve(d, by, scope, warnings)  # noqa: E701
-    s.update(fulfil=advisor_approval.fulfil_of(text), scope_sha256=scope)  # fulfil: 同じく、満たすかの列が 全部 から 一部 に動いたかを見る控え。scope_sha256: 次の --by-advisor が「最後の承認のときの節」と突き合わせる（enqueue・begin はそのまま save する）
+    by = stages.masked(d, a.by)  # 承認の要約の手元のパスは伏せる（印は伏せる文の外）
+    by = advisor_approval.BY_PREFIX + by if a.by_advisor else by
+    if a.goal: return goal.approve(d, by, scope, warnings, session)  # noqa: E701
+    advisor_approval.record_approval(s, text, scope, excused)  # 次の --by-advisor が突き合わせる控えと、数えなかった確かめられないの主張を state に置く（enqueue・begin はそのまま save する）
     if a.queue:
         return enqueue(d, s, by, session, warnings)
     budget = begin(d, s, by, s.get("phase"))
     take_over(d, session, "承認")
     save_state(d, s)
-    report([], warnings, f"approved: 予算 {budget} 分。ここから自走する")
-    return 0
+    return report([], warnings, f"approved: 予算 {budget} 分。ここから自走する")
 
 
 def cmd_size(a):
@@ -1169,13 +1170,13 @@ def cmd_block(a):
     if gate and not (a.no_rollback or "").strip():
         sys.exit(f"本番が良くない: {gate[0]}。戻してから block するか、戻せない理由を --no-rollback で書く（朝の報告の先頭に出る）")
     wait_at = float(s["wait"]["at"]) if s.get("phase") == "wait" and s.get("wait") else None
-    s.update(phase="blocked", blocked={"req": a.req, "reason": a.reason, "evidence": a.evidence, "at": time.time(),
-                                       **({"no_rollback": a.no_rollback} if gate else {})})
+    s.update(phase="blocked", blocked=outside.mark(s, {"req": a.req, "reason": stages.masked(d, a.reason), "evidence": stages.masked(d, a.evidence),
+                                                       "at": time.time(), **({"no_rollback": stages.masked(d, a.no_rollback)} if gate else {})}, a.outside))
     s["anomalies"] = done_anomalies(s, session_transcript())  # 朝の報告に出す前に、Stop hook が数えた発言を判定し直す（done と同じ）
     save_state(d, s)
     release(d)
     __import__("runlog").record(d, s, "block", s["blocked"]["at"], top_end=wait_at or s["blocked"]["at"])
-    print(f"blocked: {a.req}。" + ("人に示す前に、spec を直し、fable-advisor → advice-checker を起動して `approve --by-advisor` で承認し直すのを試す（数えられるのは spec を直した後に起動した相談役だけ）。通らなければ `lineup.py next` で次に進み、人に 1 通で示す" if not reply_needed(s, d) else "人に 1 通で示して返事を待つ（この spec は相談役で承認し直せない）"))
+    print(f"blocked: {a.req}。{outside.block_guidance(s, d, scope_of(d), reply_needed(s, d))}")
     morning.notify(d)
     return 0
 
@@ -1190,7 +1191,7 @@ def cmd_wait(a):
     gate = __import__("deploy").production_errors(d, s, done=False)
     if gate:
         sys.exit(f"本番が良くないまま wait にしない: {gate[0]}")
-    s.update(phase="wait", wait={"reason": a.reason, "at": time.time()})
+    s.update(phase="wait", wait={"reason": stages.masked(d, a.reason), "at": time.time()})
     save_state(d, s)
     print("wait: 確認を人に 1 通で示す。返事を受けたら resume で戻る")
     return 0
@@ -1199,6 +1200,12 @@ def cmd_wait(a):
 def cmd_resume(a):
     d = Path(a.dir)
     s = load_state(d)
+    if s.get("phase") == "blocked":  # 外の原因の block は、spec が承認のときと同じなら人の発言なしに戻る（outside.py）
+        if msg := outside.resume_refusal(s, d, scope_of(d)): refuse(s, msg)
+        take_over(d, os.environ.get("CLAUDE_CODE_SESSION_ID"), "再開")
+        print(outside.resumed_line(outside.resume(s, time.time())))
+        save_state(d, s)
+        return 0
     if s.get("phase") != "wait":
         refuse(s, "resume は wait の後だけ受ける")
     session = require_user_after(d, float(s["wait"]["at"]), "wait")
@@ -1245,10 +1252,11 @@ def status(d):
     elif phase == "wait":
         lines.append(f"確認待ち: {(s.get('wait') or {}).get('reason')}。人の返事を受けてから autopilot.py resume {d}")
     elif phase == "queued":
-        lines.append("承認済みで着手待ち: lineup.py next で承認した順に着手する（人の発言は要らない）")
+        w = (s.get("waiting_on") or {}).get("reason")
+        lines.append("承認済みで着手待ち: lineup.py next で承認した順に着手する（人の発言は要らない）"
+                     + (f"。今は待つ: {w}（戻れば次の next が着手する）" if w else ""))
     elif phase == "blocked":
-        b = s.get("blocked") or {}
-        lines.append(f"人に戻した: {b.get('req')}（{b.get('reason')}）。" + ("まず spec を直して approve --by-advisor の承認し直しを試し、通らなければ人に 1 通で示して人の返事を待ち、/autopilot の「人に戻るとき」の手順に従う" if not reply_needed(s, d) else "人の返事を待ち、返事を受けたら /autopilot の「人に戻るとき」の手順に従う"))
+        lines.append(outside.status_line(s, d, scope_of(d), reply_needed(s, d)))
     elif phase == "discovery":
         lines.append("壁打ち中: /autopilot の A・B の手順で spec を詰める")
     elif phase == "done":
@@ -1320,7 +1328,7 @@ def cmd_fail(a):
         sys.exit(f"--from は {' / '.join(FAIL_SOURCES)} のどれか")
     if not a.evidence.strip():
         sys.exit("--evidence は空にできない")
-    msg = add_fail(s, a.req, a.source, a.evidence)
+    msg = add_fail(s, a.req, a.source, stages.masked(d, a.evidence))
     if a.source == "impl":  # 実装役が満たせなかったら、次のレビューを待たずに段を上げて作り直す（上げた段を渡すたびに 1 段）
         reviews = s.get("reviews") or []
         msg += "\n" + (raise_impl(d, s, a.req, "実装役の失敗", reviews[-1]["at"] if reviews else float(s.get("approved_at", 0)))
@@ -1452,6 +1460,7 @@ def main(argv=None):
     for flag in ("--req", "--reason", "--evidence"):
         bp.add_argument(flag, required=True)
     bp.add_argument("--no-rollback")
+    bp.add_argument("--outside", action="store_true")  # 原因が spec の外（差分の外のテストの赤など）。spec が承認のときと同じなら、resume で人の発言なしに戻れる
     wp = sub.add_parser("wait")
     wp.add_argument("dir")
     wp.add_argument("--reason", required=True)

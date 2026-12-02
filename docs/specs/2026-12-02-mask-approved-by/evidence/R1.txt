@@ -1,0 +1,19 @@
+- commit: a1942eee28fbe3639dc7a4a08ff7de57e51dcef0
+
+$ python3 -m pytest plugins/spec-autopilot/tests/test_autopilot.py plugins/spec-autopilot/tests/test_light.py plugins/spec-autopilot/tests/test_goal.py plugins/spec-autopilot/tests/test_advisor_approval.py plugins/spec-autopilot/tests/test_mask_state_paths.py -q -n auto
+753 passed in 102.88s (0:01:42)
+
+$ python3 .autopilot-qa/check.py   # repo を HOME の下に置き、CLI approve --by・--queue・--goal にパスを含む要約を渡す
+R1 pass (approve --by, approve --queue, approve --goal, パスの無い要約)
+R2 pass (approve --by-advisor)
+R3 pass (light approve S, light approve M)
+
+$ bash .autopilot-qa/mut.sh a1942eee28fbe3639dc7a4a08ff7de57e51dcef0 .autopilot-qa/mut-R1-1.patch plugins/spec-autopilot/scripts/autopilot.py <test_mask_state_paths.py の approve・approve_queue・approve_goal の 3 本>   # 変異 = base の autopilot.py（伏せない）
+== 変異の前
+3 passed in 2.79s
+== 変異の後
+E       AssertionError: assert '/private/var...es.md を読んで OK' == '<repo>/docs/...es.md を読んで OK'
+E       AssertionError: assert '/private/var...es.md を読んで OK' == '<repo>/docs/...es.md を読んで OK'
+E       AssertionError: assert '/private/var...es.md を読んで OK' == '<repo>/docs/...es.md を読んで OK'
+3 failed in 3.02s
+== 戻した

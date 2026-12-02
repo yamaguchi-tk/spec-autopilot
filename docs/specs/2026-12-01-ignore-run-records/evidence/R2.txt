@@ -1,0 +1,4 @@
+- commit: ddf592bfd8e3ec13f77565afa3a1fff1e57ac282
+$ python3 -m pytest plugins/spec-autopilot/tests/test_autopilot.py::test_init_notes_how_to_untrack_the_run_records_it_finds_tracked_and_leaves_the_index_alone plugins/spec-autopilot/tests/test_autopilot.py::test_init_untracking_note_counts_only_records_directly_under_a_spec_directory plugins/spec-autopilot/tests/test_autopilot.py::test_init_does_not_note_untracking_when_no_run_record_is_tracked -q -p no:xdist
+...                                                                      [100%]
+3 passed in 4.55s

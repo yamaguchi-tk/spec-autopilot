@@ -8,6 +8,9 @@
   cwd の repo の spec は見ない（fork や同じ repo の別のセッションを止めないため）。記録の無いセッションは止めない
 - セッションの記録が壊れている・記録した spec が消えたときは、読めない spec として扱う
 - phase が building と分かった spec は、成果物が読めなくても止める。phase が許可リストに無い値なら読めない spec として扱う
+- 問いの形: このセッションの記録のファイル（sessions/<id>.json。init・approve・adopt・resume が作る。並びが空でも対象）があり、
+  ほかに止める理由が無いとき、最後の assistant の文に問いの行（全角の ？ で終わる行。コードブロック・引用・表の行を除く）があれば、
+  問いの行がちょうど 1 つ・`問いの種類:`（3 つのどれか）・`背景:`・`推奨:` の行が無いと止める。同じ理由の押し返しが続けて 2 回あれば放す
 - 連続 block の上限は Claude Code に任せる（自前では数えない）
 - 自走の異常の件数（transcript.anomalies）は知らせるだけで、止める・放すには使わない（with_notice）
 - 止める理由があっても、このセッションが background で起動した agent を待っていて、起こし直しの期限 timer
@@ -419,11 +422,20 @@ def decide(autopilot, payload, deadline=None):
         except Exception as e:
             nxt = None
             unreadable.append(f"まとめて承認した spec の行列を読めない（{type(e).__name__}）。lineup.py next を回して確かめる")
+        if not nxt and not unreadable:
+            try:
+                nxt = goal_demand(autopilot, payload, deadline)
+            except Exception as e:
+                unreadable.append(f"目的の spec の記録（goals.json か親の state.json）を読めない（{type(e).__name__}）。親の state.json と sessions/<id>.goals.json を確かめる")
         if nxt:
             reasons.append(nxt)
     if unreadable and retry:
         notices.extend(unreadable)
         unreadable = []
+    if not reasons and not unreadable:  # ほかに止める理由が無いときだけ、最後に問いの形を当てる
+        asked = question_demand(autopilot, payload, deadline)
+        if asked:
+            return {"decision": "block", "reason": asked, **({"systemMessage": "\n".join(notices)} if notices else {})}
     state = wait_state(payload, deadline=deadline) if reasons or unreadable else None
     if state == "release":
         return None  # 起き直した後の停止で check を当て直す
@@ -444,6 +456,81 @@ def lineup_demand(autopilot, payload):
     rows = [(d, autopilot.load_state(d)) for d in recorded(autopilot, payload, [])]
     over = {d for d, s in rows if s.get("phase") == "building" and (lambda v: v[0] > 2 * v[1])(deploy.budget_view(d, s))}
     return lineup.demand(rows, over)
+
+
+def goal_demand(autopilot, payload, deadline=None):
+    """このセッションが目的として承認した親に、進める子か子の無い要件が残るとき、子を作る・相談役で承認する・`lineup.py next` で進める求めの文か None。
+    自走中の spec か着手できる spec があるときと、同じ文を続けて 2 回押し返した後（transcript が読めないときも）は None。
+    見回り役は lineup_demand だけを読む（この求めだけでは止まったセッションを起こさない）。"""
+    import goal
+    import lineup
+    import transcript
+
+    session = payload.get("session_id")
+    parents = goal.recorded_goals(session)
+    if not parents:
+        return None
+    rows = [(d, autopilot.load_state(d)) for d in recorded(autopilot, payload, [])]
+    if any(s.get("phase") == "building" or lineup.startable(d, s, rows) or lineup.review_wait(s) for d, s in rows):
+        return None
+    lines = []
+    for parent in parents:
+        if not parent.is_dir():
+            continue
+        children, reqs = goal.remaining(parent, session)
+        if children or reqs:
+            lines.append(f"目的の spec {parent.name} に残りがある"
+                         + (f"。残る子: {'・'.join(children)}" if children else "")
+                         + (f"。子の無い親の要件: {'・'.join(reqs)}" if reqs else ""))
+    if not lines:
+        return None
+    text = ("\n".join(lines) + "。子を作る（子の無い要件）か、残る子を spec-autopilot:fable-advisor・advice-checker の 2 段で承認し"
+            "（`autopilot.py approve <dir> --by \"<要約>\" --queue --by-advisor`。両方の起動の prompt に、行の先頭が "
+            "`spec のディレクトリ: <承認する spec のディレクトリ>` の行を 1 本書く）、`lineup.py next` で進める（人に聞かずに続ける）")
+    path = payload.get("transcript_path")
+    try:
+        if not isinstance(path, str) or not path or transcript.pushed_streak(path, text, deadline) >= 2:
+            return None
+    except (OSError, transcript.Overdue):
+        return None
+    return text
+
+
+QUESTION_KINDS = ("人しか知らない事実", "操作の許可", "目的を変える決定")
+QUESTION_HEAD = "人への問いの形が決まりに合っていない。"
+
+
+def question_demand(autopilot, payload, deadline=None):
+    """このセッションの記録のファイルがある（init・approve・adopt・resume をした）とき、最後の assistant の文の問いの形が
+    決まりに合わなければ、書き直すか問わずに進むよう求める文か None。問いの行が無いとき・形が合うとき・同じ文を続けて 2 回押し返した後・
+    transcript が読めない（時間の上限を過ぎた）ときは None。問いの中身（背景が十分か・種類が合うか）は見ない。"""
+    import transcript
+
+    path = payload.get("transcript_path")
+    try:
+        f = autopilot.session_file(payload.get("session_id"))
+        if f is None or not f.exists() or not isinstance(path, str) or not path:
+            return None
+        body = transcript.last_reply(path, deadline)
+        asks = transcript.question_lines(body)
+        if not asks:
+            return None
+        rows = [x.strip() for x in body.split("\n")]
+        kinds = [x[len("問いの種類:"):].strip() for x in rows if x.startswith("問いの種類:")]
+        lacks = (([] if len(asks) == 1 else [f"`？` で終わる行が {len(asks)} 行ある（ちょうど 1 行にする）"])
+                 + ([] if len(kinds) == 1 and kinds[0] in QUESTION_KINDS else
+                    ["`問いの種類:` の行が 1 つで、値が「" + "」「".join(QUESTION_KINDS) + "」のどれかの形にする"])
+                 + ([] if any(x.startswith("背景:") and len(x) > len("背景:") for x in rows) else
+                    ["`背景:` の行に、問う理由になった出来事を書く（子の番号・要件の番号などの内部の呼び名には、同じ行で何を指すかを添える）"])
+                 + ([] if any(x.startswith("推奨:") and len(x) > len("推奨:") for x in rows) else ["`推奨:` の行を書く"]))
+        if not lacks:
+            return None
+        text = (QUESTION_HEAD + "問いの行: " + " / ".join(asks) + "\n- " + "\n- ".join(lacks)
+                + "\n問いは、問いの種類:・背景:・推奨: の 3 行を付けて `？` で終わる行を 1 つだけ書き直して示す。"
+                "3 つの種類（人しか知らない事実・操作の許可・目的を変える決定）に当たらない問いなら、問わずに進める。")
+        return None if transcript.pushed_streak(path, text, deadline) >= 2 else text
+    except (OSError, ValueError, transcript.Overdue):  # transcript・記録が読めない・時間の上限を過ぎたときは止めない（ほかの例外は main の「判定できない」に届ける）
+        return None
 
 
 def anomaly_notice(autopilot, payload, deadline=None):

@@ -617,7 +617,7 @@ def cmd_merged(a):
         if err:
             print(f"ERROR: PR {a.pr} のマージは spec のマージを戻していない: {err}")
             return 1
-        entry.update(rollback=True, reason=a.reason)
+        entry.update(rollback=True, reason=stages.masked(d, a.reason))
     merges.append(entry)
     if s.get("merged_at") is None:  # マージ後の予算は承認のときに固めた値（spec を読み直さない）
         s.update(merged_at=time.time(), paused_at_merge=float(s.get("paused_sec", 0)))
@@ -642,10 +642,11 @@ def cmd_qa(a):
         sys.exit("証拠のファイルが、最後に終わったデプロイの待ち（デプロイの起動が「なし」なら最後のマージ）より後に"
                  "書かれていない。デプロイ（なしならマージ）の後に QA を回す")
     mtime = f.stat().st_mtime
-    if any(q.get("evidence") == str(f) and q.get("mtime") == mtime for q in got(s, "qa_runs", [])):
+    shown = stages.masked(d, str(f))
+    if any(q.get("evidence") == shown and q.get("mtime") == mtime for q in got(s, "qa_runs", [])):
         print("qa: 記録済み")
         return 0
-    s.setdefault("qa_runs", []).append({"evidence": str(f), "mtime": mtime, "smoke": a.smoke, "at": time.time()})
+    s.setdefault("qa_runs", []).append({"evidence": shown, "mtime": mtime, "smoke": a.smoke, "at": time.time()})
     state.save_state(d, s)
     try:
         label = production_label(d, s) or "確かめていない"
@@ -666,7 +667,7 @@ def cmd_rolled_back(a):
     f = Path(a.evidence)
     require_command_output(f, cmd)
     mtime = fresh_evidence_mtime(d, s, f)
-    s.setdefault("rolled_back", []).append({"reason": a.reason, "evidence": str(f), "mtime": mtime, "at": time.time()})
+    s.setdefault("rolled_back", []).append({"reason": stages.masked(d, a.reason), "evidence": stages.masked(d, str(f)), "mtime": mtime, "at": time.time()})
     state.save_state(d, s)
     print("rolled-back: 記録した。smoke を確かめ直して overnight.py qa --smoke で記録する")
     return 0
@@ -693,9 +694,9 @@ def require_command_output(f, cmd):
         sys.exit(f"証拠のファイルに、宣言したコマンドの `$ {cmd}` の行とその出力が無い: {f}")
 
 
-def rolled_back_already(s, f, mtime):
-    """同じ証拠のファイルを同じ更新の時刻で、もう記録したか。"""
-    return any(r.get("evidence") == str(f) and r.get("mtime") == mtime for r in got(s, "rolled_back", []))
+def rolled_back_already(d, s, f, mtime):
+    """同じ証拠のファイルを同じ更新の時刻で、もう記録したか（state.json には伏せたパスを書くので、伏せた値で比べる）。"""
+    return any(r.get("evidence") == stages.masked(d, str(f)) and r.get("mtime") == mtime for r in got(s, "rolled_back", []))
 
 
 def fresh_evidence_mtime(d, s, f):
@@ -704,7 +705,7 @@ def fresh_evidence_mtime(d, s, f):
     since += deploy_floor(d, s)
     since += [float(q["at"]) for q in got(s, "qa_runs", []) if q.get("smoke") in ("fail", "unknown")]
     mtime = f.stat().st_mtime
-    if mtime <= max(since, default=0) or rolled_back_already(s, f, mtime):
+    if mtime <= max(since, default=0) or rolled_back_already(d, s, f, mtime):
         sys.exit("証拠のファイルが、最後のマージ・デプロイ・smoke の fail より後に書かれていないか、記録済み。戻した後の出力で記録する")
     return mtime
 
@@ -719,14 +720,15 @@ def cmd_park(a):
     if a.req and a.req not in stages.requirements((d / "spec.md").read_text(encoding="utf-8")):
         sys.exit(f"{a.req} は spec.md の要件に無い")
     n = len(got(s, "merges", []))
-    if any((p.get("kind"), p.get("op"), p.get("req"), p.get("merges", 0)) == (a.kind, a.op, a.req, n)
+    op, reason = stages.masked(d, a.op), stages.masked(d, a.reason)  # state.json には伏せた値を書くので、記録済みの判定も伏せた op で比べる
+    if any((p.get("kind"), p.get("op"), p.get("req"), p.get("merges", 0)) == (a.kind, op, a.req, n)
            for p in got(s, "parked", [])):
-        print(f"parked: {a.op} は記録済み")
+        print(f"parked: {op} は記録済み")
         return 0
-    s.setdefault("parked", []).append({"kind": a.kind, "op": a.op, "reason": a.reason, "req": a.req, "merges": n,
+    s.setdefault("parked", []).append({"kind": a.kind, "op": op, "reason": reason, "req": a.req, "merges": n,
                                        "at": time.time()})
     state.save_state(d, s)
-    print(f"parked: {a.op}。止めずに残りを進める（この操作に頼る要件は qa.md で unverified（park: ...）にする）")
+    print(f"parked: {op}。止めずに残りを進める（この操作に頼る要件は qa.md で unverified（park: ...）にする）")
     return 0
 
 

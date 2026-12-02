@@ -9,6 +9,7 @@
 - 想定するのは事故（main が人の承認の無い子を回すこと）。承認の記録の書き換えは守らない
 """
 import fcntl
+import json
 import os
 import re
 import sys
@@ -18,10 +19,9 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 import advisor_approval  # noqa: E402
-import merged_child  # noqa: E402
 from out import refuse, report  # noqa: E402
-from session import release  # noqa: E402
-from stages import COMMENT_BLOCK, REQ, repo_root, section  # noqa: E402
+from session import release, session_file  # noqa: E402
+from stages import COMMENT_BLOCK, REQ, section  # noqa: E402
 from state import load_state, save_state  # noqa: E402
 
 PARENT = re.compile(r"^- 親 spec:[ \t]*(.*?)[ \t]*$", re.M)
@@ -37,16 +37,66 @@ def record(d, by, scope):
 
 
 def refuse_mix(a):
-    """--goal は人の発言で 1 回の承認。--queue・--by-advisor（子の承認）とは一緒に使わせない。"""
-    if a.goal and (a.queue or a.by_advisor):
+    """--goal は人の発言で 1 回の承認。--queue・--by-advisor（子の承認）とは一緒に使わせない。approve と lint --goal が呼ぶ（lint に --by-advisor は無い）。"""
+    if a.goal and (a.queue or getattr(a, "by_advisor", False)):
         sys.exit("--goal は --queue・--by-advisor と一緒に使えない（目的の承認は人の発言で 1 回）")
 
 
-def approve(d, by, scope, warnings):
-    """approve --goal。人の発言の門と lint は呼び出し側が通した後に呼ぶ。壁打ち中（discovery）の spec だけ受ける。"""
+def goals_file(session):
+    """このセッションが目的として承認した親の絶対パスの記録（セッションの記録の隣）。session の形が受理集合の外なら None。"""
+    f = session_file(session)
+    return f.with_name(f"{session}.goals.json") if f else None
+
+
+def recorded_goals(session):
+    """記録した親のディレクトリ。記録が無ければ []、形が読めなければ ValueError（Stop hook が 1 回止める）。"""
+    f = goals_file(session)
+    if f is None or not f.exists():
+        return []
+    try:
+        paths = json.loads(f.read_text(encoding="utf-8"))
+    except UnicodeDecodeError as e:
+        raise ValueError(f"{f.name} が読めない") from e
+    if not isinstance(paths, list) or not all(isinstance(x, str) for x in paths):
+        raise ValueError(f"{f.name} の形が読めない")
+    return [Path(x) for x in paths]
+
+
+def add_goal(d, session):
+    """親 d を goals.json に足す。隣のロックファイルを排他で取り、その中で読み直して足し、一時ファイルに書いて置き換える。
+    形が読めない記録は、別の名前に残して知らせ、残せる分（今の親）だけで続ける。セッションが分からなければ False。"""
+    f = goals_file(session)
+    if f is None:
+        return False
+    f.parent.mkdir(parents=True, exist_ok=True)
+    with open(f.with_name(f.name + ".lock"), "w") as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX)
+        try:
+            paths = [str(x) for x in recorded_goals(session)]
+        except (OSError, ValueError) as e:
+            kept = f.with_name(f"{f.name}.broken-{time.time_ns()}")
+            f.replace(kept)
+            print(f"NOTE: {f.name} が読めなかった（{type(e).__name__}）。中身は {kept.name} に残し、今の親だけで続ける")
+            paths = []
+        if str(d.resolve()) not in paths:
+            paths.append(str(d.resolve()))
+        tmp = f.with_name(f"{f.name}.{os.getpid()}.tmp")
+        tmp.write_text(json.dumps(paths, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+        tmp.replace(f)
+    return True
+
+
+def approve(d, by, scope, warnings, session=None):
+    """approve --goal。人の発言の門と lint は呼び出し側が通した後に呼ぶ。壁打ち中（discovery）の spec だけ受ける。
+    session（承認を実行したセッションの id）の goals.json に親を足す（Stop hook が残りの子を求める）。"""
     s = load_state(d)
     if s.get("phase") != "discovery":
         refuse(s, "--goal は壁打ち中（discovery）の spec だけ受ける")
+    try:
+        if not add_goal(d, session):
+            warnings = [*warnings, "承認したセッションが分からないので、残りの子を Stop hook が求める記録は書けなかった"]
+    except OSError as e:
+        sys.exit(f"このセッションの目的の記録を書けない（{type(e).__name__}）ので承認しない")
     record(d, by, scope)
     return report([], warnings, "goal: 目的として承認した（phase は discovery のまま。子の spec は main が分けて --queue で承認する）")
 
@@ -95,9 +145,9 @@ def last_sibling_queued_at(d, name):
 
 def child_errors(d, scope, session, origin):
     """子の承認の条件（親が目的として承認されている・自走の範囲の節が親と同じ・`- 親の要件:` が全部親にある・相談役の条件）
-    を満たさないものの一覧。空なら通る。足りない条件は全部挙げる。
+    を満たさないものの一覧と、数えなかった確かめられないの主張の (errors, excused)。errors が空なら通る。足りない条件は全部挙げる。
     origin は承認の起点（consent.origin。lint が通した中身なら lint が初めて見た時刻で、spec.md の最後の変更とは限らない）。"""
-    errors = []
+    errors, goal_at = [], 0.0
     names, reqs_lines = parent_lines(d)
     name = names[0] if len(names) == 1 else None
     if name is None or name != Path(name).name or name in (".", ".."):
@@ -115,18 +165,21 @@ def child_errors(d, scope, session, origin):
             errors.append(f"親 spec {name} が目的として承認されていない（`approve --goal` の記録が無い）")
         elif g["scope_sha256"] != scope:
             errors.append("`## 自走の範囲` の節が親の承認のときと違う（子は親と同じ節だけを受ける）")
+        if g is not None and isinstance(g.get("at"), (int, float)) and not isinstance(g["at"], bool):
+            goal_at = float(g["at"])  # 親の目的の承認より後の、この子についての否を数える（読めなければ全部数える）
         if ids is None:
             errors.append(f"親 spec {name} の `## 要件` が読めない")
         elif reqs and (missing := [x for x in reqs if x not in ids]):
             errors.append(f"`- 親の要件:` に親 spec {name} の要件に無い番号がある: {'、'.join(missing)}")
     since = max(origin, last_sibling_queued_at(d, name) if name else 0.0)
-    return errors + advisor_approval.reply_errors(session, since)
+    more, excused = advisor_approval.reply_errors(session, since, d)
+    return errors + more + advisor_approval.no_errors(session, goal_at, d), excused
 
 
 def cover(parent):
-    """({親の要件: [(子のディレクトリ名, 子の phase, 表に足す注)]}, 親の要件の番号の並び or None, 読めない子の [(ディレクトリ名, 例外の型)])。
+    """({親の要件: [(子のディレクトリ名, 子の phase)]}, 親の要件の番号の並び or None, 読めない子の [(ディレクトリ名, 例外の型)])。
     `- 親 spec:` が親で、`- 親の要件:` が読める子だけを数える。state.json はそのたびに読む。
-    作業ツリーで done でない子は、子のブランチの done の state とマージ済みの PR で確かめられれば done と読み、注に読んだブランチと PR を書く（merged_child）。
+    子の phase は作業ツリーの state.json だけで読む（子のブランチの記録は読まない）。
     spec.md が読めない子は親が分からないので、読めない子として挙げる。state.json が読めない子は、spec.md が親を指すときだけ挙げる。"""
     _, ids = parent_facts(parent)
     table, unreadable = {}, []
@@ -141,15 +194,30 @@ def cover(parent):
             s = load_state(x)
             if not isinstance(s, dict):
                 raise ValueError("state.json が object でない")
-            phase, note = s.get("phase"), ""
-            if phase != "done" and (found := merged_child.read(repo_root(x), x)):
-                phase, note = "done", f"。ブランチ {found[0]} の PR {found[1]}"
+            phase = s.get("phase")
         except (OSError, ValueError) as e:  # UnicodeDecodeError・JSONDecodeError は ValueError
             unreadable.append((x.name, type(e).__name__))
             continue
         for r in reqs:
-            table.setdefault(r, []).append((x.name, phase, note))
+            table.setdefault(r, []).append((x.name, phase))
     return table, ids, unreadable
+
+
+def remaining(parent, session):
+    """目的の spec（親）の、いま進める子と要件の ([discovery の子のディレクトリ名], [子の無い親の要件の番号])。
+    R1 で断られた子（この子についての否が、親の目的の承認より後にある）は、残る子に数えない。親が discovery の目的の spec でなければ ([], [])。
+    state.json が読めなければ OSError・ValueError、親の `## 要件` が読めなければ ValueError を投げる。"""
+    s = load_state(parent)
+    g = s.get("goal")
+    if s.get("phase") != "discovery" or not isinstance(g, dict):
+        return [], []
+    at = g["at"] if isinstance(g.get("at"), (int, float)) and not isinstance(g["at"], bool) else 0.0
+    table, ids, _ = cover(parent)
+    if not ids:
+        raise ValueError(f"{parent.name} の `## 要件` が読めない")
+    open_children = sorted({n for kids in table.values() for n, p in kids if p == "discovery"})
+    return ([n for n in open_children if not advisor_approval.no_errors(session, float(at), parent.parent / n)],
+            [r for r in ids if r not in table])
 
 
 def cmd(a):
@@ -178,10 +246,10 @@ def cmd(a):
             return report([f"{d.name} の `## 要件` が読めない"], [], "")
         errors = [f"{n} が読めない（{t}）" for n, t in unreadable]
         for r in ids:
-            print(f"{r}: " + ("、".join(f"{n}（{p}{w}）" for n, p, w in table.get(r, [])) or "子なし"))
+            print(f"{r}: " + ("、".join(f"{n}（{p}）" for n, p in table.get(r, [])) or "子なし"))
             if r not in table:
                 errors.append(f"{r} を `- 親の要件:` に挙げた子が無い（子の無い要件）")
-        errors += [f"{n} が done でない（phase={p}。{r} の子）" for r in ids for n, p, _ in table.get(r, []) if p != "done"]
+        errors += [f"{n} が done でない（phase={p}。{r} の子）" for r in ids for n, p in table.get(r, []) if p != "done"]
         errors = list(dict.fromkeys(errors))
         if not errors and s.get("phase") != "discovery":
             errors.append(f"目的の spec は discovery のときだけ done にする（phase={s.get('phase')}）")

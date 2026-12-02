@@ -1,0 +1,12 @@
+- commit: 2a2e384
+
+$ python3 -m pytest plugins/spec-autopilot/tests/test_mask_state_paths.py -v -p no:cacheprovider
+plugins/spec-autopilot/tests/test_mask_state_paths.py::test_block_masks_the_repo_and_home_paths_in_reason_and_evidence PASSED [ 10%]
+plugins/spec-autopilot/tests/test_mask_state_paths.py::test_block_masks_the_repo_and_home_paths_in_no_rollback PASSED [ 20%]
+============================= 10 passed in 22.57s ==============================
+
+$ bash .autopilot-qa/mut.sh 2a2e384 mut-R1-1 plugins/spec-autopilot/scripts/autopilot.py "plugins/spec-autopilot/tests/test_mask_state_paths.py::test_block_masks_the_repo_and_home_paths_in_reason_and_evidence"
+E       AssertionError: ***/repo/log.txt:3 と ***/home/.cache/x
+E       assert '/private/var...home/.cache/x' == '<repo>/log.t... と ~/.cache/x'
+1 failed in 1.52s
+（cmd_block の evidence の伏せを外す変異で落ち、戻した後の git status --short は空）

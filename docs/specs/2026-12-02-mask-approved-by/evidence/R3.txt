@@ -1,0 +1,14 @@
+- commit: a1942eee28fbe3639dc7a4a08ff7de57e51dcef0
+
+$ python3 .autopilot-qa/check.py   # light.py approve に repo とホームの下のパスを含む --source を渡す（S と、相談役 2 段の記録を置いた M）
+R1 pass (approve --by, approve --queue, approve --goal, パスの無い要約)
+R2 pass (approve --by-advisor)
+R3 pass (light approve S, light approve M)
+
+$ bash .autopilot-qa/mut.sh a1942eee28fbe3639dc7a4a08ff7de57e51dcef0 .autopilot-qa/mut-R3-1.patch plugins/spec-autopilot/scripts/light.py plugins/spec-autopilot/tests/test_mask_state_paths.py::test_light_approve_masks_the_repo_and_home_paths_in_source_and_keeps_the_light_mark   # 変異 = base の light.py（伏せない）
+== 変異の前
+1 passed in 1.24s
+== 変異の後
+E       AssertionError: assert '軽量フロー（人の承認なし...me/req.md の依頼' == '軽量フロー（人の承認なし... ~/req.md の依頼'
+1 failed in 1.19s
+== 戻した

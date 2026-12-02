@@ -171,3 +171,32 @@ def test_goal_lists_the_requirements_in_the_order_of_the_parent_spec(repo):
     r = run(repo, "goal", str(parent))
     assert r.returncode == 1, r.stdout + r.stderr  # 子が queued でなく discovery のままなので done にならない
     assert [x.split(":")[0] for x in r.stdout.splitlines() if x.startswith("R")] == ids
+
+
+def test_goal_does_not_read_a_child_done_only_on_its_own_branch_and_never_calls_gh(repo, tmp_path, monkeypatch):
+    """子の done が子のブランチにだけあり、作業ツリーは building のとき、goal は親を done にせず、gh も git show も使わない。"""
+    fake = tmp_path / "fakebin"
+    fake.mkdir()
+    (fake / "gh").write_text(f"#!/bin/sh\necho \"$@\" >> {tmp_path / 'gh.log'}\nexit 1\n", encoding="utf-8")
+    (fake / "gh").chmod(0o755)
+    monkeypatch.setenv("PATH", f"{fake}{os.pathsep}{os.environ['PATH']}")
+    parent, (a,) = family(repo, [("building", "R1、R2")])
+    git = ["git", "-c", "user.name=t", "-c", "user.email=t@example.com", "-c", "commit.gpgsign=false"]
+
+    def g(*args):
+        subprocess.run([*git, *args], cwd=repo, check=True, capture_output=True)
+    g("symbolic-ref", "HEAD", "refs/heads/main")
+    g("add", "-Af")
+    g("commit", "-qm", "base")
+    g("checkout", "-q", "-b", "child-branch")
+    set_phase(a, "done")
+    st = state(a)
+    st["merges"] = [{"pr": 10, "at": 1.0, "sha": f"{10:040x}", "head": "h"}]
+    (a / "state.json").write_text(json.dumps(st, ensure_ascii=False), encoding="utf-8")
+    g("commit", "-qam", "done")
+    g("checkout", "-q", "main")
+    r = run(repo, "goal", str(parent))
+    assert r.returncode == 1 and "ERROR" in r.stdout, r.stdout + r.stderr
+    assert "building" in r.stdout and "ブランチ" not in r.stdout
+    assert state(parent)["phase"] == "discovery" and state(a)["phase"] == "building"
+    assert not (tmp_path / "gh.log").exists()

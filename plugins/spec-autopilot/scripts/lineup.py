@@ -7,9 +7,11 @@
 
 - 順はこのセッションの記録の並び（承認した順）。依る spec は spec.md の「## 制約」の `- 依る spec: <ディレクトリ名>` に書く
 - 着手は、承認のときのハッシュが同じで、着手の時点の lint が通るときだけ。通らなければ blocked にする（queued のまま残さない）
-- state.json の `after` は依る spec のディレクトリ名だけ（パスは commit されるので書かない）。このセッションの記録から名前で引く。
-  done・block で記録から外れた依る spec は、承認のときに repo の外（SPEC_AUTOPILOT_HOME の lineup-after.json）に書いた「後の spec → 依る spec」の対から引く。1 本に決まらなければ blocked にする
-- 依る spec が block なら blocked。依る spec が終わっていれば、その先端（マージしたならマージの commit、レビュー待ちならその PR の head）の上に載せ替えて着手する
+- state.json の `after` は依る spec のディレクトリ名だけ（手元のパスを残さない。利用する repo では、追ったままの state.json が commit されうる）。このセッションの記録から名前で引く。
+  done・block で記録から外れた依る spec は、承認のときに repo の外（SPEC_AUTOPILOT_HOME の lineup-after.json）に書いた「後の spec → 依る spec」の対から引く
+- 1 本に決まらないとき・依る spec が block のときは、後の spec を block にせず queued のまま待たせる（理由を state.json の waiting_on に 1 回だけ書き、runs.jsonl には書かない）。
+  依る spec が着手できる状態に戻れば、次の next が着手する。対のファイルか依る spec の state.json が読めないとき・対の先のディレクトリが消えたときは、戻らない待ちなので blocked にする
+- 依る spec が終わっていれば、その先端（マージしたならマージの commit、レビュー待ちならその PR の head）の上に載せ替えて着手する
 - レビュー待ちは、GitHub の承認が付き、head が記録と同じなら building に戻す（人の発言の代わりに GitHub の承認を根拠にする）
 """
 import argparse
@@ -29,22 +31,9 @@ import state  # noqa: E402
 from after import NEXT, after_name, pairs  # noqa: E402, F401（autopilot.py から使えるよう下の層に出した。light.py・テストが lineup.<名前> で読む）
 from building import begin, sha  # noqa: E402, F401
 from session import recorded_specs, release  # noqa: E402（引数・局所変数の session と重なるので名前で import する）
+from stages import masked  # noqa: E402, F401（autopilot.py・overnight.py からも使えるよう下の層に出した。テストが lineup.masked で読む）
 
 WAITING = ("queued", "building", "wait")  # 依る spec がこの phase なら、まだ着手しない
-
-
-def masked(d, text):
-    """手元のパス（repo の root、git の dir、ホーム）を `<repo>`・`<git-dir>`・`~` に替える。理由は commit される state.json に残るため。"""
-    root = stages.repo_root(d)
-    out = stages.try_git(root, ["rev-parse", "--git-common-dir"])  # linked worktree の git の stderr は main 側の git の dir を指す
-    common = (root / out.stdout.strip()).resolve() if out and out.returncode == 0 and out.stdout.strip() else None
-    marks = [(root, "<repo>"), (Path.home(), "~")]
-    if common:
-        marks.append((common.parent, "<repo>") if common.name == ".git" else (common, "<git-dir>"))  # bare・submodule は git の dir そのもの
-    pairs = {(v, mark) for p, mark in marks for v in (str(p), str(p.resolve()))}
-    for v, mark in sorted(pairs, key=lambda x: len(x[0]), reverse=True):  # 長い（内側の）パスから替える
-        text = re.sub(re.escape(v) + r"(?![\w.-])", lambda _, m=mark: m, text)  # 名前の続く別のディレクトリ（repo2 など）は替えない
-    return text
 
 
 def block(d, s, reason):
@@ -79,20 +68,39 @@ def base_of(dep, ds):
     return out.stdout.strip() if out.returncode == 0 else None
 
 
+SPECS_DIR = "docs/specs/"
+
+
+def commit_spec_changes(root):
+    """載せ替えの前に、追跡済みのファイルの変更が全部 docs/specs の下なら、それだけを 1 つの commit にする（未追跡のファイルは入れない）。
+    外にも変更があるときは何もしない（rebase が今のとおり失敗する）。commit できなければ誤りの文、それ以外は None。--no-verify は使わない。"""
+    out = git(root, "diff", "--no-renames", "--name-only", "-z", "HEAD")
+    paths = [x for x in out.stdout.split("\0") if x] if out.returncode == 0 else []
+    if not paths or not all(x.startswith(SPECS_DIR) for x in paths):
+        return None
+    if git(root, "add", "-u", "--", SPECS_DIR).returncode != 0 or git(root, "commit", "-q", "-m", "spec: 載せ替えの前に docs/specs の変更を commit する").returncode != 0:
+        git(root, "reset", "-q")  # 積んだ index を戻す（作業ツリーの変更は残す）
+        return "載せ替えの前に docs/specs の変更を commit できない"
+    return None
+
+
 def put_on(d, base):
     """spec の repo の HEAD を base の上に載せる。誤りの文か None。"""
     root = stages.repo_root(d)
     has_base = lambda: git(root, "cat-file", "-e", f"{base}^{{commit}}").returncode == 0  # noqa: E731
     if not has_base():
-        try:  # 設定の prune も効かせない（merged_child.py が消えたブランチの refs/remotes を読む）
+        try:  # 設定の prune も効かせない（ほかのブランチの refs/remotes を消さないため）
             code = git(root, "fetch", "--quiet", "--no-prune").returncode
             why = f"git fetch の終了コード {code}" if code else "fetch は通ったが remote に無い"
         except subprocess.TimeoutExpired:
             why = "timeout"
         if not has_base():  # ref の書き換えだけが失敗しても base は届きうるので、終了コードでなく base の有無で決める
-            return f"依る spec の先端 {base[:8]} を fetch できない（{why}）"  # stderr は手元のパスを含みうるので、commit する state に残さない
+            return f"依る spec の先端 {base[:8]} を fetch できない（{why}）"  # stderr は手元のパスを含みうるので、state（利用する repo では commit されうる）に残さない
     if git(root, "merge-base", "--is-ancestor", base, "HEAD").returncode == 0:
         return None
+    err = commit_spec_changes(root)
+    if err:
+        return err
     out = git(root, "rebase", base)
     if out.returncode != 0:
         git(root, "rebase", "--abort")
@@ -103,7 +111,7 @@ def put_on(d, base):
 
 def fetch_origin(d):
     """着手の lint が数える大きさの統合先（refs/remotes/origin/HEAD）を最新にする。失敗しても着手は止めず、1 行だけ出す。"""
-    try:  # 設定の prune も効かせない（put_on と同じ。merged_child.py が消えたブランチの refs/remotes を読む）
+    try:  # 設定の prune も効かせない（put_on と同じ。ほかのブランチの refs/remotes を消さないため）
         code = git(stages.repo_root(d), "fetch", "--quiet", "--no-prune", "origin").returncode
         why = f"終了コード {code}" if code else None
     except subprocess.TimeoutExpired:
@@ -144,6 +152,7 @@ def dependency(d, s, rows):
 
 def start(d, s, dep, ds):
     """queued の spec に着手する（dep・ds は dependency の答え。引けないときは呼ばない）。着手できたら True。着手できないなら blocked にして False。"""
+    s.pop("waiting_on", None)
     if sha(d) != s.get("spec_sha256"):
         block(d, s, "承認の後に spec.md か ADR の先頭が変わった。示し直して承認を受ける")
         return False
@@ -170,11 +179,11 @@ def specs(session):
 
 
 def startable(d, s, rows):
-    """queued の spec に今着手してよいか（依る spec が終わったか block か、依る spec が無い）。依る spec が引けなければ数えない。"""
+    """queued の spec に今着手してよいか（依る spec が終わったか、依る spec が無い）。依る spec が引けないとき・block のときは数えない（待つ）。"""
     if s.get("phase") != "queued":
         return False
     dep, ds = dependency(d, s, rows)
-    return dep is None or (ds is not None and (ds.get("phase") not in WAITING or review_wait(ds)))
+    return dep is None or (ds is not None and ds.get("phase") != "blocked" and (ds.get("phase") not in WAITING or review_wait(ds)))
 
 
 def review_wait(s):
@@ -212,6 +221,31 @@ def approved(w):
     return v.get("reviewDecision") == "APPROVED" and v.get("headRefOid") == w.get("head")
 
 
+def wait_for(d, s, reason):
+    """queued のまま待つ。理由を state.json の waiting_on に書く（前と同じ理由なら書き直さず、知らせもしない。runs.jsonl には書かない）。"""
+    import overnight
+
+    reason = masked(d, reason)
+    if (s.get("waiting_on") or {}).get("reason") != reason:
+        s["waiting_on"] = {"reason": reason, "at": time.time()}
+        state.save_state(d, s)
+        print(f"waiting: {d.name}（{reason}）")
+        overnight.notify(d)
+        return
+    print(f"waiting: {d.name}（{reason}）")
+
+
+def clear_wait(d, s):
+    if s.pop("waiting_on", None) is not None:
+        state.save_state(d, s)
+
+
+def dependency_gone(d, name, rows):
+    """対の先のディレクトリが消えた（記録に同じ名前が無く、対が name を指し、そこに state.json が無い）か。戻らない待ち。"""
+    dep = pairs().get(str(d.resolve()))
+    return bool(dep) and Path(dep).name == name and not any(x.name == name for x, _ in rows) and not (Path(dep) / "state.json").exists()
+
+
 def cmd_next(a):
     session = os.environ.get("CLAUDE_CODE_SESSION_ID")
     rows = specs(session)
@@ -231,16 +265,21 @@ def cmd_next(a):
         cur = specs(session)
         try:
             dep, ds = dependency(d, s, cur)
+            gone = dep is not None and ds is None and dependency_gone(d, dep.name, cur)  # pairs() が壊れていれば、ここでも ValueError
         except ValueError as e:  # 対のファイルか依る spec の state.json が読めない。「1 本に決められない」と区別して理由に出す
             block(d, s, str(e))
             continue
         if dep is not None and ds is None:
-            block(d, s, f"依る spec {dep.name} を名前で 1 本に決められない（このセッションの記録に無いか、2 本以上ある）")
-            continue
-        if not startable(d, s, cur):
+            if gone:
+                block(d, s, f"依る spec {dep.name} を名前で 1 本に決められない（このセッションの記録に無いか、2 本以上ある）")
+            else:
+                wait_for(d, s, f"依る spec {dep.name} を名前で 1 本に決められない（このセッションの記録に無いか、2 本以上ある）")
             continue
         if dep is not None and ds.get("phase") == "blocked":
-            block(d, s, f"依る spec {dep.name} が block")
+            wait_for(d, s, f"依る spec {dep.name} が block")
+            continue
+        if not startable(d, s, cur):
+            clear_wait(d, s)
             continue
         root = stages.repo_root(d)
         if root not in fetched:

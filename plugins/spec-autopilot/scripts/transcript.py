@@ -93,6 +93,24 @@ def _record(line):
     return r if isinstance(r, dict) and not r.get("isSidechain") else None
 
 
+def pushed_streak(path, text, deadline=None):
+    """最後の人の発言（_human が人と見分けるもの）より後の Stop hook の押し返しのうち、text を含むものが後ろから続けて何回あるか。
+    text を含まない押し返しで数え直す。読めなければ OSError、deadline を過ぎれば Overdue を投げる。"""
+    streak = 0
+    for line in transcript_lines(path, deadline):
+        r = _record(line)
+        m = r.get("message") if r else None
+        content = m.get("content") if isinstance(m, dict) else None
+        if r is None or r.get("type") != "user" or _results(content):
+            continue
+        body = _text(content).strip()
+        if body.startswith("Stop hook feedback"):
+            streak = streak + 1 if text in body else 0
+        elif body and _from_human(r) and not body.startswith(_NOT_HUMAN) and not _HAND_BACK.search(body):
+            streak = 0
+    return streak
+
+
 def _started(st, r, since):
     """since があれば、その時刻の行から数え始める。まだ数え始めていなければ False。"""
     if since is None or st["on"]:
@@ -126,6 +144,30 @@ def _asks(text):
     while i and (text[i - 1].isspace() or text[i - 1] in _QUESTION_TAIL):
         i -= 1
     return i > 0 and text[i - 1] in "？?"
+
+
+def question_lines(text):
+    """本文から問いの行（末尾の空白・強調・閉じ括弧を除いて全角の ？ で終わる行）を、原文のまま並べる。
+    コードブロックの中の行、先頭の空白の後が > の引用の行、| の表の行は読み飛ばす。"""
+    out, fenced = [], False
+    for line in text.split("\n"):
+        s = line.strip()
+        if s.startswith("```"):
+            fenced = not fenced
+        elif not fenced and not s.startswith((">", "|")) and s.rstrip(_QUESTION_TAIL + " \t\u3000").endswith("？"):
+            out.append(s)
+    return out
+
+
+def last_reply(path, deadline=None):
+    """最後の assistant の行（subagent の行を除く）の本文。無ければ空。読めなければ OSError、deadline を過ぎれば Overdue を投げる。"""
+    text = ""
+    for line in transcript_lines(path, deadline):
+        r = _record(line)
+        m = r.get("message") if r and r.get("type") == "assistant" else None
+        if isinstance(m, dict):
+            text = _text(m.get("content"))
+    return text
 
 
 def _assistant(st, m, content):

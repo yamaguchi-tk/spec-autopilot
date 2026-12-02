@@ -41,7 +41,7 @@ def m_errors(d, s, text):
     """大きさ M を軽量フローで通す門の ERROR。人に戻す 2 行（light_rules.size_errors）と、相談役 2 段の記録（reply_errors）。"""
     errs = size_errors(text)
     since, _ = ap.since_of(s, consent.origin(d, s))
-    errs += advisor_approval.reply_errors(os.environ.get("CLAUDE_CODE_SESSION_ID"), since)
+    errs += advisor_approval.reply_errors(os.environ.get("CLAUDE_CODE_SESSION_ID"), since, d)[0]  # 未確認の前提がある M は入口で人に戻るので、excused は無い
     if errs:
         errs.append("相談役 2 段が通せないときは、合意ありで人に示す")
     return errs
@@ -78,9 +78,10 @@ def cmd_approve(a):
         sys.exit(f"保護された path を確かめられない（{e}）ので承認しない")
     if before:  # init より後の変更が、もう保護 path に当たっている
         sys.exit(f"保護された path に承認の前から当たっている: {', '.join(before)}。軽量フローでは始めない（合意ありで進めるか、人が片づける）")
-    by = f"軽量フロー（人の承認なし）: {a.source.strip()}"
+    by = f"軽量フロー（人の承認なし）: {stages.masked(d, a.source.strip())}"
     budget = lineup.begin(d, s, advisor_approval.BY_PREFIX + by if size == "M" else by, "discovery")
-    s.update(light=True, light_base=base, scope_sha256=ap.scope_sha(stages.section(text, "自走の範囲")), fulfil=advisor_approval.fulfil_of(text))  # 次の --by-advisor が「最後の承認のときの節と満たすかの列」と突き合わせる
+    s.update(light=True, light_base=base)
+    advisor_approval.record_approval(s, text, ap.scope_sha(stages.section(text, "自走の範囲")), [])  # 次の --by-advisor が「最後の承認のときの節と満たすかの列」と突き合わせる控え
     ap.take_over(d, os.environ.get("CLAUDE_CODE_SESSION_ID"), "軽量フローの承認")
     state.save_state(d, s)
     out.report([], warnings, f"approved（軽量フロー）: 予算 {budget} 分")

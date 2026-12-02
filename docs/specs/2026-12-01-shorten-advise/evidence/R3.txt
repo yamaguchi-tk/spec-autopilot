@@ -1,0 +1,9 @@
+- commit: aa6d5c6
+
+$ python3 .autopilot-qa/check.py   # a998627 と aa6d5c6 の session_start.py の ADVISE を同じ読み方で len を測る。hook の分岐・関数・import の数も前後で数える
+[R3] len(ADVISE) 変える前=2622 変えた後=1549 文書=1822
+[観点] session_start.py 変える前={'lines': 150, 'branches': 38, 'funcs': 3, 'imports': 7} 変えた後={'lines': 132, 'branches': 38, 'funcs': 3, 'imports': 7}
+R3 pass
+観点 pass
+
+（参考: Haiku の claude -p の初回の文脈量は main が測った。変える前 44020・44019・44020、変えた後 43126・43126・42146 トークン。評価役は回していない）

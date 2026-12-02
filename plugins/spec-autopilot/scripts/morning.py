@@ -40,7 +40,15 @@ def _waiting(s, parked, rollbacks, unreadable):
             waiting.insert(0, f"本番を戻していない: {b['no_rollback']}")
     if unreadable:
         waiting.insert(0, unreadable)
+    if s.get("phase") == "queued" and (s.get("waiting_on") or {}).get("reason"):
+        waiting.insert(0, f"着手待ち: {s['waiting_on']['reason']}")
     return waiting
+
+
+def _excused(s):
+    """approve が数えなかった確かめられないの主張（state.json の excused_unverified）。形の違う要素は読まない。"""
+    got = s.get("excused_unverified")
+    return [e for e in got if isinstance(e, dict) and isinstance(e.get("claim"), str) and isinstance(e.get("premise"), str)] if isinstance(got, list) else []
 
 
 def _head_lines(d, s, parked, strict, unreadable):
@@ -50,7 +58,8 @@ def _head_lines(d, s, parked, strict, unreadable):
     prod = (production_label(d, s) or deploy_view(d, s)) if strict else UNREADABLE_PROD
     return [f"## 朝の報告: {d.name}", *([a] if (a := approver_line(s)) else []),
             f"本番: {prod or 'この夜はデプロイしていない'}" + (f"。戻した: {'、'.join(rollbacks)}" if rollbacks else ""),
-            ("人の判断を待つもの: " + "、".join(waiting)) if waiting else "人の判断を待つものは無い"]
+            ("人の判断を待つもの: " + "、".join(waiting)) if waiting else "人の判断を待つものは無い",
+            *[f"未確認の前提で数えなかった確かめられない: {e['claim']}（前提: {e['premise']}）" for e in _excused(s)]]
 
 
 def _qa_rows(d):
@@ -178,6 +187,8 @@ def notify(d):
             line = f"{d.name}: {s.get('phase')}。本番: {production_label(d, s) or deploy_view(d, s) or 'デプロイなし'}"
         except UnreadableAwaits as e:  # block の後の知らせを、読めない待ちの記録で落とさず、どの行を直すかを出す
             line = f"{d.name}: {s.get('phase')}。本番: {UNREADABLE_PROD}。{e}"
+        if s.get("phase") == "queued" and (s.get("waiting_on") or {}).get("reason"):
+            line += f"。着手待ち: {s['waiting_on']['reason']}"
     if where == "デスクトップ":
         try:
             r = subprocess.run(["osascript", "-e", f"display notification {json.dumps(line, ensure_ascii=False)} with title \"spec-autopilot\""],
