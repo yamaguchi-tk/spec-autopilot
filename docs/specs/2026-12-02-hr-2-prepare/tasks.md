@@ -9,6 +9,6 @@
     - `sed -n 31,70p autopilot.md | wc -l -c`（## A. 壁打ち、31 行目の見出しから ## B の前の 70 行目まで）→ 40 行・12295 バイト
     - `sed -n 23,70p autopilot.md | wc -l -c`（2 節の合計）→ 48 行・20032 バイト
   - 前提との差: 前提の「23-70 行、22579 バイト」のうち、行（23-70）は合う。バイトは 20032 で、前提より 2547 少ない（前の子 hr-1-cut が文を減らした後の値）。T3 の比べは 20032 を前の値とする。段のファイルは 24,000 バイト以下の基準に収まる見込み
-- [ ] T2: 「## 0. 準備」と「## A. 壁打ち」を references/stages/prepare-a.md へ文の中身を変えずに動かし、振り分け役に見出しと「読む」の 1 行を残す。small-prototype.md・templates/spec.md の名指しと、test_goal_command・test_spec_autopilot_wiring を直し、親の対応表の行き先を書き換える [R1, R2]
+- [x] T2: 「## 0. 準備」と「## A. 壁打ち」を references/stages/prepare-a.md へ文の中身を変えずに動かし、振り分け役に見出しと「読む」の 1 行を残す。small-prototype.md・templates/spec.md の名指しと、test_goal_command・test_spec_autopilot_wiring を直し、親の対応表の行き先を書き換える [R1, R2]
   - メモ: 既存のテストを書き換えて通さない。挙動を固定するテストを足すなら、先に足して通ることを確かめてから直す
 - [ ] T3: 変えた後の値を同じコマンドで測り、前の値と比べる [R1]

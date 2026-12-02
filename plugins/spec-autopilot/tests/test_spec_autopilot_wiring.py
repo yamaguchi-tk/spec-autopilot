@@ -1,7 +1,7 @@
 """spec-autopilot の配線を確かめる。
 
 - manifest と marketplace.json の name・description がそろっている
-- command が `references/<名前>.md` の形で指すファイルが、plugin の中に実在する
+- command と段のファイル（references/stages/*.md）が `references/<名前>.md` の形で指すファイルが、plugin の中に実在する
 """
 import json
 import re
@@ -14,6 +14,7 @@ REPO = PLUGIN.parents[1]
 MANIFEST = PLUGIN / ".claude-plugin" / "plugin.json"
 MARKETPLACE = REPO / ".claude-plugin" / "marketplace.json"
 COMMANDS = sorted((PLUGIN / "commands").glob("*.md"))
+STAGES = sorted((PLUGIN / "references" / "stages").glob("*.md"))
 
 
 def _load(path):
@@ -39,7 +40,7 @@ def test_commands_exist():
     assert COMMANDS, "commands/ に command が無い"
 
 
-@pytest.mark.parametrize("command", COMMANDS, ids=lambda p: p.name)
+@pytest.mark.parametrize("command", COMMANDS + STAGES, ids=lambda p: p.name)
 def test_referenced_files_exist(command):
     refs = set(re.findall(r"references/[A-Za-z0-9_/-]+\.md", command.read_text(encoding="utf-8")))
     if command.name == "autopilot.md":

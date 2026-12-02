@@ -1,4 +1,4 @@
-"""commands/autopilot.md の A の 3 の L の項（目的の spec の手順）が書く subcommand と引数が、
+"""references/stages/prepare-a.md の A の 3 の L の項（目的の spec の手順）が書く subcommand と引数が、
 argparse の定義で通ることと、版数が上がったことを確かめる（コードが読む値と文書の突き合わせ）。"""
 import json
 import re
@@ -15,7 +15,7 @@ import autopilot as ap  # noqa: E402
 import goal  # noqa: E402
 import lineup  # noqa: E402
 
-DOC = PLUGIN / "commands" / "autopilot.md"
+DOC = PLUGIN / "references" / "stages" / "prepare-a.md"
 MARKER = "**目的の spec（人が 1 回承認し、夜の間に子へ分ける）**"
 
 
