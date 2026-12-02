@@ -1,28 +1,15 @@
-- commit: a2f8400cd7286f74bac0c9aa7af4725975d392d6
+- commit: d9df30f4dc7299ae0d423cdbdce46d7a7a2d85e4
 
 $ git show 1c3c40a:plugins/spec-autopilot/commands/autopilot.md | sed -n 23,69p | diff - <(sed -n 3,49p plugins/spec-autopilot/references/stages/prepare-a.md) && echo SAME
 SAME
 $ wc -c plugins/spec-autopilot/references/stages/prepare-a.md
    20157 plugins/spec-autopilot/references/stages/prepare-a.md
-$ sed -n 23,30p plugins/spec-autopilot/commands/autopilot.md
-## 0. 準備
-
-`references/stages/prepare-a.md` を読む。
-
-## A. 壁打ち
-
-`references/stages/prepare-a.md` を読む。
-
-$ git show 18abee4:plugins/spec-autopilot/scripts/autopilot.py | sed -n 1096,1097p; sed -n 1098,1099p plugins/spec-autopilot/scripts/autopilot.py
-    since, what = since_of(s, consent.origin(d, s))
-    session = os.environ.get("CLAUDE_CODE_SESSION_ID") if a.by_advisor else require_user_after(d, since, what)
-    since, what = since_of(s, consent.origin(d, s))
-    session = os.environ.get("CLAUDE_CODE_SESSION_ID") if a.by_advisor else require_user_after(d, since, what)
-$ git show 18abee4:plugins/spec-autopilot/scripts/autopilot.py | sed -n 1448p; sed -n 1451p plugins/spec-autopilot/scripts/autopilot.py
-    lp.add_argument("--goal", action="store_true")  # 目的の spec: approve --goal と同じ判定で ERROR を数える（大きさ L を止めない）
-    lp.add_argument("--goal", action="store_true")  # 目的の spec: approve --goal と同じ判定で ERROR を数える（大きさ L を止めない）
-$ python3 -m pytest plugins/spec-autopilot/tests/test_spec_autopilot_wiring.py::test_referenced_files_exist -q
-4 passed in 0.08s
+$ git diff --stat a2f8400..HEAD -- plugins
+ plugins/spec-autopilot/agents/autopilot-reviewer-fable.md | 2 +-
+ plugins/spec-autopilot/agents/autopilot-reviewer-xhigh.md | 2 +-
+ plugins/spec-autopilot/agents/autopilot-reviewer.md       | 2 +-
+$ grep -n "agents/" docs/specs/2026-12-02-handbook-router/map.md
+(出力なし)
 $ python3 .autopilot-qa/check.py
 R1 pass
 R1 pass
@@ -31,3 +18,5 @@ R1 pass
 R1 pass
 R1 pass
 R2 pass
+$ .venv/bin/python -m pytest plugins/spec-autopilot/tests/test_advisor_approval.py plugins/spec-autopilot/tests/test_autopilot.py plugins/spec-autopilot/tests/test_spec_autopilot_wiring.py plugins/spec-autopilot/tests/test_goal_command.py plugins/spec-autopilot/tests/test_spec_command.py -q -n auto
+640 passed in 166.15s (0:02:46)
