@@ -1,0 +1,20 @@
+- commit: 18abee4
+
+$ git show 1c3c40a:plugins/spec-autopilot/commands/autopilot.md | sed -n 23,69p | diff - <(sed -n 3,49p plugins/spec-autopilot/references/stages/prepare-a.md) && echo SAME
+SAME
+$ wc -c plugins/spec-autopilot/references/stages/prepare-a.md
+   20157 plugins/spec-autopilot/references/stages/prepare-a.md
+$ sed -n 23,30p plugins/spec-autopilot/commands/autopilot.md
+## 0. 準備
+
+`references/stages/prepare-a.md` を読む。
+
+## A. 壁打ち
+
+`references/stages/prepare-a.md` を読む。
+
+$ grep -c "prepare-a.md:" docs/specs/2026-12-02-handbook-router/map.md
+23
+$ python3 .autopilot-qa/check.py
+R1 pass
+R2 pass

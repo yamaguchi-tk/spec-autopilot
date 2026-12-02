@@ -1,0 +1,11 @@
+- commit: 18abee4
+
+$ python3 -m pytest plugins/spec-autopilot/tests/test_advisor_approval.py plugins/spec-autopilot/tests/test_autopilot.py plugins/spec-autopilot/tests/test_spec_autopilot_wiring.py plugins/spec-autopilot/tests/test_goal_command.py plugins/spec-autopilot/tests/test_spec_command.py -q -n auto
+640 passed in 71.39s (0:01:11)
+$ sed -n 56p plugins/spec-autopilot/templates/spec.md
+- playbook: <名前>[、<名前>]<!-- references/stages/prepare-a.md の A の 0 の索引から選ぶ（references/playbooks/ のファイル名。例: feature、external-service）。当たるものが無ければ `なし（<理由>）` -->
+$ sed -n 3p plugins/spec-autopilot/references/small-prototype.md | cut -c1-120
+次のどちらかの spec では、承認の前に動く試作を作って人に触ってもらう（`references/stages
+$ python3 .autopilot-qa/check.py
+R1 pass
+R2 pass
