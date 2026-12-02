@@ -1,0 +1,34 @@
+- commit: 9d31f02
+
+$ git grep -n -e 'タスクごと' -e '順に起動' -- plugins/spec-autopilot ':!plugins/spec-autopilot/tests'; echo "rc=$?"
+rc=1
+
+$ grep -n -o '`references/stages/c-build.md` を読む' plugins/spec-autopilot/commands/autopilot.md
+48:`references/stages/c-build.md` を読む
+
+$ grep -n -o 'tasks.md のタスクを全部渡す〔`NIGHT dispatch <dir> --task T1 --task T2 …`〕。S も既存の repo の M 以上も同じ。評価役の high の直しは、直すタスクの番号だけを渡して 1 本で直させる' plugins/spec-autopilot/references/stages/c-build.md
+10:tasks.md のタスクを全部渡す〔`NIGHT dispatch <dir> --task T1 --task T2 …`〕。S も既存の repo の M 以上も同じ。評価役の high の直しは、直すタスクの番号だけを渡して 1 本で直させる
+
+$ grep -n -o '全要件を受け持つ implementer 1 本（既存の repo は tasks.md のタスクを全部渡し' plugins/spec-autopilot/references/stages/prepare-a.md
+39:全要件を受け持つ implementer 1 本（既存の repo は tasks.md のタスクを全部渡し
+
+$ git diff --word-diff=plain 624bfb7..9d31f02 -- plugins/spec-autopilot/references/stages/ plugins/spec-autopilot/commands/autopilot.md | grep -o '\[-[^]]*-\]\|{+[^}]*+}' | cut -c1-200
+[-のディレクトリと受け持つタスクの番号だけ。S と新しく作る repo の M は全要件を-]
+{+のディレクトリと受け持つタスクの番号だけ。実装役は spec 1 本につき+}
+[-本で、既存の-]
+{+本で、tasks.md のタスクを全部渡す〔`NIGHT dispatch <dir> --task T1 --task T2 …`〕。S も既存の+}
+[-以上はタスクごとに-]
+{+以上も同じ。評価役の high の直しは、直すタスクの番号だけを渡して+}
+[-本を順に、同じ-]
+{+本で直させる。同じ+}
+[-が出した承認から・着手からの時間、自分で決めたこと、残したこと。次にやる作業の選択肢は付けない（「推奨で」の返事が、頼まれていない-]
+{+が出した承認から・着手からの時間、`python3 <plugin>/scripts/stats.py <dir>` の出力（実装役の起動の回数・承認から done までの分数・最初の high・巡。前と後を人が比べる）、自分で決めたこと、残したこと。次にやる作業の選択肢は付けない（「推奨で」の返事が、頼まれていない+}
+[-タスクごとに implementer（新しく作る repo は、全要件を受け持つタスク 1 つを-]
+{+全要件を受け持つ+}
+[-本で）-]
+{+本（既存の repo は tasks.md のタスクを全部渡し、新しく作る repo は全要件を受け持つタスク 1 つを渡す）+}
+
+$ python3 .autopilot-qa/check_stats.py; echo rc=$?
+R1 pass
+R2 pass
+rc=0
