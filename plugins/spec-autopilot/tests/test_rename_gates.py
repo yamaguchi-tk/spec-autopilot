@@ -57,3 +57,19 @@ def test_an_ignored_submodule_change_is_counted_after_the_review(tmp_path):
 def test_an_ignored_submodule_change_after_the_close_is_refused(tmp_path):
     a, b = ignored_submodule(tmp_path)
     assert overnight.after_close_errors(tmp_path, a, b)
+
+
+def test_the_carry_and_evidence_gates_count_an_ignored_submodule_change(tmp_path):
+    import carry
+    a, b = ignored_submodule(tmp_path)  # HEAD は b
+    assert not carry.same_outside(tmp_path, a)
+    assert not stages.same_outside_as(tmp_path, a, b)
+
+
+def test_every_gate_diff_uses_the_shared_flags():
+    """門の git diff は、移動と submodule を見落とさないフラグを共通の値から付ける（付け忘れの隣の門を作らない）。"""
+    import carry
+    src = {p.name: p.read_text(encoding="utf-8") for p in (Path(stages.__file__).parent).glob("*.py")}
+    assert carry.GATE_DIFF == ("--no-renames", "--ignore-submodules=none")
+    for name in ("carry.py", "stages.py", "overnight.py", "light_rules.py"):
+        assert "--ignore-submodules=none" not in src[name] or name == "carry.py", name
