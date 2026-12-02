@@ -33,3 +33,27 @@ def test_moving_code_into_tests_is_counted(tmp_path):
 def test_moving_code_into_the_spec_after_the_close_is_refused(tmp_path):
     a, b = moved(tmp_path, "docs/specs/2026-12-03-x/main.tf")
     assert overnight.after_close_errors(tmp_path, a, b)
+
+
+def ignored_submodule(tmp_path):
+    """.gitmodules で ignore = all にした submodule の指す commit を変える 2 つの commit。"""
+    subprocess.run(["git", "init", "-q"], cwd=tmp_path, check=True)
+    (tmp_path / ".gitmodules").write_text('[submodule "sub"]\n\tpath = sub\n\turl = ./sub\n\tignore = all\n', encoding="utf-8")
+    subprocess.run(["git", "add", ".gitmodules"], cwd=tmp_path, check=True)
+    subprocess.run(["git", "update-index", "--add", "--cacheinfo", f"160000,{'1' * 40},sub"], cwd=tmp_path, check=True)
+    subprocess.run([*GIT, "commit", "-qm", "a"], cwd=tmp_path, check=True)
+    a = subprocess.run(["git", "rev-parse", "HEAD"], cwd=tmp_path, capture_output=True, text=True).stdout.strip()
+    subprocess.run(["git", "update-index", "--cacheinfo", f"160000,{'2' * 40},sub"], cwd=tmp_path, check=True)
+    subprocess.run([*GIT, "commit", "-qm", "b"], cwd=tmp_path, check=True)
+    b = subprocess.run(["git", "rev-parse", "HEAD"], cwd=tmp_path, capture_output=True, text=True).stdout.strip()
+    return a, b
+
+
+def test_an_ignored_submodule_change_is_counted_after_the_review(tmp_path):
+    a, b = ignored_submodule(tmp_path)
+    assert not stages.only_tests_and_docs(tmp_path, a, b)
+
+
+def test_an_ignored_submodule_change_after_the_close_is_refused(tmp_path):
+    a, b = ignored_submodule(tmp_path)
+    assert overnight.after_close_errors(tmp_path, a, b)
