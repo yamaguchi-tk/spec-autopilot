@@ -1,4 +1,4 @@
-"""done・block の記録。SPEC_AUTOPILOT_HOME（無ければ ~/.claude/spec-autopilot）の runs.jsonl に、1 回につき 1 行を追記する。"""
+"""done・block・applied の記録。SPEC_AUTOPILOT_HOME（無ければ ~/.claude/spec-autopilot）の runs.jsonl に、1 回につき 1 行を追記する。"""
 import json
 import os
 import re
@@ -34,6 +34,15 @@ def active_min(s, top_end):
     return minutes(total) if found else None
 
 
+def prs_of(s):
+    """前の巡と今の巡の、記録したマージの PR 番号（重ねない）。"""
+    prs = []
+    for m in [m for r in s.get("history") or [] for m in r.get("merges") or []] + list(s.get("merges") or []):
+        if m.get("pr") not in prs:
+            prs.append(m.get("pr"))
+    return prs
+
+
 def record(d, s, kind, end, top_end="same"):
     """1 行を追記する。書けなければ NOTE を出す。top_end は今の巡の終わり（既定は end、None で今の巡を足さない）。"""
     d = Path(d)
@@ -46,15 +55,11 @@ def record(d, s, kind, end, top_end="same"):
         blocks = [r["blocked"] for r in history if r.get("blocked")]
         if kind == "block" and s.get("blocked"):
             blocks.append(s["blocked"])
-        prs = []
-        for m in [m for r in history for m in r.get("merges") or []] + list(s.get("merges") or []):
-            if m.get("pr") not in prs:
-                prs.append(m.get("pr"))
         row = {"kind": kind, "at": time.time(), "spec": d.resolve().name, "repo": str(stages.repo_root(d).resolve()),
                "active_min": active_min(s, end if top_end == "same" else top_end),
                "total_min": minutes(end - s["created_at"]), "size": size,
                "blocks": [{"req": b.get("req"), "reason": b.get("reason")} for b in blocks],
-               "rework_of": rework.group(1) if rework else None, "prs": prs, "light": bool(s.get("light"))}
+               "rework_of": rework.group(1) if rework else None, "prs": prs_of(s), "light": bool(s.get("light"))}
         f = log_path()
         f.parent.mkdir(parents=True, exist_ok=True)
         with f.open("a", encoding="utf-8") as fh:
@@ -68,7 +73,7 @@ def record_applied(d, s):
     try:
         row = {"kind": "applied", "at": time.time(), "spec": Path(d).resolve().name, "repo": str(stages.repo_root(d).resolve()),
                "done_min": minutes(s["done_at"] - s["created_at"]), "applied_min": minutes(s["applied_at"] - s["created_at"]),
-               "prs": [m.get("pr") for m in s.get("merges") or []]}
+               "prs": prs_of(s)}
         f = log_path()
         f.parent.mkdir(parents=True, exist_ok=True)
         with f.open("a", encoding="utf-8") as fh:

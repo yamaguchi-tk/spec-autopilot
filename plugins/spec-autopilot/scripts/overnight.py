@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""spec-autopilot の PR の後のループ（範囲がマージ以上の spec。手順は references/after-pr.md）。
+"""spec-autopilot の PR の後のループ（範囲がマージ以上の spec。手順は references/after-pr.md。範囲が「PR まで」の spec も、done の後の merged・applied で時刻を残す）。
 
 使い方:
   overnight.py dispatch <dir> --task T<n>...        （building と、discovery の試作〔大きさ S、新しく作る repo の M〕）実装役に渡す時点の HEAD を記録し、起動する実装役の段の agent を最後の行に出す（渡すたびに打つ）
@@ -19,7 +19,8 @@
   overnight.py await <dir> --kind review --pr <n>   レビューの承認を待つ（gh pr merge が承認の要件で断られたときだけ。既定の上限 600 分）
   overnight.py ready <dir> --pr <n> [--rollback]    マージの前に、評価役が見た HEAD と PR の head が同じかを確かめる。本番が壊れたままなら、
                                                     spec のマージを戻す PR（--rollback）だけを受ける
-  overnight.py merged <dir> --pr <n> [--rollback --reason <理由>]   マージを gh で確かめて記録する（冪等）。マージ後の予算はここから数える
+  overnight.py merged <dir> --pr <n> [--rollback --reason <理由>]   マージを gh で確かめて記録する（冪等）。マージ後の予算はここから数える。done の後も受ける
+  overnight.py applied <dir>   done の後に apply（デプロイの完了）の時刻を残し、runs.jsonl に done まで・apply までの分を書く（冪等）
   overnight.py qa <dir> --evidence <file> --smoke pass|fail|unknown   デプロイの後に実環境で QA を回した証拠と、変えない挙動の smoke を記録する
       （`- デプロイの起動: なし（マージした commit で QA）` の spec は、デプロイの代わりに最後のマージの記録の後に書いた証拠を受ける）
   overnight.py notify <dir>                         spec の `- 通知:` の先に、今の状態と本番の状態を知らせる（Slack の DM は朝の報告の行。done と block も出す）
