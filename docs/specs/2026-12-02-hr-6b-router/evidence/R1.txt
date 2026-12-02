@@ -1,0 +1,36 @@
+- commit: 87db46d329de5466fd9c8b4a1c2925aac2e2b1bb
+
+$ cd plugins/spec-autopilot && wc -l -c commands/autopilot.md
+      60    3231 commands/autopilot.md
+
+$ ls references/stages/{prepare-a,b-agree,c-build,light,return,c-after-done}.md
+references/stages/b-agree.md
+references/stages/c-after-done.md
+references/stages/c-build.md
+references/stages/light.md
+references/stages/prepare-a.md
+references/stages/return.md
+
+$ sed -n 21,32p commands/autopilot.md
+今の phase（`CLI status <dir>` が出す）ごとに、次に読む段のファイルは下の表のとおり。
+
+| phase | 次に読む |
+|---|---|
+| discovery（spec.md の「## 要件」に `- R<n>:` の行がまだ無い） | `references/stages/prepare-a.md` |
+| discovery（要件の行がある） | `references/stages/b-agree.md` |
+| queued・building | `references/stages/c-build.md` |
+| queued・building（軽量フロー。state.json の `light` が真） | `references/stages/light.md` |
+| wait・blocked | `references/stages/return.md` |
+| done | `references/stages/c-after-done.md` |
+
+どの段でも、人に問う・示す・待つ・規則を足す前に `references/principles/index.md`（原則の索引）を読む。
+
+$ python3 plugins/spec-autopilot/scripts/autopilot.py status docs/specs/2026-12-02-hr-6b-router | head -1
+docs/specs/2026-12-02-hr-6b-router: phase=building
+
+$ python3 .autopilot-qa/check_hr6b.py
+R1 pass
+R2 pass
+R3 pass
+R4 pass
+（R1 の検査: 60 行・3231 バイト、phase の表の 6 行が hr-8-status の R1 の行き先と一致、1〜20 行が base 4d5d582 と同じ、段の見出しより後は見出しと「読む」の行だけ、索引の行は 1 本で「どの段でも」を含む）
