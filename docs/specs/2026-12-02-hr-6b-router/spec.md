@@ -8,7 +8,7 @@
 ## 要件
 - R1: `commands/autopilot.md` が、頭の CLI の書き方・工程の表（段・人・成果物・機械の検査）・利用者の CLAUDE.md の安全規則を優先する 1 文と、phase（discovery・queued・building・wait・blocked・done）と軽量フローごとに次に読む段のファイルを示す表と、原則の索引への 1 行と、前の子が残した段の見出しとその下の「読む」の 1 行だけを持ち、150 行以下・16,000 バイト以下になる。
 - R2: 原則の索引（`references/principles/index.md`）が、原則のファイル 3 本（asking.md・no-waiting.md・rules-as-code.md）と `references/advisor-rule.md` と `commands/spec.md` の「## 問いの書き方」を 1 行ずつ指し、振り分け役の「人に問う・示す文は…『問いの書き方』を読んで従う」の文は asking.md へ中身を変えずに動く。
-- R3: `references/principles/rules-as-code.md` が、script・hook が止める・通すを判定している規則は判定のコードが正本で、手順書には写さず、どの規則がどこで判定されるかは親 spec の対応表（map.md）の判定の行で辿る旨を 1〜2 文で書き、map.md の repo の中のパスを指す。
+- R3: `references/principles/rules-as-code.md` が、script・hook が止める・通すを判定している規則は判定のコード（plugin の scripts・hooks）が正本で手順書には写さず、main は CLI と hook の ERROR・NOTE の文に従う旨を、plugin の中だけで読める 1〜2 文で書く。どの規則がどこで判定されるかを辿る対応表は plugin の外（この repo の `docs/specs/2026-12-02-handbook-router/map.md`）にあり、この repo で手順書を直す人向けと明記して指す。
 - R4: `references/stages/` と `references/principles/` のどのファイルも、振り分け役か原則の索引から名指しされ（名指しされないファイルは 0 件）、references/playbooks/iac.md が `commands/autopilot.md` の「C の安全規則」を名前で名指ししていた文は、自走の段のファイル（references/stages/c-build.md）を名指しし、回帰テストが通る。
 
 ## 非目標
@@ -43,7 +43,7 @@
 
 ## 前提
 - 目的に届く: 親の R1・R3 の振り分け役と原則の分、R7 の iac.md の分を満たす。status の行は後の子
-- 運用: 利用者が /autopilot を回すと、main が振り分け役の phase の表から今の段のファイルを読み、段をまたぐ規則は原則の索引から読む。手順書を直す人は、判定を足したら判定のコードを正本にし、対応表の行を書く。最後の子（hr-8-status）のマージの後、この repo で 5 本目の spec が done になったら、利用者が main に頼んで親 spec の measure.py after を回させ、悪化なら revert の PR を作らせる
+- 運用: 利用者が /autopilot を回すと、main が振り分け役の phase の表から今の段のファイルを読み、段をまたぐ規則は原則の索引から読む。plugin だけを入れた別の repo の main は、rules-as-code.md の 1〜2 文だけで足り、map.md は読まない（plugin の外で届かない）。この repo で手順書を直す人は、判定を足したら判定のコードを正本にし、対応表の行を書く。最後の子（hr-8-status）のマージの後、この repo で 5 本目の spec が done になったら、利用者が main に頼んで親 spec の measure.py after を回させ、悪化なら revert の PR を作らせる
   - 人の発言: 「Fable の形で」
   - 人の発言: 「悪化時だけ戻す」
   - 人の発言: 「作る」
@@ -61,7 +61,7 @@
 ## 作り方
 1. 振り分け役の 21 行の「人に問う・示す文は…読んで従う」を asking.md の頭へ中身を変えずに動かす
 2. 原則の索引 index.md に、asking.md・no-waiting.md・rules-as-code.md・references/advisor-rule.md・commands/spec.md の「## 問いの書き方」を 1 行ずつ載せる
-3. rules-as-code.md に、判定のコードが正本で手順書に写さないこと、対応表の判定の行で辿ることを 1〜2 文で書き、map.md の repo の中のパスを指す
+3. rules-as-code.md に、判定のコードが正本で手順書に写さず、CLI と hook の ERROR・NOTE に従うことを 1〜2 文で書き、map.md はこの repo で手順書を直す人向けと明記して repo の中のパスを指す
 4. 振り分け役に phase と軽量フローごとの次に読む段のファイルの表と、原則の索引への 1 行を書き、ほかの文が残っていないことを確かめる（工程の表・CLI の書き方・安全規則の 1 文・段の見出しと読む 1 行は残す）
 5. iac.md の名指しを c-build.md に直し、親 spec の対応表を書き換える
 
@@ -70,14 +70,14 @@
 |---|---|---|
 | R1 | 振り分け役に phase の表と索引の 1 行を書き、問いの書き方を読む規則を原則へ動かす | 全部 |
 | R2 | 索引に 5 つを載せ、振り分け役の文を asking.md へ動かす | 全部 |
-| R3 | rules-as-code.md に 1〜2 文と map.md のパスを書く | 全部 |
+| R3 | rules-as-code.md に plugin の中で読める 1〜2 文と、直す人向けの map.md のパスを書く | 全部 |
 | R4 | 振り分け役の表と索引に全ファイルを載せ、iac.md の名指しを直す | 全部 |
 ## QA の方向性
 | 要件 | 段 | 確かめ方 | 合格基準 |
 |---|---|---|---|
 | R1 | 手元で実物 | `wc -l -c` を振り分け役に回し、表のパスを `ls` する | 150 行以下・16,000 バイト以下で phase 6 つと軽量フローの行があり、表のパスが実在する |
 | R2 | 手元で実物 | 索引のパスを `ls` し、振り分け役と asking.md で「問いの書き方」を grep する | 索引の 5 つが実在し、読む規則の文は asking.md にだけある |
-| R3 | 手元で実物 | rules-as-code.md を Read し、指す map.md のパスを `ls` する | 1〜2 文で、map.md が実在する |
+| R3 | 手元で実物 | rules-as-code.md を Read し、指す map.md のパスを repo の root から `ls` する | 本文は map.md を読まずに意味が通る 1〜2 文で、map.md は直す人向けと書かれ、実在する |
 | R4 | 手元で実物 | stages と principles のファイルごとに振り分け役か索引に名前があるかを grep し、`- 回帰テスト:` のコマンドを回し（全量は CI）、iac.md:10 を Read する | 名指しされないファイルが 0 件、テストが通り、iac.md が c-build.md を指す |
 - 目的の確かめ: R1
 
