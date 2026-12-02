@@ -1,4 +1,16 @@
+- commit: 008a94c
 # R2: test_lineup.py の所要時間の前と後（同じ機械で続けて測った）
+
+## 評価役が測り直した分（base は git archive dfce8caf plugins で .autopilot-qa/base に写し、base と tip を続けて回した）
+$ .venv/bin/python3 -m pytest .autopilot-qa/base/plugins/spec-autopilot/tests/test_lineup.py -q -n auto  # 前（base dfce8ca）
+104 passed in 39.17s
+$ .venv/bin/python3 -m pytest plugins/spec-autopilot/tests/test_lineup.py -q -n auto  # 後（tip 008a94c）
+115 passed in 20.78s
+$ .venv/bin/python3 -m pytest plugins/spec-autopilot/tests/ -q -n auto  # 後（tip 008a94c）
+3168 passed in 253.47s (0:04:13)
+（test_lineup.py は 39.17s から 20.78s に減った。全量の前は下の実装役の測り 419.29s を使う。評価役は base の全量を測っていない）
+
+## 実装役の測り
 # 機械: Apple M3 Max、16 論理 CPU、pytest -n auto。測る間はほかの重い処理を回さない
 
 ## 前（base dfce8ca。test_lineup.py の line は subprocess のまま）
