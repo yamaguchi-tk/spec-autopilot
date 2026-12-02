@@ -78,7 +78,7 @@ def cmd_approve(a):
         sys.exit(f"保護された path を確かめられない（{e}）ので承認しない")
     if before:  # init より後の変更が、もう保護 path に当たっている
         sys.exit(f"保護された path に承認の前から当たっている: {', '.join(before)}。軽量フローでは始めない（合意ありで進めるか、人が片づける）")
-    by = f"軽量フロー（人の承認なし）: {a.source.strip()}"
+    by = f"軽量フロー（人の承認なし）: {stages.masked(d, a.source.strip())}"
     budget = lineup.begin(d, s, advisor_approval.BY_PREFIX + by if size == "M" else by, "discovery")
     s.update(light=True, light_base=base)
     advisor_approval.record_approval(s, text, ap.scope_sha(stages.section(text, "自走の範囲")), [])  # 次の --by-advisor が「最後の承認のときの節と満たすかの列」と突き合わせる控え

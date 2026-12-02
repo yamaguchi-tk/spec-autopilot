@@ -1098,7 +1098,8 @@ def cmd_approve(a):
     errors, excused = (goal.child_errors(d, scope, session, since) if child else advisor_approval.reply_errors(session, since, d)) if a.by_advisor else ([], [])
     if errors:
         return report(errors, warnings, "")
-    by = advisor_approval.BY_PREFIX + a.by if a.by_advisor else a.by
+    by = stages.masked(d, a.by)  # 承認の要約の手元のパスは伏せる（印は伏せる文の外）
+    by = advisor_approval.BY_PREFIX + by if a.by_advisor else by
     if a.goal: return goal.approve(d, by, scope, warnings, session)  # noqa: E701
     advisor_approval.record_approval(s, text, scope, excused)  # 次の --by-advisor が突き合わせる控えと、数えなかった確かめられないの主張を state に置く（enqueue・begin はそのまま save する）
     if a.queue:
