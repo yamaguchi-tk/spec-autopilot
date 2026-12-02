@@ -4,7 +4,7 @@
 
 - 列: `旧版の段と項` は `commands/autopilot.md` の旧版の段と項（行は括弧に書く）、`文の頭` はその文の最初の 20 字ほど、`行き先` は新しい置き場・script か hook の path:行・ADR の path のどれか、`読まれる phase` は旧版でその文が読まれた phase
 - 行の数え方: hr-1-cut の T1 が外した行は、T1 の前の版（9265b6c の親）の行番号。T2 が消した行は、T2 の前の版（9265b6c）の行番号
-- 行き先の path:行 は、hr-1-cut の T2 の時点で Read して、その規則を止める・通す判定のコードか、同じ中身の文が出る場所であることを確かめたもの
+- 行き先の path:行 は、hr-1-cut の T2 の時点で Read して、その規則を止める・通す判定のコードであることを確かめたもの
 - 子 2 以降が、残りの規則の文の行を足す
 
 ## hr-1-cut T1: 経緯の文（行き先は ADR の「## 経緯」）
@@ -53,14 +53,14 @@ path は plugins/spec-autopilot の下。
 | C. 自走 の冒頭（94 行） | 要件・QA の方向性・制約などほかの節は、承認の後に… | script: scripts/autopilot.py:713-722（check。承認の後の spec.md の変更と、`- ADR:` 行とファイル名の不一致を ERROR にする） | building |
 | L. 軽量フロー の 1（145 行） | （ADR を commit するなら、…当たると check が止める） | script: scripts/light_rules.py:12-14・148-160（保護 path に触れると check が止める。`*guardrails*` は既定の保護） | 軽量フロー（discovery） |
 | L. 軽量フロー の 1（145 行） | （人が見ないまま打たないよう approve が断る。 | script: scripts/light_rules.py:134-137（`デプロイの起動`・`ロールバック` が許可の値以外だと断る） | 軽量フロー（discovery） |
-| L. 軽量フロー の 2（146 行） | fable-advisor の最後の返答が `承認: 可` の 1 行で… | script: scripts/light.py:6-7（M は相談役 2 本の記録があるときだけ通す）・scripts/advisor_approval.py:4-11 | 軽量フロー（discovery） |
+| L. 軽量フロー の 2（146 行） | fable-advisor の最後の返答が `承認: 可` の 1 行で… | script: scripts/light.py:42-44（m_errors。M は reply_errors の記録が揃うときだけ通す）・scripts/advisor_approval.py:214-220（`承認: 可` がちょうど 1 本でなければ ERROR）・:221-238（`判定: 反証なし` の行の検査） | 軽量フロー（discovery） |
 | L. 軽量フロー の 2（146 行） | M は `- QA の書き込み先:` が空でないか、「## 前提」に… | script: scripts/light_rules.py:97-110・scripts/light.py:67-69（M は書き込み先と未確認の前提があれば approve を断る） | 軽量フロー（discovery） |
-| L. 軽量フロー の 3（止まる条件）（148 行） | 判定は、init の時点の commit（承認の前の試作の commit も… | script: scripts/light_rules.py:12-85（既定の保護・設定の読み方・pathspec・起点との差・spec の置き場の扱い）・:32-49（設定が普通のファイルでないときの止め方） | 軽量フロー（building） |
+| L. 軽量フロー の 3（止まる条件）（148 行） | 判定は、init の時点の commit（承認の前の試作の commit も… | script: scripts/light_rules.py:12-85（既定の保護・設定の読み方・pathspec・起点との差・spec の置き場の扱い） | 軽量フロー（building） |
 | L. 軽量フロー の 3（コマンドを打たない）（149 行） | `## 自走の範囲` の見出し（この綴りのまま数える）は 1 つだけ… | script: scripts/light_rules.py:113-137（見出しの数・行の形・デプロイの起動とロールバックの許可の値。approve は scripts/light.py:70、check は scripts/light_rules.py:152） | 軽量フロー（building） |
 | L. 軽量フロー の 5（限界）（151 行） | 依る spec のある spec と、`- 大きさ:` が S か M でない… | script: scripts/light.py:62-63（依る spec のある spec を断る）・scripts/light_rules.py:101-102（S か M だけを受ける） | 軽量フロー（discovery） |
 | L. 軽量フロー の 5（限界）（151 行） | `- デプロイの起動:`・`- ロールバック:` をコマンドにした spec は… | script: scripts/light_rules.py:113-137・152（approve が断り、再承認の後も check が止める） | 軽量フロー（discovery・building） |
 | 夜の間の承認し直し（167 行） | （`CLI approve --by-advisor` が ERROR で動いた要件の番号を… | script: scripts/advisor_approval.py:65-71（満たすかが `全部` から `一部` に動いた要件の番号を出し、`一部` から `全部` は通す） | blocked |
 | 夜の間の承認し直し の 2（170 行） | （無い起動・2 本以上の起動は、どの spec についての… | script: scripts/advisor_approval.py:12-13・105（prompt に `spec のディレクトリ:` の行がちょうど 1 本ある起動だけを数える） | blocked |
 | 夜の間の承認し直し の 2（170 行） | 数えられるのは、承認の起点（lint が通した中身を… | script: scripts/advisor_approval.py:7・scripts/consent.py:97-107（起点と block の後に起動した相談役だけを数える） | blocked |
-| 夜の間の承認し直し の 3（171 行） | `判定: 反証なし（確かめられない <k> / <n>）` の行が出て… | script: scripts/advisor_approval.py:7-11（`判定: 反証なし` の行と、未確認の前提と同じ点を指す主張を引いた数が 0 のときだけ通す） | blocked |
+| 夜の間の承認し直し の 3（171 行） | `判定: 反証なし（確かめられない <k> / <n>）` の行が出て… | script: scripts/advisor_approval.py:221-238（`判定: 反証なし（確かめられない <k> / <n>）` の形と、k から未確認の前提と同じ点を指す主張を引いた数が 0 でなければ ERROR）・:260-290（reply_errors が両方の返答を見る） | blocked |
 | 夜の間の承認し直し の 4（172 行） | 2 と 3 の記録が揃っていないか、`承認: 否`・`反証あり`… | script: scripts/advisor_approval.py:242-257（否の後は聞き直しても断る）・:260（reply_errors が記録の不足・否・反証ありで ERROR にする） | blocked |
