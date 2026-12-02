@@ -89,6 +89,77 @@ def test_after_pr_and_dead_end_name_the_stage_file_that_holds_c():
     assert re.search(r"^5\. \*\*PR\*\*", stage, re.M) and re.search(r"^3\. \*\*評価", stage, re.M)
 
 
+def test_return_and_light_sections_are_stage_files_and_the_router_keeps_only_the_headings_and_the_read_lines():
+    router = (PLUGIN / "commands" / "autopilot.md").read_text(encoding="utf-8")
+    assert "\n## 中断・引き継ぎ・compaction の後の再開\n\n`references/stages/return.md` を読む。\n\n## L. 軽量フロー（人との spec 合意を省く）\n\n`references/stages/light.md` を読む。\n\n## 人に戻るとき\n\n`references/stages/return.md` を読む。\n" in router
+    ret = (PLUGIN / "references" / "stages" / "return.md").read_text(encoding="utf-8").splitlines()
+    assert ret[0].startswith("段のファイル（中断・引き継ぎ・compaction の後の再開と、人に戻るとき）。振り分け役 `commands/autopilot.md` の同じ見出しから読む。")
+    assert "references/stages/c-after-done.md" in ret[0]
+    assert [l for l in ret if l.startswith("#")] == ["## 中断・引き継ぎ・compaction の後の再開", "## 人に戻るとき"]
+    assert [l[:2] for l in ret if re.match(r"\d\. ", l)] == ["1.", "2.", "3.", "4.", "5."]
+    light = (PLUGIN / "references" / "stages" / "light.md").read_text(encoding="utf-8").splitlines()
+    assert light[0].startswith("段のファイル（L. 軽量フロー）。振り分け役 `commands/autopilot.md` の同じ見出しから読む。")
+    assert [l for l in light if l.startswith("#")] == ["## L. 軽量フロー（人との spec 合意を省く）"]
+    assert [l[:2] for l in light if re.match(r"\d\. ", l)] == ["1.", "2.", "3.", "4.", "5."]
+
+
+ASKING_SENTENCE = (
+    "人に問うのは、(a) 答えを人しか持たない事実、(b) 利用者の規則が 1 操作ごとに求める操作の許可（マージ・デプロイ・apply・破壊的な削除など）、"
+    "(c) 目的を変える決定（要件を落とす・狭める・非目標を広げる。要件の数・範囲・合格の条件・非目標のどれかが承認時より狭まるか広がるか）の 3 つだけで、"
+    "答えで作るものが変わる問いに限る。"
+)
+
+
+def _ref(*parts):
+    return (PLUGIN / "references" / Path(*parts)).read_text(encoding="utf-8")
+
+
+def test_asking_range_sentence_lives_only_in_asking_md_and_a2_and_return_point_to_it():
+    asking = _ref("principles", "asking.md")
+    assert asking.splitlines()[0].startswith("原則のファイル。")
+    assert "references/stages/prepare-a.md" in asking.splitlines()[0] and "references/stages/return.md" in asking.splitlines()[0]
+    assert asking.count(ASKING_SENTENCE) == 1
+    assert sum(_ref("stages", f.name).count("(a) 答えを人しか持たない事実") for f in STAGES) == 0
+    prepare = _ref("stages", "prepare-a.md")
+    assert "2. 問いは 1 回に 1 つ。人に問う範囲は原則の `references/principles/asking.md` に従う。それ以外の迷いは、4 のとおり価値観で決める。" in prepare
+    ret = _ref("stages", "return.md")
+    assert "この 1 通で人に問うのは、原則の `references/principles/asking.md` の範囲に当たる点だけにする。それ以外の迷いは、人に問わず、" in ret
+
+
+def test_no_confirmation_sentence_lives_only_in_no_waiting_md_and_c_build_points_to_it():
+    no_waiting = _ref("principles", "no-waiting.md")
+    assert no_waiting.splitlines()[0].startswith("原則のファイル。")
+    assert "references/stages/c-build.md" in no_waiting.splitlines()[0]
+    assert no_waiting.count("ここからは人に確認しない。") == 1
+    assert sum(_ref("stages", f.name).count("ここからは人に確認しない") for f in STAGES) == 0
+    build = _ref("stages", "c-build.md")
+    assert "## C. 自走\n\n原則の `references/principles/no-waiting.md` に従う。implementer と reviewer（評価役）の agent は" in build
+    # 自走に固有の価値観で決める手順と、段に固有の「待たず」の文は段のファイルに残る
+    assert "(c) 目的を変える決定（要件を落とす・狭める・非目標を広げる）は、検証役が反証なしでも自走で決めず" in build
+    assert "見つけるのを待たず" in _ref("stages", "prepare-a.md")
+    assert "次のレビューを待たずに" in build
+
+
+def test_map_has_a_row_for_each_moved_hr6_sentence_with_an_existing_destination():
+    map_md = (REPO / "docs" / "specs" / "2026-12-02-handbook-router" / "map.md").read_text(encoding="utf-8")
+    section = map_md.split("## hr-6 T2:", 1)[1]
+    rows = [l for l in section.splitlines() if l.startswith("| ") and not l.startswith("| 旧版") and not l.startswith("|---")]
+    assert len(rows) == 3
+    for row in rows:
+        dest = row.split("|")[3]
+        m = re.search(r"(references/principles/[\w-]+\.md|references/stages/[\w-]+\.md):(\d+)", dest)
+        assert m, row
+        lines = (PLUGIN / m.group(1)).read_text(encoding="utf-8").splitlines()
+        assert 1 <= int(m.group(2)) <= len(lines), row
+
+
+def test_light_py_and_readme_name_the_stage_file_that_holds_l():
+    script = (PLUGIN / "scripts" / "light.py").read_text(encoding="utf-8")
+    readme = (PLUGIN / "README.md").read_text(encoding="utf-8")
+    assert "（references/stages/light.md）" in script and "commands/autopilot.md の L" not in script
+    assert "`references/stages/light.md`" in readme and "`commands/autopilot.md` の「L. 軽量フロー」" not in readme
+
+
 def test_hooks_json_points_to_existing_scripts():
     hooks = _load(PLUGIN / "hooks" / "hooks.json")["hooks"]
     commands = [h["command"] for groups in hooks.values() for g in groups for h in g["hooks"]]

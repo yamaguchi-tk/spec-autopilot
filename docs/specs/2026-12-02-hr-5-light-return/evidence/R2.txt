@@ -1,0 +1,17 @@
+- commit: 5873c9afd3d48c62baf501056f2c8f9077a9ed07
+
+$ .venv/bin/python -m pytest plugins/spec-autopilot/tests/test_advisor_approval.py plugins/spec-autopilot/tests/test_autopilot.py plugins/spec-autopilot/tests/test_spec_autopilot_wiring.py plugins/spec-autopilot/tests/test_goal_command.py plugins/spec-autopilot/tests/test_spec_command.py plugins/spec-autopilot/tests/test_light.py -q -n auto
+744 passed in 158.26s (0:02:38)
+
+$ git diff --word-diff 5ada9be..HEAD -- plugins/spec-autopilot/scripts/light.py plugins/spec-autopilot/README.md | grep -E '\[-|\{\+'
+- 入れるのは、受入条件が Issue [-に書いてあるか、依頼文だけで要件・範囲・完了が決まるときだけ（commands/autopilot.md の L）-]{+に書いてあるか、依頼文だけで要件・範囲・完了が決まるときだけ（references/stages/light.md）+}
+（README.md:20 は行全体の置き換えで、末尾が「手順は `commands/autopilot.md` の「L. 軽量フロー」。」から「手順は `references/stages/light.md`」を指す形に変わった）
+
+$ git grep -n 'stages/light.md' -- plugins/spec-autopilot/scripts/light.py plugins/spec-autopilot/README.md
+plugins/spec-autopilot/README.md:20:...手順は `references/stages/light.md` ...
+plugins/spec-autopilot/scripts/light.py:12:- 入れるのは、受入条件が Issue に書いてあるか、依頼文だけで要件・範囲・完了が決まるときだけ（references/stages/light.md）
+
+$ python3 .autopilot-qa/check_hr5.py | grep R2
+R2 pass
+R2 pass
+R2 pass

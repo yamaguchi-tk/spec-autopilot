@@ -1,0 +1,20 @@
+- commit: 87db46d329de5466fd9c8b4a1c2925aac2e2b1bb
+
+$ cat plugins/spec-autopilot/references/principles/rules-as-code.md
+原則のファイル。原則の索引 `references/principles/index.md` から読まれる。
+
+## 規則は仕組みにする
+
+script・hook が止める・通すを判定している規則は、判定のコード（plugin の `scripts/`・`hooks/`）が正本で、この手順書には写さない。main は、CLI と hook が出す ERROR・NOTE の文に従う。
+
+この repo で手順書を直す人向け: どの規則がどこで判定されるかの対応表は `docs/specs/2026-12-02-handbook-router/map.md` にある（plugin の外にあるので、plugin だけを入れた repo では読めない）。
+
+$ ls docs/specs/2026-12-02-handbook-router/map.md
+docs/specs/2026-12-02-handbook-router/map.md
+
+$ python3 .autopilot-qa/check_hr6b.py
+R1 pass
+R2 pass
+R3 pass
+R4 pass
+（R3 の検査: 本文は 2 文で map.md を名指しせず scripts/・hooks/・ERROR・NOTE を含む、map.md の段落は「この repo で手順書を直す人向け」を含み、指すパスは repo の root から実在）

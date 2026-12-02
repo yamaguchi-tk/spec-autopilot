@@ -9,7 +9,7 @@
 - どちらの大きさでも `## 自走の範囲` の節のハッシュ（scope_sha256）と「## 要件と作り方」の満たすかの列（fulfil）を残し、block の後に `approve --by-advisor` で承認し直せる（light の印は保つ）。
   承認し直しにも、大きさと M の 2 行を入口と同じ関数（light_rules.size_errors）で当て、S か「2 行の無い M」でなければ人の返事を求める
 
-- 入れるのは、受入条件が Issue に書いてあるか、依頼文だけで要件・範囲・完了が決まるときだけ（commands/autopilot.md の L）
+- 入れるのは、受入条件が Issue に書いてあるか、依頼文だけで要件・範囲・完了が決まるときだけ（references/stages/light.md）
 - 自走の範囲は、合意ありと同じく spec の `- 範囲:` で決める。ただし `デプロイの起動:` と `ロールバック:` はコマンドにできない（人が見ないまま打たない）。
   デプロイの workflow が無い repo は、`デプロイの起動:` を「なし（マージした commit で QA）」にして、マージの後に QA へ進む（打つコマンドは無い）
 - 止まる条件は、保護された path（下の既定と、起点の commit の `.spec-autopilot/protected-paths`）に触れたとき。init の時点の
