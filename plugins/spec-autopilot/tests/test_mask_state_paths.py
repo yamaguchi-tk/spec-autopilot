@@ -1,0 +1,87 @@
+"""#250: state.json に CLI の引数で渡した自由文と証拠のパスを書く入口は、repo の root・ホームを `<repo>`・`~` に替えて書く。
+利用する repo では、追ったままの state.json が commit されうるため。入口（CLI）から確かめる。"""
+import json
+import time
+
+import pytest
+
+from test_autopilot import init_spec, make_done, repo, run, state, user_says  # noqa: F401（repo は fixture）
+from test_overnight import full_spec, gh, night  # noqa: F401（gh は fixture）
+from test_rollback import base_commit, broken, merged_and_deployed
+
+
+@pytest.fixture
+def home(tmp_path, monkeypatch):
+    h = tmp_path / "home"
+    h.mkdir()
+    monkeypatch.setenv("HOME", str(h))
+    return h
+
+
+def no_local_path(text, repo, home):
+    return all(str(p) not in text for p in (repo, repo.resolve(), home, home.resolve()))
+
+
+def evidence_in(base, name, text):
+    time.sleep(0.02)
+    f = base / name
+    f.parent.mkdir(parents=True, exist_ok=True)
+    f.write_text(text, encoding="utf-8")
+    return f
+
+
+def test_block_masks_the_repo_and_home_paths_in_reason_and_evidence(repo, home):
+    d = init_spec(repo)
+    user_says(repo)
+    assert run(repo, "approve", str(d), "--by", "OK").returncode == 0
+    r = run(repo, "block", str(d), "--req", "R1", "--reason", f"{repo}/core.js と {home}/notes.md が食い違う",
+            "--evidence", f"{repo}/log.txt:3 と {home}/.cache/x")
+    assert r.returncode == 0, r.stdout + r.stderr
+    b = state(d)["blocked"]
+    assert b["reason"] == "<repo>/core.js と ~/notes.md が食い違う", b["reason"]
+    assert b["evidence"] == "<repo>/log.txt:3 と ~/.cache/x", b["evidence"]
+    assert no_local_path(json.dumps(b, ensure_ascii=False), repo, home)
+
+
+def test_block_masks_the_repo_and_home_paths_in_no_rollback(repo, home, gh, tmp_path):
+    d = full_spec(repo)
+    broken(repo, gh, d, tmp_path)
+    r = run(repo, "block", str(d), "--req", "R2", "--reason", "x", "--evidence", "y",
+            "--no-rollback", f"{repo}/rollback.sh が {home}/key を読む")
+    assert r.returncode == 0, r.stdout + r.stderr
+    assert state(d)["blocked"]["no_rollback"] == "<repo>/rollback.sh が ~/key を読む"
+
+
+@pytest.mark.parametrize("where", ["repo", "home"])
+def test_qa_masks_the_evidence_path_and_a_second_run_is_already_recorded(repo, home, gh, tmp_path, where):
+    d = full_spec(repo)
+    base_commit(repo)
+    make_done(repo, d)
+    merged_and_deployed(repo, gh, d)
+    f = evidence_in(d / "evidence" if where == "repo" else home, "qa.txt", "$ run\nok\n")
+    r = night(repo, "qa", str(d), "--evidence", str(f), "--smoke", "pass")
+    assert r.returncode == 0, r.stdout + r.stderr
+    runs = state(d)["qa_runs"]
+    want = "<repo>/" if where == "repo" else "~/"
+    assert len(runs) == 1 and runs[0]["evidence"].startswith(want) and no_local_path(runs[0]["evidence"], repo, home), runs
+    again = night(repo, "qa", str(d), "--evidence", str(f), "--smoke", "pass")
+    assert again.returncode == 0 and "qa: 記録済み" in again.stdout, again.stdout + again.stderr
+    assert len(state(d)["qa_runs"]) == 1
+
+
+@pytest.mark.parametrize("where", ["repo", "home"])
+def test_rolled_back_masks_evidence_and_reason_and_refuses_the_same_evidence_again(repo, home, gh, tmp_path, where):
+    d = full_spec(repo, **{"ロールバック": "コマンド: ./rollback.sh"})
+    broken(repo, gh, d, tmp_path)
+    f = evidence_in(d / "evidence" if where == "repo" else home, "rb.txt", "$ ./rollback.sh\nok\n")
+    reason = f"smoke が落ちた（{repo}/log と {home}/log を見た）"
+    r = night(repo, "rolled-back", str(d), "--evidence", str(f), "--reason", reason)
+    assert r.returncode == 0, r.stdout + r.stderr
+    rb = state(d)["rolled_back"]
+    want = "<repo>/" if where == "repo" else "~/"
+    assert len(rb) == 1 and rb[0]["evidence"].startswith(want), rb
+    assert rb[0]["reason"] == "smoke が落ちた（<repo>/log と ~/log を見た）", rb[0]["reason"]
+    assert no_local_path(json.dumps(rb, ensure_ascii=False), repo, home)
+    again = night(repo, "rolled-back", str(d), "--evidence", str(f), "--reason", reason)  # 同じ証拠・同じ更新の時刻は記録済み
+    assert again.returncode != 0 and "記録済み" in (again.stdout + again.stderr), again.stdout + again.stderr
+    assert len(state(d)["rolled_back"]) == 1
