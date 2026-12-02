@@ -1,4 +1,4 @@
-- commit: 04e3f3f
+- commit: 2305670
 
 $ awk -F' \\| ' '/^\| /{print NF, ($3==""?"EMPTY":"ok")}' docs/specs/2026-12-02-handbook-router/map.md | sort | uniq -c
   46 4 ok
@@ -7,5 +7,8 @@ $ grep -c '^| ' docs/specs/2026-12-02-handbook-router/map.md
 46
 
 $ python3 .autopilot-qa/check.py
+R1 pass
 R3 pass
+(info) 規則の文が消えた行 21 本・断片 40 個・対応表 T2 の行 32 本
+R2 pass
 （表の行 46 本 = 見出し 2 本 + T1 の 12 行 + T2 の 32 行。行き先の列が空の行は 0 件）

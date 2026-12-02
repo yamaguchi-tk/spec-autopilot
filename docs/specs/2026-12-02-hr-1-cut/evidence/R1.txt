@@ -1,4 +1,4 @@
-- commit: 04e3f3f
+- commit: 2305670
 
 $ grep -c "計測では\|事例では" plugins/spec-autopilot/commands/autopilot.md
 0
@@ -8,4 +8,7 @@ $ awk '/^## 経緯/{f=1} f' docs/adr/2026-12-02-handbook-router.md | grep -c '^-
 
 $ python3 .autopilot-qa/check.py
 R1 pass
+R3 pass
+(info) 規則の文が消えた行 21 本・断片 40 個・対応表 T2 の行 32 本
+R2 pass
 （ADR の経緯の 12 項目は、どれも頭が「0. 準備」「A. 壁打ち」「B. 合意」「C. 自走」の段と項の名前で、文は旧版 c519a042 の commands/autopilot.md にそのまま在り、「計測では」か「事例では」を含む）

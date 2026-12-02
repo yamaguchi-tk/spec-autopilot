@@ -1,0 +1,22 @@
+- commit: 2305670
+
+$ python3 .autopilot-qa/check.py
+R1 pass
+R3 pass
+(info) 規則の文が消えた行 21 本・断片 40 個・対応表 T2 の行 32 本
+R2 pass
+
+$ python3 .autopilot-qa/gone.py
+（旧版の変わった行の文ごとに新版に残るかを出す。消えた規則の文は 21 本の行にあり、どの行にも map.md の T2 の行がある。T2 の 32 行の path:行 を Read し、9fbd709 で足した goal.py:168-170・176・206-220、watch.py:156-176・252-259、preflight.py:46・51-58・76-86、autopilot.py:580・991-997・1042-1046、consent.py:78-81、lineup.py:172-183、building.py:20-26、light.py:74-80、advisor_approval.py:268 が、行き先に書いた判定のコードを指すことを確かめた）
+
+$ python3 -m pytest plugins/spec-autopilot/tests/test_advisor_approval.py plugins/spec-autopilot/tests/test_autopilot.py plugins/spec-autopilot/tests/test_spec_autopilot_wiring.py plugins/spec-autopilot/tests/test_goal_command.py plugins/spec-autopilot/tests/test_spec_command.py -q -n auto
+639 passed, 1 warning in 299.38s (0:04:59)
+
+$ python3 .autopilot-qa/oldgrep.py
+（旧版から消えた断片の 12 字の窓が当たったテストのファイル 19 本。回帰テストの外の 14 本を回した）
+
+$ python3 -m pytest plugins/spec-autopilot/tests/test_advisor_unverified.py plugins/spec-autopilot/tests/test_anomalies.py plugins/spec-autopilot/tests/test_consent.py plugins/spec-autopilot/tests/test_deploy_equivalence.py plugins/spec-autopilot/tests/test_goal.py plugins/spec-autopilot/tests/test_goal_child.py plugins/spec-autopilot/tests/test_goal_done.py plugins/spec-autopilot/tests/test_light.py plugins/spec-autopilot/tests/test_main_progress.py plugins/spec-autopilot/tests/test_overnight.py plugins/spec-autopilot/tests/test_rollback.py plugins/spec-autopilot/tests/test_said.py plugins/spec-autopilot/tests/test_size.py plugins/spec-autopilot/tests/test_watch.py -q -n auto
+769 passed in 191.55s (0:03:11)
+
+$ wc -l plugins/spec-autopilot/commands/autopilot.md
+     175 plugins/spec-autopilot/commands/autopilot.md
