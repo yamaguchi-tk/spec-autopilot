@@ -6,8 +6,8 @@ import time
 import pytest
 
 from test_autopilot import init_spec, make_done, repo, run, state, user_says  # noqa: F401（repo は fixture）
-from test_overnight import full_spec, gh, night  # noqa: F401（gh は fixture）
-from test_rollback import base_commit, broken, merged_and_deployed
+from test_overnight import full_spec, gh, merged_pr, night  # noqa: F401（gh は fixture）
+from test_rollback import base_commit, broken, merged_and_deployed, rollback_pr
 
 
 @pytest.fixture
@@ -85,3 +85,47 @@ def test_rolled_back_masks_evidence_and_reason_and_refuses_the_same_evidence_aga
     again = night(repo, "rolled-back", str(d), "--evidence", str(f), "--reason", reason)  # 同じ証拠・同じ更新の時刻は記録済み
     assert again.returncode != 0 and "記録済み" in (again.stdout + again.stderr), again.stdout + again.stderr
     assert len(state(d)["rolled_back"]) == 1
+
+
+def approved(repo):
+    d = init_spec(repo)
+    user_says(repo)
+    assert run(repo, "approve", str(d), "--by", "OK").returncode == 0
+    return d
+
+
+def test_wait_masks_the_repo_and_home_paths_in_reason(repo, home):
+    d = approved(repo)
+    r = run(repo, "wait", str(d), "--reason", f"{repo}/a.md か {home}/b.md か決めてほしい")
+    assert r.returncode == 0, r.stdout + r.stderr
+    assert state(d)["wait"]["reason"] == "<repo>/a.md か ~/b.md か決めてほしい"
+
+
+def test_fail_masks_the_repo_and_home_paths_in_evidence(repo, home):
+    d = approved(repo)
+    r = run(repo, "fail", str(d), "--req", "R1", "--from", "qa", "--evidence", f"{repo}/out.txt と {home}/err.txt")
+    assert r.returncode == 0, r.stdout + r.stderr
+    assert state(d)["fails"]["R1"][0]["evidence"] == "<repo>/out.txt と ~/err.txt"
+
+
+def test_park_masks_op_and_reason_and_a_second_park_of_the_same_op_is_already_recorded(repo, home):
+    d = full_spec(repo, "マージまで")
+    make_done(repo, d)
+    args = ("park", str(d), "--kind", "merge", "--op", f"gh pr merge 7 --repo {repo}", "--reason", f"{home}/token が読めない")
+    assert night(repo, *args).returncode == 0
+    p = state(d)["parked"]
+    assert len(p) == 1 and p[0]["op"] == "gh pr merge 7 --repo <repo>" and p[0]["reason"] == "~/token が読めない", p
+    again = night(repo, *args)
+    assert again.returncode == 0 and "記録済み" in again.stdout, again.stdout + again.stderr
+    assert len(state(d)["parked"]) == 1
+
+
+def test_merged_rollback_masks_the_repo_and_home_paths_in_reason(repo, home, gh, tmp_path):
+    d = full_spec(repo)
+    sha = broken(repo, gh, d, tmp_path)
+    head = rollback_pr(repo, gh, sha)
+    gh.answers("pr view", [merged_pr(head, head)])
+    r = night(repo, "merged", str(d), "--pr", "8", "--rollback", "--reason", f"{repo}/log と {home}/log で smoke が落ちた")
+    assert r.returncode == 0, r.stdout + r.stderr
+    m = state(d)["merges"][-1]
+    assert m.get("rollback") and m["reason"] == "<repo>/log と ~/log で smoke が落ちた", m

@@ -614,7 +614,7 @@ def cmd_merged(a):
         if err:
             print(f"ERROR: PR {a.pr} のマージは spec のマージを戻していない: {err}")
             return 1
-        entry.update(rollback=True, reason=a.reason)
+        entry.update(rollback=True, reason=stages.masked(d, a.reason))
     merges.append(entry)
     if s.get("merged_at") is None:  # マージ後の予算は承認のときに固めた値（spec を読み直さない）
         s.update(merged_at=time.time(), paused_at_merge=float(s.get("paused_sec", 0)))
@@ -717,14 +717,15 @@ def cmd_park(a):
     if a.req and a.req not in stages.requirements((d / "spec.md").read_text(encoding="utf-8")):
         sys.exit(f"{a.req} は spec.md の要件に無い")
     n = len(got(s, "merges", []))
-    if any((p.get("kind"), p.get("op"), p.get("req"), p.get("merges", 0)) == (a.kind, a.op, a.req, n)
+    op, reason = stages.masked(d, a.op), stages.masked(d, a.reason)  # state.json には伏せた値を書くので、記録済みの判定も伏せた op で比べる
+    if any((p.get("kind"), p.get("op"), p.get("req"), p.get("merges", 0)) == (a.kind, op, a.req, n)
            for p in got(s, "parked", [])):
-        print(f"parked: {a.op} は記録済み")
+        print(f"parked: {op} は記録済み")
         return 0
-    s.setdefault("parked", []).append({"kind": a.kind, "op": a.op, "reason": a.reason, "req": a.req, "merges": n,
+    s.setdefault("parked", []).append({"kind": a.kind, "op": op, "reason": reason, "req": a.req, "merges": n,
                                        "at": time.time()})
     state.save_state(d, s)
-    print(f"parked: {a.op}。止めずに残りを進める（この操作に頼る要件は qa.md で unverified（park: ...）にする）")
+    print(f"parked: {op}。止めずに残りを進める（この操作に頼る要件は qa.md で unverified（park: ...）にする）")
     return 0
 
 

@@ -1190,7 +1190,7 @@ def cmd_wait(a):
     gate = __import__("deploy").production_errors(d, s, done=False)
     if gate:
         sys.exit(f"本番が良くないまま wait にしない: {gate[0]}")
-    s.update(phase="wait", wait={"reason": a.reason, "at": time.time()})
+    s.update(phase="wait", wait={"reason": stages.masked(d, a.reason), "at": time.time()})
     save_state(d, s)
     print("wait: 確認を人に 1 通で示す。返事を受けたら resume で戻る")
     return 0
@@ -1327,7 +1327,7 @@ def cmd_fail(a):
         sys.exit(f"--from は {' / '.join(FAIL_SOURCES)} のどれか")
     if not a.evidence.strip():
         sys.exit("--evidence は空にできない")
-    msg = add_fail(s, a.req, a.source, a.evidence)
+    msg = add_fail(s, a.req, a.source, stages.masked(d, a.evidence))
     if a.source == "impl":  # 実装役が満たせなかったら、次のレビューを待たずに段を上げて作り直す（上げた段を渡すたびに 1 段）
         reviews = s.get("reviews") or []
         msg += "\n" + (raise_impl(d, s, a.req, "実装役の失敗", reviews[-1]["at"] if reviews else float(s.get("approved_at", 0)))
