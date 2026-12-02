@@ -1,0 +1,16 @@
+- commit: 523b483bff34831342e4e78dccda5212d46b8f2c
+
+（作業ディレクトリは plugins/spec-autopilot。旧版は 5934010）
+$ git diff --stat 5934010..HEAD -- references/stages
+ plugins/spec-autopilot/references/stages/c-build.md   | 2 +-
+ plugins/spec-autopilot/references/stages/prepare-a.md | 2 +-
+ plugins/spec-autopilot/references/stages/return.md    | 2 +-
+ 3 files changed, 3 insertions(+), 3 deletions(-)
+$ grep -c "^| .*references/stages/.*principles/" ../../docs/specs/2026-12-02-handbook-router/map.md
+3
+$ python3 .autopilot-qa/check_hr6.py   （repo の root で。map.md の hr-6 の節の行が 3 行で、prepare-a.md:30・return.md:24 → asking.md:5、c-build.md:5 → no-waiting.md:5 を指し、空の欄が無く、行き先の行に動かした文があることを確かめる）
+R1 pass
+R2 pass
+R3 pass
+$ python3 -m pytest plugins/spec-autopilot/tests/test_advisor_approval.py plugins/spec-autopilot/tests/test_autopilot.py plugins/spec-autopilot/tests/test_spec_autopilot_wiring.py plugins/spec-autopilot/tests/test_goal_command.py plugins/spec-autopilot/tests/test_spec_command.py -q -n auto
+654 passed in 79.27s (0:01:19)

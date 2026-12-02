@@ -1,0 +1,18 @@
+- commit: 523b483bff34831342e4e78dccda5212d46b8f2c
+
+（作業ディレクトリは plugins/spec-autopilot。旧版は 5934010）
+$ grep -c -F "ここからは人に確認しない" references/stages/*.md references/principles/*.md
+references/stages/c-after-done.md:0
+references/stages/b-agree.md:0
+references/stages/c-build.md:0
+references/stages/light.md:0
+references/stages/return.md:0
+references/stages/prepare-a.md:0
+references/principles/no-waiting.md:1
+references/principles/asking.md:0
+$ grep -n -o -F '原則の `references/principles/no-waiting.md` に従う。' references/stages/*.md
+references/stages/c-build.md:5:原則の `references/principles/no-waiting.md` に従う。
+$ python3 .autopilot-qa/check_hr6.py   （repo の root で。c-build.md の差分が 5 行の「ここからは人に確認しない。」の置き換えだけであることと、段に固有の「人の返事を待たずに」「人の返事は待たない」の件数が旧版と同じであることを確かめる）
+R1 pass
+R2 pass
+R3 pass
