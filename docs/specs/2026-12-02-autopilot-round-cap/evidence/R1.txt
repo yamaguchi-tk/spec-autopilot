@@ -1,0 +1,20 @@
+- commit: 07402ec
+
+$ python3 -m pytest plugins/spec-autopilot/tests/test_round_cap.py -v -p no:cacheprovider -n auto   # tip 07402ec
+PASSED plugins/spec-autopilot/tests/test_round_cap.py::test_review_names_the_cap_and_the_block_command_at_the_fourth_high_round_across_requirements
+PASSED plugins/spec-autopilot/tests/test_round_cap.py::test_rounds_without_high_are_not_counted_toward_the_cap
+PASSED plugins/spec-autopilot/tests/test_round_cap.py::test_dispatch_and_check_refuse_at_the_cap_and_dispatch_passes_with_three_high_rounds
+PASSED plugins/spec-autopilot/tests/test_round_cap.py::test_approve_by_advisor_is_refused_at_the_cap_and_names_the_human_reply
+PASSED plugins/spec-autopilot/tests/test_round_cap.py::test_human_approval_after_the_cap_returns_to_building_and_the_count_starts_from_zero
+5 passed in 5.80s
+
+$ cp plugins/spec-autopilot/tests/test_round_cap.py .autopilot-qa/base/plugins/spec-autopilot/tests/ && (cd .autopilot-qa/base && python3 -m pytest plugins/spec-autopilot/tests/test_round_cap.py -q -rf --tb=line)   # base 423a9fc の plugins に、tip のテストを置いて回す
+test_round_cap.py:23: AssertionError: assert ('上限' in 'R2: 失敗のあった巡が累計 2 巡。推測で直さず原因を調べる（references/dead-end.md の 1）\nR2: 実装役の段を上げた: autopilot-implementer→autopilot-implementer-opus（原因調査）\n')
+test_round_cap.py:31: AssertionError: assert '上限' in 'R2: 失敗のあった巡が累計 2 巡。...'
+test_round_cap.py:41: AssertionError: assert (0 != 0)
+test_round_cap.py:61: AssertionError: assert (0 != 0)
+test_round_cap.py:75: AssertionError: assert '上限' in 'R2: 失敗のあった巡が累計 2 巡。...'
+5 failed in 59.70s
+
+$ python3 -m pytest plugins/spec-autopilot/tests/ -q -n auto -p no:cacheprovider   # tip 07402ec の全量
+3140 passed in 373.15s (0:06:13)
