@@ -1,0 +1,35 @@
+"""評価の後・handoff を閉じた後の変更の検査が、ファイルの移動（rename）で移動元の消えたことを見落とさない。"""
+import subprocess
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
+import overnight  # noqa: E402
+import stages  # noqa: E402
+
+GIT = ["git", "-c", "user.name=t", "-c", "user.email=t@t", "-c", "commit.gpgsign=false"]
+
+
+def commit(root, msg="x"):
+    subprocess.run(["git", "add", "-A"], cwd=root, check=True)
+    subprocess.run([*GIT, "commit", "-qm", msg], cwd=root, check=True)
+    return subprocess.run(["git", "rev-parse", "HEAD"], cwd=root, capture_output=True, text=True).stdout.strip()
+
+
+def moved(tmp_path, dest):
+    subprocess.run(["git", "init", "-q"], cwd=tmp_path, check=True)
+    (tmp_path / "main.tf").write_text('resource "x" "a" {}\n', encoding="utf-8")
+    a = commit(tmp_path)
+    (tmp_path / dest).parent.mkdir(parents=True, exist_ok=True)
+    subprocess.run(["git", "mv", "main.tf", dest], cwd=tmp_path, check=True)
+    return a, commit(tmp_path, "mv")
+
+
+def test_moving_code_into_tests_is_counted(tmp_path):
+    a, b = moved(tmp_path, "tests/main.tf")
+    assert not stages.only_tests_and_docs(tmp_path, a, b)
+
+
+def test_moving_code_into_the_spec_after_the_close_is_refused(tmp_path):
+    a, b = moved(tmp_path, "docs/specs/2026-12-03-x/main.tf")
+    assert overnight.after_close_errors(tmp_path, a, b)

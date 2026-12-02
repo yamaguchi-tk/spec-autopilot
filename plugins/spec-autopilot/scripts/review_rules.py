@@ -113,7 +113,7 @@ def input_fail_errors(d, s):
 
 
 def review_errors(d, s):
-    """最後のレビューが今の HEAD を見たか（テスト・文書だけの違いと、overnight.py unchanged で理由つきで記録した違いは許す）。check が読む。"""
+    """最後のレビューが今の HEAD を見たか（テスト・文書だけの違いは許す）。check が読む。"""
     return input_fail_errors(d, s) + sha_errors(d, s)
 
 
@@ -122,19 +122,13 @@ def sha_errors(d, s):
     if not reviews or "sha" not in reviews[-1]:
         return []  # レビューが無いことは ladder_errors が言う。sha の無い旧い記録は今までどおり
     root, now = repo_root(d), head(repo_root(d))
-    if reviews[-1]["sha"] == now or only_tests_and_docs(root, reviews[-1]["sha"], now) or declared(s, reviews[-1]["sha"], now):
+    if reviews[-1]["sha"] == now or only_tests_and_docs(root, reviews[-1]["sha"], now):
         return []
     merges = s.get("merges") or []
     if merges and merges[-1].get("rollback") and only_tests_and_docs(root, merges[-1].get("head"), now):
         return []  # 戻した PR は、spec のマージを戻したことを merged --rollback が git で確かめている
     return [f"最後のレビューの後に、テスト・文書の外のコードが変わった（{reviews[-1]['sha'][:8]}..{(now or '?')[:8]}）。"
             "overnight.py handoff を通して評価役を回し直す"]
-
-
-def declared(s, a, b):
-    """a（評価役が見た sha）から b（今の head）までを、振る舞いを変えない直しとして overnight.py unchanged で記録したか。
-    中身は見ない（字句で見分けると形を足し続けて閉じない）。sha の組が完全に一致するときだけ効き、記録は報告に出る。"""
-    return bool(a and b) and any(x.get("from") == a and x.get("to") == b for x in s.get("unchanged") or [])
 
 
 def dirty_code(root):
