@@ -33,7 +33,7 @@ path は plugins/spec-autopilot の下。
 | 旧版の段と項 | 文の頭（20 字ほど） | 行き先 | 読まれる phase |
 |---|---|---|---|
 | A. 壁打ち の 3（L の項）（62 行） | （M のままだと `approve --goal` が「大きさ M は… | script: scripts/autopilot.py:487（申告が数えた大きさより小さいと「大きさ {stated} は{detail}より小さい」で止める） | discovery |
-| A. 壁打ち の 3（まとめて承認を選んだとき）（63 行） | 初回の合意（discovery）では、`CLI lint`・`CLI approve` が… | script: scripts/autopilot.py:480・559・607（SPLIT_L は L の申告か数えた大きさを初回の合意で ERROR にする。`--goal` は :1448 で外す） | discovery |
+| A. 壁打ち の 3（まとめて承認を選んだとき）（63 行） | 初回の合意（discovery）では、`CLI lint`・`CLI approve` が… | script: scripts/autopilot.py:480・559・607（SPLIT_L は L の申告か数えた大きさを初回の合意で ERROR にする。`--goal` は :1451 で外す） | discovery |
 | A. 壁打ち の 3（目的の spec）（64 行） | `--goal` を付けない approve は L で止まる | script: scripts/autopilot.py:559・607 | discovery |
 | A. 壁打ち の 3（目的の spec の (1)）（64 行） | 違えば承認が ERROR | script: scripts/goal.py:166-167（`## 自走の範囲` の節が親の承認のときと違えば子の承認を断る） | discovery |
 | A. 壁打ち の 3（目的の spec の (3)）（64 行） | 子の承認の起点（lint が通した中身を lint が… | script: scripts/goal.py:174（起点は承認の起点と先に承認した子の相談の後）・:168-170・176（親の目的の承認より後のこの子についての否を数え、あれば断る）・scripts/consent.py:3-5・97-107（起点は ADR 行の連番を外したハッシュ）・scripts/advisor_approval.py:242-257（否の後は聞き直しても断る） | discovery |
@@ -46,7 +46,7 @@ path は plugins/spec-autopilot の下。
 | B. 合意 の 3（lint と ADR の行）（82 行） | （無いと approve が通らない） | script: scripts/consent.py:34-41・50-57（先頭の `- ADR:` 行とそのファイルが無いと approve を断る） | discovery |
 | B. 合意 の 3（lint と ADR の行）（82 行） | 本文（作り方の節を除く）では自分の ADR を名前や… | script: scripts/autopilot.py:563-566・608（本文が自分の ADR を名前・番号で指すと lint が ERROR にする） | discovery |
 | B. 合意 の 4（夜通しの前提）（85 行） | GDD のワークフローが有効なら ERROR、refresh token の SSO で… | script: scripts/preflight.py:33-47（GDD の ERROR・NOTE と、夜の NOTE を出す条件）・:29（60 分）・:96-100（バッテリー）・:103（macOS の更新）・:118（keep-awake）・:131-159（SSO）・:46・51-58（keep-awake・バッテリー・更新・見回り役の NOTE は、見込みが 60 分を超えるか予算が読めないか `--goal` のときだけ）・:76-86（見回り役の NOTE）・scripts/autopilot.py:580・991-997（見込みに前に並ぶ spec の分を足す） | discovery |
-| B. 合意 の 5（承認）（86 行） | approve は、承認の起点（人に示す前に `CLI lint` が通した… | script: scripts/autopilot.py:230-257・1096-1097（人の発言が起点より後に無ければ approve を断る。origin が無い transcript も断る）・scripts/consent.py:1-12・97-107（起点）・:78-81（content_sha。`- ADR:` 行の連番の桁だけを外すので、ほかの 1 文字で起点が動く）・hooks/user_prompt.py:29 | discovery |
+| B. 合意 の 5（承認）（86 行） | approve は、承認の起点（人に示す前に `CLI lint` が通した… | script: scripts/autopilot.py:230-257・1098-1099（人の発言が起点より後に無ければ approve を断る。origin が無い transcript も断る）・scripts/consent.py:1-12・97-107（起点）・:78-81（content_sha。`- ADR:` 行の連番の桁だけを外すので、ほかの 1 文字で起点が動く）・hooks/user_prompt.py:29 | discovery |
 | B. 合意 の 5（まとめて承認する）（87 行） | 依る spec のある spec は `--queue` でだけ承認でき… | script: scripts/consent.py:44-48（`--queue` なしの承認を断る）・scripts/autopilot.py:556-559（依る spec の承認は書式だけを見る）・scripts/lineup.py:155-158（承認の後に spec.md が変われば着手せず block）・:159-170（着手のときに依る spec の先端に載せ、lint を当て直し、通らなければ block） | discovery・queued |
 | B. 合意 の 5（夜通しの前提の見回り役）（88 行） | 起こすのは、セッションを動かしていた claude の… | script: scripts/watch.py:1-20・37-40（QUIET_SEC・SILENT_SEC・MAX_WAKES・MODES）・:262-275（mode と回数）・:278-304（host が生きているか・書かれた時刻）・:156-176（reasons。Stop hook がそのとき止める判定になるセッションだけ）・:252-259（host の記録が無いセッションは、spec が 30 分書かれていなければ起こさずに報告する） | building |
 | C. 自走 の冒頭（94 行） | （tasks.md はタスクの行・見出し・この形のメモの行だけ… | script: scripts/autopilot.py:651-654（tasks.md の行の形が読めなければ ERROR） | building |
@@ -64,3 +64,33 @@ path は plugins/spec-autopilot の下。
 | 夜の間の承認し直し の 2（170 行） | 数えられるのは、承認の起点（lint が通した中身を… | script: scripts/advisor_approval.py:7・268（reply_errors は since より後の起動だけを数える）・scripts/consent.py:97-107（起点）・scripts/autopilot.py:1042-1046（since_of。block の後は block の時刻を起点にする） | blocked |
 | 夜の間の承認し直し の 3（171 行） | `判定: 反証なし（確かめられない <k> / <n>）` の行が出て… | script: scripts/advisor_approval.py:221-238（`判定: 反証なし（確かめられない <k> / <n>）` の形と、k から未確認の前提と同じ点を指す主張を引いた数が 0 でなければ ERROR）・:260-290（reply_errors が両方の返答を見る） | blocked |
 | 夜の間の承認し直し の 4（172 行） | 2 と 3 の記録が揃っていないか、`承認: 否`・`反証あり`… | script: scripts/advisor_approval.py:242-257（否の後は聞き直しても断る）・:260（reply_errors が記録の不足・否・反証ありで ERROR にする） | blocked |
+
+## hr-2 T2: 動かした項（行き先は段のファイル references/stages/prepare-a.md の path:行）
+
+path は plugins/spec-autopilot の下。行の数え方: 旧版の行は hr-2 の T2 の前の版（1c3c40a4）の commands/autopilot.md の行。文は 1 文字も変えず、元の見出しと項の番号を保つ。「0. 準備」「A. 壁打ち」の見出しと「読む」の 1 行は振り分け役 commands/autopilot.md に残る。hr-1-cut の表の同じ項の行（消した文）は、そのまま行き先が判定のコードや ADR である。
+
+| 旧版の段と項 | 文の頭（20 字ほど） | 行き先 | 読まれる phase |
+|---|---|---|---|
+| 0. 準備 の 1（25 行） | worktree で始める（main・m | 段のファイル: references/stages/prepare-a.md:5（文は動かしただけ） | discovery |
+| 0. 準備 の 2（26 行） | 既存の repo（docs/specs・ | 段のファイル: references/stages/prepare-a.md:6（文は動かしただけ） | discovery |
+| 0. 準備 の 3（27 行） | `.claude/gdd-dev.loc | 段のファイル: references/stages/prepare-a.md:7（文は動かしただけ） | discovery |
+| 0. 準備 の 4（28 行） | 対象の repo の `.claude/ | 段のファイル: references/stages/prepare-a.md:8（文は動かしただけ） | discovery |
+| 0. 準備 の 5（29 行） | 依頼が Issue の番号を名指ししたら | 段のファイル: references/stages/prepare-a.md:9（文は動かしただけ） | discovery |
+| A. 壁打ち の冒頭（33 行） | 最初の依頼は、本当に欲しいものを正しく表 | 段のファイル: references/stages/prepare-a.md:13（文は動かしただけ） | discovery |
+| A. 壁打ち の最初に分ける（35 行） | 最初に分ける: 最初の返事の前に、依頼に | 段のファイル: references/stages/prepare-a.md:15（文は動かしただけ） | discovery |
+| A. 壁打ち の 0（37 行） | 何を作るかの見当が付いたら、すぐに `C | 段のファイル: references/stages/prepare-a.md:17（文は動かしただけ） | discovery |
+| A. 壁打ち の 0（playbook の索引）（38 行） | 作業の種類が分かったら、最初の草案より前 | 段のファイル: references/stages/prepare-a.md:18（文は動かしただけ） | discovery |
+| A. 壁打ち の 0（playbook の置き場）（48 行） | 置き場は `references/pla | 段のファイル: references/stages/prepare-a.md:28（文は動かしただけ） | discovery |
+| A. 壁打ち の 1（49 行） | 依頼を自分の言葉で言い直し、なぜ欲しいの | 段のファイル: references/stages/prepare-a.md:29（文は動かしただけ） | discovery |
+| A. 壁打ち の 2（50 行） | 問いは 1 回に 1 つ。人に問うのは、 | 段のファイル: references/stages/prepare-a.md:30（文は動かしただけ） | discovery |
+| A. 壁打ち の 2（明示された依頼）（51 行） | 要件と完了条件が明示された依頼では、最初 | 段のファイル: references/stages/prepare-a.md:31（文は動かしただけ） | discovery |
+| A. 壁打ち の 2（草案を後回しにしない）（52 行） | 草案を後回しにして問いだけを返すと、承認 | 段のファイル: references/stages/prepare-a.md:32（文は動かしただけ） | discovery |
+| A. 壁打ち の 2（S と新しい repo の M の試作）（53 行） | S と、新しく作る repo の M（` | 段のファイル: references/stages/prepare-a.md:33（文は動かしただけ） | discovery |
+| A. 壁打ち の 3（大きさの表）（54 行） | 大きさを決める。深さと予算の既定は次のと | 段のファイル: references/stages/prepare-a.md:34（文は動かしただけ） | discovery |
+| A. 壁打ち の 3（L）（62 行） | L の依頼で spec を分けるときの既 | 段のファイル: references/stages/prepare-a.md:42（文は動かしただけ） | discovery |
+| A. 壁打ち の 3（まとめて承認を選んだとき）（63 行） | まとめて承認を選んだとき: L は 1  | 段のファイル: references/stages/prepare-a.md:43（文は動かしただけ） | discovery |
+| A. 壁打ち の 3（目的の spec）（64 行） | 目的の spec（人が 1 回承認し、夜 | 段のファイル: references/stages/prepare-a.md:44（文は動かしただけ） | discovery |
+| A. 壁打ち の 3（既存の repo）（65 行） | 既存の repo では、大きさを `CL | 段のファイル: references/stages/prepare-a.md:45（文は動かしただけ） | discovery |
+| A. 壁打ち の 3（feature の草案）（67 行） | 機能を足す・変える spec（playb | 段のファイル: references/stages/prepare-a.md:47（文は動かしただけ） | discovery |
+| A. 壁打ち の 4（68 行） | 作り方の案を、先に価値観（repo と利 | 段のファイル: references/stages/prepare-a.md:48（文は動かしただけ） | discovery |
+| A. 壁打ち の 5（69 行） | 明示された依頼の壁打ちは S なら 1〜 | 段のファイル: references/stages/prepare-a.md:49（文は動かしただけ） | discovery |

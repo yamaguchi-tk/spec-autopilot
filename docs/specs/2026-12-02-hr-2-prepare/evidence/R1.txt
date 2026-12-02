@@ -1,0 +1,22 @@
+- commit: d9df30f4dc7299ae0d423cdbdce46d7a7a2d85e4
+
+$ git show 1c3c40a:plugins/spec-autopilot/commands/autopilot.md | sed -n 23,69p | diff - <(sed -n 3,49p plugins/spec-autopilot/references/stages/prepare-a.md) && echo SAME
+SAME
+$ wc -c plugins/spec-autopilot/references/stages/prepare-a.md
+   20157 plugins/spec-autopilot/references/stages/prepare-a.md
+$ git diff --stat a2f8400..HEAD -- plugins
+ plugins/spec-autopilot/agents/autopilot-reviewer-fable.md | 2 +-
+ plugins/spec-autopilot/agents/autopilot-reviewer-xhigh.md | 2 +-
+ plugins/spec-autopilot/agents/autopilot-reviewer.md       | 2 +-
+$ grep -n "agents/" docs/specs/2026-12-02-handbook-router/map.md
+(出力なし)
+$ python3 .autopilot-qa/check.py
+R1 pass
+R1 pass
+R1 pass
+R1 pass
+R1 pass
+R1 pass
+R2 pass
+$ .venv/bin/python -m pytest plugins/spec-autopilot/tests/test_advisor_approval.py plugins/spec-autopilot/tests/test_autopilot.py plugins/spec-autopilot/tests/test_spec_autopilot_wiring.py plugins/spec-autopilot/tests/test_goal_command.py plugins/spec-autopilot/tests/test_spec_command.py -q -n auto
+640 passed in 166.15s (0:02:46)
