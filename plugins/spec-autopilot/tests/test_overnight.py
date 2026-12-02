@@ -1298,3 +1298,131 @@ def test_empty_await_rows_are_not_records(tmp_path):
     with (tmp_path / "awaits.jsonl").open("a", encoding="utf-8") as f:
         f.write("\n\n")
     assert deploy.failed_deploys(tmp_path, s) == 1
+
+
+# --- handoff が回帰テストを回して記録する（R1） ---
+
+def py(code):
+    return f"{sys.executable} -c {json.dumps(code)}"
+
+
+def handoff_with(repo, impact, seconds=None):
+    """承認済みの spec の影響範囲を差し替え、実装役の commit を作って handoff を 1 回打つ。(d, 結果) を返す。"""
+    d = full_spec(repo)
+    (d / "spec.md").write_text((d / "spec.md").read_text(encoding="utf-8") + impact, encoding="utf-8")
+    (d / "tasks.md").write_text("- [ ] T1: 規則 [R1, R2]\n", encoding="utf-8")
+    subprocess.run([*GIT, "commit", "-q", "--allow-empty", "-m", "base"], cwd=repo, check=True)
+    assert night(repo, "dispatch", str(d), "--task", "T1").returncode == 0
+    implementer_ran()
+    (repo / "core.js").write_text("x\n", encoding="utf-8")
+    subprocess.run([*GIT, "add", "core.js"], cwd=repo, check=True)
+    subprocess.run([*GIT, "commit", "-q", "-m", "impl"], cwd=repo, check=True)
+    (d / "tasks.md").write_text("- [x] T1: 規則 [R1, R2]\n", encoding="utf-8")
+    env = {**os.environ, "CLAUDE_CODE_SESSION_ID": "s1", **({"SPEC_AUTOPILOT_REGRESSION_SEC": str(seconds)} if seconds else {})}
+    r = subprocess.run([sys.executable, str(OVERNIGHT), "handoff", str(d), "--task", "T1"], cwd=repo, capture_output=True, text=True,
+                       env=env, timeout=60)
+    return d, r
+
+
+def test_handoff_records_a_passing_regression_run_with_sha_command_exit_and_counts(repo):
+    cmd = py("print('== 5 passed, 1 skipped in 0.12s ==')")
+    d, r = handoff_with(repo, f"\n## 影響範囲\n- 回帰テスト: {cmd}\n")
+    assert r.returncode == 0 and "handoff: OK" in r.stdout
+    row = state(d)["handoffs"][-1]
+    assert row["tip"] == git_head(repo)
+    assert row["regression"] == {"sha": git_head(repo), "command": cmd, "exit": 0, "passed": 5, "failed": 0, "error": 0}
+
+
+def test_handoff_records_a_failing_regression_run_and_still_passes(repo):
+    d, r = handoff_with(repo, "\n## 影響範囲\n- 回帰テスト: " + py("import sys; print('1 failed, 2 passed, 3 errors in 1.0s'); sys.exit(1)") + "\n")
+    assert r.returncode == 0 and "handoff: OK" in r.stdout
+    reg = state(d)["handoffs"][-1]["regression"]
+    assert (reg["exit"], reg["passed"], reg["failed"], reg["error"]) == (1, 2, 1, 3)
+
+
+def test_handoff_records_a_timed_out_regression_run_with_a_null_exit_and_still_passes(repo):
+    d, r = handoff_with(repo, "\n## 影響範囲\n- 回帰テスト: " + py("import time; print('9 passed in 1s', flush=True); time.sleep(60)") + "\n", seconds=1)
+    assert r.returncode == 0 and "handoff: OK" in r.stdout
+    reg = state(d)["handoffs"][-1]["regression"]
+    assert (reg["exit"], reg["passed"], reg["failed"], reg["error"]) == (None, 0, 0, 0)
+
+
+DETACHED_GRANDCHILD = ("import subprocess, sys; "
+                       "subprocess.Popen([sys.executable, '-c', 'import time; time.sleep(25)'], start_new_session=True); ")
+
+
+def test_handoff_records_the_exit_of_a_regression_command_whose_detached_grandchild_holds_the_output(repo):
+    """別の session に出た孫が出力を握ったままでも、コマンド自身が終わったなら、その終了コードと件数を記録して、孫を待たない。"""
+    import time
+    cmd = py(DETACHED_GRANDCHILD + "print('3 passed in 0.1s')")
+    t = time.monotonic()
+    d, r = handoff_with(repo, f"\n## 影響範囲\n- 回帰テスト: {cmd}\n", seconds=2)
+    assert time.monotonic() - t < 15
+    reg = state(d)["handoffs"][-1]["regression"]
+    assert (reg["exit"], reg["passed"]) == (0, 3)
+
+
+def test_handoff_returns_at_the_limit_when_a_detached_grandchild_holds_the_output_of_a_hung_regression_command(repo):
+    import time
+    cmd = py(DETACHED_GRANDCHILD + "print('3 passed in 0.1s', flush=True); time.sleep(60)").replace("import subprocess, sys;", "import subprocess, sys, time;")
+    t = time.monotonic()
+    d, r = handoff_with(repo, f"\n## 影響範囲\n- 回帰テスト: {cmd}\n", seconds=2)
+    assert time.monotonic() - t < 15
+    assert r.returncode == 0 and "handoff: OK" in r.stdout
+    reg = state(d)["handoffs"][-1]["regression"]
+    assert (reg["exit"], reg["passed"]) == (None, 0)
+
+
+def real_pytest(tmp_path, body):
+    import regression
+    (tmp_path / "test_x.py").write_text(body, encoding="utf-8")
+    return regression.execute(f"{sys.executable} -m pytest test_x.py -q -n 2 -p no:cacheprovider", tmp_path)
+
+
+def test_regression_execute_cuts_off_a_sleeping_xdist_pytest_at_the_limit_with_a_null_exit(tmp_path, monkeypatch):
+    import time
+    monkeypatch.setenv("SPEC_AUTOPILOT_REGRESSION_SEC", "3")
+    t = time.monotonic()
+    code, output = real_pytest(tmp_path, "import time\n\ndef test_a():\n    time.sleep(60)\n\ndef test_b():\n    time.sleep(60)\n")
+    assert time.monotonic() - t < 20
+    assert (code, output) == (None, "")
+
+
+def test_regression_execute_records_a_quick_real_xdist_pytest_with_exit_0_and_three_passed(tmp_path, monkeypatch):
+    import regression
+    monkeypatch.setenv("SPEC_AUTOPILOT_REGRESSION_SEC", "120")
+    code, output = real_pytest(tmp_path, "def test_a(): pass\n\ndef test_b(): pass\n\ndef test_c(): pass\n")
+    assert code == 0 and regression.counts(output) == (3, 0, 0)
+
+
+def test_handoff_records_an_unlaunchable_regression_command_with_a_null_exit_and_still_passes(repo):
+    d, r = handoff_with(repo, "\n## 影響範囲\n- 回帰テスト: no-such-binary-for-regression --flag\n")
+    assert r.returncode == 0 and "handoff: OK" in r.stdout
+    reg = state(d)["handoffs"][-1]["regression"]
+    assert reg["exit"] is None and reg["command"] == "no-such-binary-for-regression --flag" and reg["passed"] == 0
+
+
+@pytest.mark.parametrize("impact", ["", "\n## 影響範囲\n<!--\n- 回帰テスト: python3 -c 'print(1)'\n-->\n- 変える: なし\n"])
+def test_handoff_adds_no_regression_field_without_a_regression_line_outside_comments(repo, impact):
+    d, r = handoff_with(repo, impact)
+    assert r.returncode == 0 and "handoff: OK" in r.stdout
+    assert "regression" not in state(d)["handoffs"][-1]
+
+
+def test_handoff_adds_no_regression_field_when_the_run_changed_a_tracked_file(repo):
+    d, r = handoff_with(repo, "\n## 影響範囲\n- 回帰テスト: " + py("open('core.js', 'a').write('y')") + "\n")
+    assert r.returncode == 0 and "handoff: OK" in r.stdout
+    assert "regression" not in state(d)["handoffs"][-1]
+
+
+@pytest.mark.parametrize("output, expected", [
+    ("....\n== 3 passed in 0.5s ==\n", (3, 0, 0)),
+    ("1 passed in 0.1s\nnoise\n2 failed, 4 passed, 1 error in 1.5s\n", (4, 2, 1)),
+    ("5 passed, 2 warnings in 0.3s (0:00:00)\n", (5, 0, 0)),
+    ("no tests ran in 0.01s\n", (0, 0, 0)),
+    ("ok\n", (0, 0, 0)),
+    ("== 7 passed, 3 subtests passed in 0.3s ==\n", (7, 0, 0)),
+])
+def test_regression_counts_read_the_last_pytest_summary_line(output, expected):
+    import regression
+    assert regression.counts(output) == expected
