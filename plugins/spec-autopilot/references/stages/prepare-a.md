@@ -22,6 +22,7 @@
      | `feature` | 機能・画面・CLI・API を足す、既存の機能の振る舞いを変える |
      | `bug-fix` | 期待と違う振る舞い・エラーを直す |
      | `iac` | Terraform などで資源を作る・変える・消す（権限を絞る変更も） |
+     | `iac-import` | 既にある資源を Terraform に取り込む（`iac` と並べて書く。例: `iac、iac-import`） |
      | `external-service` | AWS・Slack・LLM の API など、repo の外のサービスを呼ぶ（ほかと並べて書く。例: `feature、external-service`） |
      | `refactor` | 挙動を変えずに構造（結合度・凝集度・複雑さ）を直すリファクタ |
 
