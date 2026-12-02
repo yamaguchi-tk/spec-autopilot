@@ -48,3 +48,8 @@ def test_compound_words_are_not_undecided(repo, word):
 def test_error_shows_the_line(repo):
     r = lint(repo, with_line("- 通知の先は未決"))
     assert "- 通知の先は未決" in r.stdout, r.stdout
+
+
+@pytest.mark.parametrize("line", ["- 置き場は `src/tbd.js`", "    - URL: https://example.com/tbd/page", "- 旗は TBD_FLAG", "- 版は TBD2"])
+def test_code_url_and_identifiers_are_not_undecided(repo, line):
+    assert lint(repo, with_line(line)).returncode == 0
