@@ -47,3 +47,31 @@ def test_applied_refuses_a_spec_that_is_not_done(repo):
     d = approved(repo)
     assert night(repo, "applied", str(d)).returncode != 0
     assert "applied_at" not in state(d)
+
+
+def test_merged_after_done_records_the_merge_time_from_github(repo, gh):
+    from datetime import datetime
+    d = done_spec(repo)
+    gh.answers("pr view", [merged_pr("h1")])
+    assert night(repo, "merged", str(d), "--pr", "7").returncode == 0
+    want = datetime.fromisoformat("2026-11-22T00:00:00+00:00").timestamp()
+    s = state(d)
+    assert s["merged_at"] == want and s["merges"][0]["at"] == want
+
+
+def test_applied_takes_the_time_the_apply_finished(repo):
+    from datetime import datetime
+    d = done_spec(repo)
+    s = state(d)
+    at = s["done_at"] + 30 * 60
+    r = night(repo, "applied", str(d), "--at", datetime.fromtimestamp(at).astimezone().isoformat())
+    assert r.returncode == 0, r.stdout + r.stderr
+    assert abs(state(d)["applied_at"] - at) < 1
+
+
+def test_applied_refuses_a_time_before_done(repo):
+    from datetime import datetime
+    d = done_spec(repo)
+    early = datetime.fromtimestamp(state(d)["done_at"] - 60).astimezone().isoformat()
+    assert night(repo, "applied", str(d), "--at", early).returncode != 0
+    assert "applied_at" not in state(d)
