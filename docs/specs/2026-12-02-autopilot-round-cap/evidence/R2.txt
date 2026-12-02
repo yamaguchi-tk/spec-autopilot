@@ -1,0 +1,28 @@
+- commit: 07402ec
+
+$ python3 -m pytest plugins/spec-autopilot/tests/test_round_cap.py -v -p no:cacheprovider -n auto   # tip 07402ec
+PASSED plugins/spec-autopilot/tests/test_round_cap.py::test_dispatch_and_check_refuse_at_the_cap_and_dispatch_passes_with_three_high_rounds
+5 passed in 5.80s
+
+$ (cd .autopilot-qa/base && python3 -m pytest plugins/spec-autopilot/tests/test_round_cap.py -q -rf --tb=line)   # base 423a9fc
+test_round_cap.py:41: AssertionError: assert (0 != 0)        # base では上限に届いても dispatch が通る
+5 failed in 59.70s
+
+$ bash .autopilot-qa/mut.sh .autopilot-qa/mut-R2-1.patch plugins/spec-autopilot/scripts/overnight.py "plugins/spec-autopilot/tests/test_round_cap.py::test_dispatch_and_check_refuse_at_the_cap_and_dispatch_passes_with_three_high_rounds" 07402ec   # 変異: cmd_dispatch の stop から round_cap_errors を外す
+--- 変異の前
+1 passed in 55.28s
+--- 変異の後
+test_round_cap.py:41: AssertionError: assert (0 != 0)
+1 failed in 6.99s
+--- 戻した
+
+$ bash .autopilot-qa/mut.sh .autopilot-qa/mut-R2-2.patch plugins/spec-autopilot/scripts/autopilot.py "plugins/spec-autopilot/tests/test_round_cap.py::test_dispatch_and_check_refuse_at_the_cap_and_dispatch_passes_with_three_high_rounds" 07402ec   # 変異: check の errors から round_cap_errors を外す
+--- 変異の前
+1 passed in 3.38s
+--- 変異の後
+test_round_cap.py:43: AssertionError: assert (1 != 0 and '上限' in 'ERROR: R1 の evidence/R1.txt の頭の `- commit:` が ... ')
+1 failed in 3.36s
+--- 戻した
+
+$ python3 -m pytest plugins/spec-autopilot/tests/ -q -n auto -p no:cacheprovider   # tip 07402ec の全量（前の巡の high: test_autopilot_equivalence の ladder_errors(s) の突き合わせを含む）
+3140 passed in 373.15s (0:06:13)

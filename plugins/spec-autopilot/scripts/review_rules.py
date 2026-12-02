@@ -142,6 +142,23 @@ def closed_handoff(s, now):
     return next((h for h in reversed(s.get("handoffs") or []) if h.get("dispatch") == n and n >= 0 and h.get("tip") == now), None)
 
 
+ROUND_CAP = 4  # 最後の承認の後の、high のあった評価役の巡の上限（要件によらない）
+
+
+def high_rounds(s):
+    """最後の承認の後の、high のあった巡の high（要件の番号の列）の列。承認し直しで reviews が空になり 0 から数え直す。"""
+    return [r["high"] for r in s.get("reviews") or [] if r.get("high")]
+
+
+def round_cap_errors(d, s):
+    """high のあった巡が ROUND_CAP に届いていれば、その文と block のコマンドの 1 件の列。届いていなければ空。"""
+    highs = high_rounds(s)
+    if len(highs) < ROUND_CAP:
+        return []
+    return [f"最後の承認の後に、high のあった評価役の巡が {len(highs)} 巡になり、要件によらない上限（{ROUND_CAP} 巡）に届いた。直しを続けず、"
+            f"`autopilot.py block {d} --req {highs[-1][0]} --reason \"評価役の high の巡が上限に届いた\" --evidence \"<巡ごとの high の要件と指摘>\"` で人に戻す"]
+
+
 def review_gate(d, s):
     """review の記録の前提: 今の HEAD で handoff が通っていて、commit していないコードが無い。(誤り, HEAD)。"""
     root = repo_root(d)

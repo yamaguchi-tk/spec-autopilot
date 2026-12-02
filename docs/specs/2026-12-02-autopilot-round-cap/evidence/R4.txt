@@ -1,0 +1,10 @@
+- commit: 07402ec
+
+$ grep -n "PRE_PR_REVIEW_SKIP" -r plugins/
+plugins/spec-autopilot/commands/autopilot.md:111:5. **PR**: 作業ブランチを push して PR を作る。... PR を作るコマンド（`gh pr create`）は、`CLI check <dir> --stage pr` が通った後に、この C の 5 の PR と、マージの後の後続の PR（`references/after-pr.md` の 6）のどちらも、コマンドの直前に `PRE_PR_REVIEW_SKIP=autopilot` を置いて打つ（`PRE_PR_REVIEW_SKIP=autopilot gh pr create ...`）。debug-and-review の pre-pr-review の hook が、独立レビューを起動していないこのセッションの PR 作成を止めないための印で、評価役のレビューを記録した PR だけに付け、ほかの PR・コマンドには付けない。...
+
+$ sed -n 22p plugins/spec-autopilot/references/after-pr.md ; sed -n 25p plugins/spec-autopilot/references/after-pr.md
+3. **デプロイ**: ... 原因が差分の中なら、tasks.md に直しのタスクを足して 6 と同じ道で後続の PR を作り、マージで再デプロイして待ち直す。...
+6. **直し**: QA で欠陥が見つかり、直しが同じ spec の要件の中に収まるなら、tasks.md に直しのタスクを足して implementer に直させ、新しいブランチで後続の PR を作り、1 から同じ道を通る（後続の PR の本文にも、`commands/autopilot.md` の C の 5 が挙げるもの〔作り直した要件を含む〕を書く。...
+
+読んだ結果: C の 5 の文が C の 5 の PR と after-pr.md の 6 の後続の PR を名指しし、after-pr.md の 3 の後続の PR は「6 と同じ道」で 6 に入るので両方に当たる。

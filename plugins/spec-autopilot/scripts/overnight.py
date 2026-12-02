@@ -55,7 +55,7 @@ from deploy import (  # noqa: E402
     production_errors, production_label, rollback_cmd, rollback_error,
 )
 from morning import notify, report, task_rows  # noqa: E402（朝の報告と通知は下の層。autopilot.py も morning から呼ぶ）
-from review_rules import dirty_code, input_kinds  # noqa: E402
+from review_rules import dirty_code, input_kinds, round_cap_errors  # noqa: E402
 
 
 def got(s, key, empty):
@@ -294,7 +294,7 @@ def cmd_dispatch(a):
     if not (s.get("phase") == "building" or small):
         out.refuse(s, "dispatch は自走中（building）か、承認の前の試作（大きさ S、または新しく作る repo の M）だけ受ける" + (f"。{why}" if why else ""))
     name, reqs, stop = impl_name(d, s, a.task)
-    stop = stop or unrecorded_review(d, s)  # 評価役の結果を記録しないまま直しへ進まない（開いた dispatch の後では review を記録できない）
+    stop = stop or unrecorded_review(d, s) or "\n".join(round_cap_errors(d, s))  # 評価役の結果を記録しないまま直しへ進まない（開いた dispatch の後では review を記録できない）
     if stop:
         print(stop)
         return 1
