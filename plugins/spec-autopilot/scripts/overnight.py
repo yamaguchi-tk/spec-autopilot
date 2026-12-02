@@ -57,7 +57,7 @@ from deploy import (  # noqa: E402
     production_errors, production_label, rollback_cmd, rollback_error,
 )
 from morning import notify, report, task_rows  # noqa: E402（朝の報告と通知は下の層。autopilot.py も morning から呼ぶ）
-from review_rules import dirty_code, input_kinds, round_cap_errors  # noqa: E402
+from review_rules import declared, dirty_code, input_kinds, round_cap_errors  # noqa: E402
 
 
 def got(s, key, empty):
@@ -565,7 +565,8 @@ def cmd_ready(a):
     reviews = got(s, "reviews", [])
     reviewed = reviews[-1].get("sha") if reviews else None
     pr_head = gh_json("pr", "view", str(a.pr), "--json", "state,headRefOid").get("headRefOid")
-    if not reviewed or (pr_head != reviewed and not stages.only_tests_and_docs(stages.repo_root(d), reviewed, pr_head)):
+    if not reviewed or (pr_head != reviewed and not stages.only_tests_and_docs(stages.repo_root(d), reviewed, pr_head)
+                        and not declared(s, reviewed, pr_head)):
         print(f"ERROR: 評価役が見た HEAD（{reviewed}）と PR の head（{pr_head}）が違い、テスト・文書の外も変わっている。"
               "評価役を 1 本だけ回し直して review を記録してからマージする")
         return 1
@@ -576,7 +577,7 @@ def cmd_ready(a):
     if errors:
         print("ERROR: " + "\nERROR: ".join(errors))
         return 1
-    print("ready: 評価役が見た head と同じ（またはテスト・文書だけの違い）で、CI が通り、PR の前の検査も通る。gh pr merge を打つ")
+    print("ready: 評価役が見た head と同じ（またはテスト・文書だけの違いか、unchanged で記録した違い）で、CI が通り、PR の前の検査も通る。gh pr merge を打つ")
     return 0
 
 
@@ -624,6 +625,32 @@ def cmd_merged(a):
         s.update(merged_at=time.time(), paused_at_merge=float(s.get("paused_sec", 0)))
     state.save_state(d, s)
     print(f"merged: PR {a.pr}。マージ後の予算 {s.get('post_budget_min') or s['budget_min']} 分")
+    return 0
+
+
+def cmd_unchanged(a):
+    """評価役が見た sha から今の HEAD までを、振る舞いを変えない直し（コメントだけなど）として理由つきで記録する。
+    check と ready はこの sha の組だけを通し、朝の報告に理由と変えたファイルを出す。振る舞いを変えるなら評価役を回し直す。"""
+    d = Path(a.dir)
+    s = state.load_state(d)
+    if s.get("phase") != "building":
+        out.refuse(s, "unchanged は自走中（building）だけ受ける")
+    if not (a.reason or "").strip():
+        sys.exit("--reason に、振る舞いを変えないと言える理由を書く")
+    reviews = got(s, "reviews", [])
+    reviewed = reviews[-1].get("sha") if reviews else None
+    root = stages.repo_root(d)
+    now = head(root)
+    if not reviewed or not now or reviewed == now:
+        print("ERROR: 評価役が見た sha の後に commit が無い（記録するものが無い）")
+        return 1
+    if dirty_code(root):
+        print("ERROR: commit していないコードの変更がある。commit してから記録する")
+        return 1
+    files = [f for f in stages.git_lines(root, "diff", "--name-only", "--no-renames", f"{reviewed}..{now}") if not stages.SPEC_FILES.search(f)]
+    s.setdefault("unchanged", []).append({"from": reviewed, "to": now, "reason": stages.masked(d, a.reason), "files": files, "at": time.time()})
+    state.save_state(d, s)
+    print(f"unchanged: {reviewed[:8]}..{now[:8]}（{len(files)} ファイル）を評価役を回さずに通す。朝の報告と PR 本文に理由を書く")
     return 0
 
 
@@ -866,6 +893,9 @@ def main(argv=None):
         if name == "merged":
             x.add_argument("--reason")
     sub.add_parser("applied").add_argument("dir")
+    u = sub.add_parser("unchanged")
+    u.add_argument("dir")
+    u.add_argument("--reason", required=True)
     q = sub.add_parser("qa")
     q.add_argument("dir")
     q.add_argument("--evidence", required=True)
@@ -900,7 +930,7 @@ def main(argv=None):
     for k in ("found", "reproduced", "fixed"):
         n.add_argument(f"--{k}", type=int, required=True)
     a = p.parse_args(argv)
-    return {"await": cmd_await, "ready": cmd_ready, "merged": cmd_merged, "applied": cmd_applied, "qa": cmd_qa, "park": cmd_park,
+    return {"await": cmd_await, "ready": cmd_ready, "merged": cmd_merged, "applied": cmd_applied, "unchanged": cmd_unchanged, "qa": cmd_qa, "park": cmd_park,
             "handoff": cmd_handoff, "dispatch": cmd_dispatch, "report": cmd_report, "lens": cmd_lens, "notify": cmd_notify, "rolled-back": cmd_rolled_back,
             "agent": cmd_agent, "raise": cmd_raise}[a.cmd](a)
 

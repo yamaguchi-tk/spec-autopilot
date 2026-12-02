@@ -146,6 +146,8 @@ def _tail_lines(d, s, parked, strict):
     lines.append(f"- 待ち: {len(done)} 回（通らなかった {len(bad)} 回" + "".join(f"、{a.get('kind')} {a.get('result')}" for a in bad) + "）")
     lines.append(f"- 積んだ操作: {len(parked)} 件。異常: {transcript.anomaly_line(s.get('anomalies') or {})}")
     lines += report_lines(s.get("raises") or [], s.get("reviews") or [], task_rows(d))
+    for x in s.get("unchanged") or []:
+        lines.append(f"- 評価役を回さずに通した直し {x['from'][:8]}..{x['to'][:8]}（{'、'.join(x.get('files') or [])}）: {x.get('reason')}")
     for x in s.get("lenses") or []:
         lines.append(f"- 観点「{x['name']}」: 指摘 {x['found']}・実行で再現 {x['reproduced']}・直した {x['fixed']}")
     return lines
