@@ -312,7 +312,7 @@ def test_approve_refuses_a_protected_file_committed_since_init(repo):
 
 
 def test_ignored_files_are_not_looked_at(repo):
-    """git が無視するファイルは PR に入らないので判定しない（限界。commands/autopilot.md の L の 5）。"""
+    """git が無視するファイルは PR に入らないので判定しない（限界。references/stages/light.md の 5）。"""
     d = committed_light(repo, {".gitignore": ".claude/\n"}, after_init={".claude/settings.local.json": "{}\n"})
     make_done(repo, d)
     (repo / ".claude" / "settings.local.json").write_text('{"x": 1}\n', encoding="utf-8")

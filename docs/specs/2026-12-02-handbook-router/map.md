@@ -156,3 +156,40 @@ path は plugins/spec-autopilot の下。行の数え方: 旧版の行は hr-4 �
 | C. 自走 の done の後（合意し直しの照合）（69 行） | - 合意し直しの照合: `autopil | 段のファイル: references/stages/c-after-done.md:14（文は動かしただけ） | done |
 | C. 自走 の見出し（71 行） | ### 行き詰まり | 段のファイル: references/stages/c-after-done.md:16（文は動かしただけ） | building |
 | C. 自走 の 行き詰まり（73 行） | `references/dead-end | 段のファイル: references/stages/c-after-done.md:18（文は動かしただけ） | building |
+
+## hr-5 T2: 動かした項（行き先は段のファイル references/stages/return.md・light.md の path:行）
+
+path は plugins/spec-autopilot の下。行の数え方: 旧版の行は hr-5 の T2 の前の版（5197626）の commands/autopilot.md の行。文は 1 文字も変えず、元の見出しと項の番号を保つ。「中断・引き継ぎ・compaction の後の再開」「L. 軽量フロー（人との spec 合意を省く）」「人に戻るとき」の見出しと「読む」の 1 行は振り分け役 commands/autopilot.md に残る。中断・再開（39-46 行）と人に戻るとき（60-82 行）は return.md、L. 軽量フロー（48-58 行）は light.md に入る。hr-1-cut の表の同じ項の行（消した文）は、そのまま行き先が判定のコードや ADR である。
+
+| 旧版の段と項 | 文の頭（20 字ほど） | 行き先 | 読まれる phase |
+|---|---|---|---|
+| 中断・再開 の見出し（39 行） | ## 中断・引き継ぎ・compactio | 段のファイル: references/stages/return.md:3（文は動かしただけ） | building |
+| 中断・再開 の冒頭（正本）（41 行） | 状態は repo のファイル（spec. | 段のファイル: references/stages/return.md:5（文は動かしただけ） | building |
+| 中断・再開（中断）（43 行） | - 中断: いつ止めてもよい（Esc・利 | 段のファイル: references/stages/return.md:7（文は動かしただけ） | building |
+| 中断・再開（再開）（44 行） | - 再開: 同じセッションを開き直す・c | 段のファイル: references/stages/return.md:8（文は動かしただけ） | building |
+| 中断・再開（Stop hook）（45 行） | - Stop hook が止めるのは、自 | 段のファイル: references/stages/return.md:9（文は動かしただけ） | building |
+| 中断・再開（別アカウントへの引き継ぎ）（46 行） | - 別アカウントへの引き継ぎ・/clea | 段のファイル: references/stages/return.md:10（文は動かしただけ） | building |
+| L. 軽量フロー の見出し（48 行） | ## L. 軽量フロー（人との spec | 段のファイル: references/stages/light.md:3（文は動かしただけ） | discovery |
+| L. 軽量フロー の冒頭（入れる条件）（50 行） | 入れるのは、受入条件が Issue に書 | 段のファイル: references/stages/light.md:5（文は動かしただけ） | discovery |
+| L. 軽量フロー の 1（52 行） | 1. 「## 0. 準備」の 5（Iss | 段のファイル: references/stages/light.md:7（文は動かしただけ） | discovery |
+| L. 軽量フロー の 2（53 行） | 2. `CLI lint <dir>`  | 段のファイル: references/stages/light.md:8（文は動かしただけ） | discovery |
+| L. 軽量フロー の 3（54 行） | 3. ここからは C の自走と同じ（TD | 段のファイル: references/stages/light.md:9（文は動かしただけ） | discovery |
+| L. 軽量フロー の 3（止まる条件）（55 行） | - **止まる条件**: 保護された p | 段のファイル: references/stages/light.md:10（文は動かしただけ） | discovery |
+| L. 軽量フロー の 3（コマンドを打たない）（56 行） | - **コマンドを打たない**: 止まっ | 段のファイル: references/stages/light.md:11（文は動かしただけ） | discovery |
+| L. 軽量フロー の 4（57 行） | 4. block・done の後の `C | 段のファイル: references/stages/light.md:12（文は動かしただけ） | discovery |
+| L. 軽量フロー の 5（限界）（58 行） | 5. 限界: 設定の中身は、Git LF | 段のファイル: references/stages/light.md:13（文は動かしただけ） | discovery |
+| 人に戻るとき の見出し（60 行） | ## 人に戻るとき | 段のファイル: references/stages/return.md:12（文は動かしただけ） | blocked |
+| 人に戻るとき（block を打つ）（62 行） | `CLI block <dir> --r | 段のファイル: references/stages/return.md:14（文は動かしただけ） | blocked |
+| 人に戻るとき（--outside）（64 行） | 原因が spec の外（差分の外のテスト | 段のファイル: references/stages/return.md:16（文は動かしただけ） | blocked |
+| 人に戻るとき（承認し直しの手順を先に回す）（66 行） | `--outside` でない bloc | 段のファイル: references/stages/return.md:18（文は動かしただけ） | blocked |
+| 人に戻るとき（1 通に書く: 満たせない要件）（68 行） | - 満たせない要件（番号と、要件の中身を | 段のファイル: references/stages/return.md:20（文は動かしただけ） | blocked |
+| 人に戻るとき（1 通に書く: 試したこと）（69 行） | - 試したこと（ADR）と、その証拠（コ | 段のファイル: references/stages/return.md:21（文は動かしただけ） | blocked |
+| 人に戻るとき（1 通に書く: 選択肢）（70 行） | - 選択肢（要件を緩める・制約を外す・作 | 段のファイル: references/stages/return.md:22（文は動かしただけ） | blocked |
+| 人に戻るとき（人に問うもの）（72 行） | この 1 通で人に問うのは、(a) 答え | 段のファイル: references/stages/return.md:24（文は動かしただけ） | blocked |
+| 人に戻るとき（承認し直しの導入）（74 行） | block の後の承認し直し（承認を記録 | 段のファイル: references/stages/return.md:26（文は動かしただけ） | blocked |
+| 人に戻るとき の承認し直しの 1（76 行） | 1. spec を直し、`CLI lin | 段のファイル: references/stages/return.md:28（文は動かしただけ） | blocked |
+| 人に戻るとき の承認し直しの 2（77 行） | 2. `spec-autopilot:f | 段のファイル: references/stages/return.md:29（文は動かしただけ） | blocked |
+| 人に戻るとき の承認し直しの 3（78 行） | 3. 返った推奨を、`reference | 段のファイル: references/stages/return.md:30（文は動かしただけ） | blocked |
+| 人に戻るとき の承認し直しの 4（79 行） | 4. `CLI approve <dir | 段のファイル: references/stages/return.md:31（文は動かしただけ） | blocked |
+| 人に戻るとき の承認し直しの 5（80 行） | 5. 通った巡は、approved_by | 段のファイル: references/stages/return.md:32（文は動かしただけ） | blocked |
+| 人に戻るとき（返事を受けたら）（82 行） | 返事を受けたら spec を直し（この版 | 段のファイル: references/stages/return.md:34（文は動かしただけ） | blocked |
