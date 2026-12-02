@@ -272,3 +272,12 @@ def test_setup_command_writes_session_overrides_with_session_flag_and_resets_the
     assert (tmp_path / "sessions" / "wiring-session-2.models.md").is_file()
     show = subprocess.run([*ladder, "show"], env=env, capture_output=True, text=True).stdout
     assert re.search(r"^相談: .*このセッション opus-high", show, re.M), show
+
+
+def test_session_start_points_to_the_asking_file_with_the_c_exception():
+    import importlib.util
+    spec = importlib.util.spec_from_file_location("session_start_c", PLUGIN / "hooks" / "session_start.py")
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    assert mod.ASKING_FILE.is_file() and str(mod.ASKING_FILE) in mod.ADVISE
+    assert "## (c) の例外" in mod.ASKING_FILE.read_text(encoding="utf-8")
