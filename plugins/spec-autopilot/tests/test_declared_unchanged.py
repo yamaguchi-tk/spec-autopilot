@@ -84,3 +84,25 @@ def test_moving_code_into_tests_after_the_review_is_counted(repo):
     subprocess.run(["git", "mv", "core.js", "tests/core.js"], cwd=repo, check=True)
     subprocess.run([*GIT, "commit", "-qm", "mv"], cwd=repo, check=True)
     assert REVISIT in run(repo, "check", str(d)).stdout
+
+
+def test_unchanged_refuses_when_a_reviewer_launch_is_not_recorded(repo):
+    import json
+    import time
+    d = approved(repo)
+    make_done(repo, d)
+    commit_code(repo, d)
+    s = state(d)
+    s["review_launches"] = [time.time() + 1]
+    (d / "state.json").write_text(json.dumps(s), encoding="utf-8")
+    assert night(repo, "unchanged", str(d), "--reason", "x").returncode == 1
+    assert "unchanged" not in state(d)
+
+
+def test_unchanged_refuses_more_than_one_dispatch_after_the_review(repo):
+    d = approved(repo)
+    make_done(repo, d)
+    commit_code(repo, d)
+    commit_code(repo, d, "// もう一度\n")
+    assert night(repo, "unchanged", str(d), "--reason", "x").returncode == 1
+    assert "unchanged" not in state(d)
