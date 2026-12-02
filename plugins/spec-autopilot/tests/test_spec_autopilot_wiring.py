@@ -49,6 +49,23 @@ def test_referenced_files_exist(command):
     assert not missing, f"{command.name} が指す実在しないファイル: {missing}"
 
 
+def test_agree_section_is_a_stage_file_and_the_router_keeps_only_the_heading_and_the_read_line():
+    router = (PLUGIN / "commands" / "autopilot.md").read_text(encoding="utf-8")
+    assert "\n## B. 合意\n\n`references/stages/b-agree.md` を読む。\n\n## C. 自走\n" in router
+    lines = (PLUGIN / "references" / "stages" / "b-agree.md").read_text(encoding="utf-8").splitlines()
+    assert lines[0].startswith("段のファイル（B. 合意）。振り分け役 `commands/autopilot.md` の同じ見出しから読む。")
+    assert lines[2] == "## B. 合意"
+    assert [l[:2] for l in lines if re.match(r"\d\. ", l)] == ["1.", "2.", "3.", "4.", "5."]
+
+
+def test_watch_py_names_the_stage_file_that_holds_the_overnight_premise():
+    doc = (PLUGIN / "scripts" / "watch.py").read_text(encoding="utf-8").split('"""')[1]
+    assert "references/stages/b-agree.md の夜通しの前提" in doc
+    assert "commands/autopilot.md の夜通しの前提" not in doc
+    stage = (PLUGIN / "references" / "stages" / "b-agree.md").read_text(encoding="utf-8")
+    assert "**夜通しの前提（見回り役）**" in stage
+
+
 def test_hooks_json_points_to_existing_scripts():
     hooks = _load(PLUGIN / "hooks" / "hooks.json")["hooks"]
     commands = [h["command"] for groups in hooks.values() for g in groups for h in g["hooks"]]

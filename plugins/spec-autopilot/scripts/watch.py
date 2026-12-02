@@ -2,7 +2,7 @@
 """セッションの外の見回り役（PR 6.5）。止まった run を同じ session id で起こし直し、起こせなければ報告を残す。
 
   watch.py tick    見回りを 1 回（launchd が 15 分ごとに起動する）
-  watch.py plist   launchd の plist を出す（入れるのは人。commands/autopilot.md の夜通しの前提）
+  watch.py plist   launchd の plist を出す（入れるのは人。references/stages/b-agree.md の夜通しの前提）
 
 - 起こすのは、セッションを動かしていた host（hook の祖先の claude のプロセス）が死んだときだけ。host が生きたまま
   SILENT_SEC 書かれていない run は、二重に書かないよう起こさずに報告する。host の pid と開始時刻は SessionStart が
