@@ -630,10 +630,14 @@ def cmd_applied(a):
     s = state.load_state(d)
     if s.get("phase") != "done":
         out.refuse(s, "applied は done の後だけ受ける")
+    if not all(isinstance(s.get(k), (int, float)) for k in ("done_at", "created_at")):
+        print("ERROR: done_at か created_at が読めないので、apply までの分を出せない")
+        return 1
     if s.get("applied_at") is None:
         s["applied_at"] = time.time()
+        if not __import__("runlog").record_applied(d, s):
+            return 1  # runs.jsonl に書けなければ state も書かない（打ち直せば記録できる）
         state.save_state(d, s)
-        __import__("runlog").record_applied(d, s)
     done_min, applied_min = (round((s[k] - s["created_at"]) / 60, 1) for k in ("done_at", "applied_at"))
     print(f"applied: done まで {done_min} 分、apply まで {applied_min} 分（spec を作ってから）")
     return 0

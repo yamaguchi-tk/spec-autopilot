@@ -78,5 +78,7 @@ def record_applied(d, s):
         f.parent.mkdir(parents=True, exist_ok=True)
         with f.open("a", encoding="utf-8") as fh:
             fh.write(json.dumps(row, ensure_ascii=False) + "\n")
+        return True
     except Exception as e:
-        print(f"NOTE: runs.jsonl に書けなかった（{type(e).__name__}: {e}）")
+        print(f"ERROR: runs.jsonl に書けなかった（{type(e).__name__}: {e}）")
+        return False

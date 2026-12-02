@@ -193,11 +193,9 @@ def budgets(text):
 
 def only_tests_and_docs(root, a, b):
     try:
-        changed = git_lines(root, "diff", "--name-only", f"{a}..{b}")
+        changed = git_lines(root, "diff", "--name-only", "--no-renames", "--ignore-submodules=none", f"{a}..{b}")
     except RuntimeError:
         return False
-    if any(x.startswith(" mode change") for x in run_git(root, ["diff", "--summary", f"{a}..{b}"]).stdout.splitlines()):
-        return False  # 実行権だけの変更も数える
     return all(TEST_PATH.search(f) or NOT_CODE.search(f) or same_code(root, a, b, f) for f in changed)
 
 
@@ -215,15 +213,20 @@ def code_of(root, rev, path):
         text = out.stdout.decode("utf-8")
     except UnicodeDecodeError:
         return None
-    if "<<" in text:
-        return None  # heredoc の中の # の行はコメントでない
-    return [line.rstrip() for line in text.split("\n") if line.strip() and not line.strip().startswith(("#", "//"))]
+    if "<<" in text or "/*" in text:
+        return None  # heredoc の中の # の行はコメントでなく、block comment の中の # は */ を隠せる
+    return [line.rstrip() for line in text.split("\n") if line.strip() and not LINE_ONLY_COMMENT.match(line)]
+
+
+LINE_ONLY_COMMENT = re.compile(r"^\s*(#|//)(?![^\n]*([:=]|ignore|skip|nolint))")  # tflint-ignore: や checkov:skip= のような指令はコードとして残す
 
 
 def same_code(root, a, b, path):
     """a と b で、コメントと空白を除いた中身が同じか（評価の後のコメントだけの直しを、コードの変更に数えない）。"""
     before = code_of(root, a, path)
-    return before is not None and before == code_of(root, b, path)
+    if before is None or before != code_of(root, b, path):
+        return False
+    return not run_git(root, ["diff", "--summary", f"{a}..{b}", "--", path]).stdout.strip().startswith("mode change")  # 実行権の変更も数える
 
 
 def plan(text):
