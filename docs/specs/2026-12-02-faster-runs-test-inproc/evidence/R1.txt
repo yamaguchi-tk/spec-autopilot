@@ -1,0 +1,15 @@
+- commit: 008a94c
+# R1: 入口のテストが next・hold ごとに subprocess で残り、base のテストの本文が変わらず、変えた line で全部通る
+
+$ python3 .autopilot-qa/check_inproc.py .autopilot-qa/base/plugins/spec-autopilot/tests/test_lineup.py plugins/spec-autopilot/tests/test_lineup.py
+subprocess の入口のテスト: {'next': ['test_entry_hold_sets_a_review_wait_aside_as_a_command', 'test_entry_next_exits_with_1_while_a_spec_is_building_as_a_command', 'test_entry_next_reads_the_session_from_CLAUDE_CODE_SESSION_ID', 'test_entry_next_starts_the_first_queued_spec_as_a_command'], 'hold': ['test_entry_hold_sets_a_review_wait_aside_as_a_command', 'test_entry_hold_without_pr_exits_with_2_and_names_the_option_on_stderr']}
+base のテスト関数: 77 変わった: 0 消えた: 0
+R1 pass
+（.autopilot-qa/base は git archive dfce8caf plugins で写した base）
+
+$ .venv/bin/python3 -m pytest plugins/spec-autopilot/tests/ -q -n auto
+3168 passed in 253.47s (0:04:13)
+
+$ .venv/bin/python3 -m pytest plugins/spec-autopilot/tests/test_lineup.py plugins/spec-autopilot/tests/test_carry.py plugins/spec-autopilot/tests/test_consent_adr.py plugins/spec-autopilot/tests/test_origin_wording.py plugins/spec-autopilot/tests/test_prototype_gate.py plugins/spec-autopilot/tests/test_runlog.py -q -n 0
+216 passed in 356.68s (0:05:56)
+（1 つのプロセスで全部を続けて回し、同じプロセスの lineup の呼び出しの間で cwd・環境変数・モジュールの状態が漏れて結果が変わらないことを見た）

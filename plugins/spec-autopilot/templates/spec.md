@@ -53,7 +53,7 @@
 ## 制約
 - 予算: <分> 分
 - 大きさ: <S|M><!-- 既存の repo では lint が数えた大きさより小さくしない（lint が ERROR にする）。S は承認の前の試作の差分で確かめる。L になるなら塊ごとに spec を分ける（初回の合意では lint が L を ERROR にする） -->
-- playbook: <名前>[、<名前>]<!-- commands/autopilot.md の A の 0 の索引から選ぶ（references/playbooks/ のファイル名。例: feature、external-service）。当たるものが無ければ `なし（<理由>）` -->
+- playbook: <名前>[、<名前>]<!-- references/stages/prepare-a.md の A の 0 の索引から選ぶ（references/playbooks/ のファイル名。例: feature、external-service）。当たるものが無ければ `なし（<理由>）` -->
 
 ## モデル
 <!-- 書かなければ既定（実装 sonnet-high・評価 opus-high）。始めから上げる役だけ書く。実装: sonnet-high・opus-medium・opus-xhigh・fable、評価: opus-high・opus-xhigh・fable（評価は既定より下げない） -->

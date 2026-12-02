@@ -1,7 +1,7 @@
 """spec-autopilot の配線を確かめる。
 
 - manifest と marketplace.json の name・description がそろっている
-- command が `references/<名前>.md` の形で指すファイルが、plugin の中に実在する
+- command と段のファイル（references/stages/*.md）が `references/<名前>.md` の形で指すファイルが、plugin の中に実在する
 """
 import json
 import re
@@ -14,6 +14,7 @@ REPO = PLUGIN.parents[1]
 MANIFEST = PLUGIN / ".claude-plugin" / "plugin.json"
 MARKETPLACE = REPO / ".claude-plugin" / "marketplace.json"
 COMMANDS = sorted((PLUGIN / "commands").glob("*.md"))
+STAGES = sorted((PLUGIN / "references" / "stages").glob("*.md"))
 
 
 def _load(path):
@@ -39,13 +40,53 @@ def test_commands_exist():
     assert COMMANDS, "commands/ に command が無い"
 
 
-@pytest.mark.parametrize("command", COMMANDS, ids=lambda p: p.name)
+@pytest.mark.parametrize("command", COMMANDS + STAGES, ids=lambda p: p.name)
 def test_referenced_files_exist(command):
     refs = set(re.findall(r"references/[A-Za-z0-9_/-]+\.md", command.read_text(encoding="utf-8")))
     if command.name == "autopilot.md":
         assert refs, f"{command.name} が references/ を 1 つも指していない"
     missing = sorted(r for r in refs if not (PLUGIN / r).is_file())
     assert not missing, f"{command.name} が指す実在しないファイル: {missing}"
+
+
+def test_agree_section_is_a_stage_file_and_the_router_keeps_only_the_heading_and_the_read_line():
+    router = (PLUGIN / "commands" / "autopilot.md").read_text(encoding="utf-8")
+    assert "\n## B. 合意\n\n`references/stages/b-agree.md` を読む。\n\n## C. 自走\n" in router
+    lines = (PLUGIN / "references" / "stages" / "b-agree.md").read_text(encoding="utf-8").splitlines()
+    assert lines[0].startswith("段のファイル（B. 合意）。振り分け役 `commands/autopilot.md` の同じ見出しから読む。")
+    assert lines[2] == "## B. 合意"
+    assert [l[:2] for l in lines if re.match(r"\d\. ", l)] == ["1.", "2.", "3.", "4.", "5."]
+
+
+def test_watch_py_names_the_stage_file_that_holds_the_overnight_premise():
+    doc = (PLUGIN / "scripts" / "watch.py").read_text(encoding="utf-8").split('"""')[1]
+    assert "references/stages/b-agree.md の夜通しの前提" in doc
+    assert "commands/autopilot.md の夜通しの前提" not in doc
+    stage = (PLUGIN / "references" / "stages" / "b-agree.md").read_text(encoding="utf-8")
+    assert "**夜通しの前提（見回り役）**" in stage
+
+
+def test_build_section_is_two_stage_files_and_the_router_keeps_only_the_heading_and_the_read_line():
+    router = (PLUGIN / "commands" / "autopilot.md").read_text(encoding="utf-8")
+    assert ("\n## C. 自走\n\n`references/stages/c-build.md` を読む（done の後の直しと行き詰まりは `references/stages/c-after-done.md`）。\n\n## 中断") in router
+    build = (PLUGIN / "references" / "stages" / "c-build.md").read_text(encoding="utf-8").splitlines()
+    assert build[0].startswith("段のファイル（C. 自走）。振り分け役 `commands/autopilot.md` の同じ見出しから読む。")
+    assert build[2] == "## C. 自走"
+    assert [l[:2] for l in build if re.match(r"\d\. ", l)] == ["1.", "2.", "3.", "4.", "5.", "6."]
+    assert not [l for l in build if l.startswith("### ")]
+    after = (PLUGIN / "references" / "stages" / "c-after-done.md").read_text(encoding="utf-8").splitlines()
+    assert after[0].startswith("段のファイル（C. 自走の done の後の直しと行き詰まり）。振り分け役 `commands/autopilot.md` の同じ見出しから読む。")
+    assert [l for l in after if l.startswith("#")] == ["### done の後に直しを頼まれたとき", "### 行き詰まり"]
+
+
+def test_after_pr_and_dead_end_name_the_stage_file_that_holds_c():
+    after_pr = (PLUGIN / "references" / "after-pr.md").read_text(encoding="utf-8")
+    dead_end = (PLUGIN / "references" / "dead-end.md").read_text(encoding="utf-8")
+    assert after_pr.count("`references/stages/c-build.md` の C の 5") == 2
+    assert dead_end.count("`references/stages/c-build.md` の C の 3") == 1
+    assert "`commands/autopilot.md` の C の" not in after_pr + dead_end
+    stage = (PLUGIN / "references" / "stages" / "c-build.md").read_text(encoding="utf-8")
+    assert re.search(r"^5\. \*\*PR\*\*", stage, re.M) and re.search(r"^3\. \*\*評価", stage, re.M)
 
 
 def test_hooks_json_points_to_existing_scripts():
@@ -62,7 +103,9 @@ def test_cli_messages_point_to_existing_command_sections():
     # 案内の文は autopilot.py のほか、移した先（outside.py・out.py など）にもある。scripts 全体を読む
     names = {n for f in sorted((PLUGIN / "scripts").glob("*.py")) for n in re.findall(r"/autopilot の「([^」]+)」", f.read_text(encoding="utf-8"))}
     assert names, "scripts に /autopilot の節を指す案内が無い"
-    heads = {m.strip() for m in re.findall(r"^#+ (?:[A-Z0-9]+\. )?(.+)$", (PLUGIN / "commands" / "autopilot.md").read_text(encoding="utf-8"), re.M)}
+    # 見出しは振り分け役と段のファイル（references/stages/*.md）の両方にある
+    texts = [(PLUGIN / "commands" / "autopilot.md").read_text(encoding="utf-8")] + [p.read_text(encoding="utf-8") for p in STAGES]
+    heads = {m.strip() for t in texts for m in re.findall(r"^#+ (?:[A-Z0-9]+\. )?(.+)$", t, re.M)}
     assert not names - heads, f"見出しに無い節: {sorted(names - heads)}"
 
 

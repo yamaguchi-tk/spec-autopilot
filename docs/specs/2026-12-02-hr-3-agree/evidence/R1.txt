@@ -1,0 +1,24 @@
+- commit: f7137c1644cf5937438712999cdf427662f75973
+
+$ git show 604addf:plugins/spec-autopilot/commands/autopilot.md | sed -n '31,50p' > .autopilot-qa/hr3-old-B.md && tail -n +3 plugins/spec-autopilot/references/stages/b-agree.md | diff .autopilot-qa/hr3-old-B.md - ; echo diff_exit=$?
+diff_exit=0
+
+$ wc -c plugins/spec-autopilot/references/stages/*.md
+   19236 plugins/spec-autopilot/references/stages/b-agree.md
+   20157 plugins/spec-autopilot/references/stages/prepare-a.md
+   39393 total
+
+$ grep -n -A2 '^## B. 合意' plugins/spec-autopilot/commands/autopilot.md
+31:## B. 合意
+32-
+33-`references/stages/b-agree.md` を読む。
+
+$ grep -c 'references/stages/b-agree.md:' docs/specs/2026-12-02-handbook-router/map.md
+17
+
+$ python3 .autopilot-qa/check_hr3.py
+R1 pass
+R2 pass
+
+$ python3 -m pytest plugins/spec-autopilot/tests/test_advisor_approval.py plugins/spec-autopilot/tests/test_autopilot.py plugins/spec-autopilot/tests/test_spec_autopilot_wiring.py plugins/spec-autopilot/tests/test_goal_command.py plugins/spec-autopilot/tests/test_spec_command.py -q -n auto
+643 passed in 135.16s (0:02:15)
