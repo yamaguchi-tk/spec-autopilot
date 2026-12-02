@@ -21,6 +21,7 @@
                                                     spec のマージを戻す PR（--rollback）だけを受ける
   overnight.py merged <dir> --pr <n> [--rollback --reason <理由>]   マージを gh で確かめて記録する（冪等）。マージ後の予算はここから数える。done の後も受ける
   overnight.py applied <dir>   done の後に apply（デプロイの完了）の時刻を残し、runs.jsonl に done まで・apply までの分を書く（冪等）
+  overnight.py unchanged <dir> --reason <理由>   評価の後の、handoff を通った振る舞いを変えない直しを記録し、評価役を回し直さずに check・ready を通す
   overnight.py qa <dir> --evidence <file> --smoke pass|fail|unknown   デプロイの後に実環境で QA を回した証拠と、変えない挙動の smoke を記録する
       （`- デプロイの起動: なし（マージした commit で QA）` の spec は、デプロイの代わりに最後のマージの記録の後に書いた証拠を受ける）
   overnight.py notify <dir>                         spec の `- 通知:` の先に、今の状態と本番の状態を知らせる（Slack の DM は朝の報告の行。done と block も出す）
@@ -57,7 +58,7 @@ from deploy import (  # noqa: E402
     production_errors, production_label, rollback_cmd, rollback_error,
 )
 from morning import notify, report, task_rows  # noqa: E402（朝の報告と通知は下の層。autopilot.py も morning から呼ぶ）
-from review_rules import declared, dirty_code, input_kinds, round_cap_errors  # noqa: E402
+from review_rules import closed_handoff, declared, dirty_code, input_kinds, round_cap_errors  # noqa: E402
 
 
 def got(s, key, empty):
@@ -647,7 +648,11 @@ def cmd_unchanged(a):
     if dirty_code(root):
         print("ERROR: commit していないコードの変更がある。commit してから記録する")
         return 1
-    files = [f for f in stages.git_lines(root, "diff", "--name-only", "--no-renames", f"{reviewed}..{now}") if not stages.SPEC_FILES.search(f)]
+    if closed_handoff(s, now) is None:  # 省くのは評価役の回し直しだけ。main が書いたコードを拒む handoff の門は残す
+        print("ERROR: 今の HEAD で閉じた handoff が無い。直しは実装役に渡し、overnight.py handoff を通してから記録する")
+        return 1
+    files = [f for f in stages.git_lines(root, "diff", "--name-only", "--no-renames", "--ignore-submodules=none", f"{reviewed}..{now}")
+             if not stages.SPEC_FILES.search(f)]
     s.setdefault("unchanged", []).append({"from": reviewed, "to": now, "reason": stages.masked(d, a.reason), "files": files, "at": time.time()})
     state.save_state(d, s)
     print(f"unchanged: {reviewed[:8]}..{now[:8]}（{len(files)} ファイル）を評価役を回さずに通す。朝の報告と PR 本文に理由を書く")

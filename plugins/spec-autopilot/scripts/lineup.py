@@ -43,8 +43,8 @@ def block(d, s, reason):
 
     if s.get("queued_from", "discovery") != "discovery" and (s.get("approved_at") is not None or s.get("blocked")):
         # 前の巡（最上位の approved_at・blocked・paused_sec）を history に移し、最上位は空ける。次の begin が同じ巡を移し直さない
-        s["history"] = list(s.get("history") or []) + [{k: s.get(k) for k in ("approved_at", "blocked", "done_at", "applied_at", "paused_sec", "merges")}]
-        s.update(approved_at=None, paused_sec=0, done_at=None, applied_at=None)
+        s["history"] = list(s.get("history") or []) + [{k: s.get(k) for k in ("approved_at", "blocked", "done_at", "applied_at", "unchanged", "paused_sec", "merges")}]
+        s.update(approved_at=None, paused_sec=0, done_at=None, applied_at=None, unchanged=[])
     s.update(phase="blocked", blocked={"req": "着手", "reason": reason, "evidence": NEXT, "at": time.time()})
     state.save_state(d, s)
     release(d)
