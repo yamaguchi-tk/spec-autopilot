@@ -45,6 +45,7 @@ import after  # noqa: E402
 import autopilot  # noqa: E402
 import building  # noqa: E402
 import out  # noqa: E402
+import regression  # noqa: E402
 import state  # noqa: E402
 import ladder  # noqa: E402
 import stages  # noqa: E402
@@ -508,8 +509,10 @@ def cmd_handoff(a):
         errors += after_close_errors(root, closed[-1].get("tip"), now)
     errors += every_handoff_errors(d, s, a.task, got(dispatches[-1], "reqs", []), root)
     if not errors:
-        s.setdefault("handoffs", []).append({"tip": now, "tasks": a.task, "dispatch": n, "at": time.time()})
+        row = {"tip": now, "tasks": a.task, "dispatch": n, "at": time.time()}
+        s.setdefault("handoffs", []).append(row)
         state.save_state(d, s)
+        regression.attach(d, root, now, row["at"])  # 判定は変えない。回帰テストの結果だけを、回した後に読み直した state.json の行へ足す
     return out.report(errors, [], ok_message(d))
 
 
