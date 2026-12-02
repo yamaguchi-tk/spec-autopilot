@@ -1,4 +1,4 @@
-"""spec に決めていない点（「人が決める」「未決」「TBD」）が残ったまま承認に進めないことを、入口（CLI lint）から確かめる。"""
+"""spec に決めていない点（「未決」「TBD」）が残ったまま承認に進めないことを、入口（CLI lint）から確かめる。"""
 import pytest
 
 from test_autopilot import GOOD_SPEC, repo  # noqa: F401（repo は fixture）
@@ -36,4 +36,15 @@ def test_undecided_word_in_a_multiline_comment_does_not_count(repo):
 
 
 def test_undecided_word_after_an_unclosed_comment_counts(repo):
-    assert lint(repo, with_line("<!-- 未決")).returncode == 1
+    r = lint(repo, with_line("<!-- 未決"))
+    assert r.returncode == 1 and "決めていない点「未決」" in r.stdout, r.stdout
+
+
+@pytest.mark.parametrize("word", ["未決済の注文", "未決裁の申請", "未決算", "TBDX", "XTBD"])
+def test_compound_words_are_not_undecided(repo, word):
+    assert lint(repo, with_line(f"- 対象は{word}")).returncode == 0
+
+
+def test_error_shows_the_line(repo):
+    r = lint(repo, with_line("- 通知の先は未決"))
+    assert "- 通知の先は未決" in r.stdout, r.stdout

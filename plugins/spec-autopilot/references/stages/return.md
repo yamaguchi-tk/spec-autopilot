@@ -5,7 +5,7 @@
 状態は repo のファイル（spec.md・tasks.md・qa.md・state.json）が正本で、会話の記憶に頼らない。
 
 - 中断: いつ止めてもよい（Esc・利用の上限・PC の終了）。止める前に、書きかけのコードは commit しておく。セッションを開き直したとき（起動・再開）は、最後の活動〔CLI の記録と turn の終わり〕から今までを予算から外す。開いたままのセッションで止めて続けた時間は外れないので、長く止めるときはセッションを開き直す。最後の活動の後に作業していた時間も外れる
-- 再開: 同じセッションを開き直す・compaction の後、SessionStart hook が続きのある spec（壁打ち中を含む）の状態（`CLI status <dir>` と同じ）を文脈に入れる。その「残り」を消す段から、C の手順を人に聞かずに続ける（phase が wait なら返事を受けてから `CLI resume`、blocked なら、`--outside` の block は `CLI resume` を先に試し、それ以外と resume が断った後は「人に戻るとき」の承認し直しを先に試し、通らなければ人の返事を待つ）
+- 再開: 同じセッションを開き直す・compaction の後、目的の spec の子なら、先に `<SPEC_AUTOPILOT_HOME>/handoff/<親の spec のディレクトリ名>.md` があれば読む（`references/stages/c-after-done.md` の区切りのメモ）。SessionStart hook が続きのある spec（壁打ち中を含む）の状態（`CLI status <dir>` と同じ）を文脈に入れる。その「残り」を消す段から、C の手順を人に聞かずに続ける（phase が wait なら返事を受けてから `CLI resume`、blocked なら、`--outside` の block は `CLI resume` を先に試し、それ以外と resume が断った後は「人に戻るとき」の承認し直しを先に試し、通らなければ人の返事を待つ）
 - Stop hook が止めるのは、自走を引き受けたセッション（approve・resume・adopt を実行したセッション）だけ。fork・同じ repo で開いた別のセッション・/clear の後のセッションは止めない。SessionStart hook は、そうしたセッションには spec の場所と phase だけを出し、続ける指示を出さない
 - 別アカウントへの引き継ぎ・/clear の後: 新しいセッションを同じ worktree で開き（/clear の後はそのまま）、人がそのセッションで引き継ぐと言ったら（`/autopilot` の起動を含む）、`CLI adopt <dir>` を実行してから続ける。以後は cwd を移しても Stop hook が止める。人に言われずに adopt しない（fork が止まり続けるため）。hook の文脈が無いときは `CLI status <dir>` を実行して同じ状態を得る
 

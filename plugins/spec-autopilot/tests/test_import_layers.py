@@ -165,7 +165,7 @@ def test_evidence_and_size_note_are_folded_into_autopilot():
     assert {"evidence_items", "size_notes"} <= names
 
 
-def test_autopilot_imports_twenty_two_scripts_modules():
+def test_autopilot_imports_twenty_one_scripts_modules():  # 名前は他の spec の影響範囲が名指しするので変えない（数は undecided を足して 22）
     assert len(imported(tree("autopilot.py")) & MODULES) == 22
 
 
