@@ -1347,6 +1347,32 @@ def test_handoff_records_a_timed_out_regression_run_with_a_null_exit_and_still_p
     assert (reg["exit"], reg["passed"], reg["failed"], reg["error"]) == (None, 0, 0, 0)
 
 
+DETACHED_GRANDCHILD = ("import subprocess, sys; "
+                       "subprocess.Popen([sys.executable, '-c', 'import time; time.sleep(25)'], start_new_session=True); ")
+
+
+def test_handoff_records_the_exit_of_a_regression_command_whose_detached_grandchild_holds_the_output(repo):
+    """別の session に出た孫が出力を握ったままでも、コマンド自身が終わったなら、その終了コードと件数を記録して、孫を待たない。"""
+    import time
+    cmd = py(DETACHED_GRANDCHILD + "print('3 passed in 0.1s')")
+    t = time.monotonic()
+    d, r = handoff_with(repo, f"\n## 影響範囲\n- 回帰テスト: {cmd}\n", seconds=2)
+    assert time.monotonic() - t < 15
+    reg = state(d)["handoffs"][-1]["regression"]
+    assert (reg["exit"], reg["passed"]) == (0, 3)
+
+
+def test_handoff_returns_at_the_limit_when_a_detached_grandchild_holds_the_output_of_a_hung_regression_command(repo):
+    import time
+    cmd = py(DETACHED_GRANDCHILD + "print('3 passed in 0.1s', flush=True); time.sleep(60)").replace("import subprocess, sys;", "import subprocess, sys, time;")
+    t = time.monotonic()
+    d, r = handoff_with(repo, f"\n## 影響範囲\n- 回帰テスト: {cmd}\n", seconds=2)
+    assert time.monotonic() - t < 15
+    assert r.returncode == 0 and "handoff: OK" in r.stdout
+    reg = state(d)["handoffs"][-1]["regression"]
+    assert (reg["exit"], reg["passed"]) == (None, 0)
+
+
 def test_handoff_records_an_unlaunchable_regression_command_with_a_null_exit_and_still_passes(repo):
     d, r = handoff_with(repo, "\n## 影響範囲\n- 回帰テスト: no-such-binary-for-regression --flag\n")
     assert r.returncode == 0 and "handoff: OK" in r.stdout
@@ -1373,6 +1399,7 @@ def test_handoff_adds_no_regression_field_when_the_run_changed_a_tracked_file(re
     ("5 passed, 2 warnings in 0.3s (0:00:00)\n", (5, 0, 0)),
     ("no tests ran in 0.01s\n", (0, 0, 0)),
     ("ok\n", (0, 0, 0)),
+    ("== 7 passed, 3 subtests passed in 0.3s ==\n", (7, 0, 0)),
 ])
 def test_regression_counts_read_the_last_pytest_summary_line(output, expected):
     import regression

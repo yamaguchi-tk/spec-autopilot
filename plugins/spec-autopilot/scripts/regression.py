@@ -13,6 +13,7 @@ import shlex
 import signal
 import subprocess
 import sys
+import tempfile
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -22,7 +23,7 @@ import state  # noqa: E402
 LIMIT_SEC = 540
 LIMIT_ENV = "SPEC_AUTOPILOT_REGRESSION_SEC"  # テストと QA が上限を小さくする
 LINE = re.compile(r"^- 回帰テスト:[ \t]*(\S.*?)[ \t]*$", re.M)
-SUMMARY = re.compile(r"^[= ]*((?:\d+ (?:passed|failed|errors?|skipped|warnings?|deselected|xfailed|xpassed|rerun)(?:, )?)+)(?: in |[ =]*$)", re.M)
+SUMMARY = re.compile(r"^[= ]*((?:\d+ (?:subtests )?(?:passed|failed|errors?|skipped|warnings?|deselected|xfailed|xpassed|rerun)(?:, )?)+)(?: in |[ =]*$)", re.M)
 COUNT = re.compile(r"(\d+) (passed|failed|errors?)")
 
 
@@ -50,22 +51,24 @@ def limit():
 
 
 def execute(cmd, root):
-    """(終了コード, 出力)。時間切れ・起動できない・分けられないときは終了コードが None。"""
+    """(終了コード, 出力)。時間切れ・起動できない・分けられないときは終了コードが None。
+    出力は一時ファイルに書かせ、コマンド自身の終わりだけを待つ（pipe だと、別の session に出た孫が握ったままのとき、上限が効かない）。"""
     try:
         argv = shlex.split(cmd)
-        p = subprocess.Popen(argv, cwd=root, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, errors="replace",
-                             start_new_session=True)
+        with tempfile.TemporaryFile() as out:
+            p = subprocess.Popen(argv, cwd=root, stdout=out, stderr=subprocess.STDOUT, start_new_session=True)
+            try:
+                p.wait(timeout=limit())
+            except subprocess.TimeoutExpired:
+                try:
+                    os.killpg(p.pid, signal.SIGKILL)  # xdist の worker など、同じ group の孫を残さない
+                except OSError:
+                    p.kill()
+                p.wait()
+                return None, ""
+            out.seek(0)
+            return p.returncode, out.read().decode("utf-8", errors="replace")
     except (ValueError, OSError, IndexError):
-        return None, ""
-    try:
-        text, _ = p.communicate(timeout=limit())
-        return p.returncode, text or ""
-    except subprocess.TimeoutExpired:
-        try:
-            os.killpg(p.pid, signal.SIGKILL)  # xdist の worker など、孫が出力を握ったままにしない
-        except OSError:
-            p.kill()
-        p.communicate()
         return None, ""
 
 
