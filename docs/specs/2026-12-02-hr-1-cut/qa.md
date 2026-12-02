@@ -4,5 +4,5 @@
 | 要件 | 結果 | 証拠 |
 |---|---|---|
 | R1 | pass | cmd: `grep -c "計測では\|事例では" plugins/spec-autopilot/commands/autopilot.md` → 0。ADR の「## 経緯」は 12 項目で、文は旧版 c519a042 の手順書と一字一句同じ（evidence/R1.txt） |
-| R2 | fail | cmd: map.md の T2 の 32 行の path:行 を全部 Read。30 行は判定のコード、map.md:56・:65 の 2 行は module の docstring だけを指す |
+| R2 | fail | cmd: 2 巡目。map.md:56・:65 は判定のコードを指すよう直った。旧版 148 行から消えた「承認の前から当たっているなら approve が断る」の判定 scripts/light.py:79-80 が、map.md:58 の行き先に無い（.autopilot-qa/check.py で R2 fail） |
 | R3 | pass | cmd: map.md の表は 46 行（見出し 2・T1 の 12・T2 の 32）、行き先の列が空の行は 0 件（evidence/R3.txt） |
