@@ -878,9 +878,9 @@ def main(argv=None):
         x.add_argument("--rollback", action="store_true")
         if name == "merged":
             x.add_argument("--reason")
-    ap = sub.add_parser("applied")
-    ap.add_argument("dir")
-    ap.add_argument("--at")  # apply が終わった時刻（ISO 8601）。無ければ打った時刻
+    applied = sub.add_parser("applied")
+    applied.add_argument("dir")
+    applied.add_argument("--at")  # apply が終わった時刻（ISO 8601）。無ければ打った時刻
     q = sub.add_parser("qa")
     q.add_argument("dir")
     q.add_argument("--evidence", required=True)
