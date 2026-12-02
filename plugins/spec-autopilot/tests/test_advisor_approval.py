@@ -468,7 +468,7 @@ def test_fable_advisor_definition_names_the_approval_lines_the_code_reads(repo, 
 
 
 def test_commands_autopilot_gives_the_two_stage_night_procedure_with_flags_the_cli_accepts(repo):
-    text = (PLUGIN / "commands" / "autopilot.md").read_text(encoding="utf-8")
+    text = (PLUGIN / "references" / "stages" / "return.md").read_text(encoding="utf-8")
     section = text.split("\n## 人に戻るとき", 1)[1]
     for word in ("fable-advisor", "advice-checker", "--by-advisor", "lineup.py next", "朝の報告"):
         assert word in section, word

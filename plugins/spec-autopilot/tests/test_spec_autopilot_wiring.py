@@ -89,6 +89,27 @@ def test_after_pr_and_dead_end_name_the_stage_file_that_holds_c():
     assert re.search(r"^5\. \*\*PR\*\*", stage, re.M) and re.search(r"^3\. \*\*評価", stage, re.M)
 
 
+def test_return_and_light_sections_are_stage_files_and_the_router_keeps_only_the_headings_and_the_read_lines():
+    router = (PLUGIN / "commands" / "autopilot.md").read_text(encoding="utf-8")
+    assert "\n## 中断・引き継ぎ・compaction の後の再開\n\n`references/stages/return.md` を読む。\n\n## L. 軽量フロー（人との spec 合意を省く）\n\n`references/stages/light.md` を読む。\n\n## 人に戻るとき\n\n`references/stages/return.md` を読む。\n" in router
+    ret = (PLUGIN / "references" / "stages" / "return.md").read_text(encoding="utf-8").splitlines()
+    assert ret[0].startswith("段のファイル（中断・引き継ぎ・compaction の後の再開と、人に戻るとき）。振り分け役 `commands/autopilot.md` の同じ見出しから読む。")
+    assert "references/stages/c-after-done.md" in ret[0]
+    assert [l for l in ret if l.startswith("#")] == ["## 中断・引き継ぎ・compaction の後の再開", "## 人に戻るとき"]
+    assert [l[:2] for l in ret if re.match(r"\d\. ", l)] == ["1.", "2.", "3.", "4.", "5."]
+    light = (PLUGIN / "references" / "stages" / "light.md").read_text(encoding="utf-8").splitlines()
+    assert light[0].startswith("段のファイル（L. 軽量フロー）。振り分け役 `commands/autopilot.md` の同じ見出しから読む。")
+    assert [l for l in light if l.startswith("#")] == ["## L. 軽量フロー（人との spec 合意を省く）"]
+    assert [l[:2] for l in light if re.match(r"\d\. ", l)] == ["1.", "2.", "3.", "4.", "5."]
+
+
+def test_light_py_and_readme_name_the_stage_file_that_holds_l():
+    script = (PLUGIN / "scripts" / "light.py").read_text(encoding="utf-8")
+    readme = (PLUGIN / "README.md").read_text(encoding="utf-8")
+    assert "（references/stages/light.md）" in script and "commands/autopilot.md の L" not in script
+    assert "`references/stages/light.md`" in readme and "`commands/autopilot.md` の「L. 軽量フロー」" not in readme
+
+
 def test_hooks_json_points_to_existing_scripts():
     hooks = _load(PLUGIN / "hooks" / "hooks.json")["hooks"]
     commands = [h["command"] for groups in hooks.values() for g in groups for h in g["hooks"]]

@@ -9,6 +9,6 @@
   - メモ: `sed -n 48,59p commands/autopilot.md | wc -l -c`（## L. 軽量フロー）→ 12 行・5679 バイト
   - メモ: `sed -n 60,82p commands/autopilot.md | wc -l -c`（## 人に戻るとき。ファイルの末尾まで）→ 23 行・6880 バイト
   - メモ: 前提との差: 前提の「132-175 行」は、前の子が 0・A・B・C の節を動かした後で 39-82 行に移った。3 節の合計は 44 行・14707 バイトで、作り方の 1 の約 17,500 より少ない。return.md は中断と人に戻るときの 2 節で約 9,100 バイト、light.md は約 5,800 バイトで、どちらも 24,000 バイト以下に収まる見込み
-- [ ] T2: 「## 中断・引き継ぎ・compaction の後の再開」と「## 人に戻るとき」を references/stages/return.md へ、「## L. 軽量フロー（人との spec 合意を省く）」を references/stages/light.md へ、文の中身を変えずに動かし、振り分け役に 3 つの見出しそれぞれと読む先の 1 行を残す。scripts/light.py:12 と README.md:20 の名指しを段のファイルに直し、test_advisor_approval.py の「## 人に戻るとき」の切り出しを return.md から、test_light.py の docstring を light.md の 5 に直し、親の対応表の行き先を書き換える [R1, R2]
+- [x] T2: 「## 中断・引き継ぎ・compaction の後の再開」と「## 人に戻るとき」を references/stages/return.md へ、「## L. 軽量フロー（人との spec 合意を省く）」を references/stages/light.md へ、文の中身を変えずに動かし、振り分け役に 3 つの見出しそれぞれと読む先の 1 行を残す。scripts/light.py:12 と README.md:20 の名指しを段のファイルに直し、test_advisor_approval.py の「## 人に戻るとき」の切り出しを return.md から、test_light.py の docstring を light.md の 5 に直し、親の対応表の行き先を書き換える [R1, R2]
   - メモ: 既存のテストを書き換えて通さない。段のファイルの頭の 1 行は prepare-a.md・b-agree.md・c-build.md と同じ形にする。return.md の頭の 1 行には、本文の「上の「合意し直しの照合」」「上の「done の後に直しを頼まれたとき」」が references/stages/c-after-done.md にあることも書く（本文は変えない）
 - [ ] T3: 変えた後の値を同じコマンドで測り、前の値と比べる [R1]
