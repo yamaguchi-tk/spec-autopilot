@@ -1,11 +1,14 @@
 """複数の spec をまとめて承認し（approve --queue）、夜の間に 1 本ずつ着手する（lineup.py next）流れを、
 入口（autopilot.py・lineup.py の CLI、Stop hook、SessionStart hook）から通して確かめる。"""
+import contextlib
+import io
 import json
 import os
 import shutil
 import subprocess
 import sys
 import time
+import traceback
 from pathlib import Path
 
 import pytest
@@ -20,10 +23,41 @@ START = PLUGIN / "hooks" / "session_start.py"
 GIT_IDENTITY = {f"GIT_{k}_{f}": v for k in ("AUTHOR", "COMMITTER") for f, v in (("NAME", "t"), ("EMAIL", "t@example.com"))}
 
 
-def line(repo, *args, session="s1"):
+def line_subprocess(repo, *args, session="s1"):
+    """入口（__main__・引数・環境変数・終了コード・標準出力と標準エラー）を確かめるテストだけが使う。"""
     env = {**os.environ, "CLAUDE_CODE_SESSION_ID": session, **GIT_IDENTITY}  # CI の runner には git の identity が無い（載せ替えの commit・rebase が要る）
     return subprocess.run([sys.executable, str(LINEUP), *args], cwd=repo, capture_output=True, text=True, env=env,
                           timeout=60)
+
+
+def line(repo, *args, session="s1"):
+    """line_subprocess と同じ入力・同じ欄（returncode・stdout・stderr）で、lineup.main を同じプロセスで呼ぶ（時間が減る）。
+    cwd と環境変数は呼ぶ間だけ差し替えて戻す。SystemExit は subprocess と同じ終了コードにする（None は 0、文字列は 1 で標準エラーに出す）。
+    握りつぶさない例外は終了コード 1 と traceback にする。subprocess の timeout=60 は同じプロセスでは効かない（止まらない呼び出しは pytest ごと止まる。
+    lineup.py の git は自前の timeout=120 を持つので、止まる経路は main の中に無い）。"""
+    sys.path.insert(0, str(PLUGIN / "scripts"))
+    import lineup
+    patch = {"CLAUDE_CODE_SESSION_ID": session, **GIT_IDENTITY}
+    saved_env, saved_cwd, out, err = {k: os.environ.get(k) for k in patch}, os.getcwd(), io.StringIO(), io.StringIO()
+    os.environ.update(patch)
+    os.chdir(repo)
+    try:
+        with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+            try:
+                code = lineup.main(list(args))
+            except SystemExit as e:
+                code = e.code
+            except Exception:
+                traceback.print_exc()
+                code = 1
+        if code is not None and not isinstance(code, int):
+            err.write(f"{code}\n")
+            code = 1
+    finally:
+        os.chdir(saved_cwd)
+        for k, v in saved_env.items():
+            os.environ.pop(k, None) if v is None else os.environ.__setitem__(k, v)
+    return subprocess.CompletedProcess([sys.executable, str(LINEUP), *args], code or 0, out.getvalue(), err.getvalue())
 
 
 def spec(repo, slug, after=None, size="S", text=GOOD_SPEC):
@@ -184,6 +218,75 @@ def test_next_refuses_while_a_spec_is_building(repo):
     assert line(repo, "next").returncode == 0
     r = line(repo, "next")
     assert r.returncode == 1 and a.name in r.stdout + r.stderr and state(b)["phase"] == "queued"
+
+
+# 入口（__main__・引数・CLAUDE_CODE_SESSION_ID・終了コード・標準出力と標準エラー）は subprocess のまま確かめる。
+# ほかのテストの line は同じプロセスで main を呼ぶ。次の parity のテストが、両方が同じ結果を返すことを確かめる
+
+def test_entry_next_starts_the_first_queued_spec_as_a_command(repo):
+    a = spec(repo, "a")
+    queue(repo, a)
+    r = line_subprocess(repo, "next")
+    assert r.returncode == 0, r.stdout + r.stderr
+    assert state(a)["phase"] == "building"
+
+
+def test_entry_next_reads_the_session_from_CLAUDE_CODE_SESSION_ID(repo):
+    a = spec(repo, "a")
+    queue(repo, a)  # s1 で承認した
+    r = line_subprocess(repo, "next", session="s2")
+    assert r.returncode == 0 and "着手できる spec は無い" in r.stdout and state(a)["phase"] == "queued"
+    assert line_subprocess(repo, "next", session="s1").returncode == 0 and state(a)["phase"] == "building"
+
+
+def test_entry_next_exits_with_1_while_a_spec_is_building_as_a_command(repo):
+    a, b = spec(repo, "a"), spec(repo, "b")
+    queue(repo, a, b)
+    assert line_subprocess(repo, "next").returncode == 0
+    r = line_subprocess(repo, "next")
+    assert r.returncode == 1 and a.name in r.stdout and state(b)["phase"] == "queued"
+
+
+def test_entry_hold_sets_a_review_wait_aside_as_a_command(repo, gh):
+    a = spec(repo, "a")
+    queue(repo, a)
+    assert line_subprocess(repo, "next").returncode == 0
+    gh.answers("pr view", [{"out": {"reviewDecision": "REVIEW_REQUIRED", "headRefOid": "h1"}}])
+    r = line_subprocess(repo, "hold", str(a), "--pr", "7")
+    assert r.returncode == 0, r.stdout + r.stderr
+    assert "hold: PR 7" in r.stdout and state(a)["phase"] == "wait" and state(a)["wait"]["pr"] == 7
+
+
+def test_entry_hold_without_pr_exits_with_2_and_names_the_option_on_stderr(repo):
+    r = line_subprocess(repo, "hold", str(repo / "docs" / "specs" / "x"))
+    assert r.returncode == 2 and "--pr" in r.stderr and r.stdout == ""
+
+
+@pytest.mark.parametrize("args", [("next",), ("hold", "{missing}", "--pr", "7"), ("hold", "{queued}", "--pr", "7"), ("bogus",), ()],
+                         ids=["next-with-nothing-queued", "hold-of-a-missing-spec", "hold-of-a-queued-spec", "unknown-subcommand", "no-subcommand"])
+def test_line_in_process_returns_the_same_code_and_output_as_the_command(repo, args):
+    q = spec(repo, "q")
+    if "{queued}" in args:
+        queue(repo, q)
+    fill = {"{missing}": str(repo / "docs" / "specs" / "nope"), "{queued}": str(q)}
+    args = tuple(fill.get(x, x) for x in args)
+
+    inproc, command = line(repo, *args), line_subprocess(repo, *args)
+
+    last = (lambda e: e.strip().splitlines()[-1]) if "Traceback" in command.stderr else (lambda e: e)  # traceback の frame は入口の分だけ違う。例外の行を比べる
+    assert (inproc.returncode, inproc.stdout, last(inproc.stderr)) == (command.returncode, command.stdout, last(command.stderr))
+    assert command.returncode != 0 or args == ("next",)
+
+
+def test_line_in_process_leaves_cwd_and_environment_as_they_were(repo, monkeypatch):
+    monkeypatch.setenv("CLAUDE_CODE_SESSION_ID", "outer")
+    monkeypatch.delenv("GIT_AUTHOR_NAME", raising=False)
+    before = (os.getcwd(), dict(os.environ))
+
+    line(repo, "next", session="s9")
+    line(repo, "bogus")  # SystemExit で抜けても戻る
+
+    assert (os.getcwd(), dict(os.environ)) == before
 
 
 def test_next_blocks_a_spec_changed_after_the_approval_and_starts_the_following_one(repo):

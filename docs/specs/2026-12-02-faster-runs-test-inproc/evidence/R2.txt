@@ -1,0 +1,59 @@
+- commit: 008a94c
+# R2: test_lineup.py の所要時間の前と後（同じ機械で続けて測った）
+
+## 評価役が測り直した分（base は git archive dfce8caf plugins で .autopilot-qa/base に写し、base と tip を続けて回した）
+$ .venv/bin/python3 -m pytest .autopilot-qa/base/plugins/spec-autopilot/tests/test_lineup.py -q -n auto  # 前（base dfce8ca）
+104 passed in 39.17s
+$ .venv/bin/python3 -m pytest plugins/spec-autopilot/tests/test_lineup.py -q -n auto  # 後（tip 008a94c）
+115 passed in 20.78s
+$ .venv/bin/python3 -m pytest plugins/spec-autopilot/tests/ -q -n auto  # 後（tip 008a94c）
+3168 passed in 253.47s (0:04:13)
+（test_lineup.py は 39.17s から 20.78s に減った。全量の前は下の実装役の測り 419.29s を使う。評価役は base の全量を測っていない）
+
+## 実装役の測り
+# 機械: Apple M3 Max、16 論理 CPU、pytest -n auto。測る間はほかの重い処理を回さない
+
+## 前（base dfce8ca。test_lineup.py の line は subprocess のまま）
+$ .venv/bin/python3 -m pytest plugins/spec-autopilot/tests/test_lineup.py -q -n auto
+104 passed in 69.94s (0:01:09)
+$ .venv/bin/python3 -m pytest plugins/spec-autopilot/tests/test_carry.py -q -n auto
+28 passed in 33.14s
+$ .venv/bin/python3 -m pytest plugins/spec-autopilot/tests/test_consent_adr.py -q -n auto
+16 passed in 24.14s
+$ .venv/bin/python3 -m pytest plugins/spec-autopilot/tests/test_origin_wording.py -q -n auto
+5 passed in 40.50s
+$ .venv/bin/python3 -m pytest plugins/spec-autopilot/tests/test_prototype_gate.py -q -n auto
+38 passed in 25.39s
+$ .venv/bin/python3 -m pytest plugins/spec-autopilot/tests/ -q -n auto
+3157 passed in 419.29s (0:06:59)
+
+## 後（T2 の commit 48a9364。line は同じプロセスで lineup.main を呼び、入口のテスト 5 本は line_subprocess のまま）
+$ .venv/bin/python3 -m pytest plugins/spec-autopilot/tests/test_lineup.py -q -n auto
+115 passed in 25.01s
+$ .venv/bin/python3 -m pytest plugins/spec-autopilot/tests/test_carry.py -q -n auto
+28 passed in 10.73s
+$ .venv/bin/python3 -m pytest plugins/spec-autopilot/tests/test_consent_adr.py -q -n auto
+16 passed in 15.38s
+$ .venv/bin/python3 -m pytest plugins/spec-autopilot/tests/test_origin_wording.py -q -n auto
+5 passed in 12.79s
+$ .venv/bin/python3 -m pytest plugins/spec-autopilot/tests/test_prototype_gate.py -q -n auto
+38 passed in 16.87s
+$ .venv/bin/python3 -m pytest plugins/spec-autopilot/tests/ -q -n auto
+3168 passed in 396.86s (0:06:36)
+
+## 前と後
+| 対象 | 前 | 後 | 差 |
+|---|---|---|---|
+| test_lineup.py | 104 件 69.94s | 115 件 25.01s | -44.93s（-64%） |
+| test_carry.py（line を import） | 28 件 33.14s | 28 件 10.73s | -22.41s |
+| test_consent_adr.py（同） | 16 件 24.14s | 16 件 15.38s | -8.76s |
+| test_origin_wording.py（同） | 5 件 40.50s | 5 件 12.79s | -27.71s |
+| test_prototype_gate.py（同） | 38 件 25.39s | 38 件 16.87s | -8.52s |
+| 全量 | 3157 件 419.29s | 3168 件 396.86s | -22.43s（-5%） |
+
+# 読み方
+- test_lineup.py の所要時間は減った（書き換えは外さない）。増えた 11 件は入口のテスト（line_subprocess）と同じ結果を確かめるテスト。
+- line を import する test_carry・test_consent_adr・test_origin_wording・test_prototype_gate も、同じプロセスの呼び出しに変わり、4 ファイルとも減った。
+- 全量が減ったのは約 5%。-n auto の壁時計は、いちばん長いテストと割り振りで決まるので、ファイルの単体の差の足し算にはならない。
+- 今の line の timeout=60 は同じプロセスでは効かない。道具（line）の docstring に書いた。止まらない呼び出しは pytest ごと止まる。入口の確かめ（line_subprocess）には timeout=60 を残した。
+- 1 回ずつの測りで、ばらつきは見ていない（前の test_lineup.py は spec の前提の値 84.83s と 15 秒違う。測る時の機械の負荷による差は未確認）。
