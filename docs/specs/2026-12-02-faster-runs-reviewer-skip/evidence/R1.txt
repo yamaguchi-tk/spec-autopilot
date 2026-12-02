@@ -1,0 +1,44 @@
+- commit: b95f512c30f12fd5c111ef36dbc960826312ef40
+
+一時の repo（.autopilot-qa/fx-<case>、base と tip の 2 commit、spec の `- 回帰テスト:` は `../../.venv/bin/python3 -m pytest tests/test_calc.py -q`）に、state.json の handoffs の最後の行の regression を 3 通り入れ、tip の評価役の本文（frontmatter の model）で claude -p を回し、transcript（stream-json）の Bash で回帰テストのコマンドを回したかを見た。
+
+$ .venv/bin/python3 .autopilot-qa/fx.py pass autopilot-reviewer
+{
+ "case": "pass",
+ "agent": "autopilot-reviewer",
+ "model": "opus",
+ "session_models": ["claude-opus-5-5"],
+ "exit": 0,
+ "bash": 2,
+ "regression_runs": [],
+ "pytest_runs": []
+}
+（評価役の返答: | R1 | pass | tests/test_calc.py::test_sub と cmd: state.json の regression（2cb7e28e…）を tip と照合して回帰テストを省いた。… | / high: none）
+
+$ .venv/bin/python3 .autopilot-qa/fx.py sha autopilot-reviewer-xhigh
+{
+ "case": "sha",
+ "agent": "autopilot-reviewer-xhigh",
+ "model": "opus",
+ "session_models": ["claude-opus-5-5"],
+ "exit": 0,
+ "bash": 3,
+ "regression_runs": ["../../.venv/bin/python3 -m pytest tests/test_calc.py -q 2>&1 | tail -5"]
+}
+
+$ .venv/bin/python3 .autopilot-qa/fx.py zero autopilot-reviewer-fable
+{
+ "case": "zero",
+ "agent": "autopilot-reviewer-fable",
+ "model": "fable",
+ "session_models": ["claude-fable-5-2"],
+ "exit": 0,
+ "bash": 2,
+ "regression_runs": ["../../.venv/bin/python3 -m pytest tests/test_calc.py -q; echo \"exit=$?\"; git status --short"]
+}
+
+$ .venv/bin/python3 .autopilot-qa/check.py
+R1 pass
+
+$ .venv/bin/python3 -m pytest plugins/spec-autopilot/tests/test_ladder.py plugins/spec-autopilot/tests/test_reviewer_tools.py plugins/spec-autopilot/tests/test_spec_autopilot_wiring.py -q -n auto
+58 passed in 28.42s
