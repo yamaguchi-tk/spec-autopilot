@@ -1,0 +1,14 @@
+- commit: f7137c1644cf5937438712999cdf427662f75973
+
+$ sed -n 5p plugins/spec-autopilot/scripts/watch.py
+  watch.py plist   launchd の plist を出す（入れるのは人。references/stages/b-agree.md の夜通しの前提）
+
+$ grep -n '夜通しの前提（見回り役）' plugins/spec-autopilot/references/stages/b-agree.md | cut -c1-60
+20:   - **夜通しの前提（見回り役）**: Claude ア
+
+$ python3 .autopilot-qa/check_hr3.py
+R1 pass
+R2 pass
+
+$ python3 -m pytest plugins/spec-autopilot/tests/test_advisor_approval.py plugins/spec-autopilot/tests/test_autopilot.py plugins/spec-autopilot/tests/test_spec_autopilot_wiring.py plugins/spec-autopilot/tests/test_goal_command.py plugins/spec-autopilot/tests/test_spec_command.py -q -n auto
+643 passed in 135.16s (0:02:15)
