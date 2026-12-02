@@ -18,6 +18,7 @@
 
 - 道具の版は repo の aqua などで固定したものを前提にする（手元に入っている版を前提にしない）
 - `- AWS の profile:` と plan の認証を、対象のアカウントのものにする。前提に `aws sts get-caller-identity` の結果を書く
+- 既存の資源を取り込む spec（import ブロック）のロールバックは、revert の PR ではなく removed ブロック（`lifecycle { destroy = false }`）で state から外す。丸ごと revert すると resource ブロックと `prevent_destroy` が消え、マージで destroy の plan が apply される。範囲が「PR まで」なら `- ロールバック: 手順: removed ブロックで state から外す PR をマージする` と書く（目的の spec の子は、この行だけ親と違ってよい）
 
 ## 自走のタスク（A の 0 で選んだらすぐ tasks.md の先頭に写す）
 
@@ -25,4 +26,9 @@
 
 ## 評価役の観点
 
+- 前の子（依る spec）が apply 済みの state に積む spec では、plan を空の state ではなく前の子の apply 後の state の写しの上で回す（空の state で prd・stg を順に回すと 52 分、写しで並べると 14 分だった）
+  1. 置き場は repo の外に `dir=$(mktemp -d)`（権限 700）で作り、作業の間は消さない。scratchpad は途中で消えて取り直した事例がある
+  2. 環境ごとに `terraform state pull > "$dir/<env>.tfstate"` で写す。読むだけで、`state push` はしない
+  3. 写しを読む backend の上書き（`-backend-config` か `backend "local"` の一時ファイル。repo に commit しない）で `terraform plan -lock=false` を回す。prd と stg は Bash の `run_in_background: true` で並べて回す
+  4. 終わったら `rm -rf "$dir"`。写しには秘密の値が入るので、証拠には plan の数の行だけを残す
 - 初回の apply と権限（plan が通っても初回の apply で落ちる型は、評価役の定義の 9 の表が、playbook の選びによらず差分の IaC に当てる）
