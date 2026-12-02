@@ -73,6 +73,20 @@ def repo_root(start):
     return Path(out.stdout.strip()) if out.returncode == 0 else Path(start)
 
 
+def masked(d, text):
+    """手元のパス（repo の root、git の dir、ホーム）を `<repo>`・`<git-dir>`・`~` に替える。理由は state.json（利用する repo では commit されうる）と人への報告に残るため。"""
+    root = repo_root(d)
+    out = try_git(root, ["rev-parse", "--git-common-dir"])  # linked worktree の git の stderr は main 側の git の dir を指す
+    common = (root / out.stdout.strip()).resolve() if out and out.returncode == 0 and out.stdout.strip() else None
+    marks = [(root, "<repo>"), (Path.home(), "~")]
+    if common:
+        marks.append((common.parent, "<repo>") if common.name == ".git" else (common, "<git-dir>"))  # bare・submodule は git の dir そのもの
+    pairs = {(v, mark) for p, mark in marks for v in (str(p), str(p.resolve()))}
+    for v, mark in sorted(pairs, key=lambda x: len(x[0]), reverse=True):  # 長い（内側の）パスから替える
+        text = re.sub(re.escape(v) + r"(?![\w.-])", lambda _, m=mark: m, text)  # 名前の続く別のディレクトリ（repo2 など）は替えない
+    return text
+
+
 def strip_multiline_comments(text):
     """tasks.md・qa.md を行ごとに読む前に、改行を含むコメント（`<!--` から最初の `-->` まで）を、行の中のどこで開き・閉じても外す。
     1 行で閉じるコメントは外さない（行の全体なら TASK・QA_ROW に当たらず、行の途中なら外すと check が形の誤りにする行が当たる）。
