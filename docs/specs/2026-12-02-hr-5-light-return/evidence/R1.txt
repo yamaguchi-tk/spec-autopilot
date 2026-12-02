@@ -1,0 +1,34 @@
+- commit: 5873c9afd3d48c62baf501056f2c8f9077a9ed07
+
+$ diff <(git show 5ada9be:plugins/spec-autopilot/commands/autopilot.md | sed -n '48,58p') <(sed -n '3,$p' plugins/spec-autopilot/references/stages/light.md) && echo light-same
+light-same
+
+$ diff <(git show 5ada9be:plugins/spec-autopilot/commands/autopilot.md | sed -n '39,47p;60,82p') <(sed -n '3,$p' plugins/spec-autopilot/references/stages/return.md) && echo return-same
+return-same
+
+$ wc -c plugins/spec-autopilot/references/stages/return.md plugins/spec-autopilot/references/stages/light.md
+    9366 plugins/spec-autopilot/references/stages/return.md
+    5798 plugins/spec-autopilot/references/stages/light.md
+   15164 total
+
+$ sed -n 39,49p plugins/spec-autopilot/commands/autopilot.md
+## 中断・引き継ぎ・compaction の後の再開
+
+`references/stages/return.md` を読む。
+
+## L. 軽量フロー（人との spec 合意を省く）
+
+`references/stages/light.md` を読む。
+
+## 人に戻るとき
+
+`references/stages/return.md` を読む。
+
+$ git grep -n -c 'references/stages/return.md:\|references/stages/light.md:' -- docs/specs/2026-12-02-handbook-router/map.md
+docs/specs/2026-12-02-handbook-router/map.md:30
+
+$ python3 .autopilot-qa/check_hr5.py | sort | uniq -c
+  41 R1 pass
+   3 R2 pass
+exit=0
+（check_hr5.py は、旧版 5ada9be の 3 節と段のファイルの本文の一致、振り分け役の 3 見出しの下が読む先の 1 行だけ、旧版の文が振り分け役に残らない、map.md の hr-5 の 30 行それぞれの「旧 N 行」と「新 path:行」が同じ文で、旧版の 3 節の空でない行を全部覆う、を確かめる）
