@@ -164,7 +164,7 @@ def own_rollback_scope(d, parent):
 
 
 def child_errors(d, scope, session, origin):
-    """子の承認の条件（親が目的として承認されている・自走の範囲の節が親と同じ・`- 親の要件:` が全部親にある・相談役の条件）
+    """子の承認の条件（親が目的として承認されている・自走の範囲の節が親と同じ〔子のロールバックの行が `手順:` ならその行だけ違ってよい〕・`- 親の要件:` が全部親にある・相談役の条件）
     を満たさないものの一覧と、数えなかった確かめられないの主張の (errors, excused)。errors が空なら通る。足りない条件は全部挙げる。
     origin は承認の起点（consent.origin。lint が通した中身なら lint が初めて見た時刻で、spec.md の最後の変更とは限らない）。"""
     errors, goal_at = [], 0.0
@@ -184,7 +184,7 @@ def child_errors(d, scope, session, origin):
         if g is None:
             errors.append(f"親 spec {name} が目的として承認されていない（`approve --goal` の記録が無い）")
         elif g["scope_sha256"] not in (scope, own_rollback_scope(d, d.parent / name)):
-            errors.append("`## 自走の範囲` の節が親の承認のときと違う（子は親と同じ節だけを受ける）")
+            errors.append("`## 自走の範囲` の節が親の承認のときと違う（子は親と同じ節だけを受ける。子のロールバックの行が `手順:` なら、その行だけ違ってよい）")
         if g is not None and isinstance(g.get("at"), (int, float)) and not isinstance(g["at"], bool):
             goal_at = float(g["at"])  # 親の目的の承認より後の、この子についての否を数える（読めなければ全部数える）
         if ids is None:
