@@ -1,0 +1,20 @@
+- commit: ec9f65f
+
+$ python3 plugins/spec-autopilot/scripts/stats.py docs/specs/2026-12-02-faster-runs-one-implementer .autopilot-qa/stats-work/waiting .autopilot-qa/stats-work/blockedfromwait .autopilot-qa/stats-work/badblocked .autopilot-qa/stats-work/ok .autopilot-qa/stats-work/hnum
+2026-12-02-faster-runs-one-implementer	実装役 2 回（dispatch の数）	22.4 分	最初の high 1	巡 1
+waiting	実装役 0 回（dispatch の数）	10.0 分	最初の high なし	巡 0
+blockedfromwait	実装役 0 回（dispatch の数）	10.0 分	最初の high なし	巡 0
+badblocked	読めない（state.json の形が違う: AttributeError）
+ok	実装役 0 回（dispatch の数）	1.0 分	最初の high なし	巡 0
+hnum	読めない（state.json の形が違う: TypeError）
+
+$ python3 .autopilot-qa/check_stats.py
+R1 pass
+R2 pass
+
+$ .venv/bin/python3 -m pytest plugins/spec-autopilot/tests/test_stats.py plugins/spec-autopilot/tests/test_spec_autopilot_wiring.py plugins/spec-autopilot/tests/test_import_layers.py plugins/spec-autopilot/tests/test_overnight.py plugins/spec-autopilot/tests/test_runlog.py -q -n auto
+FAILED plugins/spec-autopilot/tests/test_overnight.py::test_stop_hook_releases_while_the_await_process_lives
+1 failed, 229 passed in 257.26s (0:04:17)
+
+$ .venv/bin/python3 -m pytest "plugins/spec-autopilot/tests/test_overnight.py::test_stop_hook_releases_while_the_await_process_lives" -q -p no:xdist
+1 passed in 17.65s

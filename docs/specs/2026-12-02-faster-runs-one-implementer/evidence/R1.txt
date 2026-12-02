@@ -1,0 +1,14 @@
+- commit: ec9f65f
+
+$ git grep -n -e 'タスクごと' -e '順に起動' -- plugins/spec-autopilot ':!plugins/spec-autopilot/tests'; echo "rc=$?"
+rc=1
+
+$ grep -n -o 'tasks.md のタスクを全部渡す〔`NIGHT dispatch <dir> --task T1 --task T2 …`〕。S も既存の repo の M 以上も同じ。評価役の high の直しは、直すタスクの番号だけを渡して 1 本で直させる' plugins/spec-autopilot/commands/autopilot.md
+42:tasks.md のタスクを全部渡す〔`NIGHT dispatch <dir> --task T1 --task T2 …`〕。S も既存の repo の M 以上も同じ。評価役の high の直しは、直すタスクの番号だけを渡して 1 本で直させる
+
+$ grep -n -o '| M |.*implementer 1 本[^|]*|' plugins/spec-autopilot/references/stages/prepare-a.md
+39:| M | 画面や API が数個、既存の機能の数か所の変更 | 〜15 | 〜400 行 | 90 分 | 全要件を受け持つ implementer 1 本（既存の repo は tasks.md のタスクを全部渡し、新しく作る repo は全要件を受け持つタスク 1 つを渡す） |
+
+$ python3 .autopilot-qa/check_stats.py
+R1 pass
+R2 pass
