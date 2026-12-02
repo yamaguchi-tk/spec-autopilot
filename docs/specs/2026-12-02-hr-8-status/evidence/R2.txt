@@ -1,0 +1,17 @@
+- commit: 5c7c6493811fe3922cbd010a5dbe0ad1a5decacd
+
+$ python3 -m pytest plugins/spec-autopilot/tests/test_advisor_approval.py plugins/spec-autopilot/tests/test_autopilot.py plugins/spec-autopilot/tests/test_spec_autopilot_wiring.py plugins/spec-autopilot/tests/test_goal_command.py plugins/spec-autopilot/tests/test_spec_command.py plugins/spec-autopilot/tests/test_import_layers.py plugins/spec-autopilot/tests/test_light.py plugins/spec-autopilot/tests/test_handbook.py plugins/spec-autopilot/tests/test_ladder.py plugins/spec-autopilot/tests/test_handbook_router.py -q -n auto
+865 passed in 71.25s (0:01:11)
+
+$ git grep -n 'commands/autopilot.md' -- plugins/spec-autopilot ':!plugins/spec-autopilot/tests'
+plugins/spec-autopilot/references/principles/index.md:1:原則の索引。振り分け役 `commands/autopilot.md` の 1 行から、どの段でも読まれる。
+plugins/spec-autopilot/references/stages/b-agree.md:1:段のファイル（B. 合意）。振り分け役 `commands/autopilot.md` の同じ見出しから読む。
+plugins/spec-autopilot/references/stages/c-after-done.md:1:段のファイル（C. 自走の done の後の直しと行き詰まり）。振り分け役 `commands/autopilot.md` の同じ見出しから読む。
+plugins/spec-autopilot/references/stages/c-build.md:1:段のファイル（C. 自走）。振り分け役 `commands/autopilot.md` の同じ見出しから読む。
+plugins/spec-autopilot/references/stages/light.md:1:段のファイル（L. 軽量フロー）。振り分け役 `commands/autopilot.md` の同じ見出しから読む。
+plugins/spec-autopilot/references/stages/prepare-a.md:1:段のファイル（0. 準備・A. 壁打ち）。振り分け役 `commands/autopilot.md` の同じ見出しから読む。
+plugins/spec-autopilot/references/stages/return.md:1:段のファイル（中断・引き継ぎ・compaction の後の再開と、人に戻るとき）。振り分け役 `commands/autopilot.md` の同じ見出しから読む。本文の「上の「合意し直しの照合」」「上の「done の後に直しを頼まれたとき」」は `references/stages/c-after-done.md` にある。
+
+$ python3 .autopilot-qa/check_hr8.py   # R2 の部分: 上の grep の行のうち、references の 1 行目（振り分け役そのもの）でないもの、と xhigh・transcript.py・advisor_approval.py の名指し
+non-test hits: 19 bad: 0
+R2 pass

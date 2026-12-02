@@ -5,7 +5,7 @@ import re
 import time
 from pathlib import Path
 
-# 自走の異常: 手順（commands/autopilot.md）の約束から外れた動きを、main の transcript から型ごとに数える。
+# 自走の異常: 手順（振り分け役と references/stages/ の段のファイル）の約束から外れた動きを、main の transcript から型ごとに数える。
 # 止める・放すには使わず、Stop hook の知らせ・done の報告・過去の transcript の集計にだけ使う
 ANOMALY_KINDS = ("空の turn の block", "裏で走った agent", "承認後に人へ問い", "待ちの poll")
 ASK_KIND = "承認後に人へ問い"

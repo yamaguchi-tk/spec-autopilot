@@ -1,0 +1,28 @@
+- commit: 5c7c6493811fe3922cbd010a5dbe0ad1a5decacd
+
+$ python3 .autopilot-qa/check_hr8.py   # 一時 repo（.autopilot-qa/hr8/<場合>）に phase ごとの state.json を作り、autopilot.py status と hooks/session_start.py を回す
+unreadable: rc=1 stderr='ERROR: <worktree>/.autopilot-qa/hr8/discovery-unreadable/docs/specs/2026-12-03-x/spec.md に権限が無い（Permission denied）'
+unreadable SessionStart: ['<worktree>/.autopilot-qa/hr8/discovery-unreadable/docs/specs/2026-12-03-x: state.json か成果物が読めない（PermissionError）。直してから続ける']
+observe spec.md is a dir: rc=1 next=[] stderr_last=["IsADirectoryError: [Errno 21] Is a directory: '<worktree>/.autopilot-qa/hr8/discovery-dir/docs/specs/2026-12-03-x/spec.md'"]
+observe spec.md not utf-8: rc=1 next=[] stderr_last=["UnicodeDecodeError: 'utf-8' codec can't decode byte 0xff in position 8: invalid start byte"] traceback=True
+autopilot.py lines: 1487
+non-test hits: 19 bad: 0
+R1 pass
+R2 pass
+（終了コード 0。11 通り〔discovery の要件なし・あり、building・queued の light なし・あり、light が真の wait・blocked・done、parked、phase 無し〕の status と SessionStart〔status の行を出す phase だけ〕が、どれも `次に読む:` を 1 行、期待のファイルの実在する絶対パスで出した。要件の行がある spec.md が読めない〔chmod 000〕discovery は、status が終了コード 1 と「権限が無い」の 1 行で止まり prepare-a.md を出さず、SessionStart は「読めない」を出した。spec.md が無い discovery は prepare-a.md）
+
+$ chmod 000 <要件の行がある discovery の spec.md>; python3 plugins/spec-autopilot/scripts/autopilot.py status <dir>
+ERROR: <dir>/spec.md に権限が無い（Permission denied）
+rc=1
+
+$ wc -l plugins/spec-autopilot/scripts/autopilot.py
+    1487 plugins/spec-autopilot/scripts/autopilot.py
+
+$ git apply .autopilot-qa/mut-R1-1.patch   # handbook.py の except FileNotFoundError を except OSError に戻す変異（回した後に git apply -R で戻した）
+$ python3 -m pytest plugins/spec-autopilot/tests/test_handbook.py::test_discovery_with_an_unreadable_spec_md_raises_instead_of_pointing_to_the_prepare_stage plugins/spec-autopilot/tests/test_autopilot.py::test_unreadable_spec_md_in_discovery_is_reported_not_routed_to_the_prepare_stage -q
+（変異の前）2 passed in 0.82s
+（変異の後）E       AssertionError: assert (0 != 0)
+2 failed in 5.52s
+
+$ python3 -m pytest <回帰テスト> plugins/spec-autopilot/tests/test_ladder.py plugins/spec-autopilot/tests/test_handbook_router.py -q -n auto
+865 passed in 71.25s (0:01:11)

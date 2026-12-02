@@ -26,7 +26,7 @@ def stamp(ago=0.0):
 
 
 def asking(d):
-    """相談役・検証役の起動の prompt。行の先頭が `spec のディレクトリ:` の行で、どの spec についての相談かを書く（commands/autopilot.md の渡し方）。"""
+    """相談役・検証役の起動の prompt。行の先頭が `spec のディレクトリ:` の行で、どの spec についての相談かを書く（references/advisor-rule.md・references/stages/return.md の渡し方）。"""
     return f"次の spec を承認してよいか相談する。\nspec のディレクトリ: {d}\n"
 
 

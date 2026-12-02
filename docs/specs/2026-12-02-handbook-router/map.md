@@ -220,6 +220,29 @@ path は plugins/spec-autopilot の下。行の数え方: 旧版の行は hr-7 �
 | references/playbooks/feature.md:21（C の 3） | 種類に固有の観点は無い | 段のファイル: references/stages/c-build.md（C の 3） | discovery |
 | agents/autopilot-reviewer.md:11・autopilot-reviewer-fable.md:11・autopilot-reviewer-xhigh.md:11（C の 3） | 起動の prompt に観点が渡されたら | 段のファイル: references/stages/c-build.md（C の 3。xhigh は同じ文なので同じ PR で直した） | building |
 
+## hr-8 T2: 旧版の項と対応表の行の突き合わせ・status と名指しの行き先
+
+旧版は 771acd80（親の init の時点）の commands/autopilot.md（175 行）。path は plugins/spec-autopilot の下。
+
+項の数（番号つきの項 32 と `- ` の項 47 の 79）と、hr-2〜hr-5 の「動かした項」の表の行の数（項の行と、項でない行に分けて）を、段ごとに突き合わせた。各項に行が 1 つあり、行き先の空の行は 0 件。表の残り 22 行は、見出し・段の冒頭・末尾の段落の行で、項に数えない。欠けた項の行は無く、足した行は下の 4 行（この子が触れた名指しと、phase の表の行き先）だけ。
+
+| 段 | 旧版の項の数 | 行の表 | 表の行の数 | 項でない行（見出し・冒頭・末尾の段落） |
+|---|---|---|---|---|
+| 0. 準備・A. 壁打ち | 20 | hr-2 | 20 | 3 |
+| B. 合意 | 16 | hr-3 | 16 | 1 |
+| C. 自走（1〜6 の項と `- ` の項）と done の後（`- ` 8 項） | 24 | hr-4 | 24 | 7 |
+| 中断・引き継ぎ・compaction の後の再開 | 4 | hr-5（30 行。下の 3 段で項 19・項でない 11） | 4 | 2 |
+| L. 軽量フロー | 7 | hr-5 | 7 | 2 |
+| 人に戻るとき | 8 | hr-5 | 8 | 7 |
+| 合計 | 79 | hr-2〜hr-5 | 79 + 22 = 101 | 22 |
+
+| 旧版の段と項 | 文の頭（20 字ほど） | 行き先 | 読まれる phase |
+|---|---|---|---|
+| 振り分け役の phase の表（commands/autopilot.md:6-22 の段の表の後。今の振り分け役の「今の phase ごとに、次に読む段のファイル」） | 今の phase（`CLI status <di | script: scripts/handbook.py:15-26（next_file。表の行き先と同じ。tests/test_handbook.py が表と突き合わせる）・scripts/autopilot.py:1254-1255（status が `次に読む:` の行を出し、SessionStart も status の行をそのまま出す） | 全 phase |
+| 夜の間の承認し直し の 2（170 行。advisor_approval.py:37 の名指し） | 起動の prompt に、どの spec に | script: scripts/advisor_approval.py:37（名指しを references/advisor-rule.md・references/stages/return.md に直した。判定は変えない） | blocked |
+| 異常の型の注記（scripts/transcript.py:8 の名指し） | 自走の異常: 手順（commands/au | script: scripts/transcript.py:8（名指しを振り分け役と references/stages/ の段のファイルに直した。数え方は変えない） | building |
+| tests/test_advisor_approval.py:28-30（asking の docstring） | 相談役・検証役の起動の prompt | script: tests/test_advisor_approval.py:29（advisor_approval.py:37 と同じ段のファイルに直した） | blocked |
+
 ## hr-6 T2: 動かした文と消した重複の句（行き先は原則のファイル references/principles/asking.md・no-waiting.md の path:行）
 
 path は plugins/spec-autopilot の下。行の数え方: 旧版の行は hr-6 の T2 の前の版（347d602。段のファイルの文は 5934010 と同じ）の references/stages/ の行。A の 2 の範囲の文は asking.md へ 1 文字も変えず動かし、人に戻るときの同じ範囲の句は消して asking.md を指す 1 文に替え、C の頭の「ここからは人に確認しない。」は no-waiting.md へ動かした。段のファイルの元の位置には、原則を指す 1 文を置く。

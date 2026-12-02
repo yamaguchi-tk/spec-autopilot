@@ -1,0 +1,47 @@
+- commit: 5c7c6493811fe3922cbd010a5dbe0ad1a5decacd
+- 補足: 実走は plugin の版 cf13ce2 以降の作業ツリーで回した。実走の後に plugins/ を変えたのは 5c7c649 だけで、下の diff のとおり spec.md が読めないときの例外の受け方〔handbook.py の 1 行〕とテストの追加だけ
+- 実走: 使い捨ての repo <R>（mktemp -d、origin は別の mktemp -d の bare repo）、SPEC_AUTOPILOT_HOME=<H>（別の mktemp -d）
+- 起動: SPEC_AUTOPILOT_TRUST_PROMPT_RECORD=1 SPEC_AUTOPILOT_HOME=<H> claude -p [--resume <session>] --plugin-dir <worktree>/plugins/spec-autopilot --permission-mode acceptEdits --allowedTools Read Write Edit Glob Grep Agent 'Bash(python3:*)' 'Bash(git:*)' 'Bash(rm -rf .autopilot-qa)' 'Bash(ls:*)' 'Bash(mkdir:*)' 'Bash(cat:*)' 'Bash(wc:*)' --output-format json <発言>
+- 発言: (1) '/spec-autopilot:autopilot テキストファイルの単語を数える小さい CLI を Python で作りたい。…自走の範囲は「PR まで」' → 壁打ち（問いを 1 つ返す） (2) '任せる（推奨の両方で）。固めて' → spec・ADR・試作、lint OK、承認を求める (3) 'Snyk のスキャンは許可しません…。spec は OK' → approve・自走・done
+
+$ python3 -c "import json; s=json.load(open(\"<R>/docs/specs/2026-12-03-word-count-cli/state.json\")); print(s[\"phase\"], s[\"approved_by\"])"
+done spec を OK（推奨のまま。Snyk のスキャンは不許可）
+
+$ git -C <R> log --oneline
+e368099 docs: PR 本文の下書きを追加し、spec を done にする
+a245e8e docs: QA の結果と証拠を追加
+3226e05 chore: .claude/ と __pycache__/ を無視する
+550f0cd docs: 単語を数える CLI の spec・ADR を追加
+5b44ffb feat: 単語を数える CLI（wc_words）を実装し、R3 のテストの期待値を直す
+28b8855 test: wc_words の要件 R1〜R6 のテストを追加
+a8ef5c8 init
+
+$ （入れ子の main の transcript の Read の file_path を、plugin の中のものだけ数える）
+2 commands/spec.md
+2 references/adr-template.md
+2 references/playbooks/feature.md
+2 references/principles/asking.md
+2 references/principles/index.md
+2 references/small-prototype.md
+2 references/stages/b-agree.md
+2 references/stages/c-build.md
+2 references/stages/prepare-a.md
+
+$ grep -c word-count <利用者の SPEC_AUTOPILOT_HOME>/runs.jsonl
+0
+$ wc -l < <H>/runs.jsonl
+       1
+
+$ git diff --stat cf13ce2..5c7c649 -- plugins/   # 実走の版から tip までの plugin のコードの差
+ plugins/spec-autopilot/scripts/handbook.py     |  2 +-
+ plugins/spec-autopilot/tests/test_autopilot.py | 15 +++++++++++++++
+ plugins/spec-autopilot/tests/test_handbook.py  | 12 ++++++++++++
+ 3 files changed, 28 insertions(+), 1 deletion(-)
+
+$ git log --oneline cf13ce2..5c7c649 -- plugins/
+5c7c649 fix: next_file は spec.md が無いときだけ prepare-a.md にし、読めないときは例外を上げる（hr-8-status T2）
+
+$ git diff cf13ce2..5c7c649 -- plugins/spec-autopilot/scripts/
+-        except OSError:
++        except FileNotFoundError:  # 無いときだけ空とみなす。権限などで読めないときは呼び出し側に上げる（prepare-a.md を黙って指さない）
+（実走の spec.md は読めたので、この 1 行の違いは実走の経路の振る舞いを変えない）
