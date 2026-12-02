@@ -75,3 +75,51 @@ def test_applied_refuses_a_time_before_done(repo):
     early = datetime.fromtimestamp(state(d)["done_at"] - 60).astimezone().isoformat()
     assert night(repo, "applied", str(d), "--at", early).returncode != 0
     assert "applied_at" not in state(d)
+
+
+def test_merged_after_done_is_only_for_a_spec_whose_scope_is_pr(repo, gh):
+    from test_overnight import full_spec
+    d = full_spec(repo)  # 範囲はマージ・デプロイ・QA まで
+    s = state(d)
+    s.update(phase="done", done_at=s["created_at"] + 60)
+    (d / "state.json").write_text(json.dumps(s), encoding="utf-8")
+    gh.answers("pr view", [merged_pr("h1")])
+    r = night(repo, "merged", str(d), "--pr", "7")
+    assert r.returncode != 0 and "PR まで" in r.stdout + r.stderr
+    assert not state(d).get("merges")
+
+
+def test_merged_is_refused_outside_building_and_done(repo, gh):
+    d = approved(repo)
+    s = state(d)
+    s["phase"] = "queued"
+    (d / "state.json").write_text(json.dumps(s), encoding="utf-8")
+    assert night(repo, "merged", str(d), "--pr", "7").returncode != 0
+    assert not state(d).get("merges")
+
+
+def test_applied_refuses_an_unreadable_time(repo):
+    d = done_spec(repo)
+    r = night(repo, "applied", str(d), "--at", "きのう")
+    assert r.returncode != 0 and "時刻が読めない" in r.stdout + r.stderr
+    assert "applied_at" not in state(d)
+
+
+def test_applied_row_has_the_minutes_to_the_merge(repo, gh):
+    d = done_spec(repo)
+    gh.answers("pr view", [merged_pr("h1")])
+    night(repo, "merged", str(d), "--pr", "7")
+    s = state(d)
+    assert night(repo, "applied", str(d)).returncode == 0
+    row = rows()[-1]
+    assert row["merged_min"] == round((s["merged_at"] - s["created_at"]) / 60, 1) and row["prs"] == [7]
+
+
+def test_applied_leaves_no_time_when_the_row_cannot_be_written(repo):
+    import os
+    from pathlib import Path
+    d = done_spec(repo)
+    (Path(os.environ["SPEC_AUTOPILOT_HOME"]) / "runs.jsonl").unlink(missing_ok=True)
+    (Path(os.environ["SPEC_AUTOPILOT_HOME"]) / "runs.jsonl").mkdir(parents=True)
+    assert night(repo, "applied", str(d)).returncode == 1
+    assert "applied_at" not in state(d)

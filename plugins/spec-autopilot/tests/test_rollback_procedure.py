@@ -46,7 +46,7 @@ def test_child_whose_rollback_row_is_not_a_procedure_must_match_the_parent(repo,
     time.sleep(0.02)
     both_ran(asked=d)
     r = queue_by_advisor(repo, d)
-    assert r.returncode == 1 and "自走の範囲" in r.stdout, out(r)
+    assert r.returncode == 1 and "親の承認のときと違う" in r.stdout, out(r)
 
 
 def test_child_with_a_procedure_rollback_and_another_changed_row_is_refused(repo):
@@ -57,4 +57,18 @@ def test_child_with_a_procedure_rollback_and_another_changed_row_is_refused(repo
     time.sleep(0.02)
     both_ran(asked=d)
     r = queue_by_advisor(repo, d)
-    assert r.returncode == 1 and "自走の範囲" in r.stdout, out(r)
+    assert r.returncode == 1 and "親の承認のときと違う" in r.stdout, out(r)
+
+
+def test_child_is_compared_with_the_parent_rollback_row_as_approved(repo):
+    """親の承認の後に親のロールバックの行を書き換えても、子は承認のときの親の節と照らす（今の親の行で通さない）。"""
+    parent = parent_goal(repo)
+    pp = parent / "spec.md"
+    pp.write_text(pp.read_text(encoding="utf-8").replace("- ロールバック:", "- ロールバック: コマンド: echo x"), encoding="utf-8")
+    d = child_spec(repo, parent)
+    p = d / "spec.md"
+    p.write_text(p.read_text(encoding="utf-8").replace("- ロールバック:", REMOVED), encoding="utf-8")
+    time.sleep(0.02)
+    both_ran(asked=d)
+    r = queue_by_advisor(repo, d)
+    assert r.returncode == 1 and "親の承認のときと違う" in r.stdout, out(r)
