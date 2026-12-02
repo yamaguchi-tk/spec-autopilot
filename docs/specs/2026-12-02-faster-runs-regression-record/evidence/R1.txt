@@ -1,0 +1,32 @@
+- commit: 4c6e99930bc5822e61c418495b7007705805ea0e
+
+$ .venv/bin/python3 .autopilot-qa/check_r1.py
+（一時の git repo を .autopilot-qa/tmp の下に作り、overnight.py handoff を CLI から打つ。<wt> は worktree のパス）
+$ overnight.py handoff <real-pytest-pass-xdist>  # 回帰テスト: <wt>/.venv/bin/python3 -m pytest test_x.py -q -p no:cacheprovider -n 2
+exit=0 stdout='handoff: OK。評価役に進む ...' stderr='' took=11.7s
+handoffs[-1].regression={"sha": "0e1fce91...", "exit": 0, "passed": 3, "failed": 0, "error": 0}
+$ overnight.py handoff <real-pytest-fail-and-error>  # 回帰テスト: <wt>/.venv/bin/python3 -m pytest test_x.py -q -p no:cacheprovider
+exit=0 stdout='handoff: OK。評価役に進む ...' stderr='' took=2.3s
+handoffs[-1].regression={"sha": "bc99e67a...", "exit": 1, "passed": 2, "failed": 1, "error": 2}
+$ SPEC_AUTOPILOT_REGRESSION_SEC=3 overnight.py handoff <real-pytest-timeout-xdist>  # 各テストが 60 秒眠る
+exit=0 stdout='handoff: OK。評価役に進む ...' stderr='' took=4.9s
+handoffs[-1].regression={"sha": "26f36f17...", "exit": null, "passed": 0, "failed": 0, "error": 0}
+$ overnight.py handoff <unlaunchable-missing>  # 回帰テスト: no-such-binary-xyz --flag
+exit=0 took=1.8s regression={"exit": null, "passed": 0, "failed": 0, "error": 0}
+$ overnight.py handoff <unbalanced-quote>  # 回帰テスト: python3 -c 'print(1)
+exit=0 took=1.9s regression={"exit": null, "passed": 0, "failed": 0, "error": 0}
+$ overnight.py handoff <no-regression-line>
+exit=0 handoffs[-1]={"tip": "65fdd306...", "tasks": ["T1"], "dispatch": 0, "at": ...}（regression の欄なし）
+$ overnight.py handoff <comment-only-line>  # <!-- - 回帰テスト: ... --> の中だけ
+exit=0 handoffs[-1]={"tip": "5feee485...", "tasks": ["T1"], "dispatch": 0, "at": ...}（regression の欄なし）
+  ok  output-equal: 記録の無い handoff と落ちた回帰（exit 3）で終了コード・stdout・stderr が同じ (0, 'handoff: OK。...', '')
+$ overnight.py handoff <concurrent-writer>  # 回帰テストが回る間に state.json に other=1 を書く
+exit=0 other=1 regression={"exit": 0, "passed": 1, "failed": 0, "error": 0}
+$ SPEC_AUTOPILOT_REGRESSION_SEC=2 overnight.py handoff <detached-grandchild>  # 別 session の孫が 12 秒出力を握る
+exit=0 took=1.9s regression={"exit": 0, "passed": 1, "failed": 0, "error": 0}
+$ SPEC_AUTOPILOT_REGRESSION_SEC=2 overnight.py handoff <detached-grandchild-hung>  # 孫が握り、コマンド自身も 30 秒眠る
+exit=0 took=4.1s regression={"exit": null, "passed": 0, "failed": 0, "error": 0}
+R1 pass
+
+$ .venv/bin/python3 -m pytest <spec の回帰テストの 9 ファイル> -q -n auto
+546 passed in 84.95s (0:01:24)
