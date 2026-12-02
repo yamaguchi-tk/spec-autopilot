@@ -201,26 +201,23 @@ def only_tests_and_docs(root, a, b):
     return all(TEST_PATH.search(f) or NOT_CODE.search(f) or same_code(root, a, b, f) for f in changed)
 
 
-LINE_COMMENTS = {".tf": ("#", "//"), ".hcl": ("#", "//"), ".py": ("#",), ".sh": ("#",), ".yml": ("#",), ".yaml": ("#",),
-                 ".toml": ("#",), ".js": ("//",), ".ts": ("//",), ".go": ("//",)}  # 行全体のコメントの印が分かる拡張子だけ（ほかは中身を比べない）
+LINE_COMMENT_FILES = (".tf", ".hcl")  # 行全体のコメント（# と //）だけを外して比べる拡張子。ほかの言語は文字列・指令のコメントと見分けられないので比べない
 
 
 def code_of(root, rev, path):
-    """行全体のコメントと空行を除き、行の中の空白の並びを 1 つにした行（字下げは残す）。読めない・比べない拡張子なら None。"""
-    marks = LINE_COMMENTS.get(Path(path).suffix)
-    out = run_git(root, ["show", f"{rev}:{path}"], text=False) if marks else None
-    if out is None or out.returncode != 0:
+    """行全体のコメント・空行・行末の空白を除いた行（字下げと行の中の空白は残す）。比べない拡張子・heredoc のあるファイル・読めないなら None。"""
+    if Path(path).suffix not in LINE_COMMENT_FILES:
+        return None
+    out = run_git(root, ["show", f"{rev}:{path}"], text=False)
+    if out.returncode != 0:
         return None
     try:
         text = out.stdout.decode("utf-8")
     except UnicodeDecodeError:
         return None
-    lines = []
-    for line in text.splitlines():
-        body = line.strip()
-        if body and not body.startswith(marks):
-            lines.append(line[:len(line) - len(line.lstrip())] + re.sub(r"[ \t]+", " ", body))
-    return lines
+    if "<<" in text:
+        return None  # heredoc の中の # の行はコメントでない
+    return [line.rstrip() for line in text.split("\n") if line.strip() and not line.strip().startswith(("#", "//"))]
 
 
 def same_code(root, a, b, path):

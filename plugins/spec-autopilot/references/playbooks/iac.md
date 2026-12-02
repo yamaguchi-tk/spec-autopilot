@@ -27,8 +27,9 @@
 ## 評価役の観点
 
 - 前の子（依る spec）が apply 済みの state に積む spec では、plan を空の state ではなく前の子の apply 後の state の写しの上で回し、prd と stg を並べる（空の state で順に回すより数倍速かった）。手順は 1 回の Bash で通す（shell の変数は呼び出しをまたがない）
-  1. `dir=$(mktemp -d)`（権限 700。repo の外）を作り、モジュールの作業ディレクトリを `$dir/<env>` に写す（`.terraform` は写さない）
+  1. `dir=$(mktemp -d); trap 'rm -rf "$dir"' EXIT INT TERM HUP`（権限 700。repo の外。途中で止まっても写しを消す）。相対パスの module と `-var-file` が解けるよう、環境ごとに repo の木ごと写す: `mkdir "$dir/<env>" && git -C <repo の root> archive HEAD | tar -x -C "$dir/<env>"`
   2. 環境ごとに、repo の作業ディレクトリで `terraform state pull > "$dir/<env>.tfstate"` を回す。読むだけで、`state push` はしない
-  3. `$dir/<env>` の backend を `backend "local" { path = "<$dir/<env>.tfstate>" }` に書き換え、`TF_DATA_DIR="$dir/<env>.d" terraform init -reconfigure -input=false` の後に `terraform plan -lock=false` を回す（`-migrate-state` は使わない）。prd と stg は `&` で並べて `wait` する。repo の作業ディレクトリと評価役の共有の data dir には触れない
-  4. 終わったら同じ呼び出しの中で `rm -rf "$dir"`。写しには秘密の値が入るので、証拠には plan の数の行だけを残す
+  3. 写しの中の同じ相対パスの作業ディレクトリで、backend を `backend "local" { path = "<$dir/<env>.tfstate>" }` に書き換え、`TF_DATA_DIR="$dir/<env>.d" terraform init -reconfigure -input=false` の後に `terraform plan -lock=false` を回す（`-migrate-state` は使わない）。repo の作業ディレクトリと評価役の共有の data dir には触れない
+  4. prd と stg は環境ごとに `> "$dir/<env>.out" 2>&1 & pid_<env>=$!` で並べ、`wait $pid_<env>; rc_<env>=$?` で終了コードを取る。証拠は環境ごとに `<env>: <Plan の行> rc=<n>` の形で残す（写しには秘密の値が入るので、plan の数の行と終了コードだけ）
+  5. 写しを消すのは 1 の trap に任せる。前提: removed ブロックは Terraform 1.7 以上（repo の固定の版を確かめる）
 - 初回の apply と権限（plan が通っても初回の apply で落ちる型は、評価役の定義の 9 の表が、playbook の選びによらず差分の IaC に当てる）

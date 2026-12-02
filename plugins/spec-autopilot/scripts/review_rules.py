@@ -113,7 +113,7 @@ def input_fail_errors(d, s):
 
 
 def review_errors(d, s):
-    """最後のレビューが今の HEAD を見たか（テスト・文書と、行全体のコメントと空白だけの違いは許す）。check が読む。"""
+    """最後のレビューが今の HEAD を見たか（テスト・文書と、.tf・.hcl の行全体のコメントと空白だけの違いは許す）。check が読む。"""
     return input_fail_errors(d, s) + sha_errors(d, s)
 
 
