@@ -118,3 +118,41 @@ path は plugins/spec-autopilot の下。行の数え方: 旧版の行は hr-3 �
 | B. 合意 の 5（まとめて承認する）（47 行） | **まとめて承認する**（寝る前に複数の | 段のファイル: references/stages/b-agree.md:19（文は動かしただけ） | discovery |
 | B. 合意 の 5（夜通しの前提の見回り役）（48 行） | **夜通しの前提（見回り役）**: Cl | 段のファイル: references/stages/b-agree.md:20（文は動かしただけ） | discovery |
 | B. 合意 の末尾（承認の前）（50 行） | 承認の前に、コードを書かない・依存を入れ | 段のファイル: references/stages/b-agree.md:22（文は動かしただけ） | discovery |
+
+## hr-4 T2: 動かした項（行き先は段のファイル references/stages/c-build.md・c-after-done.md の path:行）
+
+path は plugins/spec-autopilot の下。行の数え方: 旧版の行は hr-4 の T2 の前の版（b86b40e）の commands/autopilot.md の行。文は 1 文字も変えず、元の見出しと項の番号を保つ。「C. 自走」の見出しと「読む」の 1 行は振り分け役 commands/autopilot.md に残る。C の本体（35-57 行）は c-build.md、「### done の後に直しを頼まれたとき」と「### 行き詰まり」（58-74 行）は c-after-done.md に入る。hr-1-cut の表の同じ項の行（消した文）は、そのまま行き先が判定のコードや ADR である。
+
+| 旧版の段と項 | 文の頭（20 字ほど） | 行き先 | 読まれる phase |
+|---|---|---|---|
+| C. 自走 の見出し（35 行） | ## C. 自走 | 段のファイル: references/stages/c-build.md:3（文は動かしただけ） | building |
+| C. 自走 の冒頭（人に確認しない）（37 行） | ここからは人に確認しない。impleme | 段のファイル: references/stages/c-build.md:5（文は動かしただけ） | building |
+| C. 自走 の冒頭（自走の範囲の中の操作）（39 行） | 承認した「## 自走の範囲」の中の操作（ | 段のファイル: references/stages/c-build.md:7（文は動かしただけ） | building |
+| C. 自走 の 1（計画）（41 行） | 1. **計画**: tasks.md  | 段のファイル: references/stages/c-build.md:9（文は動かしただけ） | building |
+| C. 自走 の 2（実装）（42 行） | 2. **実装**: 実装役を起動する直 | 段のファイル: references/stages/c-build.md:10（文は動かしただけ） | building |
+| C. 自走 の 2（実装のテスト）（43 行） | - テスト（既存の repo では | 段のファイル: references/stages/c-build.md:11（文は動かしただけ） | building |
+| C. 自走 の 3（評価）（44 行） | 3. **評価（QA とレビュー）**: | 段のファイル: references/stages/c-build.md:12（文は動かしただけ） | building |
+| C. 自走 の 3（評価役の起動）（45 行） | - 評価役を起動する前に、実装役が | 段のファイル: references/stages/c-build.md:13（文は動かしただけ） | building |
+| C. 自走 の 3（結果の記録）（46 行） | - 返った要件ごとの行を qa.m | 段のファイル: references/stages/c-build.md:14（文は動かしただけ） | building |
+| C. 自走 の 3（結果の渡し方）（47 行） | - 結果を `CLI review | 段のファイル: references/stages/c-build.md:15（文は動かしただけ） | building |
+| C. 自走 の 3（評価役に差し込む観点）（48 行） | - 評価役に差し込む観点は、spe | 段のファイル: references/stages/c-build.md:16（文は動かしただけ） | building |
+| C. 自走 の 3（段を上げる）（49 行） | - **段を上げる**: 実装役の | 段のファイル: references/stages/c-build.md:17（文は動かしただけ） | building |
+| C. 自走 の 3（直し方）（50 行） | - **直し方**: 指摘をそのま | 段のファイル: references/stages/c-build.md:18（文は動かしただけ） | building |
+| C. 自走 の 3（差分の外の原因）（51 行） | - 評価役が `原因: 差分の外` | 段のファイル: references/stages/c-build.md:19（文は動かしただけ） | building |
+| C. 自走 の 3（止める条件）（52 行） | - high none になるまで | 段のファイル: references/stages/c-build.md:20（文は動かしただけ） | building |
+| C. 自走 の 4（完了の検査）（53 行） | 4. **完了の検査**: `rm -r | 段のファイル: references/stages/c-build.md:21（文は動かしただけ） | building |
+| C. 自走 の 5（PR）（54 行） | 5. **PR**: 作業ブランチを p | 段のファイル: references/stages/c-build.md:22（文は動かしただけ） | building |
+| C. 自走 の 5（PR の既存の repo の分岐）（55 行） | - 範囲が「PR まで」の既存の  | 段のファイル: references/stages/c-build.md:23（文は動かしただけ） | building |
+| C. 自走 の 6（報告）（56 行） | 6. **報告**: 要件ごとの充足、Q | 段のファイル: references/stages/c-build.md:24（文は動かしただけ） | building |
+| C. 自走 の見出し（58 行） | ### done の後に直しを頼まれたとき | 段のファイル: references/stages/c-after-done.md:3（文は動かしただけ） | done |
+| C. 自走 の done の後に直しを頼まれたとき（導入）（60 行） | PR のレビューや人の指摘で直しを頼まれ | 段のファイル: references/stages/c-after-done.md:5（文は動かしただけ） | done |
+| C. 自走 の done の後（要件の中に収まる直し）（62 行） | - 直しが今の要件の中に収まるなら、sp | 段のファイル: references/stages/c-after-done.md:7（文は動かしただけ） | done |
+| C. 自走 の done の後（要件・QA の方向性・制約を変える直し）（63 行） | - 要件・QA の方向性・制約を変える直 | 段のファイル: references/stages/c-after-done.md:8（文は動かしただけ） | done |
+| C. 自走 の done の後（戻ったあとの C のやり直し）（64 行） | - 戻ったら C の 1〜4 をやり直す | 段のファイル: references/stages/c-after-done.md:9（文は動かしただけ） | done |
+| C. 自走 の done の後（確認するだけのとき）（65 行） | - done の後に人に確認するだけなら | 段のファイル: references/stages/c-after-done.md:10（文は動かしただけ） | done |
+| C. 自走 の done の後（「## 制約」の無い旧い spec）（66 行） | - この版より前に作った spec に「 | 段のファイル: references/stages/c-after-done.md:11（文は動かしただけ） | done |
+| C. 自走 の done の後（「## 前提」の無い旧い spec）（67 行） | - この版より前に作った spec に「 | 段のファイル: references/stages/c-after-done.md:12（文は動かしただけ） | done |
+| C. 自走 の done の後（state.json）（68 行） | - state.json を手で書き換え | 段のファイル: references/stages/c-after-done.md:13（文は動かしただけ） | done |
+| C. 自走 の done の後（合意し直しの照合）（69 行） | - 合意し直しの照合: `autopil | 段のファイル: references/stages/c-after-done.md:14（文は動かしただけ） | done |
+| C. 自走 の見出し（71 行） | ### 行き詰まり | 段のファイル: references/stages/c-after-done.md:16（文は動かしただけ） | building |
+| C. 自走 の 行き詰まり（73 行） | `references/dead-end | 段のファイル: references/stages/c-after-done.md:18（文は動かしただけ） | building |
