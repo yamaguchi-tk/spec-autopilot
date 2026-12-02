@@ -1373,6 +1373,28 @@ def test_handoff_returns_at_the_limit_when_a_detached_grandchild_holds_the_outpu
     assert (reg["exit"], reg["passed"]) == (None, 0)
 
 
+def real_pytest(tmp_path, body):
+    import regression
+    (tmp_path / "test_x.py").write_text(body, encoding="utf-8")
+    return regression.execute(f"{sys.executable} -m pytest test_x.py -q -n 2 -p no:cacheprovider", tmp_path)
+
+
+def test_regression_execute_cuts_off_a_sleeping_xdist_pytest_at_the_limit_with_a_null_exit(tmp_path, monkeypatch):
+    import time
+    monkeypatch.setenv("SPEC_AUTOPILOT_REGRESSION_SEC", "3")
+    t = time.monotonic()
+    code, output = real_pytest(tmp_path, "import time\n\ndef test_a():\n    time.sleep(60)\n\ndef test_b():\n    time.sleep(60)\n")
+    assert time.monotonic() - t < 20
+    assert (code, output) == (None, "")
+
+
+def test_regression_execute_records_a_quick_real_xdist_pytest_with_exit_0_and_three_passed(tmp_path, monkeypatch):
+    import regression
+    monkeypatch.setenv("SPEC_AUTOPILOT_REGRESSION_SEC", "120")
+    code, output = real_pytest(tmp_path, "def test_a(): pass\n\ndef test_b(): pass\n\ndef test_c(): pass\n")
+    assert code == 0 and regression.counts(output) == (3, 0, 0)
+
+
 def test_handoff_records_an_unlaunchable_regression_command_with_a_null_exit_and_still_passes(repo):
     d, r = handoff_with(repo, "\n## 影響範囲\n- 回帰テスト: no-such-binary-for-regression --flag\n")
     assert r.returncode == 0 and "handoff: OK" in r.stdout
