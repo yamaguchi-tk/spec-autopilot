@@ -73,6 +73,7 @@ def record_applied(d, s):
     try:
         row = {"kind": "applied", "at": time.time(), "spec": Path(d).resolve().name, "repo": str(stages.repo_root(d).resolve()),
                "done_min": minutes(s["done_at"] - s["created_at"]), "applied_min": minutes(s["applied_at"] - s["created_at"]),
+               "merged_min": minutes(s["merged_at"] - s["created_at"]) if isinstance(s.get("merged_at"), (int, float)) else None,
                "prs": prs_of(s)}
         f = log_path()
         f.parent.mkdir(parents=True, exist_ok=True)

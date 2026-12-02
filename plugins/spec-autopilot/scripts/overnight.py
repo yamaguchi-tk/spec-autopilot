@@ -53,7 +53,7 @@ import stages  # noqa: E402
 from deploy import (  # noqa: E402
     AWAITS_LOG, AWAIT_FILE, DEFAULT_TIMEOUT, FLAKE, GRACE_SEC, MAX_DEPLOY_FIXES, OK, PARK_KINDS,
     PENDING, RUN_ID, SKIP, SMOKE, UNREADABLE_PROD, UnreadableAwaits, awaits, contains, deploy_exhausted,
-    deploy_floor, deploy_workflows, head, no_deploy, parked_ops,
+    PR, deploy_floor, deploy_workflows, head, no_deploy, parked_ops, scope_of,
     production_errors, production_label, rollback_cmd, rollback_error,
 )
 from morning import notify, report, task_rows  # noqa: E402（朝の報告と通知は下の層。autopilot.py も morning から呼ぶ）
@@ -601,6 +601,9 @@ def cmd_merged(a):
     s = state.load_state(d)
     if s.get("phase") not in ("building", "done"):
         out.refuse(s, "merged は自走中（building）か done の後だけ受ける（範囲が「PR まで」の spec は done の後にマージする）")
+    if s.get("phase") == "done" and scope_of(d) != PR:
+        print(f"ERROR: done の後のマージの記録は、範囲が「{PR}」の spec だけ（範囲がマージ以上の spec は自走の中でマージを記録する）")
+        return 1
     merges = s.setdefault("merges", [])
     if any(m.get("pr") == a.pr for m in merges):
         print(f"merged: PR {a.pr} は記録済み")
@@ -624,7 +627,10 @@ def cmd_merged(a):
     if s.get("merged_at") is None:  # マージ後の予算は承認のときに固めた値（spec を読み直さない）
         s.update(merged_at=at, paused_at_merge=float(s.get("paused_sec", 0)))
     state.save_state(d, s)
-    print(f"merged: PR {a.pr}。マージ後の予算 {s.get('post_budget_min') or s['budget_min']} 分")
+    if s.get("phase") == "done":
+        print(f"merged: PR {a.pr}（{v['mergedAt']} にマージ）")
+    else:
+        print(f"merged: PR {a.pr}。マージ後の予算 {s.get('post_budget_min') or s['budget_min']} 分")
     return 0
 
 
