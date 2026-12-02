@@ -629,6 +629,18 @@ def cmd_merged(a):
     return 0
 
 
+def one_fix_errors(s, review, now):
+    """評価の後の直しが、評価役の見た sha から切った 1 本の dispatch と、それを最初に閉じた handoff（tip が今の HEAD）だけか。
+    rebase・merge の後の handoff の打ち直しや、巡をまたぐ直しは受けない（省くのは評価役の回し直しだけで、main が書いたコードを拒む門は残す）。"""
+    after = [(i, x) for i, x in enumerate(s.get("dispatches") or []) if float(x.get("at") or 0) > float(review.get("at") or 0)]
+    if len(after) != 1 or after[0][1].get("base") != review.get("sha"):
+        return "評価の後の直しは、評価役が見た sha から切った dispatch 1 本と、それを閉じた handoff だけにする（そうでなければ評価役を回し直す）"
+    first = next((h for h in s.get("handoffs") or [] if h.get("dispatch") == after[0][0]), None)
+    if not first or first.get("tip") != now:
+        return "今の HEAD は、その dispatch を最初に閉じた handoff の tip ではない（rebase・merge の後は評価役を回し直す）"
+    return None
+
+
 def cmd_unchanged(a):
     """評価役が見た sha から今の HEAD までを、振る舞いを変えない直し（コメントだけなど）として理由つきで記録する。
     check と ready はこの sha の組だけを通し、朝の報告に理由と変えたファイルを出す。振る舞いを変えるなら評価役を回し直す。"""
@@ -648,8 +660,8 @@ def cmd_unchanged(a):
     if dirty_code(root):
         print("ERROR: commit していないコードの変更がある。commit してから記録する")
         return 1
-    if closed_handoff(s, now) is None:  # 省くのは評価役の回し直しだけ。main が書いたコードを拒む handoff の門は残す
-        print("ERROR: 今の HEAD で閉じた handoff が無い。直しは実装役に渡し、overnight.py handoff を通してから記録する")
+    if err := unrecorded_review(d, s) or one_fix_errors(s, reviews[-1], now):
+        print(f"ERROR: {err}")
         return 1
     files = [f for f in stages.git_lines(root, "diff", "--name-only", "--no-renames", "--ignore-submodules=none", f"{reviewed}..{now}")
              if not stages.SPEC_FILES.search(f)]
