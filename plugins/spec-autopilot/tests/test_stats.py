@@ -89,3 +89,24 @@ def test_stats_does_not_write_state_json(tmp_path):
     stats(d)
     assert (d / "state.json").read_bytes() == before
     assert sorted(p.name for p in d.iterdir()) == ["state.json"]
+
+
+def test_stats_waiting_spec_ends_at_wait_at_and_blocked_from_wait_ends_at_wait_at(tmp_path):
+    now = time.time()
+    waiting = spec(tmp_path, "waiting", {"phase": "wait", "approved_at": now - 1200, "paused_sec": 0,
+                                         "wait": {"at": now - 600, "reason": "x"}})
+    from_wait = spec(tmp_path, "from_wait", {"phase": "blocked", "approved_at": T0, "paused_sec": 0,
+                                             "wait": {"at": T0 + 600, "reason": "x"}, "blocked": {"at": T0 + 1200}})
+    rows = stats(waiting, from_wait)
+    assert rows[0][2] == "10.0 分"
+    assert rows[1][2] == "10.0 分"
+
+
+def test_stats_blocked_that_is_not_a_dict_prints_a_reason_and_other_rows_still_print(tmp_path):
+    bad = spec(tmp_path, "badblocked", {"approved_at": T0, "blocked": "x"})
+    bad_wait = spec(tmp_path, "badwait", {"approved_at": T0, "wait": 5, "blocked": {"at": T0 + 60}})
+    ok = spec(tmp_path, "ok", {"approved_at": T0, "done_at": T0 + 60})
+    rows = stats(bad, bad_wait, ok)
+    assert [r[0] for r in rows] == ["badblocked", "badwait", "ok"]
+    assert "読めない" in rows[0][1] and "読めない" in rows[1][1]
+    assert rows[2][1] == "実装役 0 回（dispatch の数）"

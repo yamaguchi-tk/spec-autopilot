@@ -46,8 +46,9 @@ def line(d):
         return f"{slug}\t読めない（{type(e).__name__}: {e}）"
     if s.get("approved_at") is None:
         return f"{slug}\t承認していない"
-    end = s.get("done_at") or (s.get("blocked") or {}).get("at") or time.time()
     try:
+        # 今の巡の終わり: done_at → wait.at（wait の途中か wait を残した block）→ blocked.at → 今（block が runlog に渡す top_end と同じ）
+        end = s.get("done_at") or (s.get("wait") or {}).get("at") or (s.get("blocked") or {}).get("at") or time.time()
         minutes = runlog.active_min(s, end)
         high = first_high(s)
         return (f"{slug}\t実装役 {dispatch_count(s)} 回（dispatch の数）\t{minutes} 分\t"
