@@ -94,3 +94,27 @@ path は plugins/spec-autopilot の下。行の数え方: 旧版の行は hr-2 �
 | A. 壁打ち の 3（feature の草案）（67 行） | 機能を足す・変える spec（playb | 段のファイル: references/stages/prepare-a.md:47（文は動かしただけ） | discovery |
 | A. 壁打ち の 4（68 行） | 作り方の案を、先に価値観（repo と利 | 段のファイル: references/stages/prepare-a.md:48（文は動かしただけ） | discovery |
 | A. 壁打ち の 5（69 行） | 明示された依頼の壁打ちは S なら 1〜 | 段のファイル: references/stages/prepare-a.md:49（文は動かしただけ） | discovery |
+
+## hr-3 T2: 動かした項（行き先は段のファイル references/stages/b-agree.md の path:行）
+
+path は plugins/spec-autopilot の下。行の数え方: 旧版の行は hr-3 の T2 の前の版（604addf）の commands/autopilot.md の行。文は 1 文字も変えず、元の見出しと項の番号を保つ。「B. 合意」の見出しと「読む」の 1 行は振り分け役 commands/autopilot.md に残る。hr-1-cut の表の同じ項の行（消した文）は、そのまま行き先が判定のコードや ADR である。
+
+| 旧版の段と項 | 文の頭（20 字ほど） | 行き先 | 読まれる phase |
+|---|---|---|---|
+| B. 合意 の 1（33 行） | A の 0 で作った `docs/spe | 段のファイル: references/stages/b-agree.md:5（文は動かしただけ） | discovery |
+| B. 合意 の 1（要件と作り方の表）（34 行） | 「## 作り方」の後ろに「## 要件と作 | 段のファイル: references/stages/b-agree.md:6（文は動かしただけ） | discovery |
+| B. 合意 の 1（影響範囲と変えない挙動）（35 行） | 既存の repo では「## 影響範囲」 | 段のファイル: references/stages/b-agree.md:7（文は動かしただけ） | discovery |
+| B. 合意 の 1（前提）（36 行） | 「## 前提」を埋める（`CLI lin | 段のファイル: references/stages/b-agree.md:8（文は動かしただけ） | discovery |
+| B. 合意 の 1（IaC）（37 行） | IaC（Terraform など）で環境 | 段のファイル: references/stages/b-agree.md:9（文は動かしただけ） | discovery |
+| B. 合意 の 1（QA の方向性の表）（38 行） | QA の方向性の表の段の列（`\| 要件  | 段のファイル: references/stages/b-agree.md:10（文は動かしただけ） | discovery |
+| B. 合意 の 1（外部サービス）（39 行） | 外部サービス（AWS・Slack・LLM | 段のファイル: references/stages/b-agree.md:11（文は動かしただけ） | discovery |
+| B. 合意 の 1（自走の範囲の 6 行）（40 行） | 「## 自走の範囲」の 6 行を埋める（ | 段のファイル: references/stages/b-agree.md:12（文は動かしただけ） | discovery |
+| B. 合意 の 2（41 行） | 作り方の選択を ADR にする（`ref | 段のファイル: references/stages/b-agree.md:13（文は動かしただけ） | discovery |
+| B. 合意 の 3（42 行） | `CLI lint <dir>` を通す | 段のファイル: references/stages/b-agree.md:14（文は動かしただけ） | discovery |
+| B. 合意 の 3（壁打ちの道）（43 行） | `commands/spec.md` の | 段のファイル: references/stages/b-agree.md:15（文は動かしただけ） | discovery |
+| B. 合意 の 3（lint の後の said.py）（44 行） | 大きさと既存の repo かによらず、l | 段のファイル: references/stages/b-agree.md:16（文は動かしただけ） | discovery |
+| B. 合意 の 4（45 行） | spec を人に示して承認をもらう。「# | 段のファイル: references/stages/b-agree.md:17（文は動かしただけ） | discovery |
+| B. 合意 の 5（46 行） | 承認の返事を受けたら `CLI appr | 段のファイル: references/stages/b-agree.md:18（文は動かしただけ） | discovery |
+| B. 合意 の 5（まとめて承認する）（47 行） | **まとめて承認する**（寝る前に複数の | 段のファイル: references/stages/b-agree.md:19（文は動かしただけ） | discovery |
+| B. 合意 の 5（夜通しの前提の見回り役）（48 行） | **夜通しの前提（見回り役）**: Cl | 段のファイル: references/stages/b-agree.md:20（文は動かしただけ） | discovery |
+| B. 合意 の末尾（承認の前）（50 行） | 承認の前に、コードを書かない・依存を入れ | 段のファイル: references/stages/b-agree.md:22（文は動かしただけ） | discovery |

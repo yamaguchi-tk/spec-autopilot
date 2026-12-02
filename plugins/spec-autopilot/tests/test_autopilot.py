@@ -3754,7 +3754,8 @@ def advisor_procedure_doc(text):
 def test_session_start_names_the_advisor_procedure_doc_that_autopilot_md_points_at(repo, tmp_path):
     command = (PLUGIN / "commands" / "autopilot.md").read_text(encoding="utf-8")
     assert "規則の 2 段目" not in command and "規則の「2 段の相談」" not in command  # 本文に無い語を指さない
-    assert command.count("`references/advisor-rule.md` の「2 段の相談」") == 3  # 84 行・167 行・171 行の名指し
+    stages = "".join(p.read_text(encoding="utf-8") for p in sorted((PLUGIN / "references" / "stages").glob("*.md")))
+    assert (command + stages).count("`references/advisor-rule.md` の「2 段の相談」") == 3  # 振り分け役と段のファイルを合わせた名指し
     approved(repo)
     broken = subprocess.run([sys.executable, str(START)], input="not json", capture_output=True, text=True, cwd=repo)
     texts = [context(session_start(tmp_path, "startup")), context(session_start(repo, "resume")),
