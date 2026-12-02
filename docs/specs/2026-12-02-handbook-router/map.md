@@ -203,3 +203,12 @@ path は plugins/spec-autopilot の下。行の数え方: 旧版の行は hr-6 �
 | A の 2 の人に問う範囲の文（references/stages/prepare-a.md:30） | 人に問うのは、(a) 答えを人しか | 原則のファイル: references/principles/asking.md:5（文は動かしただけ。prepare-a.md:30 は asking.md を指す 1 文） | discovery |
 | 人に戻るとき（人に問う範囲の句）（references/stages/return.md:24） | この 1 通で人に問うのは、(a) 答 | 原則のファイル: references/principles/asking.md:5（句は消して重複を無くし、return.md:24 は asking.md を指す 1 文。範囲の中身は A の 2 の文と同じ） | blocked |
 | C. 自走 の頭（references/stages/c-build.md:5） | ここからは人に確認しない。 | 原則のファイル: references/principles/no-waiting.md:5（文は動かしただけ。c-build.md:5 は no-waiting.md を指す 1 文） | building |
+
+## hr-6b T2: 動かした文と直した名指し（行き先は原則のファイル・段のファイルの path:行）
+
+path は plugins/spec-autopilot の下。行の数え方: 旧版の行は hr-6b の T2 の前の版（9997fe2）の commands/autopilot.md と references/playbooks/iac.md の行。「人に問う・示す文は…」は asking.md へ 1 文字も変えず動かし、振り分け役の元の位置には phase の表と原則の索引（references/principles/index.md）を指す 1 行を置いた。iac.md の名指しは、振り分け役の C の安全規則が段のファイルへ動いた後の行き先に直した。
+
+| 旧版の段と項 | 文の頭（20 字ほど） | 行き先 | 読まれる phase |
+|---|---|---|---|
+| 振り分け役の頭（問いの書き方を読む規則）（commands/autopilot.md:21） | 人に問う・示す文は、done より前の | 原則のファイル: references/principles/asking.md:9（文は動かしただけ。commands/autopilot.md は原則の索引を指す 1 行） | discovery |
+| playbook iac の apply の名指し（references/playbooks/iac.md:10） | agent は apply を打たない（`comm | 段のファイル: references/stages/c-build.md（C の頭の安全規則。iac.md:10 の名指しを直した） | discovery |
