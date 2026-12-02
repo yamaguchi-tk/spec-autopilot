@@ -18,7 +18,7 @@ def next_file(d, s):
     if phase == "discovery":
         try:
             text = (Path(d) / "spec.md").read_text(encoding="utf-8")
-        except OSError:
+        except FileNotFoundError:  # 無いときだけ空とみなす。権限などで読めないときは呼び出し側に上げる（prepare-a.md を黙って指さない）
             text = ""
         return STAGES / ("b-agree.md" if stages.requirements(text) else "prepare-a.md")
     if phase in ("queued", "building"):

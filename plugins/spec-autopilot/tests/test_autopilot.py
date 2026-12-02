@@ -1889,6 +1889,21 @@ def test_session_start_reports_the_next_stage_file_for_discovery(repo):
     assert next_read(context(session_start(repo, "startup", session="other"))) == PLUGIN / "references" / "stages" / "b-agree.md"
 
 
+@pytest.mark.skipif(hasattr(os, "geteuid") and os.geteuid() == 0, reason="root は権限の誤りにならない")
+def test_unreadable_spec_md_in_discovery_is_reported_not_routed_to_the_prepare_stage(repo):
+    d = init_spec(repo)
+    assert "- R1:" in (d / "spec.md").read_text(encoding="utf-8")
+    (d / "spec.md").chmod(0)
+    try:
+        r = run(repo, "status", str(d))
+        ctx = context(session_start(repo, "startup", session="other"))
+    finally:
+        (d / "spec.md").chmod(0o644)
+    assert r.returncode != 0 and "Traceback" not in r.stderr and "権限が無い" in r.stderr and len(r.stderr.splitlines()) == 1
+    assert "次に読む" not in r.stdout and "prepare-a.md" not in r.stdout
+    assert "読めない" in ctx and "prepare-a.md" not in ctx
+
+
 def test_session_start_reports_the_next_stage_file_for_building(repo):
     approved(repo)
     assert next_read(context(session_start(repo, "startup"))) == PLUGIN / "references" / "stages" / "c-build.md"

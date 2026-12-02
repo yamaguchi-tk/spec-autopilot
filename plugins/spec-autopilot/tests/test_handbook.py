@@ -1,4 +1,5 @@
 """phase と段のファイルの対応（scripts/handbook.py）。status が出す `次に読む:` の行き先が、振り分け役の phase の表と同じかを確かめる。"""
+import os
 import re
 import sys
 from pathlib import Path
@@ -54,6 +55,17 @@ def test_requirement_line_inside_a_comment_or_another_section_does_not_count(tmp
 
 def test_discovery_without_spec_md_starts_from_the_prepare_stage(tmp_path):
     assert handbook.next_file(tmp_path, {"phase": "discovery"}) == STAGES / "prepare-a.md"
+
+
+@pytest.mark.skipif(hasattr(os, "geteuid") and os.geteuid() == 0, reason="root は権限の誤りにならない")
+def test_discovery_with_an_unreadable_spec_md_raises_instead_of_pointing_to_the_prepare_stage(tmp_path):
+    d = spec(tmp_path, WITH_REQ)
+    (d / "spec.md").chmod(0)
+    try:
+        with pytest.raises(PermissionError):
+            handbook.next_file(d, {"phase": "discovery"})
+    finally:
+        (d / "spec.md").chmod(0o644)
 
 
 def router_rows():
