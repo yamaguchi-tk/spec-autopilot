@@ -1298,3 +1298,82 @@ def test_empty_await_rows_are_not_records(tmp_path):
     with (tmp_path / "awaits.jsonl").open("a", encoding="utf-8") as f:
         f.write("\n\n")
     assert deploy.failed_deploys(tmp_path, s) == 1
+
+
+# --- handoff が回帰テストを回して記録する（R1） ---
+
+def py(code):
+    return f"{sys.executable} -c {json.dumps(code)}"
+
+
+def handoff_with(repo, impact, seconds=None):
+    """承認済みの spec の影響範囲を差し替え、実装役の commit を作って handoff を 1 回打つ。(d, 結果) を返す。"""
+    d = full_spec(repo)
+    (d / "spec.md").write_text((d / "spec.md").read_text(encoding="utf-8") + impact, encoding="utf-8")
+    (d / "tasks.md").write_text("- [ ] T1: 規則 [R1, R2]\n", encoding="utf-8")
+    subprocess.run([*GIT, "commit", "-q", "--allow-empty", "-m", "base"], cwd=repo, check=True)
+    assert night(repo, "dispatch", str(d), "--task", "T1").returncode == 0
+    implementer_ran()
+    (repo / "core.js").write_text("x\n", encoding="utf-8")
+    subprocess.run([*GIT, "add", "core.js"], cwd=repo, check=True)
+    subprocess.run([*GIT, "commit", "-q", "-m", "impl"], cwd=repo, check=True)
+    (d / "tasks.md").write_text("- [x] T1: 規則 [R1, R2]\n", encoding="utf-8")
+    env = {**os.environ, "CLAUDE_CODE_SESSION_ID": "s1", **({"SPEC_AUTOPILOT_REGRESSION_SEC": str(seconds)} if seconds else {})}
+    r = subprocess.run([sys.executable, str(OVERNIGHT), "handoff", str(d), "--task", "T1"], cwd=repo, capture_output=True, text=True,
+                       env=env, timeout=60)
+    return d, r
+
+
+def test_handoff_records_a_passing_regression_run_with_sha_command_exit_and_counts(repo):
+    cmd = py("print('== 5 passed, 1 skipped in 0.12s ==')")
+    d, r = handoff_with(repo, f"\n## 影響範囲\n- 回帰テスト: {cmd}\n")
+    assert r.returncode == 0 and "handoff: OK" in r.stdout
+    row = state(d)["handoffs"][-1]
+    assert row["tip"] == git_head(repo)
+    assert row["regression"] == {"sha": git_head(repo), "command": cmd, "exit": 0, "passed": 5, "failed": 0, "error": 0}
+
+
+def test_handoff_records_a_failing_regression_run_and_still_passes(repo):
+    d, r = handoff_with(repo, "\n## 影響範囲\n- 回帰テスト: " + py("import sys; print('1 failed, 2 passed, 3 errors in 1.0s'); sys.exit(1)") + "\n")
+    assert r.returncode == 0 and "handoff: OK" in r.stdout
+    reg = state(d)["handoffs"][-1]["regression"]
+    assert (reg["exit"], reg["passed"], reg["failed"], reg["error"]) == (1, 2, 1, 3)
+
+
+def test_handoff_records_a_timed_out_regression_run_with_a_null_exit_and_still_passes(repo):
+    d, r = handoff_with(repo, "\n## 影響範囲\n- 回帰テスト: " + py("import time; print('9 passed in 1s', flush=True); time.sleep(60)") + "\n", seconds=1)
+    assert r.returncode == 0 and "handoff: OK" in r.stdout
+    reg = state(d)["handoffs"][-1]["regression"]
+    assert (reg["exit"], reg["passed"], reg["failed"], reg["error"]) == (None, 0, 0, 0)
+
+
+def test_handoff_records_an_unlaunchable_regression_command_with_a_null_exit_and_still_passes(repo):
+    d, r = handoff_with(repo, "\n## 影響範囲\n- 回帰テスト: no-such-binary-for-regression --flag\n")
+    assert r.returncode == 0 and "handoff: OK" in r.stdout
+    reg = state(d)["handoffs"][-1]["regression"]
+    assert reg["exit"] is None and reg["command"] == "no-such-binary-for-regression --flag" and reg["passed"] == 0
+
+
+@pytest.mark.parametrize("impact", ["", "\n## 影響範囲\n<!--\n- 回帰テスト: python3 -c 'print(1)'\n-->\n- 変える: なし\n"])
+def test_handoff_adds_no_regression_field_without_a_regression_line_outside_comments(repo, impact):
+    d, r = handoff_with(repo, impact)
+    assert r.returncode == 0 and "handoff: OK" in r.stdout
+    assert "regression" not in state(d)["handoffs"][-1]
+
+
+def test_handoff_adds_no_regression_field_when_the_run_changed_a_tracked_file(repo):
+    d, r = handoff_with(repo, "\n## 影響範囲\n- 回帰テスト: " + py("open('core.js', 'a').write('y')") + "\n")
+    assert r.returncode == 0 and "handoff: OK" in r.stdout
+    assert "regression" not in state(d)["handoffs"][-1]
+
+
+@pytest.mark.parametrize("output, expected", [
+    ("....\n== 3 passed in 0.5s ==\n", (3, 0, 0)),
+    ("1 passed in 0.1s\nnoise\n2 failed, 4 passed, 1 error in 1.5s\n", (4, 2, 1)),
+    ("5 passed, 2 warnings in 0.3s (0:00:00)\n", (5, 0, 0)),
+    ("no tests ran in 0.01s\n", (0, 0, 0)),
+    ("ok\n", (0, 0, 0)),
+])
+def test_regression_counts_read_the_last_pytest_summary_line(output, expected):
+    import regression
+    assert regression.counts(output) == expected
