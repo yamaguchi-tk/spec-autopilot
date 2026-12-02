@@ -61,3 +61,17 @@ def record(d, s, kind, end, top_end="same"):
             fh.write(json.dumps(row, ensure_ascii=False) + "\n")
     except Exception as e:  # 記録が書けなくても done・block は通す
         print(f"NOTE: runs.jsonl に書けなかった（{type(e).__name__}: {e}）。この回の記録は残らない")
+
+
+def record_applied(d, s):
+    """done の後の apply の 1 行。done まで・apply までの分を並べる（範囲が「PR まで」の spec の所要時間）。"""
+    try:
+        row = {"kind": "applied", "at": time.time(), "spec": Path(d).resolve().name, "repo": str(stages.repo_root(d).resolve()),
+               "done_min": minutes(s["done_at"] - s["created_at"]), "applied_min": minutes(s["applied_at"] - s["created_at"]),
+               "prs": [m.get("pr") for m in s.get("merges") or []]}
+        f = log_path()
+        f.parent.mkdir(parents=True, exist_ok=True)
+        with f.open("a", encoding="utf-8") as fh:
+            fh.write(json.dumps(row, ensure_ascii=False) + "\n")
+    except Exception as e:
+        print(f"NOTE: runs.jsonl に書けなかった（{type(e).__name__}: {e}）")

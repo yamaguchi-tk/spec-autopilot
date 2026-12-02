@@ -595,8 +595,8 @@ def ready_rollback(d, s, pr):
 def cmd_merged(a):
     d = Path(a.dir)
     s = state.load_state(d)
-    if s.get("phase") != "building":
-        out.refuse(s, "merged は自走中（building）だけ受ける")
+    if s.get("phase") not in ("building", "done"):
+        out.refuse(s, "merged は自走中（building）か done の後だけ受ける（範囲が「PR まで」の spec は done の後にマージする）")
     merges = s.setdefault("merges", [])
     if any(m.get("pr") == a.pr for m in merges):
         print(f"merged: PR {a.pr} は記録済み")
@@ -620,6 +620,21 @@ def cmd_merged(a):
         s.update(merged_at=time.time(), paused_at_merge=float(s.get("paused_sec", 0)))
     state.save_state(d, s)
     print(f"merged: PR {a.pr}。マージ後の予算 {s.get('post_budget_min') or s['budget_min']} 分")
+    return 0
+
+
+def cmd_applied(a):
+    """done の後に apply（デプロイの完了）の時刻を記録し、done まで・apply までの分を出す。"""
+    d = Path(a.dir)
+    s = state.load_state(d)
+    if s.get("phase") != "done":
+        out.refuse(s, "applied は done の後だけ受ける")
+    if s.get("applied_at") is None:
+        s["applied_at"] = time.time()
+        state.save_state(d, s)
+        __import__("runlog").record_applied(d, s)
+    done_min, applied_min = (round((s[k] - s["created_at"]) / 60, 1) for k in ("done_at", "applied_at"))
+    print(f"applied: done まで {done_min} 分、apply まで {applied_min} 分（spec を作ってから）")
     return 0
 
 
@@ -842,6 +857,7 @@ def main(argv=None):
         x.add_argument("--rollback", action="store_true")
         if name == "merged":
             x.add_argument("--reason")
+    sub.add_parser("applied").add_argument("dir")
     q = sub.add_parser("qa")
     q.add_argument("dir")
     q.add_argument("--evidence", required=True)
@@ -876,7 +892,7 @@ def main(argv=None):
     for k in ("found", "reproduced", "fixed"):
         n.add_argument(f"--{k}", type=int, required=True)
     a = p.parse_args(argv)
-    return {"await": cmd_await, "ready": cmd_ready, "merged": cmd_merged, "qa": cmd_qa, "park": cmd_park,
+    return {"await": cmd_await, "ready": cmd_ready, "merged": cmd_merged, "applied": cmd_applied, "qa": cmd_qa, "park": cmd_park,
             "handoff": cmd_handoff, "dispatch": cmd_dispatch, "report": cmd_report, "lens": cmd_lens, "notify": cmd_notify, "rolled-back": cmd_rolled_back,
             "agent": cmd_agent, "raise": cmd_raise}[a.cmd](a)
 
