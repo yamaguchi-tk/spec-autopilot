@@ -89,7 +89,7 @@
 - playbook: refactor
 - 親 spec: 2026-12-02-handbook-router
 - 親の要件: R7
-- 依る spec: 2026-12-02-hr-6-principles
+- 依る spec: 2026-12-02-hr-6b-router
 - マージ後の予算: 30 分
 
 ## 自走の範囲

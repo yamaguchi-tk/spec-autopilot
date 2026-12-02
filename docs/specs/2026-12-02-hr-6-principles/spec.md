@@ -3,84 +3,82 @@
 - ADR: docs/adr/2026-12-02-handbook-router.md
 
 ## 目的
-目的の spec「/autopilot の手順書を、振り分け役・段ごとのファイル・原則に分ける」（docs/specs/2026-12-02-handbook-router）の子。親の目的は、175 行・約 93KB の `commands/autopilot.md` を、main が今の段のファイルだけを読めばよい形に分けることで、利用者は合格の条件に「Fable の形で」（対応表・新版での実走・マージ後の 5 本の比較）を選び、マージ後は「悪化時だけ戻す」と決めた。子は、変えるファイル（テストと docs の下を除く）が 5 本以下になるよう 8 本に分け、前の子の上に積む。この子は、段をまたいで効く規則（問いの書き方・人を待って止まらない）を原則のファイルに置き、振り分け役を phase の表と原則の索引だけにする。
+目的の spec「/autopilot の手順書を、振り分け役・段ごとのファイル・原則に分ける」（docs/specs/2026-12-02-handbook-router）の子。親の目的は、175 行・約 93KB の `commands/autopilot.md` を、main が今の段のファイルだけを読めばよい形に分けることで、利用者は合格の条件に「Fable の形で」（対応表・新版での実走・マージ後の 5 本の比較）を選び、マージ後は「悪化時だけ戻す」と決めた。子は、変えるファイル（テストと docs の下を除く）が 5 本以下になるよう分け、前の子の上に積む。この子は、段のファイルに重なって書かれている段をまたぐ規則（人に問う範囲と価値観で決める手順・自走では人に確認しない）を、原則のファイル 2 本（asking.md・no-waiting.md）の 1 か所に寄せる。振り分け役・原則の索引・「規則は仕組みにする」の原則は、次の子（hr-6b-router）が受け持つ。
 
 ## 要件
-- R1: `commands/autopilot.md` が、頭の CLI の書き方と工程の一言・利用者の CLAUDE.md の安全規則を優先する 1 文と、phase（discovery・queued・building・wait・blocked・done）と軽量フローごとに次に読む段のファイルを示す表と、原則の索引への 1 行だけを持ち、150 行以下・16,000 バイト以下になる。段のファイルは 1 本ずつ 24,000 バイト以下である。
-- R2: 原則の索引（`references/principles/index.md`）は、原則のファイル（問いの書き方・人を待って止まらない）と `references/advisor-rule.md` と `commands/spec.md` の「## 問いの書き方」を指し、段のファイルに散っていた段をまたぐ規則の文は、原則のファイルのどれか 1 か所にだけある。親 spec の対応表の行き先は、その path:行 になる。
-- R3: `references/stages/` と `references/principles/` のどのファイルも、振り分け役か原則の索引から名指しされている（名指しされないファイルは 0 件）。
-- R4: references/playbooks/iac.md が `commands/autopilot.md` の「C の安全規則」を名前で名指ししていた文は、自走の段のファイル（references/stages/c-build.md）を名指しする。
+- R1: 段のファイルの A の 2（prepare-a.md）・C の頭（c-build.md）・人に戻るとき（return.md）の 3 か所に重なって書かれている、人に問う範囲（(a)・(b)・(c) の 3 つ）と、それ以外の迷いを価値観で決める手順の文は、`references/principles/asking.md` の 1 か所にだけある。asking.md の文は A の 2 の文を正本として中身を変えずに動かしたもので、3 か所には「原則の references/principles/asking.md に従う」の 1 行が残り、段に固有の続き（問いは 1 回に 1 つ・反証ありのときの park など）は段のファイルに残る。
+- R2: C の頭の「ここからは人に確認しない。」の文は `references/principles/no-waiting.md` に中身を変えずに動き、c-build.md のその位置には「原則の references/principles/no-waiting.md に従う」の 1 行が残る。各段に固有の「人の返事を待たずに」の文（目的の spec の (3)・B の 5・L の手順）は段のファイルに残る。
+- R3: 親 spec の対応表（map.md）に、動かした文と消した重複の句ごとに 1 行があり、行き先は asking.md か no-waiting.md の path:行 になる。回帰テストが通る。
 
 ## 非目標
 - 親 spec のほかの要件。ほかの子が受け持つ
 - 原則の文の中身を変えること
-- `commands/spec.md` の「## 問いの書き方」を動かすこと（hooks/session_start.py の ASK_FILE・ASK_HEADING が読む。原則の索引から指すだけにする）
-- 元の文の無い原則（「規則は仕組みにする」）を新しく書くこと。手順書に元の文が無いので、規則の中身を変えない決まりに従って作らない
+- 振り分け役（`commands/autopilot.md`）を表だけにすること・原則の索引・「規則は仕組みにする」の原則のファイル・iac.md の名指し（hr-6b-router が受け持つ）
+- 段に固有の「待たず」の文を原則へ動かすこと（A の 1 の「見つけるのを待たず」は自分への問いを先にする規則、C の 3 の「次のレビューを待たずに」は実装役の段を上げる規則で、人を待つ話ではない）
+- `commands/spec.md` の「## 問いの書き方」を動かすこと（hooks/session_start.py の ASK_FILE・ASK_HEADING が読む）
 - `autopilot.py status` の出力（後の子が受け持つ）
 - SessionStart の相談役の規則の文と hooks/session_start.py（利用者が「外して後に回す」と決め、shorten-advise で縮め済み）
 - マージ後の 5 本の比較と revert の判定（親 spec の目的の確かめが受け持つ）
 - 「## 自走の範囲」の QA の環境・書き込み先（親と同じ文にする決まりで写した。この子の QA は使わない）
 
 ## 影響範囲
-- 変える: plugins/spec-autopilot/commands/autopilot.md:1-22（全体）
-  - メモ: 親 spec の対応表 docs/specs/2026-12-02-handbook-router/map.md（hr-1-cut が作る。docs の下なので大きさに数えない）に、この子が触れた項の行を書き足す（hr-1 が作った行があれば行き先を書き換える）
-- 新規: plugins/spec-autopilot/references/principles/index.md
+- 変える: plugins/spec-autopilot/references/stages/prepare-a.md:1-60（全体）
+  - メモ: hr-2-prepare が作る。A の 2 は、今の commands/autopilot.md:50 の文
+- 変える: plugins/spec-autopilot/references/stages/c-build.md:1-40（全体）
+  - メモ: hr-4-build が作る。C の頭は、今の commands/autopilot.md:94 の文
+- 変える: plugins/spec-autopilot/references/stages/return.md:1-30（全体）
+  - メモ: hr-5-light-return が作る。人に戻るときの重なりは、今の commands/autopilot.md:165 の文。親 spec の対応表 docs/specs/2026-12-02-handbook-router/map.md（docs の下なので大きさに数えない）に行を書き足す
 - 新規: plugins/spec-autopilot/references/principles/asking.md
 - 新規: plugins/spec-autopilot/references/principles/no-waiting.md
-- 変える: plugins/spec-autopilot/references/playbooks/iac.md:10（全体）
 - 呼び出し元: なし
 - 別の実装: plugins/spec-autopilot/hooks/session_start.py:48-50
   - メモ: ASK_FILE・ASK_HEADING で commands/spec.md の「## 問いの書き方」を読む。動かさないので変えない
 - 同じ入力: なし
-- 回帰テスト: python3 -m pytest plugins/spec-autopilot/tests/test_advisor_approval.py plugins/spec-autopilot/tests/test_autopilot.py plugins/spec-autopilot/tests/test_spec_autopilot_wiring.py plugins/spec-autopilot/tests/test_goal_command.py plugins/spec-autopilot/tests/test_spec_command.py plugins/spec-autopilot/tests/test_playbook_sources.py -q -n auto
+- 回帰テスト: python3 -m pytest plugins/spec-autopilot/tests/test_advisor_approval.py plugins/spec-autopilot/tests/test_autopilot.py plugins/spec-autopilot/tests/test_spec_autopilot_wiring.py plugins/spec-autopilot/tests/test_goal_command.py plugins/spec-autopilot/tests/test_spec_command.py -q -n auto
 
 ## 変えない挙動
 - commands/*.md が指す references のファイルが実在する: plugins/spec-autopilot/tests/test_spec_autopilot_wiring.py::test_referenced_files_exist
-- 目的の spec の手順の呼び出しが CLI の argparse で通る: plugins/spec-autopilot/tests/test_goal_command.py::test_goal_procedure_invocations_parse_with_the_real_argparse
 - CLI の案内が指す /autopilot の節が実在する: plugins/spec-autopilot/tests/test_spec_autopilot_wiring.py::test_cli_messages_point_to_existing_command_sections
 
 ## 前提
-- 目的に届く: R1・R2・R3・R7 のうち、振り分け役と原則の分を満たす。status の行は後の子
-- 運用: 利用者が /autopilot を回すと、main が振り分け役と、そこから名指しされた段のファイルを読む。手順書を直す人は、親 spec のディレクトリの対応表（map.md）と段のファイルを直す。最後の子（hr-8-status）のマージの後、この repo で 5 本目の spec が done になったら、利用者が main に頼んで親 spec の measure.py after を回させ、親 spec の目的の確かめの基準で悪化なら revert の PR を作らせる
+- 目的に届く: 親の R1・R2 の原則の分（重なる規則の行き先を 1 か所にする）を満たす。振り分け役と索引は hr-6b-router
+- 運用: 利用者が /autopilot を回すと、main が振り分け役と、そこから名指しされた段のファイルを読み、段のファイルの 1 行から原則のファイルを読む。手順書を直す人は、原則の規則を原則のファイル 1 か所で直す。最後の子（hr-8-status）のマージの後、この repo で 5 本目の spec が done になったら、利用者が main に頼んで親 spec の measure.py after を回させ、悪化なら revert の PR を作らせる
   - 人の発言: 「Fable の形で」
   - 人の発言: 「悪化時だけ戻す」
-  - path: plugins/spec-autopilot/commands/autopilot.md:1-22（今は 1 枚の手順書の頭で、段の表と CLI の書き方を示す）
-- 普通のやり方: 長い手順書は、入口（索引）と段ごとのページに分け、入口から今の段のページへ導く。この plugin でも、playbook・existing-repo・small-prototype を references に置き、要るときだけ読ませている（commands/autopilot.md:48、commands/autopilot.md:53）
-- 過去: 親 spec（docs/specs/2026-12-02-handbook-router）の承認で、分け方と合格の条件を決めた。shorten-advise（PR 235・237）が SessionStart の手順を references/advisor-rule.md に移した前例がある
-- 前提: 手順書の頭（1〜22 行）は、CLI の書き方（10 行）・段の表（12-17 行）・安全規則の優先（19 行）・問いの書き方を読む規則（21 行）を持つ
-  - path: plugins/spec-autopilot/commands/autopilot.md:1-22
+  - 人の発言: 「作る」
+- 普通のやり方: 長い手順書は、段をまたぐ規則を 1 か所に置き、段のページからそこを指す。この plugin でも、相談役の規則を references/advisor-rule.md に置き、手順書から指している（commands/autopilot.md:84）
+- 過去: 親 spec（docs/specs/2026-12-02-handbook-router）の承認で、原則を 3 本（問いの書き方・人を待って止まらない・規則は仕組みにする）と決めた。最初のこの子の spec は「規則は仕組みにする」を外していたが、相談役が親の範囲を狭めると指摘し、利用者が「作る」と決めた。変えるファイルが 5 本を超えるので、振り分け役の分を hr-6b-router に分けた
+- 前提: 人に問う範囲の (a)・(b)・(c) と価値観で決める手順の文は、A の 2・C の頭・人に戻るときの 3 か所にある
+  - path: plugins/spec-autopilot/commands/autopilot.md:50（A の 2）
+  - path: plugins/spec-autopilot/commands/autopilot.md:94（C の頭。価値観で決める手順）
+  - path: plugins/spec-autopilot/commands/autopilot.md:165（人に戻るとき）
+- 前提: 「ここからは人に確認しない。」は C の頭にあり、ほかの「人の返事を待たずに」は段に固有の手順の文の途中にある
+  - path: plugins/spec-autopilot/commands/autopilot.md:94（C の頭）
+  - path: plugins/spec-autopilot/commands/autopilot.md:64（目的の spec の (3)）
+  - path: plugins/spec-autopilot/commands/autopilot.md:86（B の 5）
+  - path: plugins/spec-autopilot/commands/autopilot.md:145（L）
 - 前提: 問いの書き方の実体は commands/spec.md の「## 問いの書き方」で、SessionStart の hook がその見出しを読む
-  - path: plugins/spec-autopilot/commands/spec.md:25-37
   - path: plugins/spec-autopilot/hooks/session_start.py:48-50
-- 前提: 人を待って止まらない旨の文は、各段の手順の中に散っている（「人に確認しない」「待たず」）
-  - path: plugins/spec-autopilot/commands/autopilot.md:94（C の頭の「ここからは人に確認しない」）
-  - path: plugins/spec-autopilot/commands/autopilot.md:49
-  - path: plugins/spec-autopilot/commands/autopilot.md:145
-- 前提: 相談役の規則は references/advisor-rule.md に 2 段の相談の手順として置いてある
-  - path: plugins/spec-autopilot/references/advisor-rule.md:1-39
-- 前提: references/playbooks/iac.md は commands/autopilot.md の「C の安全規則」を名指ししている
-  - path: plugins/spec-autopilot/references/playbooks/iac.md:10
 
 ## 作り方
-1. 段のファイルを読み、段をまたいで効く規則の文を拾う。元の文は、問いの書き方は振り分け役の 21 行と段のファイルの問いの形の文、人を待って止まらないは C の頭の文（autopilot.md:94）と各段の「待たず」の文（autopilot.md:49・64・86・106・145 にあった文）。拾った文を asking.md・no-waiting.md のどちらか 1 か所に動かす（中身は変えない。段のファイルの側には「原則の <名前> に従う」の 1 行だけを残す）
-2. 原則の索引に、asking.md・no-waiting.md・references/advisor-rule.md・commands/spec.md の「## 問いの書き方」を 1 行ずつ載せる
-3. 振り分け役を、CLI の書き方と工程の一言・安全規則の優先の 1 文・phase の表・原則の索引への 1 行だけにする
-4. iac.md の名指しを c-build.md に直す。親 spec の対応表を書き換える
+1. 着手のとき、prepare-a.md・c-build.md・return.md を見出しで開き、A の 2・C の頭・人に戻るときの、人に問う範囲と価値観で決める手順の文を拾う（行番号は前の子のマージでずれるので見出しで探す）
+2. A の 2 の文のうち、人に問う範囲（(a)・(b)・(c)）と価値観で決める手順の部分を asking.md へ中身を変えずに動かし、A の 2 には「原則の references/principles/asking.md に従う」の 1 行を残す。「問いは 1 回に 1 つ」と、A に固有の続き（草案を先に示すなど）は残す
+3. C の頭と人に戻るときの同じ中身の句を消し、それぞれに同じ 1 行を残す。段に固有の続き（反証ありなら park に積むなど）は残す
+4. C の頭の「ここからは人に確認しない。」を no-waiting.md へ動かし、同じ位置に「原則の references/principles/no-waiting.md に従う」の 1 行を残す
+5. 親 spec の対応表に、動かした文・消した句ごとの行を書く。旧版（この子の着手の時点の 3 本）と新版を突き合わせ、段から消えた文がどれも原則のファイルにあることを確かめる
 
 ## 要件と作り方
 | 要件 | 作り方 | 満たすか |
 |---|---|---|
-| R1 | 振り分け役を CLI の書き方・安全規則の優先・phase の表・原則の索引への 1 行にする | 全部 |
-| R2 | 段をまたぐ文を原則の 2 本へ動かし、索引に載せ、対応表を書き換える | 全部 |
-| R3 | 振り分け役の表と原則の索引に全ファイルを載せる | 全部 |
-| R4 | iac.md の名指しを c-build.md に直す | 全部 |
+| R1 | A の 2 の文を asking.md へ動かし、C の頭と人に戻るときの重なりを消して 3 か所に 1 行を残す | 全部 |
+| R2 | C の頭の文を no-waiting.md へ動かし、1 行を残す | 全部 |
+| R3 | 対応表に行を書き、旧版と突き合わせ、回帰テストを回す | 全部 |
 ## QA の方向性
 | 要件 | 段 | 確かめ方 | 合格基準 |
 |---|---|---|---|
-| R1 | 手元で実物 | `wc -l -c` を振り分け役と段のファイルに回し、表のパスを `ls` する | 振り分け役は 150 行以下・16,000 バイト以下で phase 6 つと軽量フローの行があり、段のファイルは全部 24,000 バイト以下 |
-| R2 | 手元で実物 | 原則の索引のパスを `ls` し、原則へ動かした文を段のファイルで grep する | 索引の 4 つが実在し、原則へ動かした文が段のファイルに重ねて無い |
-| R3 | 手元で実物 | stages と principles のファイルごとに、振り分け役か索引に名前があるかを grep する | 名指しされないファイルが 0 件 |
-| R4 | 手元で実物 | `- 回帰テスト:` のコマンドを回し（全量は CI）、iac.md:10 を Read する | テストが通り、名指しが c-build.md を指す |
+| R1 | 手元で実物 | `grep -c "(a) 答えを人しか持たない事実"` を references/stages と references/principles に回し、asking.md を A の 2 の旧版の文と diff する | stages で 0 件・asking.md で 1 件、asking.md の文は旧版の A の 2 の文と同じで、3 か所に 1 行がある |
+| R2 | 手元で実物 | `grep -c "ここからは人に確認しない"` を references/stages と references/principles に回す | c-build.md で 0 件・no-waiting.md で 1 件、c-build.md に 1 行がある |
+| R3 | 手元で実物 | 対応表の行を数え、`- 回帰テスト:` のコマンドを回す（全量は CI） | 動かした文・消した句ごとに行があり、行き先が空の行が 0 件、テストが通る |
 - 目的の確かめ: R1
 
 ## 制約
@@ -88,9 +86,9 @@
 - 大きさ: M
 - playbook: refactor
 - 親 spec: 2026-12-02-handbook-router
-- 親の要件: R1、R2、R3、R7
+- 親の要件: R1、R2
 - 依る spec: 2026-12-02-hr-5-light-return
-- 想定する脅威: 原則へ動かすときに、段のファイルから規則が消えて原則にも無い（対応表の行で確かめる）
+- 想定する脅威: 原則へ動かすときに、段のファイルから規則が消えて原則にも無い（対応表の行と、旧版との突き合わせで確かめる）
 - マージ後の予算: 30 分
 
 ## 自走の範囲
