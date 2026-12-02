@@ -47,3 +47,14 @@ def test_child_whose_rollback_row_is_not_a_procedure_must_match_the_parent(repo,
     both_ran(asked=d)
     r = queue_by_advisor(repo, d)
     assert r.returncode == 1 and "自走の範囲" in r.stdout, out(r)
+
+
+def test_child_with_a_procedure_rollback_and_another_changed_row_is_refused(repo):
+    parent = parent_goal(repo)
+    d = child_spec(repo, parent, scope_line="- 通知: デスクトップ")
+    p = d / "spec.md"
+    p.write_text(p.read_text(encoding="utf-8").replace("- ロールバック:", REMOVED), encoding="utf-8")
+    time.sleep(0.02)
+    both_ran(asked=d)
+    r = queue_by_advisor(repo, d)
+    assert r.returncode == 1 and "自走の範囲" in r.stdout, out(r)

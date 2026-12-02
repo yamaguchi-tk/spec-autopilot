@@ -71,3 +71,14 @@ def test_a_file_that_is_not_utf8_is_counted(git):
     a = commit(root, "x = 1\n", "a.py")
     (root / "b.py").write_bytes(b"\xff\xfe# y\n")
     assert not stages.only_tests_and_docs(root, a, commit(root, "x = 1\n", "a.py"))
+
+
+@pytest.mark.parametrize("name,before,after", [
+    ("a.tf", 'u = <<-EOF\n  #!/bin/bash\n  echo a\nEOF\n', 'u = <<-EOF\n  #!/bin/sh\n  echo a\nEOF\n'),
+    ("a.tf", 'x = "a  b"\n', 'x = "a b"\n'),
+    ("a.py", "# a\nx = 1\n", "# b\nx = 1\n"),
+])
+def test_heredocs_inner_spaces_and_other_languages_are_counted(git, name, before, after):
+    root, _ = git
+    a = commit(root, before, name)
+    assert not stages.only_tests_and_docs(root, a, commit(root, after, name))
