@@ -3,10 +3,11 @@
 - ADR: docs/adr/2026-12-02-handbook-router.md
 
 ## 目的
-目的の spec「/autopilot の手順書を、振り分け役・段ごとのファイル・原則に分ける」（docs/specs/2026-12-02-handbook-router）の子。親の目的は、175 行・約 93KB の `commands/autopilot.md` を、main が今の段のファイルだけを読めばよい形に分けることで、利用者は合格の条件に「Fable の形で」（対応表・新版での実走・マージ後の 5 本の比較）を選び、マージ後は「悪化時だけ戻す」と決めた。子は、変えるファイル（テストと docs の下を除く）が 5 本以下になるよう 8 本に分け、前の子の上に積む。この子は、`commands/autopilot.md` の段や項をファイルの名前で名指ししていた文のうち、commands/spec.md・existing-repo・feature の playbook・評価役の 2 本を、段のファイルに直す。
+目的の spec「/autopilot の手順書を、振り分け役・段ごとのファイル・原則に分ける」（docs/specs/2026-12-02-handbook-router）の子。親の目的は、175 行・約 93KB の `commands/autopilot.md` を、main が今の段のファイルだけを読めばよい形に分けることで、利用者は合格の条件に「Fable の形で」（対応表・新版での実走・マージ後の 5 本の比較）を選び、マージ後は「悪化時だけ戻す」と決めた。子は、変えるファイル（テストと docs の下を除く）が 5 本以下になるよう 9 本に分け、前の子の上に積む。この子は、`commands/autopilot.md` の段や項をファイルの名前で名指ししていた文のうち、commands/spec.md・existing-repo・feature の playbook・評価役の 2 本を、段のファイルに直す。
 
 ## 要件
 - R1: commands/spec.md・references/existing-repo.md・references/playbooks/feature.md・agents/autopilot-reviewer.md・agents/autopilot-reviewer-fable.md の中で、`commands/autopilot.md` の段や項を名指ししていた文は、その段のファイル（references/stages/ の下）を名指しし、回帰テストが通る。
+- R2: tests/test_spec_command.py の、`commands/<x>.md` の参照が実在するかを見るテストは、commands/*.md に加えて references/stages/*.md と references/principles/*.md の参照も集め、前の子で段のファイルと原則のファイルへ移った `commands/spec.md` の参照の実在を見続け、回帰テストが通る。
 
 ## 非目標
 - 親 spec のほかの要件。ほかの子が受け持つ
@@ -29,9 +30,9 @@
 - 変える: plugins/spec-autopilot/agents/autopilot-reviewer-fable.md:11（全体）
 - 変える: plugins/spec-autopilot/tests/test_spec_command.py:1-3（全体）
   - メモ: docstring が commands/autopilot.md の A を名指しする。段のファイルに直す
+- 変える: plugins/spec-autopilot/tests/test_spec_command.py:37-45（全体）
+  - メモ: commands/*.md の `commands/<x>.md` の参照が実在するかを見る。前の子で振り分け役の `commands/spec.md` の名指しが段のファイルと原則のファイルへ移り、この子で commands/spec.md の `commands/autopilot.md` の名指しが 0 件になると、集める参照が空になり `assert refs` が落ちる。集める先を references/stages/*.md と references/principles/*.md に広げる（親 spec の影響範囲のメモが、広げるかを子で決めるとしている）。`assert refs` を消すだけの直しは、移った参照の実在を誰も見なくなるので採らない
 - 呼び出し元: なし
-- 別の実装: plugins/spec-autopilot/tests/test_spec_command.py:37-45
-  - メモ: commands/*.md の `commands/<x>.md` の参照が実在するかを見る。段のファイルの参照の実在は、hr-2 が直した test_spec_autopilot_wiring の test_referenced_files_exist が見るので変えない
 - 同じ入力: なし
 - 回帰テスト: python3 -m pytest plugins/spec-autopilot/tests/test_advisor_approval.py plugins/spec-autopilot/tests/test_autopilot.py plugins/spec-autopilot/tests/test_spec_autopilot_wiring.py plugins/spec-autopilot/tests/test_goal_command.py plugins/spec-autopilot/tests/test_spec_command.py plugins/spec-autopilot/tests/test_reviewer_tools.py plugins/spec-autopilot/tests/test_playbook_sources.py -q -n auto
 
@@ -72,15 +73,18 @@
 ## 作り方
 1. 5 本のファイルで `commands/autopilot.md` を grep し、名指しの段と項に当たる段のファイルの path に書き換える（項の番号はそのまま）
 2. test_spec_command の docstring の名指しを直す
+3. test_spec_command の参照の実在のテストの集める先に、references/stages/*.md と references/principles/*.md を足す（テストを先に直し、着手の時点の段のファイルに `commands/spec.md` の参照があることを確かめる）
 
 ## 要件と作り方
 | 要件 | 作り方 | 満たすか |
 |---|---|---|
 | R1 | 5 本の名指しを段のファイルの path に書き換える | 全部 |
+| R2 | テストの集める先に段のファイルと原則のファイルを足す | 全部 |
 ## QA の方向性
 | 要件 | 段 | 確かめ方 | 合格基準 |
 |---|---|---|---|
-| R1 | 手元で実物 | 5 本で `grep -n "commands/autopilot.md"` を回し、`- 回帰テスト:` のコマンドを回し（全量は CI） | 段や項を名指しする行が 0 件で、テストが通る |
+| R1 | 手元で実物 | 5 本と tests/test_spec_command.py の docstring で `grep -n "commands/autopilot.md"` を回し、`- 回帰テスト:` のコマンドを回し（全量は CI） | 段や項を名指しする行が 0 件で、テストが通る |
+| R2 | 手元で実物 | test_spec_command.py の参照の実在のテストを Read し、集める先を確かめ、`- 回帰テスト:` のコマンドを回す | 集める先に references/stages と references/principles があり、テストが通る |
 - 目的の確かめ: R1
 
 ## 制約
