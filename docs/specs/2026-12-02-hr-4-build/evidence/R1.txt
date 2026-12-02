@@ -1,0 +1,29 @@
+- commit: 89ffd61c92ae0e32a7c1533f58146806c411cf20
+
+$ tail -n +3 plugins/spec-autopilot/references/stages/c-build.md | diff <(git show 0754470:plugins/spec-autopilot/commands/autopilot.md | sed -n '35,57p') -
+23d22
+<
+（違いは旧版の節の末尾の区切りの空行 1 行だけ）
+
+$ tail -n +3 plugins/spec-autopilot/references/stages/c-after-done.md | diff <(git show 0754470:plugins/spec-autopilot/commands/autopilot.md | sed -n '58,74p') -
+17d16
+<
+（違いは旧版の節の末尾の区切りの空行 1 行だけ）
+
+$ wc -c plugins/spec-autopilot/references/stages/c-build.md plugins/spec-autopilot/references/stages/c-after-done.md
+   23412 plugins/spec-autopilot/references/stages/c-build.md
+    4053 plugins/spec-autopilot/references/stages/c-after-done.md
+   27465 total
+
+$ sed -n '35,37p' plugins/spec-autopilot/commands/autopilot.md
+## C. 自走
+
+`references/stages/c-build.md` を読む（done の後の直しと行き詰まりは `references/stages/c-after-done.md`）。
+
+$ python3 .autopilot-qa/check.py
+R1 pass
+R2 pass
+（check.py は、旧版 0754470 の 35-74 行の空でない 38 行ごとに docs/specs/2026-12-02-handbook-router/map.md の hr-4 の行があり、行き先の path:行 が同じ文を指すこと、段のファイルが 1 本ずつ 24000 バイト以下であること、振り分け役に動かした文が残らないことを確かめる）
+
+$ python3 -m pytest plugins/spec-autopilot/tests/test_spec_autopilot_wiring.py -q -k "build_section or after_pr_and_dead_end or cli_messages or referenced_files"
+10 passed, 15 deselected in 0.07s
