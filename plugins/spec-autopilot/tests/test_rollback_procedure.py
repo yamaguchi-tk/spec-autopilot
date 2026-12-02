@@ -1,5 +1,6 @@
 """取り込みの spec のロールバック: `手順:` の行（範囲が PR まで）と、目的の spec の子がロールバックの行だけ親と違ってよいこと。"""
 import sys
+import time
 
 import pytest
 
@@ -29,6 +30,7 @@ def test_child_may_differ_from_the_parent_only_in_the_rollback_row(repo):
     d = child_spec(repo, parent)
     p = d / "spec.md"
     p.write_text(p.read_text(encoding="utf-8").replace("- ロールバック:", REMOVED), encoding="utf-8")
+    time.sleep(0.02)  # 相談役の記録の時刻はミリ秒に切り捨てるので、spec.md の mtime より前にならないよう離す
     both_ran(asked=d)
     r = queue_by_advisor(repo, d)
     assert r.returncode == 0, out(r)
@@ -41,6 +43,7 @@ def test_child_whose_rollback_row_is_not_a_procedure_must_match_the_parent(repo,
     d = child_spec(repo, parent)
     p = d / "spec.md"
     p.write_text(p.read_text(encoding="utf-8").replace("- ロールバック:", row), encoding="utf-8")
+    time.sleep(0.02)
     both_ran(asked=d)
     r = queue_by_advisor(repo, d)
     assert r.returncode == 1 and "自走の範囲" in r.stdout, out(r)
