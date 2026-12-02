@@ -31,22 +31,9 @@ import state  # noqa: E402
 from after import NEXT, after_name, pairs  # noqa: E402, F401（autopilot.py から使えるよう下の層に出した。light.py・テストが lineup.<名前> で読む）
 from building import begin, sha  # noqa: E402, F401
 from session import recorded_specs, release  # noqa: E402（引数・局所変数の session と重なるので名前で import する）
+from stages import masked  # noqa: E402, F401（autopilot.py・overnight.py からも使えるよう下の層に出した。テストが lineup.masked で読む）
 
 WAITING = ("queued", "building", "wait")  # 依る spec がこの phase なら、まだ着手しない
-
-
-def masked(d, text):
-    """手元のパス（repo の root、git の dir、ホーム）を `<repo>`・`<git-dir>`・`~` に替える。理由は state.json（利用する repo では commit されうる）と人への報告に残るため。"""
-    root = stages.repo_root(d)
-    out = stages.try_git(root, ["rev-parse", "--git-common-dir"])  # linked worktree の git の stderr は main 側の git の dir を指す
-    common = (root / out.stdout.strip()).resolve() if out and out.returncode == 0 and out.stdout.strip() else None
-    marks = [(root, "<repo>"), (Path.home(), "~")]
-    if common:
-        marks.append((common.parent, "<repo>") if common.name == ".git" else (common, "<git-dir>"))  # bare・submodule は git の dir そのもの
-    pairs = {(v, mark) for p, mark in marks for v in (str(p), str(p.resolve()))}
-    for v, mark in sorted(pairs, key=lambda x: len(x[0]), reverse=True):  # 長い（内側の）パスから替える
-        text = re.sub(re.escape(v) + r"(?![\w.-])", lambda _, m=mark: m, text)  # 名前の続く別のディレクトリ（repo2 など）は替えない
-    return text
 
 
 def block(d, s, reason):

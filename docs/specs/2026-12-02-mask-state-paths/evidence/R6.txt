@@ -1,0 +1,7 @@
+- commit: 2a2e384
+
+$ git grep -n "state.json は commit されるので" -- plugins/spec-autopilot; echo "rc=$?"
+rc=1
+
+$ git grep -n "追ったままの state.json が commit されうる" -- plugins/spec-autopilot/tests/test_lineup.py
+plugins/spec-autopilot/tests/test_lineup.py:687:    assert str(repo) not in reason and str(Path.home()) not in reason  # 利用する repo では、追ったままの state.json が commit されうるので、手元のパスを書かない

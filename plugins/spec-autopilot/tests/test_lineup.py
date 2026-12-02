@@ -684,7 +684,7 @@ def test_next_blocks_with_the_reason_that_lineup_after_json_cannot_be_read(repo,
     assert r.returncode == 0, r.stdout + r.stderr
     reason = state(b)["blocked"]["reason"]
     assert state(b)["phase"] == "blocked" and phrase in reason and "記録に無いか" not in reason, reason
-    assert str(repo) not in reason and str(Path.home()) not in reason  # state.json は commit されるので、手元のパスを書かない
+    assert str(repo) not in reason and str(Path.home()) not in reason  # 利用する repo では、追ったままの state.json が commit されうるので、手元のパスを書かない
 
 
 @pytest.mark.parametrize("content,phrase", BROKEN_PAIRS)
