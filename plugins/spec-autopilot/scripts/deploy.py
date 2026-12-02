@@ -50,6 +50,7 @@ def scope_rows(text):
 
 REVERT = "revert の PR をマージし、デプロイの完了を確かめる"
 ROLLBACK_CMD = re.compile(r"^コマンド:[ \t]*(\S.*?)[ \t]*$")
+ROLLBACK_STEPS = re.compile(r"^手順:[ \t]*\S")  # 人が打つ戻し方（取り込みの spec の removed ブロックなど）。agent がマージしない範囲（PR まで）だけ
 
 
 def rollback_cmd(text):
@@ -97,8 +98,8 @@ SHAPE_CHECKS = {
              lambda v: f"自走の範囲の `- 通知:` は「{'」「'.join(NOTIFY)}」のどれか（今は「{v}」）"),
     "AWS の profile": (lambda v: v != "なし" and not PROFILE.match(v),
                        lambda v: f"自走の範囲の `- AWS の profile:` は profile の名前か「なし」（今は「{v}」）"),
-    "ロールバック": (lambda v: bool(v) and v != REVERT and not ROLLBACK_CMD.match(v),
-                     lambda v: f"自走の範囲の `- ロールバック:` は「{REVERT}」か「コマンド: <1 行のコマンド>」のどちらか（今は「{v}」）"),
+    "ロールバック": (lambda v: bool(v) and v != REVERT and not ROLLBACK_CMD.match(v) and not ROLLBACK_STEPS.match(v),
+                     lambda v: f"自走の範囲の `- ロールバック:` は「{REVERT}」か「コマンド: <1 行のコマンド>」か「手順: <人が打つ戻し方>」のどれか（今は「{v}」）"),
     "デプロイの起動": (lambda v: bool(v) and v not in (AUTO_DEPLOY, NO_DEPLOY) and not ROLLBACK_CMD.match(v),
                  lambda v: f"自走の範囲の `- デプロイの起動:` は「{AUTO_DEPLOY}」か「コマンド: <1 行のコマンド>」か「{NO_DEPLOY}」のどれか（今は「{v}」）"),
 }
@@ -154,6 +155,8 @@ def scope_lint(text, root=None):
     if rows is None:
         return [f"spec.md に「## {SCOPE_SECTION}」の節が無い（{'・'.join(SCOPE_KEYS)} の 6 行）"], []
     errors, warnings = _scope_needs(text, rows, root)
+    if rows.get("範囲") in (MERGE, FULL) and ROLLBACK_STEPS.match(rows.get("ロールバック") or ""):
+        errors.append(f"`- ロールバック: 手順:` は範囲が「{PR}」のときだけ（agent がマージする範囲では、夜の間に打てる戻し方を書く）")
     return _row_errors(text, rows) + _shape_errors(rows) + errors, warnings
 
 
