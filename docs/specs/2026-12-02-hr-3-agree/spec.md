@@ -41,13 +41,13 @@
   - path: plugins/spec-autopilot/commands/autopilot.md:1-22（今は 1 枚の手順書の頭で、段の表と CLI の書き方を示す）
 - 普通のやり方: 長い手順書は、入口（索引）と段ごとのページに分け、入口から今の段のページへ導く。この plugin でも、playbook・existing-repo・small-prototype を references に置き、要るときだけ読ませている（commands/autopilot.md:48、commands/autopilot.md:53）
 - 過去: 親 spec（docs/specs/2026-12-02-handbook-router）の承認で、分け方と合格の条件を決めた。shorten-advise（PR 235・237）が SessionStart の手順を references/advisor-rule.md に移した前例がある
-- 前提: 動かす節は commands/autopilot.md の 71-91 行にあり、大きさは 24002（hr-1 が経緯の文を外した後に 24,000 を下回る） バイト（前の子が文を減らした後の行は、着手のときに見出しで探す）
+- 前提: 動かす節は commands/autopilot.md の 71-91 行にあり（前の子が文を減らした後の行は、着手のときに見出しで探す）
   - path: plugins/spec-autopilot/commands/autopilot.md:71-91
 - 前提: scripts/watch.py:5 は commands/autopilot.md の B の 5 の下の「夜通しの前提（見回り役）」の箇条 を名前で名指ししている
   - path: plugins/spec-autopilot/scripts/watch.py:5
 
 ## 作り方
-1. 節を見出しごと段のファイルへ動かす（文は 1 文字も変えない）。段のファイルの頭に、何の段かと、振り分け役から来ることを 1 行書く
+1. 節を見出しごと段のファイルへ動かす（文は 1 文字も変えない。init の時点の大きさは `wc -c` で 24002（hr-1 が経緯の文を外した後に 24,000 を下回る） バイトで、QA の R1 で 24,000 以下を確かめる）。段のファイルの頭に、何の段かと、振り分け役から来ることを 1 行書く
 2. `commands/autopilot.md` には、見出しと、その下の「references/stages/b-agree.md を読む」の 1 行を残す
 3. 名指ししていた文を、段のファイルの path に直す。テストは新しい置き場を読む形に直す
 4. 親 spec の対応表に、動かした項の行き先（新しい path:行）を書き足す（前の子が作った行があれば書き換える）
