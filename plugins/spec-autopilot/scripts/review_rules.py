@@ -145,9 +145,14 @@ def closed_handoff(s, now):
 ROUND_CAP = 4  # 最後の承認の後の、high のあった評価役の巡の上限（要件によらない）
 
 
+def high_rounds(s):
+    """最後の承認の後の、high のあった巡の high（要件の番号の列）の列。承認し直しで reviews が空になり 0 から数え直す。"""
+    return [r["high"] for r in s.get("reviews") or [] if r.get("high")]
+
+
 def round_cap_errors(d, s):
     """high のあった巡が ROUND_CAP に届いていれば、その文と block のコマンドの 1 件の列。届いていなければ空。"""
-    highs = [r["high"] for r in s.get("reviews") or [] if r.get("high")]
+    highs = high_rounds(s)
     if len(highs) < ROUND_CAP:
         return []
     return [f"最後の承認の後に、high のあった評価役の巡が {len(highs)} 巡になり、要件によらない上限（{ROUND_CAP} 巡）に届いた。直しを続けず、"

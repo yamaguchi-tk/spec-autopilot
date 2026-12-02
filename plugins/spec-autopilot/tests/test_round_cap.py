@@ -1,5 +1,8 @@
-"""評価役の high の巡を、要件によらず 4 つで止める（R1・R2）。入口（CLI）から確かめる。"""
-from test_autopilot import hand_off, repo, run  # noqa: F401（repo は fixture）
+"""評価役の high の巡を、要件によらず 4 つで止める（R1〜R3）。入口（CLI）から確かめる。"""
+import time
+
+from test_advisor_approval import both_ran, by_advisor, out
+from test_autopilot import hand_off, repo, run, state, user_says  # noqa: F401（repo は fixture）
 from test_ladder import done_spec, high
 from test_overnight import night
 
@@ -38,3 +41,35 @@ def test_dispatch_and_check_refuse_at_the_cap_and_dispatch_passes_with_three_hig
     assert r.returncode != 0 and "autopilot.py block" in r.stdout
     r = run(repo, "check", str(d))
     assert r.returncode != 0 and CAP in r.stdout and "autopilot.py block" in r.stdout
+
+
+def capped_and_blocked(repo):
+    """high の巡が 4 つで上限に届き、block して、spec.md を直した後（承認し直しが要る）。"""
+    d = done_spec(repo)
+    rounds(repo, d, ["R1", "R2", "R1", "R2"])
+    assert run(repo, "block", str(d), "--req", "R2", "--reason", "上限", "--evidence", "x").returncode == 0
+    time.sleep(0.02)
+    (d / "spec.md").write_text((d / "spec.md").read_text(encoding="utf-8").replace("休憩中に遊べる", "休憩中に手軽に遊べる"), encoding="utf-8")
+    time.sleep(0.02)
+    return d
+
+
+def test_approve_by_advisor_is_refused_at_the_cap_and_names_the_human_reply(repo):
+    d = capped_and_blocked(repo)
+    both_ran(asked=d)  # 相談役 2 段の記録は揃っている
+    r = by_advisor(repo, d)
+    assert r.returncode != 0 and "人の返事が要る" in out(r) and CAP in out(r)
+    assert state(d)["phase"] == "blocked"
+
+
+def test_human_approval_after_the_cap_returns_to_building_and_the_count_starts_from_zero(repo):
+    d = capped_and_blocked(repo)
+    user_says(repo)
+    r = run(repo, "approve", str(d), "--by", "人が見て直した")
+    assert r.returncode == 0, out(r)
+    s = state(d)
+    assert s["phase"] == "building" and not s.get("reviews") and sum(1 for r in s["history"][-1]["reviews"] if r["high"]) == 4
+    hand_off(repo, d)
+    for q in ("R1", "R2", "R1"):  # 承認し直しの後の high の巡は 3 つまで上限の文が出ない
+        assert CAP not in high(repo, d, q).stdout
+    assert CAP in high(repo, d, "R2").stdout

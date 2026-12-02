@@ -1066,6 +1066,8 @@ def human_errors(s, scope):
         return ["最後の承認のときの自走の範囲の節の記録が無い（この版より前に承認した spec）。人の返事が要る"]
     if s["scope_sha256"] != scope:
         return ["`## 自走の範囲` の節が最後の承認のときと違う（範囲を変える承認し直し）。人の返事が要る"]
+    if len(review_rules.high_rounds(s)) >= review_rules.ROUND_CAP:
+        return [f"最後の承認の後に、high のあった評価役の巡が要件によらない上限（{review_rules.ROUND_CAP} 巡）に届いた。人の返事が要る"]
     return []
 
 
