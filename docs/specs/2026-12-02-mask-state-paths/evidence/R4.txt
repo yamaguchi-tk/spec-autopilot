@@ -1,0 +1,11 @@
+- commit: 2a2e384
+
+$ python3 -m pytest plugins/spec-autopilot/tests/test_mask_state_paths.py -v -p no:cacheprovider
+plugins/spec-autopilot/tests/test_mask_state_paths.py::test_wait_masks_the_repo_and_home_paths_in_reason PASSED [ 70%]
+plugins/spec-autopilot/tests/test_mask_state_paths.py::test_fail_masks_the_repo_and_home_paths_in_evidence PASSED [ 80%]
+============================= 10 passed in 22.57s ==============================
+
+$ bash .autopilot-qa/mut.sh 2a2e384 mut-R4-1 plugins/spec-autopilot/scripts/autopilot.py "plugins/spec-autopilot/tests/test_mask_state_paths.py::test_wait_masks_the_repo_and_home_paths_in_reason"
+E       AssertionError: assert '/private/var.../b.md か決めてほしい' == '<repo>/a.md か ~/b.md か決めてほしい'
+1 failed in 1.66s
+（cmd_wait の reason の伏せを外す変異で落ち、戻した後の git status --short は空）

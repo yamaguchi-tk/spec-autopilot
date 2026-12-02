@@ -1098,7 +1098,8 @@ def cmd_approve(a):
     errors, excused = (goal.child_errors(d, scope, session, since) if child else advisor_approval.reply_errors(session, since, d)) if a.by_advisor else ([], [])
     if errors:
         return report(errors, warnings, "")
-    by = advisor_approval.BY_PREFIX + a.by if a.by_advisor else a.by
+    by = stages.masked(d, a.by)  # 承認の要約の手元のパスは伏せる（印は伏せる文の外）
+    by = advisor_approval.BY_PREFIX + by if a.by_advisor else by
     if a.goal: return goal.approve(d, by, scope, warnings, session)  # noqa: E701
     advisor_approval.record_approval(s, text, scope, excused)  # 次の --by-advisor が突き合わせる控えと、数えなかった確かめられないの主張を state に置く（enqueue・begin はそのまま save する）
     if a.queue:
@@ -1169,8 +1170,8 @@ def cmd_block(a):
     if gate and not (a.no_rollback or "").strip():
         sys.exit(f"本番が良くない: {gate[0]}。戻してから block するか、戻せない理由を --no-rollback で書く（朝の報告の先頭に出る）")
     wait_at = float(s["wait"]["at"]) if s.get("phase") == "wait" and s.get("wait") else None
-    s.update(phase="blocked", blocked=outside.mark(s, {"req": a.req, "reason": a.reason, "evidence": a.evidence, "at": time.time(),
-                                                       **({"no_rollback": a.no_rollback} if gate else {})}, a.outside))
+    s.update(phase="blocked", blocked=outside.mark(s, {"req": a.req, "reason": stages.masked(d, a.reason), "evidence": stages.masked(d, a.evidence),
+                                                       "at": time.time(), **({"no_rollback": stages.masked(d, a.no_rollback)} if gate else {})}, a.outside))
     s["anomalies"] = done_anomalies(s, session_transcript())  # 朝の報告に出す前に、Stop hook が数えた発言を判定し直す（done と同じ）
     save_state(d, s)
     release(d)
@@ -1190,7 +1191,7 @@ def cmd_wait(a):
     gate = __import__("deploy").production_errors(d, s, done=False)
     if gate:
         sys.exit(f"本番が良くないまま wait にしない: {gate[0]}")
-    s.update(phase="wait", wait={"reason": a.reason, "at": time.time()})
+    s.update(phase="wait", wait={"reason": stages.masked(d, a.reason), "at": time.time()})
     save_state(d, s)
     print("wait: 確認を人に 1 通で示す。返事を受けたら resume で戻る")
     return 0
@@ -1327,7 +1328,7 @@ def cmd_fail(a):
         sys.exit(f"--from は {' / '.join(FAIL_SOURCES)} のどれか")
     if not a.evidence.strip():
         sys.exit("--evidence は空にできない")
-    msg = add_fail(s, a.req, a.source, a.evidence)
+    msg = add_fail(s, a.req, a.source, stages.masked(d, a.evidence))
     if a.source == "impl":  # 実装役が満たせなかったら、次のレビューを待たずに段を上げて作り直す（上げた段を渡すたびに 1 段）
         reviews = s.get("reviews") or []
         msg += "\n" + (raise_impl(d, s, a.req, "実装役の失敗", reviews[-1]["at"] if reviews else float(s.get("approved_at", 0)))

@@ -1,0 +1,14 @@
+- commit: 2a2e384
+
+$ python3 -m pytest plugins/spec-autopilot/tests/test_mask_state_paths.py -v -p no:cacheprovider
+plugins/spec-autopilot/tests/test_mask_state_paths.py::test_qa_masks_the_evidence_path_and_a_second_run_is_already_recorded[repo] PASSED [ 30%]
+plugins/spec-autopilot/tests/test_mask_state_paths.py::test_qa_masks_the_evidence_path_and_a_second_run_is_already_recorded[home] PASSED [ 40%]
+============================= 10 passed in 22.57s ==============================
+
+$ bash .autopilot-qa/mut.sh 2a2e384 mut-R2-1 plugins/spec-autopilot/scripts/overnight.py "plugins/spec-autopilot/tests/test_mask_state_paths.py::test_qa_masks_the_evidence_path_and_a_second_run_is_already_recorded"
+E       AssertionError: [{'evidence': '***/repo/docs/specs/2026-12-02-game/evidence/qa.txt', 'mtime': ..., 'smoke': 'pass', ...}]
+E       assert (1 == 1 and False)
+E       AssertionError: [{'evidence': '***/home/qa.txt', 'mtime': ..., 'smoke': 'pass', ...}]
+E       assert (1 == 1 and False)
+2 failed in 5.13s
+（cmd_qa の shown を str(f) に戻す変異で落ち、戻した後の git status --short は空）
