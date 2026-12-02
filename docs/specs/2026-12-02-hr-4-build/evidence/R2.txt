@@ -1,0 +1,18 @@
+- commit: 89ffd61c92ae0e32a7c1533f58146806c411cf20
+
+$ python3 -m pytest plugins/spec-autopilot/tests/test_advisor_approval.py plugins/spec-autopilot/tests/test_autopilot.py plugins/spec-autopilot/tests/test_spec_autopilot_wiring.py plugins/spec-autopilot/tests/test_goal_command.py plugins/spec-autopilot/tests/test_spec_command.py plugins/spec-autopilot/tests/test_rootcause.py plugins/spec-autopilot/tests/test_playbooks.py -q -n auto
+679 passed in 71.13s (0:01:11)
+（回帰テストに、dead-end.md を読む test_rootcause.py と after-pr を読む test_playbooks.py を足した）
+
+$ grep -n -o -F '`references/stages/c-build.md` の C の' plugins/spec-autopilot/references/after-pr.md plugins/spec-autopilot/references/dead-end.md
+plugins/spec-autopilot/references/after-pr.md:3:`references/stages/c-build.md` の C の
+plugins/spec-autopilot/references/after-pr.md:25:`references/stages/c-build.md` の C の
+plugins/spec-autopilot/references/dead-end.md:9:`references/stages/c-build.md` の C の
+
+$ grep -c -F '`commands/autopilot.md` の C の' plugins/spec-autopilot/references/after-pr.md plugins/spec-autopilot/references/dead-end.md
+plugins/spec-autopilot/references/after-pr.md:0
+plugins/spec-autopilot/references/dead-end.md:0
+
+$ python3 .autopilot-qa/check.py
+R1 pass
+R2 pass
