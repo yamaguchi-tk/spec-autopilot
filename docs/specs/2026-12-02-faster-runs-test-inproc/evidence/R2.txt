@@ -1,0 +1,16 @@
+# R2: test_lineup.py の所要時間の前と後（同じ機械で続けて測った）
+# 機械: Apple M3 Max、16 論理 CPU、pytest -n auto。測る間はほかの重い処理を回さない
+
+## 前（base dfce8ca。test_lineup.py の line は subprocess のまま）
+$ .venv/bin/python3 -m pytest plugins/spec-autopilot/tests/test_lineup.py -q -n auto
+104 passed in 69.94s (0:01:09)
+$ .venv/bin/python3 -m pytest plugins/spec-autopilot/tests/test_carry.py -q -n auto
+28 passed in 33.14s
+$ .venv/bin/python3 -m pytest plugins/spec-autopilot/tests/test_consent_adr.py -q -n auto
+16 passed in 24.14s
+$ .venv/bin/python3 -m pytest plugins/spec-autopilot/tests/test_origin_wording.py -q -n auto
+5 passed in 40.50s
+$ .venv/bin/python3 -m pytest plugins/spec-autopilot/tests/test_prototype_gate.py -q -n auto
+38 passed in 25.39s
+$ .venv/bin/python3 -m pytest plugins/spec-autopilot/tests/ -q -n auto
+3157 passed in 419.29s (0:06:59)
