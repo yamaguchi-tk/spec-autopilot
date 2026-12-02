@@ -1,0 +1,35 @@
+"""取り込みの spec のロールバック: `手順:` の行（範囲が PR まで）と、目的の spec の子がロールバックの行だけ親と違ってよいこと。"""
+import sys
+
+import pytest
+
+from test_autopilot import GOOD_SPEC, PLUGIN, repo, run, state  # noqa: F401
+from test_advisor_approval import both_ran, out
+from test_goal_child import child_spec, parent_goal, queue_by_advisor
+
+sys.path.insert(0, str(PLUGIN / "scripts"))
+import deploy  # noqa: E402
+
+REMOVED = "- ロールバック: 手順: removed ブロックで state から外す PR をマージする"
+
+
+def test_procedure_rollback_is_accepted_when_the_scope_is_pr():
+    text = GOOD_SPEC.replace("- ロールバック:", REMOVED)
+    assert not [e for e in deploy.scope_lint(text)[0] if "ロールバック" in e]
+
+
+@pytest.mark.parametrize("scope", ["マージまで", "マージ・デプロイ・QA まで"])
+def test_procedure_rollback_is_refused_when_the_agent_merges(scope):
+    text = GOOD_SPEC.replace("- ロールバック:", REMOVED).replace("- 範囲: PR まで", f"- 範囲: {scope}")
+    assert [e for e in deploy.scope_lint(text)[0] if "ロールバック" in e]
+
+
+def test_child_may_differ_from_the_parent_only_in_the_rollback_row(repo):
+    parent = parent_goal(repo)
+    d = child_spec(repo, parent)
+    p = d / "spec.md"
+    p.write_text(p.read_text(encoding="utf-8").replace("- ロールバック:", REMOVED), encoding="utf-8")
+    both_ran(asked=d)
+    r = queue_by_advisor(repo, d)
+    assert r.returncode == 0, out(r)
+    assert state(d)["phase"] == "queued"
