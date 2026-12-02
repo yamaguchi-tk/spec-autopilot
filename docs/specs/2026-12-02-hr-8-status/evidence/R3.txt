@@ -1,4 +1,5 @@
-- commit: 5c7c6493811fe3922cbd010a5dbe0ad1a5decacd（実走は plugin の版 cf13ce2 以降の作業ツリーで回した。実走の後に plugins/ を変えたのは 5c7c649 だけで、下の diff のとおり spec.md が読めないときの例外の受け方〔handbook.py の 1 行〕とテストの追加だけ）
+- commit: 5c7c6493811fe3922cbd010a5dbe0ad1a5decacd
+- 補足: 実走は plugin の版 cf13ce2 以降の作業ツリーで回した。実走の後に plugins/ を変えたのは 5c7c649 だけで、下の diff のとおり spec.md が読めないときの例外の受け方〔handbook.py の 1 行〕とテストの追加だけ
 - 実走: 使い捨ての repo <R>（mktemp -d、origin は別の mktemp -d の bare repo）、SPEC_AUTOPILOT_HOME=<H>（別の mktemp -d）
 - 起動: SPEC_AUTOPILOT_TRUST_PROMPT_RECORD=1 SPEC_AUTOPILOT_HOME=<H> claude -p [--resume <session>] --plugin-dir <worktree>/plugins/spec-autopilot --permission-mode acceptEdits --allowedTools Read Write Edit Glob Grep Agent 'Bash(python3:*)' 'Bash(git:*)' 'Bash(rm -rf .autopilot-qa)' 'Bash(ls:*)' 'Bash(mkdir:*)' 'Bash(cat:*)' 'Bash(wc:*)' --output-format json <発言>
 - 発言: (1) '/spec-autopilot:autopilot テキストファイルの単語を数える小さい CLI を Python で作りたい。…自走の範囲は「PR まで」' → 壁打ち（問いを 1 つ返す） (2) '任せる（推奨の両方で）。固めて' → spec・ADR・試作、lint OK、承認を求める (3) 'Snyk のスキャンは許可しません…。spec は OK' → approve・自走・done
