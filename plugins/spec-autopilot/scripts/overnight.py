@@ -439,7 +439,7 @@ def after_close_errors(root, tip, now):
         out = subprocess.run(["git", "-c", "core.quotePath=false", *args], cwd=root, capture_output=True, text=True)
         return out.stdout.strip() if out.returncode == 0 else None
     def names(a, b):
-        out = subprocess.run(["git", "-c", "core.quotePath=false", "diff", "-z", "--name-only", a, b], cwd=root, capture_output=True, text=True)
+        out = subprocess.run(["git", "-c", "core.quotePath=false", "diff", "-z", "--name-only", "--no-renames", "--ignore-submodules=none", a, b], cwd=root, capture_output=True, text=True)
         if out.returncode != 0:
             raise RuntimeError(out.stderr.strip())
         return {f for f in out.stdout.split("\0") if f}
