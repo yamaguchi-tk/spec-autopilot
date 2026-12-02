@@ -76,7 +76,7 @@ def test_build_section_is_two_stage_files_and_the_router_keeps_only_the_heading_
     assert not [l for l in build if l.startswith("### ")]
     after = (PLUGIN / "references" / "stages" / "c-after-done.md").read_text(encoding="utf-8").splitlines()
     assert after[0].startswith("段のファイル（C. 自走の done の後の直しと行き詰まり）。振り分け役 `commands/autopilot.md` の同じ見出しから読む。")
-    assert [l for l in after if l.startswith("#")] == ["### done の後に直しを頼まれたとき", "### 行き詰まり"]
+    assert [l for l in after if l.startswith("#")] == ["### done の後に直しを頼まれたとき", "### 行き詰まり", "### 目的の spec の子の区切りで会話を軽くする"]
 
 
 def test_after_pr_and_dead_end_name_the_stage_file_that_holds_c():
