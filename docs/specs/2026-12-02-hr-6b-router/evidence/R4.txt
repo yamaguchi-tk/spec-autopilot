@@ -1,0 +1,26 @@
+- commit: 87db46d329de5466fd9c8b4a1c2925aac2e2b1bb
+
+$ cd plugins/spec-autopilot && for f in references/stages/*.md references/principles/*.md; do cat commands/autopilot.md references/principles/index.md | grep -q -F "$f" && echo "named $f" || echo "UNNAMED $f"; done
+named references/stages/b-agree.md
+named references/stages/c-after-done.md
+named references/stages/c-build.md
+named references/stages/light.md
+named references/stages/prepare-a.md
+named references/stages/return.md
+named references/principles/asking.md
+named references/principles/index.md
+named references/principles/no-waiting.md
+named references/principles/rules-as-code.md
+
+$ sed -n 10p references/playbooks/iac.md
+- マージで CI が apply する repo（tfaction など）では、`- デプロイの起動: マージで自動`、`- デプロイの確かめ:` にその apply の workflow を書く。agent は apply を打たない（`references/stages/c-build.md` の C の頭の安全規則）
+
+$ python3 -m pytest plugins/spec-autopilot/tests/test_advisor_approval.py plugins/spec-autopilot/tests/test_autopilot.py plugins/spec-autopilot/tests/test_spec_autopilot_wiring.py plugins/spec-autopilot/tests/test_goal_command.py plugins/spec-autopilot/tests/test_spec_command.py plugins/spec-autopilot/tests/test_playbook_sources.py plugins/spec-autopilot/tests/test_handbook_router.py -q -n auto
+663 passed in 83.33s (0:01:23)
+
+$ python3 .autopilot-qa/check_hr6b.py
+R1 pass
+R2 pass
+R3 pass
+R4 pass
+（R4 の検査: stages・principles の 10 本が振り分け役か索引に名指しされる、iac.md:10 が c-build.md を指し、c-build.md の C の頭〔7 行〕に `terraform apply` を実行しない規則がある、plugin に「autopilot.md` の C の安全規則」の名指しが残らない、map.md の行き先 asking.md:9 が動かした文）

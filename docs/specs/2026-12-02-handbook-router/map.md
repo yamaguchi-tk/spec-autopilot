@@ -194,6 +194,15 @@ path は plugins/spec-autopilot の下。行の数え方: 旧版の行は hr-5 �
 | 人に戻るとき の承認し直しの 5（80 行） | 5. 通った巡は、approved_by | 段のファイル: references/stages/return.md:32（文は動かしただけ） | blocked |
 | 人に戻るとき（返事を受けたら）（82 行） | 返事を受けたら spec を直し（この版 | 段のファイル: references/stages/return.md:34（文は動かしただけ） | blocked |
 
+## hr-6b T2: 動かした文と直した名指し（行き先は原則のファイル・段のファイルの path:行）
+
+path は plugins/spec-autopilot の下。行の数え方: 旧版の行は hr-6b の T2 の前の版（9997fe2）の commands/autopilot.md と references/playbooks/iac.md の行。「人に問う・示す文は…」は asking.md へ 1 文字も変えず動かし、振り分け役の元の位置には phase の表と原則の索引（references/principles/index.md）を指す 1 行を置いた。iac.md の名指しは、振り分け役の C の安全規則が段のファイルへ動いた後の行き先に直した。
+
+| 旧版の段と項 | 文の頭（20 字ほど） | 行き先 | 読まれる phase |
+|---|---|---|---|
+| 振り分け役の頭（問いの書き方を読む規則）（commands/autopilot.md:21） | 人に問う・示す文は、done より前の | 原則のファイル: references/principles/asking.md:9（文は動かしただけ。commands/autopilot.md は原則の索引を指す 1 行） | discovery |
+| playbook iac の apply の名指し（references/playbooks/iac.md:10） | agent は apply を打たない（`comm | 段のファイル: references/stages/c-build.md（C の頭の安全規則。iac.md:10 の名指しを直した） | discovery |
+
 ## hr-6 T2: 動かした文と消した重複の句（行き先は原則のファイル references/principles/asking.md・no-waiting.md の path:行）
 
 path は plugins/spec-autopilot の下。行の数え方: 旧版の行は hr-6 の T2 の前の版（347d602。段のファイルの文は 5934010 と同じ）の references/stages/ の行。A の 2 の範囲の文は asking.md へ 1 文字も変えず動かし、人に戻るときの同じ範囲の句は消して asking.md を指す 1 文に替え、C の頭の「ここからは人に確認しない。」は no-waiting.md へ動かした。段のファイルの元の位置には、原則を指す 1 文を置く。
