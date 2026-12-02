@@ -199,7 +199,7 @@ def only_tests_and_docs(root, a, b):
     return all(TEST_PATH.search(f) or NOT_CODE.search(f) or same_code(root, a, b, f) for f in changed)
 
 
-COMMENT = re.compile(r"(^|\s)(#|//).*$")
+LINE_COMMENT = re.compile(r"(^|\s)(#|//).*$")
 
 
 def code_of(root, rev, path):
@@ -208,7 +208,7 @@ def code_of(root, rev, path):
     if out.returncode != 0:
         return None
     text = out.stdout
-    return [re.sub(r"\s+", "", COMMENT.sub("", line)) for line in text.splitlines() if re.sub(r"\s+", "", COMMENT.sub("", line))]
+    return [re.sub(r"\s+", "", LINE_COMMENT.sub("", line)) for line in text.splitlines() if re.sub(r"\s+", "", LINE_COMMENT.sub("", line))]
 
 
 def same_code(root, a, b, path):
