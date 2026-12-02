@@ -13,7 +13,7 @@ def with_playbook(*lines):
 
 def test_the_playbooks_are_the_files_in_the_folder():
     assert sorted(p.stem for p in (PLUGIN / "references" / "playbooks").glob("*.md")) == [
-        "bug-fix", "external-service", "feature", "iac", "refactor"]
+        "bug-fix", "external-service", "feature", "iac", "iac-import", "refactor"]
 
 
 def test_lint_requires_the_playbook_line(repo):
