@@ -1,0 +1,25 @@
+- commit: 2a462e08d2ed1293e7b6251a395bfb75ac7004d2
+
+$ sed -n 37,52p plugins/spec-autopilot/tests/test_spec_command.py
+def test_every_commands_md_reference_in_commands_stages_and_principles_exists():
+    """commands/・references/stages/・references/principles/ の md が書く `commands/<x>.md` の参照は、全部実在する。
+    spec.md の名指しは段のファイルと原則のファイルへ移ったので、そこも集める。"""
+    refs = set()
+    moved = set()
+    for d in ("commands", "references/stages", "references/principles"):
+        for f in (PLUGIN / d).glob("*.md"):
+            found = set(re.findall(r"commands/[\w.-]+\.md", f.read_text(encoding="utf-8")))
+            refs |= found
+            if d != "commands":
+                moved |= found
+    assert refs, "commands/・references/stages/・references/principles/ に commands/<x>.md の参照が無い"
+    assert "commands/spec.md" in moved, "段のファイルと原則のファイルが commands/spec.md を名指ししていない"
+    missing = sorted(r for r in refs if not (PLUGIN / r).is_file())
+    assert not missing, f"実在しない参照: {missing}"
+    assert SPEC_CMD.is_file() and AUTOPILOT_CMD.is_file()
+
+$ grep -rn 'commands/spec.md' plugins/spec-autopilot/references/stages plugins/spec-autopilot/references/principles | wc -l
+       6
+
+$ source .venv/bin/activate && python3 -m pytest plugins/spec-autopilot/tests/test_advisor_approval.py plugins/spec-autopilot/tests/test_autopilot.py plugins/spec-autopilot/tests/test_spec_autopilot_wiring.py plugins/spec-autopilot/tests/test_goal_command.py plugins/spec-autopilot/tests/test_spec_command.py plugins/spec-autopilot/tests/test_reviewer_tools.py plugins/spec-autopilot/tests/test_playbook_sources.py plugins/spec-autopilot/tests/test_ladder.py plugins/spec-autopilot/tests/test_agent_gate.py plugins/spec-autopilot/tests/test_handbook_router.py -q -n auto
+786 passed in 80.22s (0:01:20)

@@ -203,6 +203,23 @@ path は plugins/spec-autopilot の下。行の数え方: 旧版の行は hr-6b 
 | 振り分け役の頭（問いの書き方を読む規則）（commands/autopilot.md:21） | 人に問う・示す文は、done より前の | 原則のファイル: references/principles/asking.md:9（文は動かしただけ。commands/autopilot.md は原則の索引を指す 1 行） | discovery |
 | playbook iac の apply の名指し（references/playbooks/iac.md:10） | agent は apply を打たない（`comm | 段のファイル: references/stages/c-build.md（C の頭の安全規則。iac.md:10 の名指しを直した） | discovery |
 
+## hr-7 T2: 直した名指し（行き先は段のファイル references/stages/ の下。文は名指しの path だけを直した）
+
+path は plugins/spec-autopilot の下。行の数え方: 旧版の行は hr-7 の T2 の前の版（8152ec7）の行。項の番号はそのまま。
+
+| 旧版の段と項 | 文の頭（20 字ほど） | 行き先 | 読まれる phase |
+|---|---|---|---|
+| commands/spec.md:10（C） | この本文の `CLI <sub> ...` は | 段のファイル: references/stages/c-build.md（C） | discovery |
+| commands/spec.md:16・17（0. 準備） | - 両方明示されている: 壁打ちに入らず | 段のファイル: references/stages/prepare-a.md（0. 準備） | discovery |
+| commands/spec.md:27（人に戻るとき・C の 6・done の後に直しを頼まれたとき） | 人に問う・示す文（壁打ちの問い | 段のファイル: references/stages/return.md（人に戻るとき）・c-build.md（C の 6）・c-after-done.md（done の後に直しを頼まれたとき） | discovery |
+| commands/spec.md:41（0. 準備の 5） | 次の 2 つだけを返す（例外: | 段のファイル: references/stages/prepare-a.md（0. 準備の 5） | discovery |
+| commands/spec.md:58・59（0. 準備・A の 0・B の 1・2） | 1. `commands/autopilot.md` の「## 0. 準備」を | 段のファイル: references/stages/prepare-a.md（0. 準備・A の 0）・b-agree.md（B の 1・2） | discovery |
+| commands/spec.md:61・63・65（B の 3・4・5） | 4. 先に said.py を実行し | 段のファイル: references/stages/b-agree.md（B の 3・4・5） | discovery |
+| references/existing-repo.md:3（A の 0・3・B の 1） | 既存の repo の spec では | 段のファイル: references/stages/prepare-a.md（A の 0・3）・b-agree.md（B の 1） | discovery |
+| references/existing-repo.md:23・24（A の 3・C の 5） | 初回の合意で数えた大きさが L なら | 段のファイル: references/stages/prepare-a.md（A の 3）・c-build.md（C の 5） | discovery |
+| references/playbooks/feature.md:21（C の 3） | 種類に固有の観点は無い | 段のファイル: references/stages/c-build.md（C の 3） | discovery |
+| agents/autopilot-reviewer.md:11・autopilot-reviewer-fable.md:11・autopilot-reviewer-xhigh.md:11（C の 3） | 起動の prompt に観点が渡されたら | 段のファイル: references/stages/c-build.md（C の 3。xhigh は同じ文なので同じ PR で直した） | building |
+
 ## hr-6 T2: 動かした文と消した重複の句（行き先は原則のファイル references/principles/asking.md・no-waiting.md の path:行）
 
 path は plugins/spec-autopilot の下。行の数え方: 旧版の行は hr-6 の T2 の前の版（347d602。段のファイルの文は 5934010 と同じ）の references/stages/ の行。A の 2 の範囲の文は asking.md へ 1 文字も変えず動かし、人に戻るときの同じ範囲の句は消して asking.md を指す 1 文に替え、C の頭の「ここからは人に確認しない。」は no-waiting.md へ動かした。段のファイルの元の位置には、原則を指す 1 文を置く。
