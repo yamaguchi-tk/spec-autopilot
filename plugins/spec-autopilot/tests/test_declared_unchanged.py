@@ -1,0 +1,59 @@
+"""評価の後の、振る舞いを変えない直し（コメントだけなど）を、理由つきで記録したときだけ評価役を回し直さずに通す。
+中身は字句で見分けない（見分ける形を足し続けることになり閉じない）。記録は今の HEAD の sha にだけ効き、報告に必ず出る。"""
+import subprocess
+
+from test_autopilot import approved, make_done, repo, run, state  # noqa: F401
+from test_overnight import GIT, checks, ci_await, full_spec, gh, git_head, night, wait_for_deploy  # noqa: F401
+
+REVISIT = "評価役を回し直す"
+
+
+def commit_code(repo, text="// コメントだけ直した\n"):
+    (repo / "core.js").write_text(text, encoding="utf-8")
+    subprocess.run(["git", "add", "-A"], cwd=repo, check=True)
+    subprocess.run([*GIT, "commit", "-qm", "x"], cwd=repo, check=True)
+
+
+def test_a_code_change_after_the_review_is_refused_until_declared(repo):
+    d = approved(repo)
+    make_done(repo, d)
+    commit_code(repo)
+    assert REVISIT in run(repo, "check", str(d)).stdout
+    r = night(repo, "unchanged", str(d), "--reason", "コメントだけの直し")
+    assert r.returncode == 0, r.stdout + r.stderr
+    assert REVISIT not in run(repo, "check", str(d)).stdout
+    (x,) = state(d)["unchanged"]
+    assert x["to"] == git_head(repo) and x["reason"] == "コメントだけの直し" and x["files"] == ["core.js"]
+
+
+def test_the_declaration_covers_only_the_head_it_was_made_on(repo):
+    d = approved(repo)
+    make_done(repo, d)
+    commit_code(repo)
+    night(repo, "unchanged", str(d), "--reason", "コメントだけ")
+    commit_code(repo, "x = 1\n")
+    assert REVISIT in run(repo, "check", str(d)).stdout
+
+
+def test_unchanged_needs_a_reason_and_a_change_after_the_review(repo):
+    d = approved(repo)
+    make_done(repo, d)
+    assert night(repo, "unchanged", str(d), "--reason", "x").returncode != 0  # HEAD はレビューの sha のまま
+    commit_code(repo)
+    assert night(repo, "unchanged", str(d), "--reason", " ").returncode != 0
+    assert "unchanged" not in state(d)
+
+
+def test_ready_takes_a_declared_head_and_the_report_shows_it(repo, gh):
+    d = full_spec(repo)
+    make_done(repo, d)
+    wait_for_deploy(d)
+    commit_code(repo)
+    head = git_head(repo)
+    night(repo, "unchanged", str(d), "--reason", "コメントだけの直し")
+    gh.answers("pr view", [{"out": {"state": "OPEN", "headRefOid": head}}])
+    gh.answers("pr checks", [checks("pass")])
+    assert ci_await(repo, d).returncode == 0
+    r = night(repo, "ready", str(d), "--pr", "7")
+    assert r.returncode == 0, r.stdout + r.stderr
+    assert "コメントだけの直し" in night(repo, "report", str(d)).stdout
