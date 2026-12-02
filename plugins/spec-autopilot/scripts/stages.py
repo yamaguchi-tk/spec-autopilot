@@ -196,7 +196,25 @@ def only_tests_and_docs(root, a, b):
         changed = git_lines(root, "diff", "--name-only", f"{a}..{b}")
     except RuntimeError:
         return False
-    return all(TEST_PATH.search(f) or NOT_CODE.search(f) for f in changed)
+    return all(TEST_PATH.search(f) or NOT_CODE.search(f) or same_code(root, a, b, f) for f in changed)
+
+
+COMMENT = re.compile(r"(^|\s)(#|//).*$")
+
+
+def code_of(root, rev, path):
+    """行頭か空白の後の # と // からのコメントと、空白を除いた中身。ファイルが無ければ None。"""
+    out = run_git(root, ["show", f"{rev}:{path}"])
+    if out.returncode != 0:
+        return None
+    text = out.stdout
+    return [re.sub(r"\s+", "", COMMENT.sub("", line)) for line in text.splitlines() if re.sub(r"\s+", "", COMMENT.sub("", line))]
+
+
+def same_code(root, a, b, path):
+    """a と b で、コメントと空白を除いた中身が同じか（評価の後のコメントだけの直しを、コードの変更に数えない）。"""
+    before = code_of(root, a, path)
+    return before is not None and before == code_of(root, b, path)
 
 
 def plan(text):
