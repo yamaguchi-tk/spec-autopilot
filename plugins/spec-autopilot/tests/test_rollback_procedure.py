@@ -33,3 +33,14 @@ def test_child_may_differ_from_the_parent_only_in_the_rollback_row(repo):
     r = queue_by_advisor(repo, d)
     assert r.returncode == 0, out(r)
     assert state(d)["phase"] == "queued"
+
+
+@pytest.mark.parametrize("row", ["- ロールバック: コマンド: echo x", "- ロールバック: revert の PR をマージし、デプロイの完了を確かめる"])
+def test_child_whose_rollback_row_is_not_a_procedure_must_match_the_parent(repo, row):
+    parent = parent_goal(repo)
+    d = child_spec(repo, parent)
+    p = d / "spec.md"
+    p.write_text(p.read_text(encoding="utf-8").replace("- ロールバック:", row), encoding="utf-8")
+    both_ran(asked=d)
+    r = queue_by_advisor(repo, d)
+    assert r.returncode == 1 and "自走の範囲" in r.stdout, out(r)

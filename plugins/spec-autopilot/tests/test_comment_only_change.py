@@ -42,3 +42,33 @@ def test_comment_or_whitespace_only_change_is_allowed(git, after):
 def test_a_code_change_is_still_counted(git, after):
     root, a = git
     assert not stages.only_tests_and_docs(root, a, commit(root, after))
+
+
+@pytest.mark.parametrize("name,before,after", [
+    ("a.py", "x = n // 60\n", "x = n // 6\n"),
+    ("a.py", "if a:\n    f()\n    g()\n", "if a:\n    f()\ng()\n"),
+    ("a.py", 'x = "a b"\n', 'x = "ab"\n'),
+    ("a.py", 'x = "a #b"\n', 'x = "a #c"\n'),
+    ("a.c", "#define X 1\n", "#define X 2\n"),
+    ("a.md", "## 自走の範囲\n", "## 範囲\n"),
+    ("a.tf", "x = 1\n", "x = 1 # c\n"),
+])
+def test_changes_that_only_look_like_comments_are_counted(git, name, before, after):
+    root, _ = git
+    a = commit(root, before, name)
+    assert not stages.only_tests_and_docs(root, a, commit(root, after, name))
+
+
+def test_a_mode_change_is_counted(git):
+    root, _ = git
+    a = commit(root, "x = 1\n", "a.sh")
+    (root / "a.sh").chmod(0o755)
+    assert not stages.only_tests_and_docs(root, a, commit(root, "x = 1\n", "a.sh"))
+
+
+def test_a_file_that_is_not_utf8_is_counted(git):
+    root, _ = git
+    (root / "b.py").write_bytes(b"\xff\xfe# x\n")
+    a = commit(root, "x = 1\n", "a.py")
+    (root / "b.py").write_bytes(b"\xff\xfe# y\n")
+    assert not stages.only_tests_and_docs(root, a, commit(root, "x = 1\n", "a.py"))
