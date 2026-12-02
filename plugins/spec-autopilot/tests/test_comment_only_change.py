@@ -60,16 +60,16 @@ def test_changes_that_only_look_like_comments_are_counted(git, name, before, aft
 
 def test_a_mode_change_is_counted(git):
     root, _ = git
-    a = commit(root, "x = 1\n", "a.sh")
-    (root / "a.sh").chmod(0o755)
-    assert not stages.only_tests_and_docs(root, a, commit(root, "x = 1\n", "a.sh"))
+    a = commit(root, "x = 1\n", "a.tf")
+    (root / "a.tf").chmod(0o755)
+    assert not stages.only_tests_and_docs(root, a, commit(root, "x = 1\n", "a.tf"))
 
 
 def test_a_file_that_is_not_utf8_is_counted(git):
     root, _ = git
-    (root / "b.py").write_bytes(b"\xff\xfe# x\n")
+    (root / "b.tf").write_bytes(b"\xff\xfe# x\n")
     a = commit(root, "x = 1\n", "a.py")
-    (root / "b.py").write_bytes(b"\xff\xfe# y\n")
+    (root / "b.tf").write_bytes(b"\xff\xfe# y\n")
     assert not stages.only_tests_and_docs(root, a, commit(root, "x = 1\n", "a.py"))
 
 
@@ -82,3 +82,30 @@ def test_heredocs_inner_spaces_and_other_languages_are_counted(git, name, before
     root, _ = git
     a = commit(root, before, name)
     assert not stages.only_tests_and_docs(root, a, commit(root, after, name))
+
+
+@pytest.mark.parametrize("name,before,after", [
+    ("a.tf", "/*\nold\n*/\nx = 1\n", "/*\nold\n# */ resource \"x\" \"y\" {} /*\n*/\nx = 1\n"),
+    ("a.tf", "x = 1\n", "# tflint-ignore: aws_x\nx = 1\n"),
+    ("a.tf", "x = 1\n", "#trivy:ignore:AVD-AWS-0001\nx = 1\n"),
+    ("a.hcl", "x = 1\n", "#checkov:skip=CKV_1\nx = 1\n"),
+])
+def test_block_comments_and_directive_comments_are_counted(git, name, before, after):
+    root, _ = git
+    a = commit(root, before, name)
+    assert not stages.only_tests_and_docs(root, a, commit(root, after, name))
+
+
+def test_moving_code_into_tests_is_counted(git):
+    root, a = git
+    (root / "tests").mkdir()
+    subprocess.run(["git", "mv", "main.tf", "tests/main.tf"], cwd=root, check=True)
+    subprocess.run(["git", "-c", "user.name=t", "-c", "user.email=t@t", "commit", "-qm", "mv"], cwd=root, check=True)
+    b = subprocess.run(["git", "rev-parse", "HEAD"], cwd=root, capture_output=True, text=True).stdout.strip()
+    assert not stages.only_tests_and_docs(root, a, b)
+
+
+def test_an_hcl_comment_only_change_is_allowed(git):
+    root, _ = git
+    a = commit(root, "x = 1\n", "a.hcl")
+    assert stages.only_tests_and_docs(root, a, commit(root, "# 説明\nx = 1\n", "a.hcl"))
