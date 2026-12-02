@@ -1,4 +1,4 @@
-- commit: c66a7f587d42f16af84b683ec8d7ad26c0e67af9
+- commit: 2a462e08d2ed1293e7b6251a395bfb75ac7004d2
 
 $ sed -n 37,52p plugins/spec-autopilot/tests/test_spec_command.py
 def test_every_commands_md_reference_in_commands_stages_and_principles_exists():
@@ -18,17 +18,8 @@ def test_every_commands_md_reference_in_commands_stages_and_principles_exists():
     assert not missing, f"実在しない参照: {missing}"
     assert SPEC_CMD.is_file() and AUTOPILOT_CMD.is_file()
 
-$ grep -rn 'commands/spec.md' plugins/spec-autopilot/references/stages plugins/spec-autopilot/references/principles | cut -d: -f1,2
-plugins/spec-autopilot/references/stages/b-agree.md:15
-plugins/spec-autopilot/references/stages/b-agree.md:17
-plugins/spec-autopilot/references/principles/asking.md:9
-plugins/spec-autopilot/references/stages/prepare-a.md:15
-plugins/spec-autopilot/references/stages/prepare-a.md:33
-plugins/spec-autopilot/references/principles/index.md:9
+$ grep -rn 'commands/spec.md' plugins/spec-autopilot/references/stages plugins/spec-autopilot/references/principles | wc -l
+       6
 
-$ python3 .autopilot-qa/check_hr7.py
-R1 pass
-R2 pass
-
-$ source .venv/bin/activate && python3 -m pytest <spec の - 回帰テスト: の 7 ファイル> -q -n auto
-659 passed in 147.07s (0:02:27)
+$ source .venv/bin/activate && python3 -m pytest plugins/spec-autopilot/tests/test_advisor_approval.py plugins/spec-autopilot/tests/test_autopilot.py plugins/spec-autopilot/tests/test_spec_autopilot_wiring.py plugins/spec-autopilot/tests/test_goal_command.py plugins/spec-autopilot/tests/test_spec_command.py plugins/spec-autopilot/tests/test_reviewer_tools.py plugins/spec-autopilot/tests/test_playbook_sources.py plugins/spec-autopilot/tests/test_ladder.py plugins/spec-autopilot/tests/test_agent_gate.py plugins/spec-autopilot/tests/test_handbook_router.py -q -n auto
+786 passed in 80.22s (0:01:20)

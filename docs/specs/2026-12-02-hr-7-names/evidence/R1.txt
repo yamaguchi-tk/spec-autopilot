@@ -1,9 +1,12 @@
-- commit: c66a7f587d42f16af84b683ec8d7ad26c0e67af9
+- commit: 2a462e08d2ed1293e7b6251a395bfb75ac7004d2
+
+$ git diff 324d58c 2a462e0 -- plugins/spec-autopilot/references/stages/ | grep -E '^[-+][^-+]' | cut -c1-60
+(origin/main の取り込みは c-build.md の C の 2・C の 6 の本文と prepare-a.md の A の 3 の表の M の行だけを変え、見出しと項の番号は変えていない)
 
 $ cd plugins/spec-autopilot && grep -c 'commands/autopilot.md' commands/spec.md references/existing-repo.md references/playbooks/feature.md agents/autopilot-reviewer.md agents/autopilot-reviewer-fable.md agents/autopilot-reviewer-xhigh.md
 commands/spec.md:0
-references/playbooks/feature.md:0
 references/existing-repo.md:0
+references/playbooks/feature.md:0
 agents/autopilot-reviewer.md:0
 agents/autopilot-reviewer-fable.md:0
 agents/autopilot-reviewer-xhigh.md:0
@@ -11,13 +14,14 @@ agents/autopilot-reviewer-xhigh.md:0
 $ sed -n 1,2p tests/test_spec_command.py | grep -n 'commands/autopilot.md'; echo "docstring grep rc=$?"
 docstring grep rc=1
 
-$ python3 .autopilot-qa/check_hr7.py
+$ python3 .autopilot-qa/check_hr7.py; echo rc=$?
 R1 pass
 R2 pass
-(rc=0。名指しした references/stages/*.md が実在し、prepare-a.md に「## 0. 準備」「## A. 壁打ち」・0. 準備の 5〔Issue の重複〕・A の 3〔大きさ〕、b-agree.md に「## B. 合意」、c-build.md に「## C. 自走」と 3〔評価〕・5〔PR〕・6〔報告〕、return.md に「## 人に戻るとき」、c-after-done.md に「### done の後に直しを頼まれたとき」がある)
+rc=0
+(名指しした references/stages/*.md が実在し、prepare-a.md に「## 0. 準備」「## A. 壁打ち」・0. 準備の 5〔Issue の重複〕・A の 3〔大きさ〕、b-agree.md に「## B. 合意」、c-build.md に「## C. 自走」と 3〔評価〕・5〔PR〕・6〔報告〕、return.md に「## 人に戻るとき」、c-after-done.md に「### done の後に直しを頼まれたとき」がある)
 
-$ source .venv/bin/activate && python3 -m pytest plugins/spec-autopilot/tests/test_advisor_approval.py plugins/spec-autopilot/tests/test_autopilot.py plugins/spec-autopilot/tests/test_spec_autopilot_wiring.py plugins/spec-autopilot/tests/test_goal_command.py plugins/spec-autopilot/tests/test_spec_command.py plugins/spec-autopilot/tests/test_reviewer_tools.py plugins/spec-autopilot/tests/test_playbook_sources.py -q -n auto
-659 passed in 147.07s (0:02:27)
+$ source .venv/bin/activate && python3 -m pytest plugins/spec-autopilot/tests/test_advisor_approval.py plugins/spec-autopilot/tests/test_autopilot.py plugins/spec-autopilot/tests/test_spec_autopilot_wiring.py plugins/spec-autopilot/tests/test_goal_command.py plugins/spec-autopilot/tests/test_spec_command.py plugins/spec-autopilot/tests/test_reviewer_tools.py plugins/spec-autopilot/tests/test_playbook_sources.py plugins/spec-autopilot/tests/test_ladder.py plugins/spec-autopilot/tests/test_agent_gate.py plugins/spec-autopilot/tests/test_handbook_router.py -q -n auto
+786 passed in 80.22s (0:01:20)
 
-$ python3 -m pytest plugins/spec-autopilot/tests/test_ladder.py plugins/spec-autopilot/tests/test_agent_gate.py plugins/spec-autopilot/tests/test_handbook_router.py -q -n auto
-127 passed in 38.90s
+$ git grep -l -F 'commands/autopilot.md` の C の 3' -- plugins/spec-autopilot/tests
+(出力なし。旧い文言を固定するテストは無い)
