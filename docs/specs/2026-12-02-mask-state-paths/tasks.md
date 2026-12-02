@@ -6,3 +6,4 @@
 - [x] T2: 根本の原因を直す [R1, R2, R3]
   - メモ: 否定された仮説から足したコードは戻す
 - [x] T3: 同じ種類の箇所を洗い出し、同じ直しを当てる（当てないなら理由をメモに書く） [R1, R2, R3, R4, R5, R6]
+  - メモ: approve --by・light.py approve --source の approved_by は当てない。承認の要約で、spec の非目標の「state.json に書くほかの欄」に入る。PR 本文の low に書く

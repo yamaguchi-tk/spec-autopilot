@@ -1,0 +1,14 @@
+- commit: 2a2e384
+
+$ python3 -m pytest plugins/spec-autopilot/tests/test_mask_state_paths.py -v -p no:cacheprovider
+plugins/spec-autopilot/tests/test_mask_state_paths.py::test_rolled_back_masks_evidence_and_reason_and_refuses_the_same_evidence_again[repo] PASSED [ 50%]
+plugins/spec-autopilot/tests/test_mask_state_paths.py::test_rolled_back_masks_evidence_and_reason_and_refuses_the_same_evidence_again[home] PASSED [ 60%]
+============================= 10 passed in 22.57s ==============================
+
+$ bash .autopilot-qa/mut.sh 2a2e384 mut-R3-1 plugins/spec-autopilot/scripts/overnight.py "plugins/spec-autopilot/tests/test_mask_state_paths.py::test_rolled_back_masks_evidence_and_reason_and_refuses_the_same_evidence_again"
+E       AssertionError: [{'reason': 'smoke が落ちた（<repo>/log と ~/log を見た）', 'evidence': '***/repo/docs/specs/2026-12-02-game/evidence/rb.txt', ...}]
+E       assert (1 == 1 and False)
+E       AssertionError: [{'reason': 'smoke が落ちた（<repo>/log と ~/log を見た）', 'evidence': '***/home/rb.txt', ...}]
+E       assert (1 == 1 and False)
+2 failed in 5.66s
+（cmd_rolled_back の evidence の伏せを外す変異で落ち、戻した後の git status --short は空）
