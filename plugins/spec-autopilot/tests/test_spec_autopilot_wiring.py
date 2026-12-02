@@ -103,6 +103,56 @@ def test_return_and_light_sections_are_stage_files_and_the_router_keeps_only_the
     assert [l[:2] for l in light if re.match(r"\d\. ", l)] == ["1.", "2.", "3.", "4.", "5."]
 
 
+ASKING_SENTENCE = (
+    "人に問うのは、(a) 答えを人しか持たない事実、(b) 利用者の規則が 1 操作ごとに求める操作の許可（マージ・デプロイ・apply・破壊的な削除など）、"
+    "(c) 目的を変える決定（要件を落とす・狭める・非目標を広げる。要件の数・範囲・合格の条件・非目標のどれかが承認時より狭まるか広がるか）の 3 つだけで、"
+    "答えで作るものが変わる問いに限る。"
+)
+
+
+def _ref(*parts):
+    return (PLUGIN / "references" / Path(*parts)).read_text(encoding="utf-8")
+
+
+def test_asking_range_sentence_lives_only_in_asking_md_and_a2_and_return_point_to_it():
+    asking = _ref("principles", "asking.md")
+    assert asking.splitlines()[0].startswith("原則のファイル。")
+    assert "references/stages/prepare-a.md" in asking.splitlines()[0] and "references/stages/return.md" in asking.splitlines()[0]
+    assert asking.count(ASKING_SENTENCE) == 1
+    assert sum(_ref("stages", f.name).count("(a) 答えを人しか持たない事実") for f in STAGES) == 0
+    prepare = _ref("stages", "prepare-a.md")
+    assert "2. 問いは 1 回に 1 つ。人に問う範囲は原則の `references/principles/asking.md` に従う。それ以外の迷いは、4 のとおり価値観で決める。" in prepare
+    ret = _ref("stages", "return.md")
+    assert "この 1 通で人に問うのは、原則の `references/principles/asking.md` の範囲に当たる点だけにする。それ以外の迷いは、人に問わず、" in ret
+
+
+def test_no_confirmation_sentence_lives_only_in_no_waiting_md_and_c_build_points_to_it():
+    no_waiting = _ref("principles", "no-waiting.md")
+    assert no_waiting.splitlines()[0].startswith("原則のファイル。")
+    assert "references/stages/c-build.md" in no_waiting.splitlines()[0]
+    assert no_waiting.count("ここからは人に確認しない。") == 1
+    assert sum(_ref("stages", f.name).count("ここからは人に確認しない") for f in STAGES) == 0
+    build = _ref("stages", "c-build.md")
+    assert "## C. 自走\n\n原則の `references/principles/no-waiting.md` に従う。implementer と reviewer（評価役）の agent は" in build
+    # 自走に固有の価値観で決める手順と、段に固有の「待たず」の文は段のファイルに残る
+    assert "(c) 目的を変える決定（要件を落とす・狭める・非目標を広げる）は、検証役が反証なしでも自走で決めず" in build
+    assert "見つけるのを待たず" in _ref("stages", "prepare-a.md")
+    assert "次のレビューを待たずに" in build
+
+
+def test_map_has_a_row_for_each_moved_hr6_sentence_with_an_existing_destination():
+    map_md = (REPO / "docs" / "specs" / "2026-12-02-handbook-router" / "map.md").read_text(encoding="utf-8")
+    section = map_md.split("## hr-6 T2:", 1)[1]
+    rows = [l for l in section.splitlines() if l.startswith("| ") and not l.startswith("| 旧版") and not l.startswith("|---")]
+    assert len(rows) == 3
+    for row in rows:
+        dest = row.split("|")[3]
+        m = re.search(r"(references/principles/[\w-]+\.md|references/stages/[\w-]+\.md):(\d+)", dest)
+        assert m, row
+        lines = (PLUGIN / m.group(1)).read_text(encoding="utf-8").splitlines()
+        assert 1 <= int(m.group(2)) <= len(lines), row
+
+
 def test_light_py_and_readme_name_the_stage_file_that_holds_l():
     script = (PLUGIN / "scripts" / "light.py").read_text(encoding="utf-8")
     readme = (PLUGIN / "README.md").read_text(encoding="utf-8")

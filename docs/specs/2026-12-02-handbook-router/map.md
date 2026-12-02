@@ -193,3 +193,13 @@ path は plugins/spec-autopilot の下。行の数え方: 旧版の行は hr-5 �
 | 人に戻るとき の承認し直しの 4（79 行） | 4. `CLI approve <dir | 段のファイル: references/stages/return.md:31（文は動かしただけ） | blocked |
 | 人に戻るとき の承認し直しの 5（80 行） | 5. 通った巡は、approved_by | 段のファイル: references/stages/return.md:32（文は動かしただけ） | blocked |
 | 人に戻るとき（返事を受けたら）（82 行） | 返事を受けたら spec を直し（この版 | 段のファイル: references/stages/return.md:34（文は動かしただけ） | blocked |
+
+## hr-6 T2: 動かした文と消した重複の句（行き先は原則のファイル references/principles/asking.md・no-waiting.md の path:行）
+
+path は plugins/spec-autopilot の下。行の数え方: 旧版の行は hr-6 の T2 の前の版（347d602。段のファイルの文は 5934010 と同じ）の references/stages/ の行。A の 2 の範囲の文は asking.md へ 1 文字も変えず動かし、人に戻るときの同じ範囲の句は消して asking.md を指す 1 文に替え、C の頭の「ここからは人に確認しない。」は no-waiting.md へ動かした。段のファイルの元の位置には、原則を指す 1 文を置く。
+
+| 旧版の段と項 | 文の頭（20 字ほど） | 行き先 | 読まれる phase |
+|---|---|---|---|
+| A の 2 の人に問う範囲の文（references/stages/prepare-a.md:30） | 人に問うのは、(a) 答えを人しか | 原則のファイル: references/principles/asking.md:5（文は動かしただけ。prepare-a.md:30 は asking.md を指す 1 文） | discovery |
+| 人に戻るとき（人に問う範囲の句）（references/stages/return.md:24） | この 1 通で人に問うのは、(a) 答 | 原則のファイル: references/principles/asking.md:5（句は消して重複を無くし、return.md:24 は asking.md を指す 1 文。範囲の中身は A の 2 の文と同じ） | blocked |
+| C. 自走 の頭（references/stages/c-build.md:5） | ここからは人に確認しない。 | 原則のファイル: references/principles/no-waiting.md:5（文は動かしただけ。c-build.md:5 は no-waiting.md を指す 1 文） | building |

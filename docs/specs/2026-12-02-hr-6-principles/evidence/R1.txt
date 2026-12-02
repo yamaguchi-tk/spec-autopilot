@@ -1,0 +1,19 @@
+- commit: 523b483bff34831342e4e78dccda5212d46b8f2c
+
+（作業ディレクトリは plugins/spec-autopilot。旧版は 5934010）
+$ grep -c -F "(a) 答えを人しか持たない事実" references/stages/*.md references/principles/*.md
+references/stages/b-agree.md:0
+references/stages/c-after-done.md:0
+references/stages/c-build.md:0
+references/stages/light.md:0
+references/stages/prepare-a.md:0
+references/stages/return.md:0
+references/principles/no-waiting.md:0
+references/principles/asking.md:1
+$ grep -n -F "references/principles/asking.md" references/stages/*.md | cut -c1-120
+references/stages/return.md:24:この 1 通で人に問うのは、原則の `references/principles/asking.md` の範囲
+references/stages/prepare-a.md:30:2. 問いは 1 回に 1 つ。人に問う範囲は原則の `references/principles/as
+$ python3 .autopilot-qa/check_hr6.py   （repo の root で。旧版の prepare-a.md:30 から「人に問うのは、…問いに限る。」を切り出して asking.md に 1 件あることと、prepare-a.md・return.md の差分がその文・句の置き換えだけであることを確かめる）
+R1 pass
+R2 pass
+R3 pass
