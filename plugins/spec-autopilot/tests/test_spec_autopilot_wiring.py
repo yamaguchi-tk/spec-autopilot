@@ -76,7 +76,7 @@ def test_build_section_is_two_stage_files_and_the_router_keeps_only_the_heading_
     assert not [l for l in build if l.startswith("### ")]
     after = (PLUGIN / "references" / "stages" / "c-after-done.md").read_text(encoding="utf-8").splitlines()
     assert after[0].startswith("段のファイル（C. 自走の done の後の直しと行き詰まり）。振り分け役 `commands/autopilot.md` の同じ見出しから読む。")
-    assert [l for l in after if l.startswith("#")] == ["### done の後に直しを頼まれたとき", "### 行き詰まり"]
+    assert [l for l in after if l.startswith("#")] == ["### done の後に直しを頼まれたとき", "### 行き詰まり", "### 目的の spec の子の区切りで会話を軽くする"]
 
 
 def test_after_pr_and_dead_end_name_the_stage_file_that_holds_c():
@@ -272,3 +272,12 @@ def test_setup_command_writes_session_overrides_with_session_flag_and_resets_the
     assert (tmp_path / "sessions" / "wiring-session-2.models.md").is_file()
     show = subprocess.run([*ladder, "show"], env=env, capture_output=True, text=True).stdout
     assert re.search(r"^相談: .*このセッション opus-high", show, re.M), show
+
+
+def test_session_start_points_to_the_asking_file_with_the_c_exception():
+    import importlib.util
+    spec = importlib.util.spec_from_file_location("session_start_c", PLUGIN / "hooks" / "session_start.py")
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    assert mod.ASKING_FILE.is_file() and str(mod.ASKING_FILE) in mod.ADVISE
+    assert "## (c) の例外" in mod.ASKING_FILE.read_text(encoding="utf-8")

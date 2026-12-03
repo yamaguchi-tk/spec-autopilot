@@ -1,0 +1,55 @@
+"""spec に決めていない点（「未決」「TBD」）が残ったまま承認に進めないことを、入口（CLI lint）から確かめる。"""
+import pytest
+
+from test_autopilot import GOOD_SPEC, repo  # noqa: F401（repo は fixture）
+from test_stages import lint
+
+LINE = "- playbook: feature\n"
+
+
+def with_line(line):
+    return GOOD_SPEC.replace(LINE, f"{LINE}{line}\n")
+
+
+def test_good_spec_passes(repo):
+    assert lint(repo, GOOD_SPEC).returncode == 0
+
+
+@pytest.mark.parametrize("word", ["未決", "TBD", "tbd"])
+def test_lint_rejects_undecided_words(repo, word):
+    r = lint(repo, with_line(f"- 通知の先は{word}"))
+    assert r.returncode == 1 and word in r.stdout, r.stdout
+
+
+def test_undecided_word_in_a_comment_does_not_count(repo):
+    r = lint(repo, with_line("<!-- 未決の点はここに書かない -->"))
+    assert r.returncode == 0, r.stdout
+
+
+def test_a_settled_sentence_with_hito_ga_kimeru_passes(repo):
+    # 「マージは人が決める」は、人に残すと決めた文で、決めていない点ではない
+    assert lint(repo, with_line("- マージは人が決める")).returncode == 0
+
+
+def test_undecided_word_in_a_multiline_comment_does_not_count(repo):
+    assert lint(repo, with_line("<!--\n未決\n-->")).returncode == 0
+
+
+def test_undecided_word_after_an_unclosed_comment_counts(repo):
+    r = lint(repo, with_line("<!-- 未決"))
+    assert r.returncode == 1 and "決めていない点「未決」" in r.stdout, r.stdout
+
+
+@pytest.mark.parametrize("word", ["未決済の注文", "未決裁の申請", "未決算", "TBDX", "XTBD"])
+def test_compound_words_are_not_undecided(repo, word):
+    assert lint(repo, with_line(f"- 対象は{word}")).returncode == 0
+
+
+def test_error_shows_the_line(repo):
+    r = lint(repo, with_line("- 通知の先は未決"))
+    assert "- 通知の先は未決" in r.stdout, r.stdout
+
+
+@pytest.mark.parametrize("line", ["- 置き場は `src/tbd.js`", "    - URL: https://example.com/tbd/page", "- 旗は TBD_FLAG", "- 版は TBD2"])
+def test_code_url_and_identifiers_are_not_undecided(repo, line):
+    assert lint(repo, with_line(line)).returncode == 0
