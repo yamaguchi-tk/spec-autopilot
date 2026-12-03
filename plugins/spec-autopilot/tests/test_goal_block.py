@@ -61,7 +61,7 @@ def test_blocked_child_keeps_its_requirement_after_the_child_spec_md_is_gone(rep
     set_phase(c2, "done")
     leave_branch(c1)
     r = run(repo, "goal", str(parent))
-    assert "R1: c1（blocked）" in r.stdout and "子なし" not in r.stdout, out(r)
+    assert f"R1: {c1.name}（blocked）" in r.stdout and "子なし" not in r.stdout, out(r)
     assert stop(repo, tmp_path, human_row()).get("decision") != "block"
 
 

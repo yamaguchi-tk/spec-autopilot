@@ -981,7 +981,10 @@ def cmd_lint(a):
 
 def queue_minutes(d):
     """承認から夜の終わりまでの見込み（予算とマージ後の予算）。"""
-    budget, post = stages.budgets((d / "spec.md").read_text(encoding="utf-8"))
+    try:
+        budget, post = stages.budgets((d / "spec.md").read_text(encoding="utf-8"))
+    except FileNotFoundError:  # 別のブランチの spec（spec.md が作業ツリーに無い）の見込みは数えない
+        return 0
     return budget + post
 
 
@@ -1118,6 +1121,8 @@ def cmd_approve(a):
     by = advisor_approval.BY_PREFIX + by if a.by_advisor else by
     if a.goal: return goal.approve(d, by, scope, warnings, session)  # noqa: E701
     advisor_approval.record_approval(s, text, scope, excused)  # 次の --by-advisor が突き合わせる控えと、数えなかった確かめられないの主張を state に置く（enqueue・begin はそのまま save する）
+    if child:
+        s["parent"] = goal.parent_record(d)  # spec.md が追われないブランチへ切り替えた後も、goal・次の子の承認が親のつながりを読めるように残す
     if a.queue:
         return enqueue(d, s, by, session, warnings)
     budget = begin(d, s, by, s.get("phase"))
