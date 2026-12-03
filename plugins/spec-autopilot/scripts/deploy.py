@@ -7,7 +7,6 @@ import time
 from pathlib import Path
 
 import carry
-import iac_import
 import stages
 from stages import COMMENT_BLOCK, MAX_REWORKS, QA_ROW, repo_root, section
 
@@ -51,7 +50,6 @@ def scope_rows(text):
 
 REVERT = "revert の PR をマージし、デプロイの完了を確かめる"
 ROLLBACK_CMD = re.compile(r"^コマンド:[ \t]*(\S.*?)[ \t]*$")
-ROLLBACK_STEPS = re.compile(r"^手順:[ \t]*\S")  # 人が打つ戻し方（取り込みの spec の removed ブロックなど）。agent がマージしない範囲（PR まで）だけ
 
 
 def rollback_cmd(text):
@@ -99,8 +97,8 @@ SHAPE_CHECKS = {
              lambda v: f"自走の範囲の `- 通知:` は「{'」「'.join(NOTIFY)}」のどれか（今は「{v}」）"),
     "AWS の profile": (lambda v: v != "なし" and not PROFILE.match(v),
                        lambda v: f"自走の範囲の `- AWS の profile:` は profile の名前か「なし」（今は「{v}」）"),
-    "ロールバック": (lambda v: bool(v) and v != REVERT and not ROLLBACK_CMD.match(v) and not ROLLBACK_STEPS.match(v),
-                     lambda v: f"自走の範囲の `- ロールバック:` は「{REVERT}」か「コマンド: <1 行のコマンド>」か「手順: <人が打つ戻し方>」のどれか（今は「{v}」）"),
+    "ロールバック": (lambda v: bool(v) and v != REVERT and not ROLLBACK_CMD.match(v),
+                     lambda v: f"自走の範囲の `- ロールバック:` は「{REVERT}」か「コマンド: <1 行のコマンド>」のどちらか（今は「{v}」）"),
     "デプロイの起動": (lambda v: bool(v) and v not in (AUTO_DEPLOY, NO_DEPLOY) and not ROLLBACK_CMD.match(v),
                  lambda v: f"自走の範囲の `- デプロイの起動:` は「{AUTO_DEPLOY}」か「コマンド: <1 行のコマンド>」か「{NO_DEPLOY}」のどれか（今は「{v}」）"),
 }
@@ -156,39 +154,7 @@ def scope_lint(text, root=None):
     if rows is None:
         return [f"spec.md に「## {SCOPE_SECTION}」の節が無い（{'・'.join(SCOPE_KEYS)} の 6 行）"], []
     errors, warnings = _scope_needs(text, rows, root)
-    if rows.get("範囲") in (MERGE, FULL) and ROLLBACK_STEPS.match(rows.get("ロールバック") or ""):
-        errors.append(f"`- ロールバック: 手順:` は範囲が「{PR}」のときだけ（agent がマージする範囲では、夜の間に打てる戻し方を書く）")
-    names = playbook_names(text)
-    if "iac" in names and "iac-import" not in names and not NO_IMPORT.search(COMMENT_BLOCK.sub("", section(text, "制約") or "")):
-        errors.append("playbook に iac があるので、「## 制約」に `- 取り込み: なし` と書くか、既にある資源を取り込むなら playbook に iac-import を足す"
-                      "（書き漏れた取り込みは、revert をマージしたときに取り込んだ資源を消す）")
-    if "iac-import" in names:
-        if "iac" not in names:
-            errors.append("playbook の iac-import は iac と並べる（`- playbook: iac、iac-import`。plan の手順と認証は iac が決める）")
-        if rows.get("範囲") in (MERGE, FULL):
-            errors.append(f"playbook に iac-import があるので、範囲は「{PR}」にする（revert をマージすると取り込んだ資源を消す。戻し方は removed ブロックの手順にする）")
-        if not ROLLBACK_STEPS.match(rows.get("ロールバック") or ""):
-            errors.append("playbook に iac-import があるので、ロールバックは「手順: removed ブロックで state から外す PR をマージする」の形にする（revert をマージすると取り込んだ資源を消す）")
     return _row_errors(text, rows) + _shape_errors(rows) + errors, warnings
-
-
-NO_IMPORT = re.compile(r"^- 取り込み:[ \t]*なし[ \t]*$", re.M)
-
-
-def playbook_names(text):
-    """「## 制約」の `- playbook:` の名前の集合（読めなければ空）。"""
-    m = re.search(r"^- playbook:(.*)$", COMMENT_BLOCK.sub("", section(text, "制約") or ""), re.M)
-    return {n.strip() for n in m.group(1).split("、")} if m else set()
-
-
-EMPTY_TREE = "4b825dc642cb6eb9a060e54bf8d69288fbee4904"
-
-
-def import_errors(d, s):
-    """playbook に iac-import が無い spec の差分の取り込みの ERROR（iac_import.py）。"""
-    if "iac-import" in playbook_names((d / "spec.md").read_text(encoding="utf-8")):
-        return []
-    return iac_import.import_errors(repo_root(d), s.get("start") or EMPTY_TREE)  # 着手の commit が無い repo は全部を差分に数える
 
 
 def scope_of(d):
@@ -365,13 +331,12 @@ def deploys_of_last_merge(d, s):
 
 
 def stage_errors(d, s, rows, stage="all"):
-    """段ごとの証拠の要求（stages.check）を、検査の時点・積んだ要件・最後のマージとそのデプロイの時刻で当てる。取り込みの検査（import_errors）も合わせて返す。"""
+    """段ごとの証拠の要求（stages.check）を、検査の時点・積んだ要件・最後のマージとそのデプロイの時刻で当てる。"""
     parked = {p.get("req") for p in parked_ops(d, s) if p.get("req")}
     deployed = qa_origins(d, s)
     merges = s.get("merges") or []
     errors = stages.check(d, rows, parked, max(deployed) if deployed else None, stage,
                           merges[-1].get("sha") if merges else None, s.get("reviews") or [], s.get("approved_at"), no_deploy(d))
-    errors += import_errors(d, s)
     if going_back(s):
         late = stages.deployed_reqs((d / "spec.md").read_text(encoding="utf-8"))
         errors += [f"{rid} は段がデプロイ後で、本番は spec のマージを戻した後なので pass にしない（unverified にして park で積む）"

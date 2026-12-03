@@ -9,7 +9,6 @@
 - 想定するのは事故（main が人の承認の無い子を回すこと）。承認の記録の書き換えは守らない
 """
 import fcntl
-import hashlib
 import json
 import os
 import re
@@ -144,27 +143,8 @@ def last_sibling_queued_at(d, name):
     return max(times)
 
 
-ROLLBACK_ROW = re.compile(r"^- ロールバック:.*$", re.M)
-OWN_ROLLBACK = re.compile(r"^- ロールバック:[ \t]*手順:[ \t]*\S")
-
-
-def own_rollback_scope(d, parent):
-    """子の自走の範囲の節の、ロールバックの行だけを親の今の行に差し替えたハッシュ（子はロールバックの行だけ親と違ってよい。
-    取り込みの spec の removed ブロックのように、戻し方は子ごとに違うため。子の行が「手順:」のときだけ）。読めなければ None。"""
-    try:
-        mine = section((d / "spec.md").read_text(encoding="utf-8"), "自走の範囲")
-        rows = ROLLBACK_ROW.findall(COMMENT_BLOCK.sub("", section((parent / "spec.md").read_text(encoding="utf-8"), "自走の範囲") or ""))
-    except OSError:
-        return None
-    own = ROLLBACK_ROW.findall(COMMENT_BLOCK.sub("", mine or ""))
-    if mine is None or len(rows) != 1 or len(own) != 1 or not OWN_ROLLBACK.match(own[0]):
-        return None  # 違ってよいのは agent が打たない「手順:」だけ（コマンドや revert は人が親で見た行と同じでないと通さない）
-    body = ROLLBACK_ROW.sub(lambda _: rows[0], COMMENT_BLOCK.sub("", mine))
-    return hashlib.sha256(body.strip().encode("utf-8")).hexdigest()
-
-
 def child_errors(d, scope, session, origin):
-    """子の承認の条件（親が目的として承認されている・自走の範囲の節が親と同じ〔子のロールバックの行が `手順:` ならその行だけ違ってよい〕・`- 親の要件:` が全部親にある・相談役の条件）
+    """子の承認の条件（親が目的として承認されている・自走の範囲の節が親と同じ・`- 親の要件:` が全部親にある・相談役の条件）
     を満たさないものの一覧と、数えなかった確かめられないの主張の (errors, excused)。errors が空なら通る。足りない条件は全部挙げる。
     origin は承認の起点（consent.origin。lint が通した中身なら lint が初めて見た時刻で、spec.md の最後の変更とは限らない）。"""
     errors, goal_at = [], 0.0
@@ -183,8 +163,8 @@ def child_errors(d, scope, session, origin):
         g, ids = parent_facts(d.parent / name)
         if g is None:
             errors.append(f"親 spec {name} が目的として承認されていない（`approve --goal` の記録が無い）")
-        elif g["scope_sha256"] not in (scope, own_rollback_scope(d, d.parent / name)):
-            errors.append("`## 自走の範囲` の節が親の承認のときと違う（子は親と同じ節だけを受ける。子のロールバックの行が `手順:` なら、その行だけ違ってよい）")
+        elif g["scope_sha256"] != scope:
+            errors.append("`## 自走の範囲` の節が親の承認のときと違う（子は親と同じ節だけを受ける）")
         if g is not None and isinstance(g.get("at"), (int, float)) and not isinstance(g["at"], bool):
             goal_at = float(g["at"])  # 親の目的の承認より後の、この子についての否を数える（読めなければ全部数える）
         if ids is None:

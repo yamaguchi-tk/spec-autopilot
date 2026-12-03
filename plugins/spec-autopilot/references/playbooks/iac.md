@@ -1,10 +1,9 @@
 # playbook: iac（Terraform などで環境を作る・変える）
 
-選ぶとき: Terraform などで AWS・GCP の資源を作る・変える・消す spec。権限を絞る変更もここ。既にある資源を Terraform に取り込む spec は、`iac、iac-import` と並べる。
+選ぶとき: Terraform などで AWS・GCP の資源を作る・変える・消す spec。権限を絞る変更もここ。
 
 ## spec を書くとき（A・B）
 
-- 「## 制約」に、既にある資源を取り込まないなら `- 取り込み: なし` を書く。取り込むなら playbook に `iac-import` を並べる（どちらも無いと lint が止める。書き漏れた取り込みは、範囲がマージ以上で戻し方が revert のままだと、revert をマージしたときに取り込んだ資源を消す）
 - QA の方向性に、対象のアカウントでの plan（`terraform plan -lock=false`。state を書かない）を確かめ方に書く。作業ディレクトリ・backend の設定・`-var-file` か workspace・認証の profile か role と、対象のアカウント ID を書く
 - 合格基準は「エラーが無く、作る <n>・変える <n>・消す <n>（消す・置き換えは 0 か、列挙したものだけ）」の形で数を書く。`terraform validate`・`fmt` だけを証拠にしない（plan も apply も回さずに done にした spec が、新しいアカウントの初回の apply で落ちる指摘を 10 件受けた）
 - plan を回す認証が手元に無いなら、合意の前に人に聞く。人が、plan を CI で回す・対象のアカウントがまだ無いなどと答えたときだけ、合格基準に `unverified（<人の答えの要約。CI の workflow のパスか、対象のアカウントが無い理由>）` と書き、QA の方向性に `- unverified の承認: R<n>（同じ理由）` を書く（人に聞かずに書かない。承認のときは先頭に示す）
