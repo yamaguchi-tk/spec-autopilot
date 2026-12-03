@@ -1,0 +1,102 @@
+"""目的の spec で、親・子の spec.md が作業ツリーに無くなった後（既定のブランチへ切り替えた後）も、goal の記録で判定が続くこと（#290・#292）。
+spec.md は子のブランチでだけ追われる。切り替えは spec.md を消すことで再現する（state.json は git が追わないので残る）。"""
+import json
+import time
+
+import pytest
+
+from test_advisor_approval import both_ran, out
+from test_autopilot import init_spec, repo, run, state, user_says  # noqa: F401
+from test_goal_child import child_spec, parent_goal, queue_by_advisor
+from test_goal_stop import demand, goal_with_children, human_row, set_phase, stop
+
+
+def leave_branch(*dirs):
+    """spec.md が追われていない側のブランチへ切り替えた後の作業ツリー。"""
+    for d in dirs:
+        (d / "spec.md").unlink()
+
+
+def test_child_is_approved_after_the_parent_spec_md_is_gone(repo):
+    parent = parent_goal(repo)
+    d = child_spec(repo, parent, reqs="R1")
+    leave_branch(parent)
+    both_ran(asked=d)
+    r = queue_by_advisor(repo, d)
+    assert r.returncode == 0, out(r)
+    assert state(d)["phase"] == "queued"
+
+
+def test_goal_command_lists_the_parent_requirements_after_the_parent_spec_md_is_gone(repo):
+    parent, _ = goal_with_children(repo, ("c1", "R1", "done"))
+    leave_branch(parent)
+    r = run(repo, "goal", str(parent))
+    assert "R1: " in r.stdout and "c1（done）" in r.stdout and "R2: 子なし" in r.stdout, out(r)
+    assert "読めない" not in r.stdout
+
+
+def test_stop_demands_the_requirement_without_a_child_after_the_parent_spec_md_is_gone(repo, tmp_path):
+    parent, _ = goal_with_children(repo, ("c1", "R1", "done"))
+    leave_branch(parent)
+    reason = demand(repo, tmp_path)
+    assert "R2" in reason and "読めない" not in reason
+
+
+def queued_children(repo, parent):
+    """相談役 2 本の記録で承認した子 c1（R1）・c2（R2）。"""
+    c1, c2 = child_spec(repo, parent, "c1", "R1"), child_spec(repo, parent, "c2", "R2")
+    time.sleep(0.02)
+    both_ran(asked=c1)
+    assert queue_by_advisor(repo, c1).returncode == 0
+    time.sleep(0.02)
+    both_ran(asked=c2)
+    assert queue_by_advisor(repo, c2).returncode == 0
+    return c1, c2
+
+
+def test_blocked_child_keeps_its_requirement_after_the_child_spec_md_is_gone(repo, tmp_path):
+    parent = parent_goal(repo)
+    c1, c2 = queued_children(repo, parent)
+    set_phase(c1, "blocked")
+    set_phase(c2, "done")
+    leave_branch(c1)
+    r = run(repo, "goal", str(parent))
+    assert "R1: c1（blocked）" in r.stdout and "子なし" not in r.stdout, out(r)
+    assert stop(repo, tmp_path, human_row()).get("decision") != "block"
+
+
+def test_second_child_needs_its_own_consultation_after_the_first_child_spec_md_is_gone(repo):
+    parent = parent_goal(repo)
+    first, second = child_spec(repo, parent, "first", "R1"), child_spec(repo, parent, "second", "R2")
+    time.sleep(0.02)
+    both_ran(asked=first)
+    assert queue_by_advisor(repo, first).returncode == 0
+    leave_branch(first)
+    r = queue_by_advisor(repo, second)
+    assert r.returncode == 1 and "fable-advisor" in r.stdout, out(r)
+    assert state(second)["phase"] == "discovery"
+
+
+def block_with_rollback_note(d, no_rollback):
+    set_phase(d, "blocked")
+    s = state(d)
+    if no_rollback:
+        s["blocked"]["no_rollback"] = "本番の設定を戻していない"
+    (d / "state.json").write_text(json.dumps(s), encoding="utf-8")
+
+
+@pytest.mark.parametrize("no_rollback, demands", [(True, False), (False, True)])
+def test_stop_does_not_demand_a_child_while_a_blocked_child_left_production_unreverted(repo, tmp_path, no_rollback, demands):
+    parent, (c1,) = goal_with_children(repo, ("c1", "R1", "done"))
+    block_with_rollback_note(c1, no_rollback)
+    assert (stop(repo, tmp_path, human_row()).get("decision") == "block") == demands
+
+
+def test_stop_does_not_demand_a_child_while_a_spec_of_this_session_waits_for_confirmation(repo, tmp_path):
+    goal_with_children(repo, ("c1", "R1", "done"))
+    assert "R2" in demand(repo, tmp_path)
+    other = init_spec(repo, "other")
+    user_says(repo)
+    assert run(repo, "approve", str(other), "--by", "OK").returncode == 0
+    assert run(repo, "wait", str(other), "--reason", "apply の確認").returncode == 0
+    assert stop(repo, tmp_path, human_row()).get("decision") != "block"
