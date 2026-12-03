@@ -1254,7 +1254,10 @@ def status(d):
         lines += [f"残り: {e}" for e in errors] or ["残り: なし。autopilot.py done を実行する"]
     lines.append(outside.status_line(s, d, scope_of(d), reply_needed(s, d)) if phase == "blocked" else handbook.follow(d, s))
     if memo := goal.handoff_lines(d):
-        exclude_check_scripts(repo_root(d))  # 前の版の init で作った repo でも、メモを git に載せない
+        try:
+            exclude_check_scripts(repo_root(d))  # 前の版の init で作った repo でも、メモを git に載せない
+        except (OSError, ValueError):
+            memo.append("NOTE: .git/info/exclude に区切りのメモの行を足せなかった。メモを commit しないよう確かめる")
     return lines + memo + [handbook.next_line(d, s)]
 
 

@@ -261,7 +261,10 @@ def cmd(a):
         os.close(fd)
     release(d)
     __import__("runlog").record(d, {**s, "approved_at": g.get("at")}, "done", s["done_at"])  # 親に approved_at は無いので、目的の承認の時刻から数える
-    (d / HANDOFF).unlink(missing_ok=True)  # 区切りのメモの後始末
+    try:
+        (d / HANDOFF).unlink(missing_ok=True)  # 区切りのメモの後始末
+    except OSError as e:
+        print(f"NOTE: 区切りのメモ {d / HANDOFF} を消せなかった（{type(e).__name__}）。手で消す")
     print(f"goal: {d.name} を done にした（要件 {len(ids)} 件を、子が全部 done で受け持った）")
     return 0
 

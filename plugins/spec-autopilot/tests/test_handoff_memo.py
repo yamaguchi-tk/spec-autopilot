@@ -57,7 +57,8 @@ def test_cli_status_shows_the_memo_line(repo):
     assert "引き継ぎのメモ:" in s.stdout, s.stdout
 
 
-def test_empty_parent_name_is_rejected_by_child_errors(tmp_path):
+def test_empty_parent_name_is_rejected_by_child_errors(tmp_path, monkeypatch):
+    monkeypatch.setenv("CLAUDE_CONFIG_DIR", str(tmp_path / ".claude-config"))
     d = child(tmp_path, "- 親 spec:\n- 親の要件: R1")
     errors, _ = goal.child_errors(d, "x", "s", 0.0)
     assert any("親 spec" in e and "1 行要る" in e for e in errors), errors
@@ -73,7 +74,10 @@ def test_status_keeps_the_memo_out_of_git(repo):
     from test_autopilot import run
     parent = __import__("pathlib").Path(run(repo, "init", "parent").stdout.strip())
     (repo / "docs" / "specs" / ".gitignore").unlink()  # 前の版の init で作った repo（行が無い）
+    exclude = repo / ".git" / "info" / "exclude"
+    exclude.write_text("".join(f"{x}\n" for x in exclude.read_text().splitlines() if "handoff.md" not in x))
     (parent / "handoff.md").write_text("x\n", encoding="utf-8")
-    run(repo, "status", str(parent))
     rel = parent.relative_to(repo) / "handoff.md"
+    assert subprocess.run(["git", "check-ignore", "-q", str(rel)], cwd=repo).returncode == 1
+    assert run(repo, "status", str(parent)).returncode == 0
     assert subprocess.run(["git", "check-ignore", "-q", str(rel)], cwd=repo).returncode == 0
