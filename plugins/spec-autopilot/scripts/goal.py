@@ -21,7 +21,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import advisor_approval  # noqa: E402
 from out import refuse, report  # noqa: E402
 from session import release, session_file  # noqa: E402
-from stages import COMMENT_BLOCK, REQ, section  # noqa: E402
+from stages import COMMENT_BLOCK, REQ, repo_root, section, try_git  # noqa: E402
 from state import load_state, save_state  # noqa: E402
 
 PARENT = re.compile(r"^- 親 spec:[ \t]*(.*?)[ \t]*$", re.M)
@@ -279,12 +279,33 @@ def parent_name(names):
 
 
 def handoff_lines(d):
-    """d が親ならその、子なら親の、区切りのメモがあれば status に出す 1 行。親が無い・spec が読めない・メモが無ければ []。"""
+    """d が親ならその、子なら親の、区切りのメモがあれば status・lineup.py next に出す行。メモは git に載せないよう、その 1 本だけを
+    .git/info/exclude に足す（前の版の init で作った repo の docs/specs/.gitignore には行が無い。clone のほかの spec には効かせない）。
+    親が無い・spec が読めない・メモが無ければ []。"""
     try:
-        if (d / HANDOFF).is_file():
-            return [f"引き継ぎのメモ: {d / HANDOFF}（読んでから続ける）"]
-        name = parent_name(parent_lines(d)[0])
-        memo = d.parent / name / HANDOFF if name else None
-        return [f"引き継ぎのメモ: {memo}（読んでから続ける）"] if memo and memo.is_file() else []
+        name = None if (d / HANDOFF).is_file() else parent_name(parent_lines(d)[0])
+        memo = d / HANDOFF if name is None else d.parent / name / HANDOFF
+        if not memo.is_file():
+            return []
     except (OSError, ValueError):
         return []
+    return [f"引き継ぎのメモ: {memo}（読んでから続ける）", *exclude_memo(memo)]
+
+
+def exclude_memo(memo):
+    """memo の repo の root からのパスを、先頭を `/` で留めて .git/info/exclude に足す（git の外では何もしない）。足せなければ NOTE の 1 行。"""
+    try:
+        root = repo_root(memo.parent)
+        out = try_git(root, ["rev-parse", "--git-path", "info/exclude"])
+        if not out or out.returncode != 0:
+            return []
+        p = Path(out.stdout.strip())
+        p = p if p.is_absolute() else root / p
+        line = "/" + re.sub(r"([*?\[\\])", r"\\\1", memo.resolve().relative_to(root.resolve()).as_posix())
+        lines = p.read_text(encoding="utf-8").splitlines() if p.exists() else []
+        if line not in lines:
+            p.parent.mkdir(parents=True, exist_ok=True)
+            p.write_text("\n".join([*lines, line]) + "\n", encoding="utf-8")
+        return []
+    except (OSError, ValueError):
+        return ["NOTE: .git/info/exclude に区切りのメモの行を足せなかった。メモを commit しないよう確かめる"]

@@ -953,14 +953,14 @@ def commit_note(s):
 
 
 def exclude_check_scripts(root):
-    """評価役が直しの確かめのために残す .autopilot-qa/ と、目的の spec の区切りのメモ（人の答えを含む）を、git add -A が拾わないようにする（git の外では何もしない）。"""
+    """評価役が直しの確かめのために残す .autopilot-qa/ を、git add -A が拾わないようにする（git の外では何もしない）。"""
     out = try_git(root, ["rev-parse", "--git-path", "info/exclude"])
     if not out or out.returncode != 0:
         return
     p = Path(out.stdout.strip())
     p = p if p.is_absolute() else root / p
     lines = p.read_text(encoding="utf-8").splitlines() if p.exists() else []
-    add = [x for x in (".autopilot-qa/", "docs/specs/*/handoff.md") if x not in lines]
+    add = [x for x in (".autopilot-qa/",) if x not in lines]
     if add:
         p.parent.mkdir(parents=True, exist_ok=True)
         p.write_text("\n".join([*lines, *add]) + "\n", encoding="utf-8")
@@ -1266,12 +1266,7 @@ def status(d):
         errors, _ = check(d)
         lines += [f"残り: {e}" for e in errors] or ["残り: なし。autopilot.py done を実行する"]
     lines.append(outside.status_line(s, d, scope_of(d), reply_needed(s, d)) if phase == "blocked" else handbook.follow(d, s))
-    if memo := goal.handoff_lines(d):
-        try:
-            exclude_check_scripts(repo_root(d))  # 前の版の init で作った repo でも、メモを git に載せない
-        except (OSError, ValueError):
-            memo.append("NOTE: .git/info/exclude に区切りのメモの行を足せなかった。メモを commit しないよう確かめる")
-    return lines + memo + [handbook.next_line(d, s)]
+    return lines + goal.handoff_lines(d) + [handbook.next_line(d, s)]
 
 
 def cmd_status(a):
