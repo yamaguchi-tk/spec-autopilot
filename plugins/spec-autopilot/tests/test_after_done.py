@@ -6,6 +6,15 @@ from test_overnight import gh, merged_pr, night  # noqa: F401
 from test_runlog import rows
 
 
+def iso(epoch):
+    from datetime import datetime
+    return datetime.fromtimestamp(epoch).astimezone().isoformat()
+
+
+def applied(repo, d, minutes=1):
+    return night(repo, "applied", str(d), "--at", iso(state(d)["done_at"] + minutes * 60))
+
+
 def done_spec(repo):
     d = approved(repo)
     make_done(repo, d)
@@ -27,7 +36,7 @@ def test_applied_records_the_time_and_logs_done_and_apply_minutes(repo):
     s = state(d)
     s.update(created_at=s["done_at"] - 60 * 60)
     (d / "state.json").write_text(json.dumps(s), encoding="utf-8")
-    r = night(repo, "applied", str(d))
+    r = applied(repo, d)
     assert r.returncode == 0, r.stdout + r.stderr
     assert state(d)["applied_at"] >= s["done_at"]
     row = rows()[-1]
@@ -37,15 +46,15 @@ def test_applied_records_the_time_and_logs_done_and_apply_minutes(repo):
 
 def test_applied_is_idempotent(repo):
     d = done_spec(repo)
-    night(repo, "applied", str(d))
+    applied(repo, d)
     at = state(d)["applied_at"]
-    assert night(repo, "applied", str(d)).returncode == 0
+    assert applied(repo, d).returncode == 0
     assert state(d)["applied_at"] == at and [x["kind"] for x in rows()].count("applied") == 1
 
 
 def test_applied_refuses_a_spec_that_is_not_done(repo):
     d = approved(repo)
-    assert night(repo, "applied", str(d)).returncode != 0
+    assert night(repo, "applied", str(d), "--at", iso(state(d)["created_at"] + 60)).returncode != 0
     assert "applied_at" not in state(d)
 
 
@@ -110,7 +119,7 @@ def test_applied_row_has_the_minutes_to_the_merge(repo, gh):
     gh.answers("pr view", [merged_pr("h1")])
     night(repo, "merged", str(d), "--pr", "7")
     s = state(d)
-    assert night(repo, "applied", str(d)).returncode == 0
+    assert applied(repo, d).returncode == 0
     row = rows()[-1]
     assert row["merged_min"] == round((s["merged_at"] - s["created_at"]) / 60, 1) and row["prs"] == [7]
 
@@ -121,5 +130,38 @@ def test_applied_leaves_no_time_when_the_row_cannot_be_written(repo):
     d = done_spec(repo)
     (Path(os.environ["SPEC_AUTOPILOT_HOME"]) / "runs.jsonl").unlink(missing_ok=True)
     (Path(os.environ["SPEC_AUTOPILOT_HOME"]) / "runs.jsonl").mkdir(parents=True)
-    assert night(repo, "applied", str(d)).returncode == 1
+    assert applied(repo, d).returncode == 1
+    assert "applied_at" not in state(d)
+
+
+def test_applied_needs_the_time_the_apply_finished(repo):
+    d = done_spec(repo)
+    assert night(repo, "applied", str(d)).returncode != 0
+    assert "applied_at" not in state(d)
+
+
+def test_applied_refuses_a_time_in_the_future(repo):
+    import time
+    d = done_spec(repo)
+    assert night(repo, "applied", str(d), "--at", iso(time.time() + 3600)).returncode != 0
+    assert "applied_at" not in state(d)
+
+
+def test_applied_refuses_a_different_time_once_recorded(repo):
+    d = done_spec(repo)
+    applied(repo, d, 1)
+    at = state(d)["applied_at"]
+    r = applied(repo, d, 2)
+    assert r.returncode != 0 and "記録済み" in r.stdout + r.stderr
+    assert state(d)["applied_at"] == at
+
+
+def test_applied_is_only_for_a_spec_whose_scope_is_pr(repo):
+    from test_overnight import full_spec
+    d = full_spec(repo)
+    s = state(d)
+    s.update(phase="done", done_at=s["created_at"] + 60)
+    (d / "state.json").write_text(json.dumps(s), encoding="utf-8")
+    r = applied(repo, d)
+    assert r.returncode != 0 and "PR まで" in r.stdout + r.stderr
     assert "applied_at" not in state(d)
