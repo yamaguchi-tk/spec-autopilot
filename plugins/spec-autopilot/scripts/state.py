@@ -16,6 +16,15 @@ def approver_line(s):
     return "承認者: " + next((v for k, v in APPROVER.items() if by.startswith(k)), "人")
 
 
+def detached_error(d, cmd):
+    """state.json があり spec.md が無い spec のディレクトリ（spec のブランチの外へ切り替えた後）に打った cmd を断る 1 行。断らないなら None。
+    autopilot.py・overnight.py の main が、spec.md 無しで動くと確かめたサブコマンドのほかを既定で断るのに使う。
+    os.path.isfile は権限の無いディレクトリでも例外を投げず False を返す（Path.is_file は python 3.12・3.13 で PermissionError を投げる）。"""
+    if d is None or not os.path.isfile(os.path.join(d, "state.json")) or os.path.isfile(os.path.join(d, "spec.md")):
+        return None
+    return f"ERROR: {os.path.join(d, 'spec.md')} が作業ツリーに無い（この spec のブランチでだけ追われている）。{cmd} はこの spec のブランチへ切り替えてから打つ"
+
+
 def load_state(d):
     return json.loads((d / "state.json").read_text(encoding="utf-8"))
 

@@ -60,7 +60,7 @@ import morning  # noqa: E402（overnight.py から出した朝の報告と通知
 import review_rules  # noqa: E402（overnight.py から出した review の前提の判定。stages・deploy だけを import する下の層）
 from out import refuse, report  # noqa: E402（goal.py が autopilot に依らないよう下の層に移した名前。テストは autopilot.<名前> で使い続ける）
 from session import open_record, record_spec, recorded_specs, release, session_file  # noqa: E402
-from state import approver_line, load_state, save_state  # noqa: E402
+from state import approver_line, detached_error, load_state, save_state  # noqa: E402
 from transcript import _iso_epoch, anomaly_line, cmd_anomalies, done_anomalies, done_usage, transcript_lines, usage_line  # noqa: E402
 
 TEMPLATES = Path(__file__).resolve().parents[1] / "templates"
@@ -1452,11 +1452,6 @@ def session_transcript():
     return p if isinstance(p, str) and p else None
 
 
-# spec.md を読むサブコマンド。子のブランチの外へ切り替えた後（state.json だけが残る）は、traceback の代わりに入口で 1 行で断る。
-# status・goal は state.json の記録だけで続け、check・done は `spec.md が無い` の ERROR で終わるので入れない。
-NEEDS_SPEC = ("lint", "approve", "block", "wait", "resume", "fail", "review", "rework", "size")
-
-
 def main(argv=None):
     p = argparse.ArgumentParser(prog="autopilot.py")
     sub = p.add_subparsers(dest="cmd", required=True)
@@ -1508,8 +1503,8 @@ def main(argv=None):
     cmds = {"init": cmd_init, "lint": cmd_lint, "done": cmd_done, "status": cmd_status, "goal": goal.cmd, "check": cmd_check,  # main が呼ばれたときに名前で引く（テストの差し替えが効く）
             "approve": cmd_approve, "block": cmd_block, "wait": cmd_wait, "resume": cmd_resume, "adopt": cmd_adopt, "fail": cmd_fail,
             "review": cmd_review, "rework": cmd_rework, "size": cmd_size, "active": cmd_active, "anomalies": cmd_anomalies}
-    if a.cmd in NEEDS_SPEC and (d := Path(a.dir)).joinpath("state.json").is_file() and not d.joinpath("spec.md").exists():
-        sys.exit(f"ERROR: {d / 'spec.md'} が作業ツリーに無い（この spec のブランチでだけ追われている）。{a.cmd} はこの spec のブランチへ切り替えてから打つ")
+    if a.cmd not in ("status", "goal") and (e := detached_error(getattr(a, "dir", None), a.cmd)):  # spec.md の無い spec は、spec.md 無しで動くと確かめた status・goal のほかを既定で断る
+        sys.exit(e)
     try:
         return cmds[a.cmd](a)
     except PermissionError as e:  # 読めない spec のディレクトリ（chmod 0）で traceback にしない（Issue 195）
