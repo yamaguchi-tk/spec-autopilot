@@ -10,7 +10,7 @@ DISPATCH_CARRIED = "dispatch を引き継いだ: "
 DISPATCH_NOT_CARRIED = "dispatch を引き継がなかった: "
 
 
-GATE_DIFF = ("--no-renames", "--ignore-submodules=dirty")  # 門の git diff・status に必ず付ける（移動の移動元と、ignore = all の submodule の指す commit の変更を見落とさない。submodule の中の作業ツリーは superproject の commit で消せないので見ない）
+GATE_DIFF = ("--no-renames", "--ignore-submodules=untracked")  # git diff・status に必ず付ける（移動の移動元と、ignore = all の submodule の指す commit・中の追跡済みの変更を見落とさない。submodule の中の未追跡のファイルは superproject から消せないので見ない）
 
 
 def same_outside(root, head):

@@ -541,7 +541,7 @@ def rollback_error(root, s, head, base):
         subprocess.run(["git", "read-tree", fork], cwd=root, env=env, check=True, capture_output=True)
         for m in reversed(spec):
             start = git(root, "merge-base", m["head"], f"{m['sha']}^1")
-            patch = subprocess.run(["git", "diff", "--binary", start, m["head"]], cwd=root, capture_output=True, check=True).stdout
+            patch = subprocess.run(["git", "diff", "--binary", *carry.GATE_DIFF, start, m["head"]], cwd=root, capture_output=True, check=True).stdout
             r = subprocess.run(["git", "apply", "--cached", "-R"], cwd=root, env=env, input=patch, capture_output=True)
             if r.returncode != 0:
                 return f"spec のマージ（{m['sha'][:8]}）の変更を {fork[:8]} の上で戻せない（ほかの変更と重なる）"

@@ -19,7 +19,7 @@
   overnight.py await <dir> --kind review --pr <n>   レビューの承認を待つ（gh pr merge が承認の要件で断られたときだけ。既定の上限 600 分）
   overnight.py ready <dir> --pr <n> [--rollback]    マージの前に、評価役が見た HEAD と PR の head が同じかを確かめる。本番が壊れたままなら、
                                                     spec のマージを戻す PR（--rollback）だけを受ける
-  overnight.py merged <dir> --pr <n> [--rollback --reason <理由>]   マージを gh で確かめて記録する（冪等）。マージ後の予算はここから数える。done の後も受ける
+  overnight.py merged <dir> --pr <n> [--rollback --reason <理由>]   マージを gh で確かめて記録する（冪等）。自走中（building）はマージ後の予算をここから数える。done の後は範囲が「PR まで」の spec だけ受け、GitHub のマージの時刻を残す
   overnight.py applied <dir> --at <ISO 8601>     範囲が「PR まで」の spec の done の後に apply が終わった時刻を残し、runs.jsonl に done まで・マージまで・apply までの分を書く（同じ時刻なら冪等、違う時刻は止める）
   overnight.py qa <dir> --evidence <file> --smoke pass|fail|unknown   デプロイの後に実環境で QA を回した証拠と、変えない挙動の smoke を記録する
       （`- デプロイの起動: なし（マージした commit で QA）` の spec は、デプロイの代わりに最後のマージの記録の後に書いた証拠を受ける）
@@ -652,7 +652,8 @@ def cmd_applied(a):
         print("ERROR: done_at か created_at が読めないので、apply までの分を出せない")
         return 1
     if scope_of(d) != PR:
-        out.refuse(s, f"applied は範囲が「{PR}」の spec だけ受ける（ほかの範囲は自走がデプロイまで記録する）")
+        print(f"ERROR: applied は範囲が「{PR}」の spec だけ受ける（ほかの範囲は自走がデプロイまで記録する）")
+        return 1
     at = iso_time(a.at)
     if not s["done_at"] <= at <= time.time() + 60:
         print("ERROR: --at が done より前か未来（apply が終わった時刻を渡す）")

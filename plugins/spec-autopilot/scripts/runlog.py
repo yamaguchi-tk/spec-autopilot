@@ -74,7 +74,7 @@ def record_applied(d, s):
         row = {"kind": "applied", "at": time.time(), "spec": Path(d).resolve().name, "repo": str(stages.repo_root(d).resolve()),
                "done_min": minutes(s["done_at"] - s["created_at"]), "applied_min": minutes(s["applied_at"] - s["created_at"]),
                "merged_min": minutes(max(m["at"] for m in s["merges"]) - s["created_at"]),  # stacked PR は最後のマージまで
-               "prs": prs_of(s)}
+               "prs": prs_of(s), "light": bool(s.get("light"))}
         f = log_path()
         f.parent.mkdir(parents=True, exist_ok=True)
         with f.open("a", encoding="utf-8") as fh:
