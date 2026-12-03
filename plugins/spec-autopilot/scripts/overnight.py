@@ -615,6 +615,14 @@ def cmd_merged(a):
     sha = got(v, "mergeCommit", {}).get("oid")
     at = iso_time(v["mergedAt"]) if s.get("phase") == "done" else time.time()  # done の後は人が先にマージしているので GitHub の時刻。自走中は予算の時計なので打った時刻
     entry = {"pr": a.pr, "at": at, "sha": sha, "head": v.get("headRefOid")}
+    if s.get("phase") == "done":
+        reviewed = (got(s, "reviews", [{}])[-1] or {}).get("sha")
+        if at < s.get("done_at", 0):
+            print(f"ERROR: PR {a.pr} は done より前にマージされている（PR の番号を確かめる）")
+            return 1
+        if not contains(stages.repo_root(d), reviewed, v.get("headRefOid")):
+            print(f"ERROR: PR {a.pr} の head に、評価役が見た commit（{(reviewed or '?')[:8]}）が無い（この spec の PR か、head を fetch したかを確かめる）")
+            return 1
     if a.rollback:
         if not (a.reason or "").strip():
             sys.exit("--rollback には --reason が要る")
@@ -626,6 +634,8 @@ def cmd_merged(a):
     merges.append(entry)
     if s.get("merged_at") is None:  # マージ後の予算は承認のときに固めた値（spec を読み直さない）
         s.update(merged_at=at, paused_at_merge=float(s.get("paused_sec", 0)))
+    if s.get("phase") == "done" and not __import__("runlog").record_after_done(d, s, "merged"):
+        return 1  # runs.jsonl に書けなければ state も書かない（打ち直せば記録できる）
     state.save_state(d, s)
     if s.get("phase") == "done":
         print(f"merged: PR {a.pr}（{v['mergedAt']} にマージ）")
@@ -666,7 +676,7 @@ def cmd_applied(a):
         return 1
     if s.get("applied_at") is None:
         s["applied_at"] = at
-        if not __import__("runlog").record_applied(d, s):
+        if not __import__("runlog").record_after_done(d, s, "applied"):
             return 1  # runs.jsonl に書けなければ state も書かない（打ち直せば記録できる）
         state.save_state(d, s)
     done_min, applied_min = (round((s[k] - s["created_at"]) / 60, 1) for k in ("done_at", "applied_at"))

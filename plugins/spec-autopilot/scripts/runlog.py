@@ -68,14 +68,20 @@ def record(d, s, kind, end, top_end="same"):
         print(f"NOTE: runs.jsonl に書けなかった（{type(e).__name__}: {e}）。この回の記録は残らない")
 
 
-def record_applied(d, s):
-    """done の後の apply の 1 行。done まで・マージまで（最後のマージ）・apply までの分を並べる（範囲が「PR まで」の spec の所要時間。merged の後だけ呼ばれる）。"""
+def record_after_done(d, s, kind):
+    """done の後の merged・applied の 1 行。done まで・マージまで（最後のマージ）・apply までの分を並べる（範囲が「PR まで」の spec の所要時間）。
+    同じ spec・同じ kind・同じ PR の行が既にあれば書かない（state の保存だけが落ちて打ち直したときに二重にしない）。書けたか既にあれば True。"""
     try:
-        row = {"kind": "applied", "at": time.time(), "spec": Path(d).resolve().name, "repo": str(stages.repo_root(d).resolve()),
-               "done_min": minutes(s["done_at"] - s["created_at"]), "applied_min": minutes(s["applied_at"] - s["created_at"]),
-               "merged_min": minutes(max(m["at"] for m in s["merges"]) - s["created_at"]),  # stacked PR は最後のマージまで
+        merges = s.get("merges") or []
+        row = {"kind": kind, "at": time.time(), "spec": Path(d).resolve().name, "repo": str(stages.repo_root(d).resolve()),
+               "done_min": minutes(s["done_at"] - s["created_at"]),
+               "merged_min": minutes(max(m["at"] for m in merges) - s["created_at"]) if merges else None,  # stacked PR は最後のマージまで
+               "applied_min": minutes(s["applied_at"] - s["created_at"]) if s.get("applied_at") is not None else None,
                "prs": prs_of(s), "light": bool(s.get("light"))}
         f = log_path()
+        key = lambda r: (r.get("kind"), r.get("spec"), r.get("repo"), r.get("prs"))  # noqa: E731
+        if f.exists() and any(key(json.loads(x)) == key(row) for x in f.read_text(encoding="utf-8").splitlines() if x.strip()):
+            return True
         f.parent.mkdir(parents=True, exist_ok=True)
         with f.open("a", encoding="utf-8") as fh:
             fh.write(json.dumps(row, ensure_ascii=False) + "\n")
