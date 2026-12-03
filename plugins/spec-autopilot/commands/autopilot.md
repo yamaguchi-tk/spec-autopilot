@@ -29,7 +29,7 @@ argument-hint: <やりたいこと>
 | wait・blocked | `references/stages/return.md` |
 | done | `references/stages/c-after-done.md` |
 
-どの段でも、人に問う・示す・待つ・規則を足す前に `references/principles/index.md`（原則の索引）を読む。
+どの段でも、人に問う・示す・待つ・規則を足す・セッションを分ける前に `references/principles/index.md`（原則の索引）を読む。
 
 ## 0. 準備
 
