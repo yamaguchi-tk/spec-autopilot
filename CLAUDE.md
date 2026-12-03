@@ -1,5 +1,14 @@
 # spec-autopilot の開発ルール
 
+## 原則
+
+- 必ず守らせる規則だけをコード（テスト・hook）にし、それも観測した失敗があるときだけ足す。散文の規則は守られないので、増やさない
+- 念押し（強い言い回し）は書かず、範囲・閾値ははっきり書く
+- 要るときに読む構造を保つ。ここには索引と原則だけを置き、手順は `plugins/spec-autopilot/references/` などに分けて必要なときに読ませる
+- 文書の字数は `plugins/spec-autopilot/tests/context-budget.json` の上限をテストが守らせる。上限を上げるときは、PR 本文に理由を書く
+
+## 開発ルール
+
 - 1 PR 1 課題にする。追加が +1,000 行を超えそうなら、先に分割を相談する
 - 実装は TDD で進める（テストを先に書き、失敗を確かめてから実装する）
 - テストは、repo の root で `python3 -m venv .venv` を回し、`source .venv/bin/activate` で有効にし（POSIX のシェルの書き方。fish や Windows では読み替える）、`.github/workflows/test.yml` の `pip install` の行を回して道具を入れてから、`python3 -m pytest plugins/spec-autopilot/tests/ -q -n auto` で回す。CI は venv を作らず、同じ `pip install` の行とテストのコマンドを回す。venv の外の `pip install` は、PEP 668 で守られた python3 では拒まれる（版は workflow の 1 か所にだけ書く）。このコマンドは全量で、締め（PR を作る前）に回し、落ちたら直して回し直す（`/autopilot` では手元で回さず、CI が回す。commands/autopilot.md の C の 5）。実装の途中は全量を回さず、spec の `- 回帰テスト:` のコマンド（spec の無い直しでは、変えるファイルを読むテスト）と、足したテストと、レビューや CI が名指ししたテストを回す

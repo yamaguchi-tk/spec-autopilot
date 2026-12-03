@@ -1,0 +1,6 @@
+- commit: b2aec6b
+$ python3 .autopilot-qa/check.py   （写しで references/zz-qa.md を足して git add → test_limits_json_and_targets_have_the_same_names、外して templates/tasks.md を git rm → 同じテスト、reset して同じテスト）
+--- R2 new md: 1 ['E         上限が無い: plugins/spec-autopilot/references/zz-qa.md', "E       assert not ['上限が無い: plugins/spec-autopilot/references/zz-qa.md']"]
+--- R2 removed md: 1 ['E         今は無い: plugins/spec-autopilot/templates/tasks.md', "E       assert not ['今は無い: plugins/spec-autopilot/templates/tasks.md']"]
+--- R2 restored: 0 1 passed in 0.06s
+R2 pass

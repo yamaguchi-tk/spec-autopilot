@@ -1,0 +1,12 @@
+- commit: 3e01d8c
+$ python3 -m pytest plugins/spec-autopilot/tests/test_lineup.py -q -n auto
+122 passed in 47.23s
+$ python3 -m pytest 'plugins/spec-autopilot/tests/test_lineup.py::test_queue_accepts_a_dependency_that_cmd_done_dropped_from_the_record_and_next_starts_on_it' -q
+1 passed in 5.61s
+$ git apply .autopilot-qa/mut-R1-3.patch   # autopilot.py を base（c3552597）の中身に戻す。回した後に git apply -R で戻し、git diff --quiet HEAD が通った
+$ python3 -m pytest 'plugins/spec-autopilot/tests/test_lineup.py::test_queue_accepts_a_dependency_that_cmd_done_dropped_from_the_record_and_next_starts_on_it' -q
+E           AssertionError: ERROR: 依る spec 2026-12-03-a がこのセッションの記録に無い。依る spec を先に承認する
+E           assert 1 == 0
+1 failed in 5.41s
+$ wc -l plugins/spec-autopilot/scripts/autopilot.py
+    1500 plugins/spec-autopilot/scripts/autopilot.py
