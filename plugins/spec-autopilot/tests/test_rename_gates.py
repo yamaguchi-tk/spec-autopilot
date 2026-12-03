@@ -86,7 +86,7 @@ def test_every_gate_diff_uses_the_shared_flags():
     """git diff・status は（名前・差分の有無・戻しのパッチのどれでも）、どれも移動と submodule を見落とさない共通のフラグを付ける。
     git を呼ぶ helper の呼び出しは、フラグの有無によらず拾う。受けるのは carry・stages の GATE_DIFF だけ。"""
     import carry
-    assert carry.GATE_DIFF == ("--no-renames", "--ignore-submodules=untracked")
+    assert carry.GATE_DIFF == ("--no-renames", "--ignore-submodules=none")
     plugin = Path(stages.__file__).resolve().parents[1]
     seen, missing = 0, []
     for p in [*plugin.glob("scripts/*.py"), *plugin.glob("hooks/*.py")]:
@@ -173,11 +173,25 @@ def submodule_with(tmp_path, change):
     change(sub)
 
 
-def test_untracked_output_inside_a_submodule_is_not_uncommitted_code(tmp_path):
-    """submodule の中の未追跡のファイル（ビルドの出力など）は superproject からは消せないので数えない。"""
+def test_ignored_output_inside_a_submodule_is_not_uncommitted_code(tmp_path):
+    """submodule の中のビルドの出力は、submodule の .gitignore で除く（除いたものは数えない）。"""
     import review_rules
-    submodule_with(tmp_path, lambda sub: (sub / "build.out").write_text("x\n", encoding="utf-8"))
+
+    def build(sub):
+        (sub / ".gitignore").write_text("build.out\n", encoding="utf-8")
+        commit(sub)
+        (sub / "build.out").write_text("x\n", encoding="utf-8")
+    submodule_with(tmp_path, build)
+    subprocess.run(["git", "add", "sub"], cwd=tmp_path, check=True)
+    commit(tmp_path)
     assert review_rules.dirty_code(tmp_path) == []
+
+
+def test_a_new_file_inside_a_submodule_is_uncommitted_code(tmp_path):
+    """submodule の中で新しく作って commit していないファイルは PR に入らないので数える。"""
+    import review_rules
+    submodule_with(tmp_path, lambda sub: (sub / "new.py").write_text("x\n", encoding="utf-8"))
+    assert review_rules.dirty_code(tmp_path) == ["sub"]
 
 
 def test_a_tracked_change_inside_a_submodule_is_uncommitted_code(tmp_path):

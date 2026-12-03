@@ -261,14 +261,26 @@ def test_applied_refuses_a_time_before_the_last_merge(repo):
     assert "applied_at" not in state(d)
 
 
-def test_merged_after_done_refuses_a_head_with_code_after_the_review(repo, gh):
-    """後の spec の PR（前の spec のブランチから切って、コードを足したもの）を前の spec に記録しない。"""
+def test_merged_after_done_marks_a_head_with_code_after_the_review(repo, gh):
+    """Update branch や done の後の直しで、評価の後にコードが変わった head も、この spec のマージとして印を付けて記録する。"""
     import subprocess
     from test_overnight import GIT
     d = done_spec(repo)
     (repo / "later.js").write_text("x\n", encoding="utf-8")
     subprocess.run(["git", "add", "later.js"], cwd=repo, check=True)
-    subprocess.run([*GIT, "commit", "-qm", "later spec"], cwd=repo, check=True)
+    subprocess.run([*GIT, "commit", "-qm", "update branch"], cwd=repo, check=True)
     gh.answers("pr view", [merged_after(repo, d)])
     r = night(repo, "merged", str(d), "--pr", "8")
-    assert r.returncode != 0 and "評価役が見た" in r.stdout + r.stderr
+    assert r.returncode == 0, r.stdout + r.stderr
+    assert state(d)["merges"][0]["unreviewed"] is True and "評価の後" in r.stdout
+
+
+def test_merged_after_done_refuses_unreadable_times(repo, gh):
+    d = done_spec(repo)
+    s = state(d)
+    s["done_at"] = None
+    (d / "state.json").write_text(json.dumps(s), encoding="utf-8")
+    gh.answers("pr view", [{"out": {"state": "MERGED", "mergedAt": "2026-12-03T00:00:00Z", "mergeCommit": {"oid": "m1"}, "headRefOid": git_head(repo)}}])
+    r = night(repo, "merged", str(d), "--pr", "7")
+    assert r.returncode == 1 and "読めない" in r.stdout + r.stderr
+    assert not state(d).get("merges")
