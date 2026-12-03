@@ -300,7 +300,7 @@ def test_merged_after_done_accepts_a_rebuilt_head_with_the_same_tree(repo, gh):
 
 
 def test_applied_is_idempotent_after_a_later_merge(repo):
-    """applied の後に後の PR のマージを記録しても、同じ --at の打ち直しは記録済みとして通る。"""
+    """前の版で記録したか、state.json を手で直して apply の後のマージがあっても、同じ --at の打ち直しは記録済みとして通る。"""
     d = done_spec(repo)
     applied(repo, d)
     s = state(d)

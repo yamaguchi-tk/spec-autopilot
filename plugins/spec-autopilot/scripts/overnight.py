@@ -20,7 +20,7 @@
   overnight.py ready <dir> --pr <n> [--rollback]    マージの前に、評価役が見た HEAD と PR の head が同じかを確かめる。本番が壊れたままなら、
                                                     spec のマージを戻す PR（--rollback）だけを受ける
   overnight.py merged <dir> --pr <n> [--rollback --reason <理由>]   マージを gh で確かめて記録する（冪等）。自走中（building）はマージ後の予算をここから数える。done の後は範囲が「PR まで」の spec だけ受け、GitHub のマージの時刻を残す
-  overnight.py applied <dir> --at <ISO 8601>     範囲が「PR まで」の spec の done の後に apply が終わった時刻を残し、runs.jsonl に done まで・マージまで・apply までの分を書く（同じ時刻なら冪等、違う時刻は止める）
+  overnight.py applied <dir> --at <ISO 8601>     範囲が「PR まで」の spec の done の後に apply が終わった時刻を残し、runs.jsonl に done まで・マージまで・apply までの分を書く（stacked PR は全部のマージを merged で記録してから打つ。同じ時刻なら冪等、違う時刻は止める）
   overnight.py qa <dir> --evidence <file> --smoke pass|fail|unknown   デプロイの後に実環境で QA を回した証拠と、変えない挙動の smoke を記録する
       （`- デプロイの起動: なし（マージした commit で QA）` の spec は、デプロイの代わりに最後のマージの記録の後に書いた証拠を受ける）
   overnight.py notify <dir>                         spec の `- 通知:` の先に、今の状態と本番の状態を知らせる（Slack の DM は朝の報告の行。done と block も出す）
@@ -624,7 +624,7 @@ def cmd_merged(a):
             print(f"ERROR: PR {a.pr} は done より前にマージされている（PR の番号を確かめる）")
             return 1
         if s.get("applied_at") is not None:
-            print(f"ERROR: apply を記録した後のマージは受けない（apply までの分と順が食い違う。PR {a.pr} が別の spec の PR でないかを確かめる）")
+            print(f"ERROR: apply を記録した後のマージは受けない（apply までの分と順が食い違う。PR {a.pr} が別の spec の PR でないかを確かめる。同じ spec の残りの PR なら、記録済みの apply は変えられないので、このマージは記録に残らない）")
             return 1
         head, root = v.get("headRefOid"), stages.repo_root(d)
         # stacked PR で commit を作り直した head は、spec の置き場の外が評価役の commit と同じなら、この spec の PR とみなす
@@ -683,7 +683,7 @@ def cmd_applied(a):
         if abs(s["applied_at"] - at) >= 1:
             print("ERROR: apply の時刻は記録済みで、--at と違う（記録済みの時刻は変えない）")
             return 1
-        return _print_applied(s)  # 同じ時刻の打ち直しは、後に記録したマージの順によらず記録済みとして通す
+        return _print_applied(s)  # 同じ時刻の打ち直しは記録済みとして通す（前の版で記録した、または state.json を手で直した、apply の後のマージがあっても）
     if not got(s, "merges", []):
         print(f"ERROR: マージの記録が無い。先に overnight.py merged {d} --pr <n> を打つ（apply はマージの後）")
         return 1
