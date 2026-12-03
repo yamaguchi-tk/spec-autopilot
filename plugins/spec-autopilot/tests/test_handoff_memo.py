@@ -55,3 +55,14 @@ def test_cli_status_shows_the_memo_line(repo):
     (parent / "handoff.md").write_text("x\n", encoding="utf-8")
     s = run(repo, "status", str(parent))
     assert "引き継ぎのメモ:" in s.stdout, s.stdout
+
+
+def test_empty_parent_name_is_rejected_by_child_errors(tmp_path):
+    d = child(tmp_path, "- 親 spec:\n- 親の要件: R1")
+    errors, _ = goal.child_errors(d, "x", "s", 0.0)
+    assert any("親 spec" in e and "1 行要る" in e for e in errors), errors
+
+
+def test_empty_parent_name_gives_no_memo_line(tmp_path):
+    (tmp_path / "handoff.md").write_text("x\n", encoding="utf-8")
+    assert goal.handoff_lines(child(tmp_path, "- 親 spec:")) == []

@@ -55,7 +55,7 @@ def test_code_url_and_identifiers_are_not_undecided(repo, line):
     assert lint(repo, with_line(line)).returncode == 0
 
 
-@pytest.mark.parametrize("line", ["- 置き場は feature-tbd", "  - path: src/tbd/x.py", "  - 人の発言: 「通知の先は未決です」", "- 名は a.tbd"])
+@pytest.mark.parametrize("line", ["- 置き場は `feature-tbd`", "  - path: `src/tbd/x.py`", "  - 人の発言: 「通知の先は未決です」", "- 名は `a.tbd`"])
 def test_identifiers_and_quoted_words_are_not_undecided(repo, line):
     assert lint(repo, with_line(line)).returncode == 0, lint(repo, with_line(line)).stdout
 
@@ -75,6 +75,10 @@ def test_word_in_a_code_block_does_not_count(repo):
     "- 通知の先は TBD/未定",
     "  - 人の発言: 「Slack に送る」。チャンネルは TBD",
     "- 人の発言: 通知の先は TBD",
+    "- 期日: 2026-12-TBD",
+    "- 通知の先: Slack/TBD",
+    "- 版: v2.TBD",
+    "- TBD-1",
 ])
 def test_these_still_count(repo, line):
     r = lint(repo, with_line(line))

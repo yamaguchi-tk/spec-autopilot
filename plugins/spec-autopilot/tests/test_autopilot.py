@@ -3654,7 +3654,7 @@ def test_init_adds_the_run_record_lines_once_and_keeps_other_lines_in_a_repo_tha
     assert run(repo, "init", "one").returncode == 0
     assert run(repo, "init", "two").returncode == 0
     lines = specs_ignore_lines(repo)
-    assert lines.count("*/state.json") == 1 and lines.count("*/awaits.jsonl") == 1 and "keep-me" in lines
+    assert all(lines.count(x) == 1 for x in RUN_RECORD_LINES) and "keep-me" in lines
     for name in ("state.json", "awaits.jsonl", "handoff.md"):
         assert subprocess.run(["git", "check-ignore", "-q", f"docs/specs/2026-01-01-old/{name}"], cwd=repo).returncode == 0
 
