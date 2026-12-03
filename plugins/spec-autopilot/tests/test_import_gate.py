@@ -45,6 +45,58 @@ def test_other_lines_are_not_import_blocks(tmp_path, name, body):
     assert deploy.added_import_blocks(tmp_path, start, "HEAD") == []
 
 
+def commit_file(root, name, body):
+    (root / name).parent.mkdir(parents=True, exist_ok=True)
+    (root / name).write_text(body, encoding="utf-8")
+    subprocess.run(["git", "add", "-A"], cwd=root, check=True)
+    subprocess.run([*GIT, "commit", "-qm", name], cwd=root, check=True)
+    return subprocess.run(["git", "rev-parse", "HEAD"], cwd=root, capture_output=True, text=True).stdout.strip()
+
+
+@pytest.mark.parametrize("config", [("diff.noprefix", "true"), ("color.diff", "always"), ("color.ui", "always")])
+def test_git_settings_do_not_hide_an_import_block(tmp_path, config):
+    subprocess.run(["git", "init", "-q"], cwd=tmp_path, check=True)
+    subprocess.run(["git", "config", *config], cwd=tmp_path, check=True)
+    start = commit_file(tmp_path, "a.txt", "a\n")
+    commit_file(tmp_path, "infra/main.tf", 'import {\n  to = x.y\n  id = "z"\n}\n')
+    assert deploy.added_import_blocks(tmp_path, start, "HEAD") == ["infra/main.tf"]
+
+
+def test_a_binary_attribute_does_not_hide_an_import_block(tmp_path):
+    subprocess.run(["git", "init", "-q"], cwd=tmp_path, check=True)
+    start = commit_file(tmp_path, ".gitattributes", "*.tf.json -diff\n")
+    commit_file(tmp_path, "gen/main.tf.json", '{"import": [{"to": "x.y", "id": "z"}]}')
+    assert deploy.added_import_blocks(tmp_path, start, "HEAD") == ["gen/main.tf.json"]
+
+
+def test_changing_the_target_of_an_existing_import_block_is_found(tmp_path):
+    subprocess.run(["git", "init", "-q"], cwd=tmp_path, check=True)
+    start = commit_file(tmp_path, "main.tf", 'import {\n  to = x.y\n  id = "old"\n}\n')
+    commit_file(tmp_path, "main.tf", 'import {\n  to = x.y\n  id = "new"\n}\n')
+    assert deploy.added_import_blocks(tmp_path, start, "HEAD") == ["main.tf"]
+
+
+def test_a_block_already_in_the_integration_branch_is_not_counted(tmp_path):
+    """着手の後に統合先が足した import ブロック（先にマージした取り込みの spec の分）は数えない。"""
+    subprocess.run(["git", "init", "-q", "-b", "main"], cwd=tmp_path, check=True)
+    start = commit_file(tmp_path, "a.txt", "a\n")
+    subprocess.run(["git", "checkout", "-qb", "work"], cwd=tmp_path, check=True)
+    commit_file(tmp_path, "b.txt", "b\n")
+    subprocess.run(["git", "checkout", "-q", "main"], cwd=tmp_path, check=True)
+    commit_file(tmp_path, "main.tf", 'import {\n  to = x.y\n  id = "z"\n}\n')
+    subprocess.run(["git", "update-ref", "refs/remotes/origin/main", "main"], cwd=tmp_path, check=True)
+    subprocess.run(["git", "symbolic-ref", "refs/remotes/origin/HEAD", "refs/remotes/origin/main"], cwd=tmp_path, check=True)
+    subprocess.run(["git", "checkout", "-q", "work"], cwd=tmp_path, check=True)
+    subprocess.run([*GIT, "merge", "-q", "--no-edit", "main"], cwd=tmp_path, check=True)
+    assert deploy.added_import_blocks(tmp_path, start, "HEAD") == []
+
+
+def test_a_broken_tf_json_is_refused(tmp_path):
+    start = two_commits(tmp_path, "main.tf.json", "{")
+    with pytest.raises(RuntimeError):
+        deploy.added_import_blocks(tmp_path, start, "HEAD")
+
+
 def test_check_refuses_an_import_block_without_iac_import(repo):
     d = approved(repo)
     (repo / "infra").mkdir()

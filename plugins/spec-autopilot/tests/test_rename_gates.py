@@ -36,7 +36,7 @@ def test_iac_under_a_test_directory_is_code(tmp_path):
     a, b = moved(tmp_path, "envs/test/main.tf")
     assert not stages.only_tests_and_docs(tmp_path, a, b)
     assert all(stages.is_code(p) for p in ("envs/test/main.tf", "test/x.tfvars", "docs/x.hcl", "tests/a.tofu", "env/test/a.tf.json"))
-    assert not any(stages.is_code(p) for p in ("tests/test_a.py", "docs/a.md", "a_test.go"))
+    assert not any(stages.is_code(p) for p in ("tests/test_a.py", "docs/a.md", "a_test.go", "tests/a.tftest.hcl", "tests/b.tftest.json"))
 
 
 def test_moving_code_into_the_spec_after_the_close_is_refused(tmp_path):
