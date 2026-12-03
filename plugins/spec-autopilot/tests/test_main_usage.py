@@ -115,3 +115,26 @@ def test_stats_with_a_broken_main_usage_says_not_measured(tmp_path, usage):
     d.mkdir()
     (d / "state.json").write_text(json.dumps({"approved_at": 1.0, "done_at": 61.0, "main_usage": usage}), encoding="utf-8")
     assert stats_last(d) == "main 計っていない"
+
+
+def test_wakes_are_zero_when_the_origin_is_only_before_since(tmp_path):
+    # 対話のセッションの origin は承認の発言（since より前）にあり、窓の中は tool の結果だけ: 起きた回は 0 と計る
+    rows = [{**say("OK", ago=100), "origin": {"kind": "human"}}, used(tool("Agent", {"prompt": "T1"}, ago=30, tid="a1"), "m1"), result("a1", ago=20)]
+    u = tr.main_usage(transcript(tmp_path, *rows), since=time.time() - 60)
+    assert (u["wakes"], u["idle_wakes"]) == (0, 0)
+
+
+def test_a_wake_that_only_sets_a_timer_or_stops_a_task_is_idle(tmp_path):
+    rows = [woke(ago=40), used(reply(ago=39), "m1"), {**say("Stop hook feedback:\nx", ago=38), "isMeta": True},
+            used(tool("Bash", {"command": "sleep 900", "run_in_background": True}, ago=37, tid="t1"), "m2"), result("t1", ago=36),
+            woke(ago=30), used(tool("TaskStop", {"task_id": "b1"}, ago=29, tid="t2"), "m3"), result("t2", ago=28),
+            woke(ago=20), used(tool("Bash", {"command": "git status"}, ago=19, tid="t3"), "m4"), result("t3", ago=18)]
+    u = tr.main_usage(transcript(tmp_path, *rows), since=time.time() - 60)
+    assert (u["wakes"], u["idle_wakes"]) == (3, 2)
+
+
+def test_a_compact_summary_does_not_end_a_wake(tmp_path):
+    rows = [woke(ago=40), {**say("This session is being continued", ago=39), "isCompactSummary": True},
+            used(tool("Bash", {"command": "git status"}, ago=38, tid="t1"), "m1"), result("t1", ago=37)]
+    u = tr.main_usage(transcript(tmp_path, *rows), since=time.time() - 60)
+    assert (u["wakes"], u["idle_wakes"]) == (1, 0)

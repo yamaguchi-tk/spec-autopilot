@@ -105,10 +105,12 @@ def test_lineup_next_keeps_the_memo_out_of_git_and_points_to_it(repo):
     exclude.write_text("".join(f"{x}\n" for x in exclude.read_text().splitlines() if "handoff.md" not in x))
     (a / "handoff.md").write_text("x\n", encoding="utf-8")
     rel = (a / "handoff.md").relative_to(repo)
+    assert subprocess.run(["git", "check-ignore", "-q", str(rel)], cwd=repo).returncode == 1
     r = line(repo, "next")
     assert r.returncode == 0, r.stdout + r.stderr
     assert f"引き継ぎのメモ: {a / 'handoff.md'}" in r.stdout
     assert subprocess.run(["git", "check-ignore", "-q", str(rel)], cwd=repo).returncode == 0
+    assert [x for x in exclude.read_text().splitlines() if "handoff.md" in x] == [f"/{rel.as_posix()}"]
 
 
 def test_lineup_next_on_a_child_keeps_the_parents_memo_out_of_git(repo):
