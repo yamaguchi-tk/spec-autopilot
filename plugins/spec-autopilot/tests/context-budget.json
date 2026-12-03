@@ -1,5 +1,5 @@
 {
-  "CLAUDE.md": 4245,
+  "CLAUDE.md": 4283,
   "SessionStart hook (ADVISE + HEADER + OTHERS)": 2201,
   "plugins/spec-autopilot/README.md": 12323,
   "plugins/spec-autopilot/agents/advice-checker-fable.md": 1971,
@@ -40,7 +40,7 @@
   "plugins/spec-autopilot/references/stages/c-after-done.md": 2826,
   "plugins/spec-autopilot/references/stages/c-build.md": 11813,
   "plugins/spec-autopilot/references/stages/light.md": 2862,
-  "plugins/spec-autopilot/references/stages/prepare-a.md": 9583,
+  "plugins/spec-autopilot/references/stages/prepare-a.md": 9832,
   "plugins/spec-autopilot/references/stages/return.md": 4334,
   "plugins/spec-autopilot/templates/qa.md": 529,
   "plugins/spec-autopilot/templates/spec.md": 4463,

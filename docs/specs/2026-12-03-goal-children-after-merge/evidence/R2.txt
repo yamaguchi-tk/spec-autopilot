@@ -1,0 +1,8 @@
+- commit: 238c1e0404f055d1f6d98c39b2dd8a453258d9d3
+
+$ python3 .autopilot-qa/check.py
+R1 pass
+R2 pass
+--- R3 字数: base 9583 → tip 9832（増 249）、上限 9832
+R3 pass
+（R2 は、項に「「PR まで」なら、子を全部先に書く」「「PR まで」なら、後の子は前の子のブランチから切り、`- 依る spec: <前の子>` の行を書く」があり、base の (1)〜(6) の各文が tip の項にそのまま残ることを確かめた）

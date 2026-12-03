@@ -25,6 +25,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 import autopilot as ap  # noqa: E402
+import goal  # noqa: E402
 import out  # noqa: E402
 import stages  # noqa: E402
 import state  # noqa: E402
@@ -170,7 +171,7 @@ def start(d, s, dep, ds):
         return False
     budget = begin(d, s, s.get("approved_by"), s.get("queued_from", "discovery"))
     state.save_state(d, s)
-    print(f"started: {d}。予算 {budget} 分。/autopilot の C の手順で進める")
+    print("\n".join([f"started: {d}。予算 {budget} 分。/autopilot の C の手順で進める", *goal.handoff_lines(d)]))
     return True
 
 

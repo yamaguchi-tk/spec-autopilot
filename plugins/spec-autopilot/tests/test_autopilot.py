@@ -3579,7 +3579,8 @@ def test_init_keeps_specs_and_adr_out_of_commits_in_an_existing_repo_that_tracks
     staged = staged_after_add_all(repo)
     assert "docs/specs/" not in staged and "docs/adr/" not in staged
     assert "src/new.js" in staged
-    assert not {"docs/specs/", "docs/specs", "docs/"} & set((repo / ".git" / "info" / "exclude").read_text().splitlines())  # clone 全体には効かせない（区切りのメモの行だけは足す）
+    lines = [x for x in (repo / ".git" / "info" / "exclude").read_text().splitlines() if x.strip() and not x.startswith("#")]
+    assert lines == [".autopilot-qa/"]  # clone 全体に効く行は、評価役の確かめの置き場だけ（spec と区切りのメモは足さない）
     assert state(Path(r.stdout.strip()))["uncommitted"] == ["docs/specs/", "docs/adr/"]
 
 
