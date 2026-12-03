@@ -66,3 +66,14 @@ def test_empty_parent_name_is_rejected_by_child_errors(tmp_path):
 def test_empty_parent_name_gives_no_memo_line(tmp_path):
     (tmp_path / "handoff.md").write_text("x\n", encoding="utf-8")
     assert goal.handoff_lines(child(tmp_path, "- 親 spec:")) == []
+
+
+def test_status_keeps_the_memo_out_of_git(repo):
+    import subprocess
+    from test_autopilot import run
+    parent = __import__("pathlib").Path(run(repo, "init", "parent").stdout.strip())
+    (repo / "docs" / "specs" / ".gitignore").unlink()  # 前の版の init で作った repo（行が無い）
+    (parent / "handoff.md").write_text("x\n", encoding="utf-8")
+    run(repo, "status", str(parent))
+    rel = parent.relative_to(repo) / "handoff.md"
+    assert subprocess.run(["git", "check-ignore", "-q", str(rel)], cwd=repo).returncode == 0

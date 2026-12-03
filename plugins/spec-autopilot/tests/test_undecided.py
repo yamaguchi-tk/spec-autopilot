@@ -65,12 +65,14 @@ def test_word_after_a_url_on_the_same_line_counts(repo):
     assert r.returncode == 1 and "TBD" in r.stdout, r.stdout
 
 
-def test_word_in_a_code_block_does_not_count(repo):
-    assert lint(repo, with_line("```\nTBD\n```")).returncode == 0
+def test_word_in_a_code_block_counts(repo):
+    # コードブロックの見分けは描画とずれうるので、外さずに数える（止める側に倒す）
+    assert lint(repo, with_line("```\nTBD\n```")).returncode == 1
 
 
 @pytest.mark.parametrize("line", [
-    "```\n- 通知の先は TBD",  # 閉じない fence の後ろは数える
+    "```\n- 通知の先は TBD",
+    "```\n例:\n    ```\n```\n- 通知の先は TBD\n```text\nx\n```",
     "- 通知の先は TBD.",
     "- 通知の先は TBD/未定",
     "  - 人の発言: 「Slack に送る」。チャンネルは TBD",
