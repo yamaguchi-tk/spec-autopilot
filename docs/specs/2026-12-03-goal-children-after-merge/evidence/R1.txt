@@ -1,0 +1,18 @@
+- commit: 238c1e0404f055d1f6d98c39b2dd8a453258d9d3
+
+$ python3 .autopilot-qa/check.py
+--- lint child-a（phase discovery、依る spec の行なし） rc=0
+NOTE: 数えた大きさ S（変える 1・呼び出し元 0・別の実装 0）
+NOTE: macOS の更新の自動インストールが有効（AutomaticallyInstallMacOSUpdates = 1）。夜に更新が入ると再起動して自走が止まる。夜通し回す夜は、システム設定のソフトウェアアップデートで自動インストールを切る
+lint: OK
+--- lint child-b（phase discovery、依る spec の行あり） rc=0
+NOTE: macOS の更新の自動インストールが有効（AutomaticallyInstallMacOSUpdates = 1）。夜に更新が入ると再起動して自走が止まる。夜通し回す夜は、システム設定のソフトウェアアップデートで自動インストールを切る
+lint: OK
+R1 pass
+R2 pass
+--- R3 字数: base 9583 → tip 9832（増 249）、上限 9832
+R3 pass
+
+$ python3 -m pytest .autopilot-qa/test_r1_lint.py -q -s -p no:cacheprovider
+NOTE: 数えた大きさ S（変える 1・呼び出し元 1・別の実装 0）
+2 passed in 38.62s
