@@ -67,3 +67,15 @@ def test_word_after_a_url_on_the_same_line_counts(repo):
 
 def test_word_in_a_code_block_does_not_count(repo):
     assert lint(repo, with_line("```\nTBD\n```")).returncode == 0
+
+
+@pytest.mark.parametrize("line", [
+    "```\n- 通知の先は TBD",  # 閉じない fence の後ろは数える
+    "- 通知の先は TBD.",
+    "- 通知の先は TBD/未定",
+    "  - 人の発言: 「Slack に送る」。チャンネルは TBD",
+    "- 人の発言: 通知の先は TBD",
+])
+def test_these_still_count(repo, line):
+    r = lint(repo, with_line(line))
+    assert r.returncode == 1 and "決めていない点" in r.stdout, r.stdout
