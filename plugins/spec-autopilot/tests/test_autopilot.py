@@ -3630,7 +3630,7 @@ def test_done_says_to_commit_qa_and_tasks_but_not_the_run_records_in_a_repo_that
     assert "state.json・awaits.jsonl は commit しない" in r.stdout and "qa.md・tasks.md を commit する" in r.stdout, r.stdout
 
 
-RUN_RECORD_LINES = ["*/state.json", "*/awaits.jsonl"]
+RUN_RECORD_LINES = ["*/state.json", "*/awaits.jsonl", "*/handoff.md"]
 
 
 def specs_ignore_lines(repo):

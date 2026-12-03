@@ -935,7 +935,7 @@ def keep_run_records_out(root, s):
     """docs/specs を追う repo だけ、置き場の .gitignore に実行の記録の 2 行を足し（重ねず、ほかの行は残す）、git がまだ追う分は外し方を NOTE に出す。"""
     if "docs/specs/" in (s.get("uncommitted") or []):
         return
-    ignore = ("*/state.json", "*/awaits.jsonl")
+    ignore = ("*/state.json", "*/awaits.jsonl", "*/handoff.md")
     spec = [f":(glob)docs/specs/{ln}" for ln in ignore]  # pathspec の `*` は `/` をまたぐので glob にして .gitignore の行と同じ範囲にする
     p = root / "docs" / "specs" / ".gitignore"
     lines = p.read_text(encoding="utf-8").splitlines() if p.is_file() else []
@@ -1252,7 +1252,7 @@ def status(d):
         errors, _ = check(d)
         lines += [f"残り: {e}" for e in errors] or ["残り: なし。autopilot.py done を実行する"]
     lines.append(outside.status_line(s, d, scope_of(d), reply_needed(s, d)) if phase == "blocked" else handbook.follow(d, s))
-    return lines + [handbook.next_line(d, s)]
+    return lines + goal.handoff_lines(d) + [handbook.next_line(d, s)]
 
 
 def cmd_status(a):

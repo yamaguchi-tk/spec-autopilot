@@ -263,3 +263,18 @@ def cmd(a):
     __import__("runlog").record(d, {**s, "approved_at": g.get("at")}, "done", s["done_at"])  # 親に approved_at は無いので、目的の承認の時刻から数える
     print(f"goal: {d.name} を done にした（要件 {len(ids)} 件を、子が全部 done で受け持った）")
     return 0
+
+
+HANDOFF = "handoff.md"  # 目的の spec の子の区切りのメモ。親の spec のディレクトリに置き、git に載せない（docs/specs/.gitignore）
+
+
+def handoff_lines(d):
+    """子 d の親の区切りのメモがあれば、status に出す 1 行。親が無い・spec が読めない・メモが無ければ []。"""
+    try:
+        names = parent_lines(d)[0]
+    except OSError:
+        return []
+    if len(names) != 1 or names[0] != Path(names[0]).name or names[0] in (".", ".."):
+        return []
+    memo = d.parent / names[0] / HANDOFF
+    return [f"引き継ぎのメモ: {memo}（読んでから続ける）"] if memo.is_file() else []
