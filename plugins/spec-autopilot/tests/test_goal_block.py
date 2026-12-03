@@ -124,3 +124,22 @@ def test_session_start_reports_the_blocked_child_instead_of_unreadable_after_the
     text = context(session_start(repo))
     assert f"{c1}: phase=blocked" in text and "人に戻した: R1（x）" in text, text
     assert f"{c1}: state.json か成果物が読めない" not in text
+
+
+def test_status_of_a_blocked_child_with_its_spec_md_prints_the_state(repo):
+    c1, _ = queued_children(repo, parent_goal(repo))
+    set_phase(c1, "blocked")
+    r = run(repo, "status", str(c1))
+    assert r.returncode == 0, out(r)
+    assert f"{c1}: phase=blocked" in r.stdout and "人に戻した: R1（x）" in r.stdout, out(r)
+    assert "spec.md が作業ツリーに無い" not in r.stdout
+
+
+def test_stop_demands_only_the_requirement_without_a_child_while_a_blocked_child_spec_md_is_gone(repo, tmp_path):
+    c1 = child_spec(repo, parent_goal(repo), "c1", "R1")
+    both_ran(asked=c1)
+    assert queue_by_advisor(repo, c1).returncode == 0
+    set_phase(c1, "blocked")
+    leave_branch(c1)
+    reason = demand(repo, tmp_path)
+    assert "子の無い親の要件: R2。" in reason and "R1" not in reason and "読めない" not in reason
