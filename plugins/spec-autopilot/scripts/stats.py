@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
-"""spec ごとに、実装役の起動の回数・承認から done までの分数・最初の評価役の high の数・評価役の巡の数を 1 行で出す。
+"""spec ごとに、実装役の起動の回数・承認から done までの分数・最初の評価役の high の数・評価役の巡の数・main の入力トークンと
+何もしないで起きた回（done が state.json に残したもの）を 1 行で出す。
 
   stats.py <spec のディレクトリ>...
 
@@ -35,6 +36,13 @@ def first_high(s):
     return None
 
 
+def usage(u):
+    """done が残した main の量。この版より前の done・done の前は「計っていない」。"""
+    if not isinstance(u, dict):
+        return "main 計っていない"
+    return f"main 入力 {u['input_tokens']} トークン・起きた {u['wakes']} 回（何もしないで {u['idle_wakes']}）"
+
+
 def line(d):
     d = Path(d)
     slug = d.resolve().name
@@ -52,7 +60,7 @@ def line(d):
         minutes = runlog.active_min(s, end)
         high = first_high(s)
         return (f"{slug}\t実装役 {dispatch_count(s)} 回（dispatch の数）\t{minutes} 分\t"
-                f"最初の high {'なし' if high is None else high}\t巡 {sum(len(r.get('reviews') or []) for r in rounds(s))}")
+                f"最初の high {'なし' if high is None else high}\t巡 {sum(len(r.get('reviews') or []) for r in rounds(s))}\t{usage(s.get('main_usage'))}")
     except (TypeError, ValueError, AttributeError) as e:
         return f"{slug}\t読めない（state.json の形が違う: {type(e).__name__}）"
 
