@@ -994,9 +994,8 @@ def ahead_minutes(d):  # このセッションで d の前に並ぶ spec（queue
 
 
 def dependency_dirs(d, name, session):
-    """後の spec d が依る spec（名前 name）のディレクトリの一覧。まずこのセッションの記録から名前で引く。
-    無ければ、done で記録から外れたものを、d と同じ置き場の同じ名前のディレクトリから引く（名前に `/` を含む・`.`・`..` は置き場の外を指すので引かない）。
-    state.json が無い・読めない・phase が done でないときは引かない。"""
+    """後の spec d が依る spec（名前 name）のディレクトリの一覧。まずこのセッションの記録から引く。
+    無ければ、d と同じ置き場の同じ名前で phase が done のものを引く（`/` を含む・`.`・`..` の名前、state.json が読めないときは引かない）。"""
     found = [x for x in recorded_specs(session) if x.name == name]
     if found or "/" in name or name in (".", ".."):
         return found
