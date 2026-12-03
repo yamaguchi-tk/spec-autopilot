@@ -69,11 +69,11 @@ def record(d, s, kind, end, top_end="same"):
 
 
 def record_applied(d, s):
-    """done の後の apply の 1 行。done まで・apply までの分を並べる（範囲が「PR まで」の spec の所要時間）。"""
+    """done の後の apply の 1 行。done まで・マージまで（最後のマージ）・apply までの分を並べる（範囲が「PR まで」の spec の所要時間。merged の後だけ呼ばれる）。"""
     try:
         row = {"kind": "applied", "at": time.time(), "spec": Path(d).resolve().name, "repo": str(stages.repo_root(d).resolve()),
                "done_min": minutes(s["done_at"] - s["created_at"]), "applied_min": minutes(s["applied_at"] - s["created_at"]),
-               "merged_min": minutes(s["merged_at"] - s["created_at"]) if isinstance(s.get("merged_at"), (int, float)) else None,
+               "merged_min": minutes(max(m["at"] for m in s["merges"]) - s["created_at"]),  # stacked PR は最後のマージまで
                "prs": prs_of(s)}
         f = log_path()
         f.parent.mkdir(parents=True, exist_ok=True)

@@ -660,6 +660,9 @@ def cmd_applied(a):
     if s.get("applied_at") is not None and abs(s["applied_at"] - at) >= 1:
         print("ERROR: apply の時刻は記録済みで、--at と違う（記録済みの時刻は変えない）")
         return 1
+    if not got(s, "merges", []):
+        print(f"ERROR: マージの記録が無い。先に overnight.py merged {d} --pr <n> を打つ（apply はマージの後）")
+        return 1
     if s.get("applied_at") is None:
         s["applied_at"] = at
         if not __import__("runlog").record_applied(d, s):
