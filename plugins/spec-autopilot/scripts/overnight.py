@@ -620,8 +620,10 @@ def cmd_merged(a):
         if at < s.get("done_at", 0):
             print(f"ERROR: PR {a.pr} は done より前にマージされている（PR の番号を確かめる）")
             return 1
-        if not contains(stages.repo_root(d), reviewed, v.get("headRefOid")):
-            print(f"ERROR: PR {a.pr} の head に、評価役が見た commit（{(reviewed or '?')[:8]}）が無い（この spec の PR か、head を fetch したかを確かめる）")
+        head = v.get("headRefOid")
+        if not reviewed or not (head == reviewed or contains(stages.repo_root(d), reviewed, head)
+                                and stages.only_tests_and_docs(stages.repo_root(d), reviewed, head)):
+            print(f"ERROR: PR {a.pr} の head が、評価役が見た commit（{(reviewed or '?')[:8]}）か、その後にテスト・文書だけを足したものでない（この spec の PR か、head を fetch したかを確かめる）")
             return 1
     if a.rollback:
         if not (a.reason or "").strip():
@@ -673,6 +675,9 @@ def cmd_applied(a):
         return 1
     if not got(s, "merges", []):
         print(f"ERROR: マージの記録が無い。先に overnight.py merged {d} --pr <n> を打つ（apply はマージの後）")
+        return 1
+    if at < max(float(m.get("at", 0)) for m in got(s, "merges", [])):
+        print("ERROR: --at が最後のマージより前（apply が終わった時刻を渡す）")
         return 1
     if s.get("applied_at") is None:
         s["applied_at"] = at

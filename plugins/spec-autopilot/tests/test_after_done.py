@@ -139,7 +139,7 @@ def test_applied_row_has_the_minutes_to_the_merge(repo, gh):
     gh.answers("pr view", [merged_after(repo, d)])
     night(repo, "merged", str(d), "--pr", "7")
     s = state(d)
-    assert applied(repo, d).returncode == 0
+    assert applied(repo, d, minutes=60).returncode == 0
     row = rows()[-1]
     assert row["merged_min"] == round((s["merged_at"] - s["created_at"]) / 60, 1) and row["prs"] == [7]
 
@@ -201,7 +201,7 @@ def test_applied_row_counts_the_minutes_to_the_last_merge(repo, gh):
     s = state(d)
     s["merges"].append({**s["merges"][0], "pr": 8, "at": s["merges"][0]["at"] + 600})
     (d / "state.json").write_text(json.dumps(s), encoding="utf-8")
-    assert applied(repo, d).returncode == 0
+    assert applied(repo, d, minutes=60).returncode == 0
     row = rows()[-1]
     assert row["merged_min"] == round((s["merges"][0]["at"] + 600 - s["created_at"]) / 60, 1) and row["prs"] == [7, 8]
 

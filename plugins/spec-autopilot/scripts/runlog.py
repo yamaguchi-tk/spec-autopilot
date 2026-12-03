@@ -1,4 +1,4 @@
-"""done・block・applied の記録。SPEC_AUTOPILOT_HOME（無ければ ~/.claude/spec-autopilot）の runs.jsonl に、1 回につき 1 行を追記する。"""
+"""done・block と、done の後の merged・applied の記録。SPEC_AUTOPILOT_HOME（無ければ ~/.claude/spec-autopilot）の runs.jsonl に、1 回につき 1 行を追記する。"""
 import json
 import os
 import re
@@ -68,6 +68,17 @@ def record(d, s, kind, end, top_end="same"):
         print(f"NOTE: runs.jsonl に書けなかった（{type(e).__name__}: {e}）。この回の記録は残らない")
 
 
+def readable(f):
+    """runs.jsonl の読める dict の行（途中で切れた行・dict でない行は飛ばす。共有のファイルなので 1 行の傷で止めない）。"""
+    for x in f.read_text(encoding="utf-8", errors="replace").splitlines():
+        try:
+            r = json.loads(x)
+        except ValueError:
+            continue
+        if isinstance(r, dict):
+            yield r
+
+
 def record_after_done(d, s, kind):
     """done の後の merged・applied の 1 行。done まで・マージまで（最後のマージ）・apply までの分を並べる（範囲が「PR まで」の spec の所要時間）。
     同じ spec・同じ kind・同じ PR の行が既にあれば書かない（state の保存だけが落ちて打ち直したときに二重にしない）。書けたか既にあれば True。"""
@@ -80,7 +91,7 @@ def record_after_done(d, s, kind):
                "prs": prs_of(s), "light": bool(s.get("light"))}
         f = log_path()
         key = lambda r: (r.get("kind"), r.get("spec"), r.get("repo"), r.get("prs"))  # noqa: E731
-        if f.exists() and any(key(json.loads(x)) == key(row) for x in f.read_text(encoding="utf-8").splitlines() if x.strip()):
+        if f.exists() and any(key(r) == key(row) for r in readable(f)):
             return True
         f.parent.mkdir(parents=True, exist_ok=True)
         with f.open("a", encoding="utf-8") as fh:
