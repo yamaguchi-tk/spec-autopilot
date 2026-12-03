@@ -149,8 +149,8 @@ def child_errors(d, scope, session, origin):
     origin は承認の起点（consent.origin。lint が通した中身なら lint が初めて見た時刻で、spec.md の最後の変更とは限らない）。"""
     errors, goal_at = [], 0.0
     names, reqs_lines = parent_lines(d)
-    name = names[0] if len(names) == 1 else None
-    if name is None or name != Path(name).name or name in (".", ".."):
+    name = parent_name(names)
+    if name is None:
         errors.append(f"`## 制約` に `- 親 spec: <親の spec のディレクトリ名>` が 1 行要る（{len(names)} 行。子の承認は目的の spec の子だけ）")
         name = None
     elif name == d.name:
@@ -268,15 +268,19 @@ def cmd(a):
 HANDOFF = "handoff.md"  # 目的の spec の子の区切りのメモ。親の spec のディレクトリに置き、git に載せない（docs/specs/.gitignore）
 
 
+def parent_name(names):
+    """`- 親 spec:` の値のリストから、1 段のディレクトリ名を返す。1 行でない・空・`/` を含む・`.`・`..` なら None。"""
+    name = names[0] if len(names) == 1 else None
+    return name if name and name == Path(name).name and name not in (".", "..") else None
+
+
 def handoff_lines(d):
     """d が親ならその、子なら親の、区切りのメモがあれば status に出す 1 行。親が無い・spec が読めない・メモが無ければ []。"""
-    if (d / HANDOFF).is_file():
-        return [f"引き継ぎのメモ: {d / HANDOFF}（読んでから続ける）"]
     try:
-        names = parent_lines(d)[0]
+        if (d / HANDOFF).is_file():
+            return [f"引き継ぎのメモ: {d / HANDOFF}（読んでから続ける）"]
+        name = parent_name(parent_lines(d)[0])
+        memo = d.parent / name / HANDOFF if name else None
+        return [f"引き継ぎのメモ: {memo}（読んでから続ける）"] if memo and memo.is_file() else []
     except (OSError, ValueError):
         return []
-    if len(names) != 1 or names[0] != Path(names[0]).name or names[0] in (".", ".."):
-        return []
-    memo = d.parent / names[0] / HANDOFF
-    return [f"引き継ぎのメモ: {memo}（読んでから続ける）"] if memo.is_file() else []
