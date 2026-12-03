@@ -932,17 +932,17 @@ def keep_out_of_commits(root, uncommitted):
 
 
 def keep_run_records_out(root, s):
-    """docs/specs を追う repo だけ、置き場の .gitignore に実行の記録の 2 行を足し（重ねず、ほかの行は残す）、git がまだ追う分は外し方を NOTE に出す。"""
+    """docs/specs を追う repo だけ、置き場の .gitignore に実行の記録の行を足し（重ねず、ほかの行は残す）、git がまだ追う分は外し方を NOTE に出す。"""
     if "docs/specs/" in (s.get("uncommitted") or []):
         return
-    ignore = ("*/state.json", "*/awaits.jsonl")
+    ignore = ("*/state.json", "*/awaits.jsonl", "*/handoff.md")
     spec = [f":(glob)docs/specs/{ln}" for ln in ignore]  # pathspec の `*` は `/` をまたぐので glob にして .gitignore の行と同じ範囲にする
     p = root / "docs" / "specs" / ".gitignore"
     lines = p.read_text(encoding="utf-8").splitlines() if p.is_file() else []
     p.write_text("".join(f"{ln}\n" for ln in [*lines, *(x for x in ignore if x not in lines)]), encoding="utf-8")
     out = try_git(root, ["ls-files", "-z", "--", *spec])
     if n := len([f for f in out.stdout.split("\0") if f]) if out and out.returncode == 0 else 0:
-        print(f"NOTE: 実行の記録（state.json・awaits.jsonl）を git がまだ {n} 件追っている。ファイルは消さずに外すには `git ls-files -z -- {' '.join(map(repr, spec))} | xargs -0 git rm --cached -q --` を回す（init は index を変えない）", file=sys.stderr)
+        print(f"NOTE: 実行の記録（state.json・awaits.jsonl・handoff.md）を git がまだ {n} 件追っている。ファイルは消さずに外すには `git ls-files -z -- {' '.join(map(repr, spec))} | xargs -0 git rm --cached -q --` を回す（init は index を変えない）", file=sys.stderr)
 
 
 def commit_note(s):
@@ -953,16 +953,17 @@ def commit_note(s):
 
 
 def exclude_check_scripts(root):
-    """評価役が直しの確かめのために残す .autopilot-qa/ を、git add -A が拾わないようにする（git の外では何もしない）。"""
+    """評価役が直しの確かめのために残す .autopilot-qa/ と、目的の spec の区切りのメモ（人の答えを含む）を、git add -A が拾わないようにする（git の外では何もしない）。"""
     out = try_git(root, ["rev-parse", "--git-path", "info/exclude"])
     if not out or out.returncode != 0:
         return
     p = Path(out.stdout.strip())
     p = p if p.is_absolute() else root / p
     lines = p.read_text(encoding="utf-8").splitlines() if p.exists() else []
-    if ".autopilot-qa/" not in lines:
+    add = [x for x in (".autopilot-qa/", "docs/specs/*/handoff.md") if x not in lines]
+    if add:
         p.parent.mkdir(parents=True, exist_ok=True)
-        p.write_text("\n".join([*lines, ".autopilot-qa/"]) + "\n", encoding="utf-8")
+        p.write_text("\n".join([*lines, *add]) + "\n", encoding="utf-8")
 
 
 def cmd_lint(a):
@@ -1265,7 +1266,12 @@ def status(d):
         errors, _ = check(d)
         lines += [f"残り: {e}" for e in errors] or ["残り: なし。autopilot.py done を実行する"]
     lines.append(outside.status_line(s, d, scope_of(d), reply_needed(s, d)) if phase == "blocked" else handbook.follow(d, s))
-    return lines + [handbook.next_line(d, s)]
+    if memo := goal.handoff_lines(d):
+        try:
+            exclude_check_scripts(repo_root(d))  # 前の版の init で作った repo でも、メモを git に載せない
+        except (OSError, ValueError):
+            memo.append("NOTE: .git/info/exclude に区切りのメモの行を足せなかった。メモを commit しないよう確かめる")
+    return lines + memo + [handbook.next_line(d, s)]
 
 
 def cmd_status(a):

@@ -1,0 +1,83 @@
+"""目的の spec の子の区切りのメモ（親の spec のディレクトリの handoff.md）を、status が知らせることを確かめる。"""
+import sys
+
+from test_autopilot import PLUGIN, repo  # noqa: F401（repo は fixture）
+
+sys.path.insert(0, str(PLUGIN / "scripts"))
+import goal  # noqa: E402
+
+
+def child(tmp_path, parent_line="- 親 spec: 2026-01-01-parent"):
+    (tmp_path / "2026-01-01-parent").mkdir()
+    d = tmp_path / "2026-01-02-child"
+    d.mkdir()
+    (d / "spec.md").write_text(f"# c\n\n## 制約\n\n{parent_line}\n", encoding="utf-8")
+    return d
+
+
+def test_status_line_points_to_the_memo_when_it_exists(tmp_path):
+    d = child(tmp_path)
+    memo = tmp_path / "2026-01-01-parent" / "handoff.md"
+    memo.write_text("- 次: status の残りから\n", encoding="utf-8")
+    assert goal.handoff_lines(d) == [f"引き継ぎのメモ: {memo}（読んでから続ける）"]
+
+
+def test_no_line_without_the_memo(tmp_path):
+    assert goal.handoff_lines(child(tmp_path)) == []
+
+
+def test_no_line_without_a_parent(tmp_path):
+    assert goal.handoff_lines(child(tmp_path, "- playbook: feature")) == []
+
+
+def test_no_line_when_spec_is_missing(tmp_path):
+    assert goal.handoff_lines(tmp_path) == []
+
+
+def test_parent_itself_shows_its_memo(tmp_path):
+    p = tmp_path / "2026-01-01-parent"
+    p.mkdir()
+    (p / "spec.md").write_text("# p\n", encoding="utf-8")
+    (p / "handoff.md").write_text("x\n", encoding="utf-8")
+    assert goal.handoff_lines(p) == [f"引き継ぎのメモ: {p / 'handoff.md'}（読んでから続ける）"]
+
+
+def test_undecodable_spec_gives_no_line(tmp_path):
+    d = child(tmp_path)
+    (d / "spec.md").write_bytes(b"\xff\xfe\x00bad")
+    assert goal.handoff_lines(d) == []
+
+
+def test_cli_status_shows_the_memo_line(repo):
+    from test_autopilot import run
+    r = run(repo, "init", "parent")
+    parent = __import__("pathlib").Path(r.stdout.strip())
+    (parent / "handoff.md").write_text("x\n", encoding="utf-8")
+    s = run(repo, "status", str(parent))
+    assert "引き継ぎのメモ:" in s.stdout, s.stdout
+
+
+def test_empty_parent_name_is_rejected_by_child_errors(tmp_path, monkeypatch):
+    monkeypatch.setenv("CLAUDE_CONFIG_DIR", str(tmp_path / ".claude-config"))
+    d = child(tmp_path, "- 親 spec:\n- 親の要件: R1")
+    errors, _ = goal.child_errors(d, "x", "s", 0.0)
+    assert any("親 spec" in e and "1 行要る" in e for e in errors), errors
+
+
+def test_empty_parent_name_gives_no_memo_line(tmp_path):
+    (tmp_path / "handoff.md").write_text("x\n", encoding="utf-8")
+    assert goal.handoff_lines(child(tmp_path, "- 親 spec:")) == []
+
+
+def test_status_keeps_the_memo_out_of_git(repo):
+    import subprocess
+    from test_autopilot import run
+    parent = __import__("pathlib").Path(run(repo, "init", "parent").stdout.strip())
+    (repo / "docs" / "specs" / ".gitignore").unlink()  # 前の版の init で作った repo（行が無い）
+    exclude = repo / ".git" / "info" / "exclude"
+    exclude.write_text("".join(f"{x}\n" for x in exclude.read_text().splitlines() if "handoff.md" not in x))
+    (parent / "handoff.md").write_text("x\n", encoding="utf-8")
+    rel = parent.relative_to(repo) / "handoff.md"
+    assert subprocess.run(["git", "check-ignore", "-q", str(rel)], cwd=repo).returncode == 1
+    assert run(repo, "status", str(parent)).returncode == 0
+    assert subprocess.run(["git", "check-ignore", "-q", str(rel)], cwd=repo).returncode == 0

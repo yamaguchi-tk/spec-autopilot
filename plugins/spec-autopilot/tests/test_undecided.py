@@ -53,3 +53,35 @@ def test_error_shows_the_line(repo):
 @pytest.mark.parametrize("line", ["- 置き場は `src/tbd.js`", "    - URL: https://example.com/tbd/page", "- 旗は TBD_FLAG", "- 版は TBD2"])
 def test_code_url_and_identifiers_are_not_undecided(repo, line):
     assert lint(repo, with_line(line)).returncode == 0
+
+
+@pytest.mark.parametrize("line", ["- 置き場は `feature-tbd`", "  - path: `src/tbd/x.py`", "  - 人の発言: 「通知の先は未決です」", "- 名は `a.tbd`"])
+def test_identifiers_and_quoted_words_are_not_undecided(repo, line):
+    assert lint(repo, with_line(line)).returncode == 0, lint(repo, with_line(line)).stdout
+
+
+def test_word_after_a_url_on_the_same_line_counts(repo):
+    r = lint(repo, with_line("    - URL: https://example.com/page、通知の先はTBD"))
+    assert r.returncode == 1 and "TBD" in r.stdout, r.stdout
+
+
+def test_word_in_a_code_block_counts(repo):
+    # コードブロックの見分けは描画とずれうるので、外さずに数える（止める側に倒す）
+    assert lint(repo, with_line("```\nTBD\n```")).returncode == 1
+
+
+@pytest.mark.parametrize("line", [
+    "```\n- 通知の先は TBD",
+    "```\n例:\n    ```\n```\n- 通知の先は TBD\n```text\nx\n```",
+    "- 通知の先は TBD.",
+    "- 通知の先は TBD/未定",
+    "  - 人の発言: 「Slack に送る」。チャンネルは TBD",
+    "- 人の発言: 通知の先は TBD",
+    "- 期日: 2026-12-TBD",
+    "- 通知の先: Slack/TBD",
+    "- 版: v2.TBD",
+    "- TBD-1",
+])
+def test_these_still_count(repo, line):
+    r = lint(repo, with_line(line))
+    assert r.returncode == 1 and "決めていない点" in r.stdout, r.stdout
