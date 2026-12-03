@@ -1,0 +1,12 @@
+- commit: 89999c62
+
+$ git ls-tree -r --name-only 89999c62 -- docs/specs | grep -E "/(state\.json|awaits\.jsonl|handoff\.md)$" | wc -l
+       0
+$ git ls-files -- ':(glob)docs/specs/*/state.json' ':(glob)docs/specs/*/awaits.jsonl' ':(glob)docs/specs/*/handoff.md'
+（出力なし。0 件）
+$ git ls-tree -r --name-only c8e1dc7e -- docs/specs | grep -E "/(state\.json|awaits\.jsonl|handoff\.md)$"
+docs/specs/2026-12-01-cna-6-lint-approve-parity/awaits.jsonl
+docs/specs/2026-12-01-faster-runs/state.json
+（対照: base では 2 件を追っていた）
+$ python3 .autopilot-qa/check.py 89999c62
+R1 pass
