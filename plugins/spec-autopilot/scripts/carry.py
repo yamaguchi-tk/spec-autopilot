@@ -10,12 +10,15 @@ DISPATCH_CARRIED = "dispatch を引き継いだ: "
 DISPATCH_NOT_CARRIED = "dispatch を引き継がなかった: "
 
 
+GATE_DIFF = ("--no-renames", "--ignore-submodules=none")  # git diff・status に必ず付ける（移動の移動元と、.gitmodules の ignore で隠した submodule の指す commit・中の変更・中の新しいファイルを見落とさない。ビルドの出力は submodule の .gitignore で除く）
+
+
 def same_outside(root, head):
     """head と今の HEAD の間で、spec の置き場の外のファイルが同じ。git が 0 で終わったときだけ True（差分あり・読めない・例外は False）。"""
     if not head:
         return False
     try:
-        out = subprocess.run(["git", "diff", "--quiet", head, "HEAD", "--", *OUTSIDE], cwd=root, capture_output=True, timeout=120)
+        out = subprocess.run(["git", "diff", "--quiet", *GATE_DIFF, head, "HEAD", "--", *OUTSIDE], cwd=root, capture_output=True, timeout=120)
     except (OSError, subprocess.SubprocessError):
         return False
     return out.returncode == 0

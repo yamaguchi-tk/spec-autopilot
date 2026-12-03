@@ -14,6 +14,7 @@ import subprocess
 from pathlib import Path
 
 import carry
+from carry import GATE_DIFF  # noqa: F401（門の diff のフラグ。stages を読む層から引く）
 
 LOCAL, DEPLOYED, STAND_IN = "手元で実物", "デプロイ後", "代役"
 STAGES = (LOCAL, DEPLOYED, STAND_IN)
@@ -39,6 +40,12 @@ NEEDS = {DEPLOYED: "手元でできない理由", STAND_IN: "代役の理由"}
 # autopilot.py と deploy.py が借りる spec の文の読み取りと repo の場所（下の層に置き、autopilot.py に依らない）
 TEST_PATH = re.compile(r"(^|/)(tests?|__tests__)/|(^|/)test_[^/]*$|_test\.[^/]+$|\.(test|spec)\.[^/]+$")
 NOT_CODE = re.compile(r"(^|/)docs/|^\.autopilot-qa/")  # テストと docs/ の下は数えない。.md は docs/ の外なら数える（skill・agent など .md が本体の repo があるため）
+
+
+def is_code(path):
+    return not TEST_PATH.search(path) and not NOT_CODE.search(path)
+
+
 REQ = re.compile(r"^- (R\d+):\s*(\S.*)$", re.M)
 BUDGET = re.compile(r"^- 予算:\s*(\d+)\s*分\s*$", re.M)
 POST_BUDGET = re.compile(r"^- マージ後の予算:\s*(\d+)\s*分\s*$", re.M)
@@ -193,10 +200,10 @@ def budgets(text):
 
 def only_tests_and_docs(root, a, b):
     try:
-        changed = git_lines(root, "diff", "--name-only", f"{a}..{b}")
+        changed = git_lines(root, "diff", "--name-only", *carry.GATE_DIFF, f"{a}..{b}")
     except RuntimeError:
         return False
-    return all(TEST_PATH.search(f) or NOT_CODE.search(f) for f in changed)
+    return not any(is_code(f) for f in changed)
 
 
 def plan(text):
@@ -404,7 +411,7 @@ def same_outside_as(root, commit, sha):
         resolved = found.stdout.strip()
         if found.returncode != 0 or not FULL_SHA.match(resolved):
             return False
-        same = subprocess.run(["git", "diff", "--quiet", resolved, sha, "--", *carry.OUTSIDE],
+        same = subprocess.run(["git", "diff", "--quiet", *carry.GATE_DIFF, resolved, sha, "--", *carry.OUTSIDE],
                               cwd=root, capture_output=True, timeout=GIT_TIMEOUT_SEC)
     except subprocess.TimeoutExpired:
         raise

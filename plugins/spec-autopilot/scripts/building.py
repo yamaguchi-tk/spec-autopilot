@@ -36,14 +36,14 @@ def begin(d, s, by, prev):
     since = s.get("awaits_since") or s.get("approved_at")
     if prev != "discovery":
         history.append({**{k: s.get(k) for k in ("approved_at", "approved_by", "blocked", "done_at", "anomalies", "anomaly_asks", "main_usage", "reviews",
-                                                 "fails", "streak", "reworks", "post_budget_min", "paused_sec", "light", *deploy.ROUND_KEYS)}, "phase": prev})
+                                                 "fails", "streak", "reworks", "post_budget_min", "paused_sec", "light", "applied_at", *deploy.ROUND_KEYS)}, "phase": prev})
     ds = s.get("dispatches") or []
     keep = ("dispatches", "handoffs") if ds and all(x.get("prototype") for x in ds) else ()  # 承認の前の試作の dispatch（印は dispatch が打つ）は、承認の後の handoff で閉じる
     for x in ds if keep else ():
         x.pop("prototype")  # 持ち越したら印を外す。次の巡の再承認では history に移す
     dispatch_kept, dispatch_note = (False, None) if keep else carry.dispatch_plan(repo_root(d), d, s, prev)  # 閉じた dispatch で spec の外が同じなら、実装役を起こさず handoff から進める
     keep = ("dispatches", "handoffs") if dispatch_kept else keep
-    for k in (*(("light", "light_base") if prev == "discovery" else ()), "size_by_user", "done_at", "anomalies", "anomaly_asks", "main_usage", "queued_from", "awaits_since", "outside_blocks", "wait", *(k for k in deploy.ROUND_KEYS if k not in keep)):  # 前の巡の記録は history に移した
+    for k in (*(("light", "light_base") if prev == "discovery" else ()), "size_by_user", "done_at", "applied_at", "anomalies", "anomaly_asks", "main_usage", "queued_from", "awaits_since", "outside_blocks", "wait", *(k for k in deploy.ROUND_KEYS if k not in keep)):  # 前の巡の記録は history に移した
         s.pop(k, None)
     now = time.time()
     s.update(phase="building", approved_at=now, approved_by=by, spec_sha256=sha(d), budget_min=budget,

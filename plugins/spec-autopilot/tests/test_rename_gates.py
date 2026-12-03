@@ -1,0 +1,218 @@
+"""評価の後・handoff を閉じた後の変更の検査が、ファイルの移動（rename）で移動元の消えたことを見落とさない。"""
+import ast
+import subprocess
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
+import overnight  # noqa: E402
+import stages  # noqa: E402
+
+GIT = ["git", "-c", "user.name=t", "-c", "user.email=t@t", "-c", "commit.gpgsign=false"]
+
+
+def commit(root, msg="x"):
+    subprocess.run(["git", "add", "-A"], cwd=root, check=True)
+    subprocess.run([*GIT, "commit", "-qm", msg], cwd=root, check=True)
+    return subprocess.run(["git", "rev-parse", "HEAD"], cwd=root, capture_output=True, text=True).stdout.strip()
+
+
+def moved(tmp_path, dest):
+    subprocess.run(["git", "init", "-q"], cwd=tmp_path, check=True)
+    (tmp_path / "main.tf").write_text('resource "x" "a" {}\n', encoding="utf-8")
+    a = commit(tmp_path)
+    (tmp_path / dest).parent.mkdir(parents=True, exist_ok=True)
+    subprocess.run(["git", "mv", "main.tf", dest], cwd=tmp_path, check=True)
+    return a, commit(tmp_path, "mv")
+
+
+def test_moving_code_into_tests_is_counted(tmp_path):
+    a, b = moved(tmp_path, "tests/main.tf")
+    assert not stages.only_tests_and_docs(tmp_path, a, b)
+
+
+def test_moving_code_into_the_spec_after_the_close_is_refused(tmp_path):
+    a, b = moved(tmp_path, "docs/specs/2026-12-03-x/main.tf")
+    assert overnight.after_close_errors(tmp_path, a, b)
+
+
+def ignored_submodule(tmp_path):
+    """.gitmodules で ignore = all にした submodule の指す commit を変える 2 つの commit。"""
+    subprocess.run(["git", "init", "-q"], cwd=tmp_path, check=True)
+    (tmp_path / ".gitmodules").write_text('[submodule "sub"]\n\tpath = sub\n\turl = ./sub\n\tignore = all\n', encoding="utf-8")
+    subprocess.run(["git", "add", ".gitmodules"], cwd=tmp_path, check=True)
+    subprocess.run(["git", "update-index", "--add", "--cacheinfo", f"160000,{'1' * 40},sub"], cwd=tmp_path, check=True)
+    subprocess.run([*GIT, "commit", "-qm", "a"], cwd=tmp_path, check=True)
+    a = subprocess.run(["git", "rev-parse", "HEAD"], cwd=tmp_path, capture_output=True, text=True).stdout.strip()
+    subprocess.run(["git", "update-index", "--cacheinfo", f"160000,{'2' * 40},sub"], cwd=tmp_path, check=True)
+    subprocess.run([*GIT, "commit", "-qm", "b"], cwd=tmp_path, check=True)
+    b = subprocess.run(["git", "rev-parse", "HEAD"], cwd=tmp_path, capture_output=True, text=True).stdout.strip()
+    return a, b
+
+
+def test_an_ignored_submodule_change_is_counted_after_the_review(tmp_path):
+    a, b = ignored_submodule(tmp_path)
+    assert not stages.only_tests_and_docs(tmp_path, a, b)
+
+
+def test_an_ignored_submodule_change_after_the_close_is_refused(tmp_path):
+    a, b = ignored_submodule(tmp_path)
+    assert overnight.after_close_errors(tmp_path, a, b)
+
+
+def test_the_carry_and_evidence_gates_count_an_ignored_submodule_change(tmp_path):
+    import carry
+    a, b = ignored_submodule(tmp_path)  # HEAD は b
+    assert not carry.same_outside(tmp_path, a)
+    assert not stages.same_outside_as(tmp_path, a, b)
+
+
+def git_items(node):
+    """git の diff・status を呼ぶなら、その引数の並び（helper の呼び出し・`["git", ...]` の list・引数の tuple）。違えば None。"""
+    helpers = {"git", "git_out", "git_lines", "run_git"}
+    if isinstance(node, ast.Call):
+        name = node.func.attr if isinstance(node.func, ast.Attribute) else getattr(node.func, "id", "")
+        items = [*node.args, *(x for a in node.args if isinstance(a, ast.List) for x in a.elts)]
+        words = {x.value for x in items if isinstance(x, ast.Constant)}
+        return items if (name in helpers or "git" in name) and words & {"diff", "status"} else None
+    if isinstance(node, (ast.List, ast.Tuple)):
+        words = {x.value for x in node.elts if isinstance(x, ast.Constant)}
+        flagged = "git" in words or any(isinstance(w, str) and w.startswith("-") for w in words)
+        return node.elts if words & {"diff", "status"} and flagged else None
+    return None
+
+
+def test_a_private_git_helper_is_counted():
+    """`_git` のような名前の helper の diff も、GATE_DIFF を付けるかを数える。"""
+    node = ast.parse('_git(root, "diff", "--name-only", a, b)').body[0].value
+    assert git_items(node) is not None
+
+
+def test_every_gate_diff_uses_the_shared_flags():
+    """git diff・status は（名前・差分の有無・戻しのパッチのどれでも）、どれも移動と submodule を見落とさない共通のフラグを付ける。
+    git を呼ぶ helper の呼び出しは、フラグの有無によらず拾う。受けるのは carry・stages の GATE_DIFF だけ。"""
+    import carry
+    assert carry.GATE_DIFF == ("--no-renames", "--ignore-submodules=none")
+    plugin = Path(stages.__file__).resolve().parents[1]
+    seen, missing = 0, []
+    for p in [*plugin.glob("scripts/*.py"), *plugin.glob("hooks/*.py")]:
+        for node in ast.walk(ast.parse(p.read_text(encoding="utf-8"))):
+            items = git_items(node)
+            if items is None:
+                continue
+            seen += 1
+            if not any(isinstance(x, ast.Starred) and ast.unparse(x.value) in ("carry.GATE_DIFF", "stages.GATE_DIFF", "GATE_DIFF")
+                       for x in items):
+                missing.append(f"{p.name}:{node.lineno}")
+    assert seen >= 12 and missing == []
+
+DECL = {"paths": set(), "names": set(), "callers": set(), "inputs": set(), "others": set()}
+
+
+def test_the_size_counts_code_moved_into_tests(tmp_path):
+    import autopilot
+    subprocess.run(["git", "init", "-q"], cwd=tmp_path, check=True)
+    (tmp_path / "app.py").write_text("x = 1\n", encoding="utf-8")
+    a = commit(tmp_path)
+    (tmp_path / "tests").mkdir()
+    subprocess.run(["git", "mv", "app.py", "tests/app.py"], cwd=tmp_path, check=True)
+    b = commit(tmp_path, "mv")
+    assert autopilot.diff_size(tmp_path, a, b, DECL)[1]["変える"] == 1
+
+
+def test_the_size_counts_an_ignored_submodule_change(tmp_path):
+    import autopilot
+    a, b = ignored_submodule(tmp_path)
+    assert autopilot.diff_size(tmp_path, a, b, DECL)[1]["変える"] == 1
+
+
+def staged_submodule(tmp_path):
+    a, _ = ignored_submodule(tmp_path)
+    subprocess.run(["git", "update-index", "--cacheinfo", f"160000,{'3' * 40},sub"], cwd=tmp_path, check=True)
+
+
+def test_uncommitted_code_counts_a_staged_ignored_submodule_change(tmp_path):
+    import review_rules
+    staged_submodule(tmp_path)
+    assert review_rules.dirty_code(tmp_path) == ["sub"]
+
+
+def test_uncommitted_code_names_the_destination_of_a_staged_move(tmp_path):
+    import review_rules
+    subprocess.run(["git", "init", "-q"], cwd=tmp_path, check=True)
+    (tmp_path / "docs/specs/x").mkdir(parents=True)
+    (tmp_path / "docs/specs/x/a.py").write_text("x = 1\n", encoding="utf-8")
+    commit(tmp_path)
+    (tmp_path / "src").mkdir()
+    subprocess.run(["git", "mv", "docs/specs/x/a.py", "src/a.py"], cwd=tmp_path, check=True)
+    assert review_rules.dirty_code(tmp_path) == ["src/a.py"]
+
+
+def test_the_spec_commit_before_a_rebase_skips_a_staged_ignored_submodule_change(tmp_path):
+    import lineup
+    staged_submodule(tmp_path)
+    (tmp_path / "docs/specs/x").mkdir(parents=True)
+    (tmp_path / "docs/specs/x/spec.md").write_text("a\n", encoding="utf-8")
+    subprocess.run(["git", "add", "docs"], cwd=tmp_path, check=True)
+    head = subprocess.run(["git", "rev-parse", "HEAD"], cwd=tmp_path, capture_output=True, text=True).stdout
+    assert lineup.commit_spec_changes(tmp_path) is None
+    assert subprocess.run(["git", "rev-parse", "HEAD"], cwd=tmp_path, capture_output=True, text=True).stdout == head
+
+
+def test_the_regression_snapshot_sees_a_staged_ignored_submodule_change(tmp_path):
+    import regression
+    a, _ = ignored_submodule(tmp_path)
+    before = regression.snapshot(tmp_path)
+    subprocess.run(["git", "update-index", "--cacheinfo", f"160000,{'3' * 40},sub"], cwd=tmp_path, check=True)
+    assert regression.snapshot(tmp_path) != before
+
+
+def submodule_with(tmp_path, change):
+    sub = tmp_path / "sub"
+    sub.mkdir(parents=True)
+    subprocess.run(["git", "init", "-q"], cwd=sub, check=True)
+    (sub / "a.txt").write_text("a\n", encoding="utf-8")
+    commit(sub)
+    subprocess.run(["git", "init", "-q"], cwd=tmp_path, check=True)
+    subprocess.run(["git", "add", "sub"], cwd=tmp_path, check=True)
+    commit(tmp_path)
+    change(sub)
+
+
+def test_ignored_output_inside_a_submodule_is_not_uncommitted_code(tmp_path):
+    """submodule の中のビルドの出力は、submodule の .gitignore で除く（除いたものは数えない）。"""
+    import review_rules
+
+    def build(sub):
+        (sub / ".gitignore").write_text("build.out\n", encoding="utf-8")
+        commit(sub)
+        (sub / "build.out").write_text("x\n", encoding="utf-8")
+    submodule_with(tmp_path, build)
+    subprocess.run(["git", "add", "sub"], cwd=tmp_path, check=True)
+    commit(tmp_path)
+    assert review_rules.dirty_code(tmp_path) == []
+
+
+def test_a_new_file_inside_a_submodule_is_uncommitted_code(tmp_path):
+    """submodule の中で新しく作って commit していないファイルは PR に入らないので数える。"""
+    import review_rules
+    submodule_with(tmp_path, lambda sub: (sub / "new.py").write_text("x\n", encoding="utf-8"))
+    assert review_rules.dirty_code(tmp_path) == ["sub"]
+
+
+def test_a_tracked_change_inside_a_submodule_is_uncommitted_code(tmp_path):
+    """submodule の中の追跡済みのファイルの変更は、commit しないと PR に入らないので数える。"""
+    import review_rules
+    submodule_with(tmp_path, lambda sub: (sub / "a.txt").write_text("b\n", encoding="utf-8"))
+    assert review_rules.dirty_code(tmp_path) == ["sub"]
+
+
+def test_the_uncommitted_message_names_how_to_exclude_files_inside_a_submodule(tmp_path):
+    """submodule の中の変更で止まったときは、中のファイルを commit するか submodule 側で除くと名指しする。"""
+    import review_rules
+    submodule_with(tmp_path, lambda sub: (sub / "new.py").write_text("x\n", encoding="utf-8"))
+    (tmp_path / "b.py").write_text("x\n", encoding="utf-8")
+    msg = review_rules.dirty_message(tmp_path, review_rules.dirty_code(tmp_path))
+    assert msg.startswith("commit していないコードがある: ") and "b.py" in msg
+    assert "submodule の中（sub）" in msg and ".gitignore" in msg
+    assert "submodule" not in review_rules.dirty_message(tmp_path, ["b.py"])
