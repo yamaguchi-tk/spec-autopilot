@@ -639,7 +639,7 @@ def test_a_round_without_a_sha_is_skipped_and_an_older_round_is_still_tried(monk
 
     calls = git_calls(monkeypatch, stages, answer)
     assert stages.checked_in_review("- commit: feedface\n$ a\nok\n", 10.0, "R1", reviews, 0, ".") is True
-    assert [c[1] for c in calls] == ["rev-parse", "diff"] and calls[1][3:5] == [resolved, old]
+    assert [c[1] for c in calls] == ["rev-parse", "diff"] and calls[1][3:] == [*stages.GATE_DIFF, resolved, old, "--", *__import__("carry").OUTSIDE]
 
 
 @pytest.mark.parametrize("out", ["--output=x", "abc1234", "a" * 40 + "\n" + "b" * 40, ""])

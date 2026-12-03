@@ -157,8 +157,11 @@ def scope_lint(text, root=None):
     errors, warnings = _scope_needs(text, rows, root)
     if rows.get("範囲") in (MERGE, FULL) and ROLLBACK_STEPS.match(rows.get("ロールバック") or ""):
         errors.append(f"`- ロールバック: 手順:` は範囲が「{PR}」のときだけ（agent がマージする範囲では、夜の間に打てる戻し方を書く）")
-    if rows.get("範囲") in (MERGE, FULL) and "iac-import" in playbook_names(text):
-        errors.append(f"playbook に iac-import があるので、範囲は「{PR}」にする（revert をマージすると取り込んだ資源を消す。戻し方は removed ブロックの手順にする）")
+    if "iac-import" in playbook_names(text):
+        if rows.get("範囲") in (MERGE, FULL):
+            errors.append(f"playbook に iac-import があるので、範囲は「{PR}」にする（revert をマージすると取り込んだ資源を消す。戻し方は removed ブロックの手順にする）")
+        if not ROLLBACK_STEPS.match(rows.get("ロールバック") or ""):
+            errors.append("playbook に iac-import があるので、ロールバックは「手順: removed ブロックで state から外す PR をマージする」の形にする（revert をマージすると取り込んだ資源を消す）")
     return _row_errors(text, rows) + _shape_errors(rows) + errors, warnings
 
 
