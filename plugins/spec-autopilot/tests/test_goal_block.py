@@ -1,12 +1,17 @@
 """目的の spec で、親・子の spec.md が作業ツリーに無くなった後（既定のブランチへ切り替えた後）も、goal の記録で判定が続くこと（#290・#292）。
 spec.md は子のブランチでだけ追われる。切り替えは spec.md を消すことで再現する（state.json は git が追わないので残る）。"""
 import json
+import os
+import shutil
+import subprocess
+import sys
 import time
 
 import pytest
 
 from test_advisor_approval import both_ran, out
-from test_autopilot import context, init_spec, repo, run, session_start, state, user_says  # noqa: F401
+from test_autopilot import CLI, context, init_spec, repo, run, session_start, state, user_says  # noqa: F401
+from test_overnight import night
 from test_goal_child import child_spec, parent_goal, queue_by_advisor
 from test_goal_stop import demand, goal_with_children, human_row, set_phase, stop
 
@@ -155,6 +160,9 @@ DETACHED_COMMANDS = [
     ("review", "--high", "R1"),
     ("rework", "--req", "R1", "--adr", "docs/adr/x.md"),
     ("size",),
+    ("check",),
+    ("done",),
+    ("adopt",),
 ]
 
 
@@ -179,3 +187,58 @@ def test_lineup_next_starts_the_queued_second_child_and_leaves_the_blocked_child
     assert r.returncode == 0 and "Traceback" not in r.stderr, out(r)
     assert state(c2)["phase"] == "building", out(r)
     assert state(c1)["phase"] == "blocked"
+
+
+NIGHT_COMMANDS = [
+    ("report",),
+    ("notify",),
+    ("ready", "--pr", "1"),
+    ("agent", "--role", "review"),
+    ("await", "--kind", "ci", "--pr", "1"),
+    ("merged", "--pr", "1"),
+    ("qa", "--evidence", "x", "--smoke", "pass"),
+    ("park", "--kind", "other", "--op", "x", "--reason", "y", "--req", "R1"),
+    ("handoff", "--task", "T1"),
+    ("dispatch", "--task", "T1"),
+    ("rolled-back", "--evidence", "x", "--reason", "y"),
+    ("raise", "--role", "review", "--reason", "x"),
+    ("lens", "--name", "x", "--found", "0", "--reproduced", "0", "--fixed", "0"),
+]
+
+
+@pytest.mark.parametrize("cmd", NIGHT_COMMANDS, ids=[c[0] for c in NIGHT_COMMANDS])
+def test_overnight_commands_refuse_in_one_line_without_changing_state_after_the_child_spec_md_is_gone(repo, cmd):
+    """overnight.py の dir を取るサブコマンドは、spec.md の無い spec のディレクトリを入口で既定で断る（朝の報告・知らせの出し直しの traceback）。"""
+    c1 = blocked_first_child_left_behind(repo)
+    files = {p.name: p.read_bytes() for p in c1.iterdir()}
+    r = night(repo, cmd[0], str(c1), *cmd[1:])
+    assert r.returncode == 1 and "Traceback" not in r.stdout + r.stderr, out(r)
+    assert r.stderr.startswith("ERROR: ") and len(r.stderr.splitlines()) == 1, out(r)
+    assert "spec.md が作業ツリーに無い" in r.stderr and "ブランチへ切り替えて" in r.stderr, out(r)
+    assert {p.name: p.read_bytes() for p in c1.iterdir()} == files
+
+
+# 入口の判定に Path.is_file を使うと、python 3.12・3.13 は権限の無いディレクトリで PermissionError を投げる（3.14 は False を返す）
+PYTHONS = {**{f"python3.{v}": p for v in (12, 13) if (p := shutil.which(f"python3.{v}"))},
+           f"python{sys.version_info[0]}.{sys.version_info[1]}": sys.executable}
+
+
+@pytest.mark.skipif(hasattr(os, "geteuid") and os.geteuid() == 0, reason="root は権限の誤りにならない")
+@pytest.mark.parametrize("exe", list(PYTHONS.values()), ids=list(PYTHONS))
+def test_every_command_on_an_unreadable_spec_dir_ends_with_the_permission_error_without_traceback(repo, tmp_path, exe):
+    """権限の無い spec のディレクトリ（state.json だけ・chmod 0）には、どのサブコマンドも権限の誤りを 1 行で出して終わる（Issue 195）。
+    spec.md が作業ツリーに無いとは案内しない。"""
+    d = tmp_path / "locked"
+    d.mkdir()
+    (d / "state.json").write_text("{}\n", encoding="utf-8")
+    env = {**os.environ, "CLAUDE_CODE_SESSION_ID": "s1"}
+    for cmd in [*DETACHED_COMMANDS, ("status",), ("goal",)]:
+        os.chmod(d, 0)
+        try:
+            r = subprocess.run([exe, str(CLI), cmd[0], str(d), *cmd[1:]], cwd=repo, capture_output=True, text=True, env=env, timeout=60)
+        finally:
+            os.chmod(d, 0o755)
+        assert r.returncode != 0 and "Traceback" not in r.stdout + r.stderr, (cmd, out(r))
+        assert "権限が無い" in r.stderr or "Permission" in r.stdout, (cmd, out(r))
+        assert "作業ツリーに無い" not in r.stdout + r.stderr, (cmd, out(r))
+    assert (d / "state.json").read_text(encoding="utf-8") == "{}\n"
