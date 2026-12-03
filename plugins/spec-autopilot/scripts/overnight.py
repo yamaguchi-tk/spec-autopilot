@@ -53,7 +53,7 @@ import stages  # noqa: E402
 from deploy import (  # noqa: E402
     AWAITS_LOG, AWAIT_FILE, DEFAULT_TIMEOUT, FLAKE, GRACE_SEC, MAX_DEPLOY_FIXES, OK, PARK_KINDS,
     PENDING, RUN_ID, SKIP, SMOKE, UNREADABLE_PROD, UnreadableAwaits, awaits, contains, deploy_exhausted,
-    PR, deploy_floor, deploy_workflows, head, no_deploy, parked_ops, scope_of,
+    PR, adds_import_block, deploy_floor, deploy_workflows, head, no_deploy, parked_ops, scope_of,
     production_errors, production_label, rollback_cmd, rollback_error,
 )
 from morning import notify, report, task_rows  # noqa: E402（朝の報告と通知は下の層。autopilot.py も morning から呼ぶ）
@@ -571,6 +571,10 @@ def cmd_ready(a):
         return 1
     if not any(x.get("kind") == "ci" and x.get("result") == "success" and x.get("sha") == pr_head for x in awaits(d, s)):
         print(f"ERROR: PR の head（{pr_head}）で CI が通った記録が無い。overnight.py await <dir> --kind ci --pr {a.pr}")
+        return 1
+    if adds_import_block(stages.repo_root(d), s.get("start"), pr_head):
+        print(f"ERROR: PR が import ブロックを足している。revert をマージすると取り込んだ資源を消すので、範囲を「{PR}」にし、"
+              "playbook に iac-import を足して承認し直す（この PR はマージしない）")
         return 1
     errors, _ = autopilot.check(d, stage="pr")
     if errors:

@@ -171,6 +171,17 @@ def playbook_names(text):
     return {n.strip() for n in m.group(1).split("、")} if m else set()
 
 
+EMPTY_TREE = "4b825dc642cb6eb9a060e54bf8d69288fbee4904"  # git の空の木（sha1）
+IMPORT_BLOCK = re.compile(r"^\+[ \t]*import[ \t]*\{", re.M)
+
+
+def adds_import_block(root, a, b):
+    """a..b が `*.tf` に import ブロックを足したか（取り込みの spec を playbook のラベルに依らず見分ける）。
+    a が無ければ（init の時点に commit が無い）空の木から数える。git が失敗したら足したとみなす。"""
+    out = subprocess.run(["git", "diff", "-U0", *carry.GATE_DIFF, a or EMPTY_TREE, b, "--", "*.tf"], cwd=root, capture_output=True, text=True)
+    return out.returncode != 0 or bool(IMPORT_BLOCK.search(out.stdout))
+
+
 def scope_of(d):
     """範囲の値。節の無い旧い spec は PR まで（今までの完了条件）として扱う。"""
     rows = scope_rows((d / "spec.md").read_text(encoding="utf-8"))
