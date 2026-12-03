@@ -2,6 +2,7 @@
 import pytest
 
 from test_autopilot import GOOD_SPEC, repo  # noqa: F401（repo は fixture）
+from test_overnight import gh  # noqa: F401（gh は fixture）
 from test_stages import lint
 
 STEPS = "- ロールバック: 手順: removed ブロックで state から外す PR をマージする\n"
@@ -23,3 +24,21 @@ def test_iac_import_accepts_the_pr_scope_with_the_removed_steps(repo):
 def test_iac_import_refuses_a_rollback_that_is_not_the_removed_steps(repo, row):
     r = lint(repo, IMPORT.replace(STEPS, row))
     assert r.returncode == 1 and "iac-import" in r.stdout and "手順:" in r.stdout
+
+
+def test_ready_refuses_a_pr_that_adds_an_import_block(repo, gh):
+    """playbook に iac-import を書かずに取り込む spec でも、マージする範囲なら import ブロックで止める。"""
+    import subprocess
+    from test_autopilot import make_done
+    from test_overnight import GIT, checks, ci_await, full_spec, git_head, night, wait_for_deploy
+    d = full_spec(repo)
+    (repo / "main.tf").write_text('import {\n  to = aws_s3_bucket.a\n  id = "a"\n}\n', encoding="utf-8")
+    subprocess.run(["git", "add", "main.tf"], cwd=repo, check=True)
+    subprocess.run([*GIT, "commit", "-qm", "import"], cwd=repo, check=True)
+    make_done(repo, d)
+    wait_for_deploy(d)
+    gh.answers("pr view", [{"out": {"state": "OPEN", "headRefOid": git_head(repo)}}])
+    gh.answers("pr checks", [checks("pass")])
+    assert ci_await(repo, d).returncode == 0
+    r = night(repo, "ready", str(d), "--pr", "7")
+    assert r.returncode == 1 and "import" in r.stdout and "PR まで" in r.stdout
