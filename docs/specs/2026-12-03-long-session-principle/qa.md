@@ -1,0 +1,8 @@
+# QA の結果
+
+<!-- 結果は pass / unverified / fail。pass の証拠は `<path>::<テスト名>`（pytest の node id `<path>::<クラス>::<テスト名>` も可。複数は `・` で並べ、同じファイルの続きは `::<テスト名>`。続けて ` と cmd: ...` を書ける。末尾の 1 組の（…）は注記）・`cmd: <実行したことと結果>`・`manual: <操作と結果>`。並べたテストが 1 つでも無ければ check が落ちる。spec の段が手元で実物の要件の pass は `evidence/R<n>.*` に、デプロイ後の pass は `evidence/R<n>.txt` に、`$ <コマンド>` の行とその出力を残す（デプロイ後はデプロイの後に書き、頭に `- commit: <マージの sha>` と `- 結果: Confirmed` を 1 本ずつ）。unverified は spec の `- unverified の承認:` か、その要件を積んだ park があるときだけ通る -->
+| 要件 | 結果 | 証拠 |
+|---|---|---|
+| R1 | pass | cmd: sessions.md を読み、同じセッションで続けて回す・「圧縮の回数・spec の本数・稼働時間を理由に、セッションを分けない」・分ける 5 つの場合（別の repo・worktree／文脈を共有しない新しい依頼／同時に並べる独立した作業／人が別に見たい・止めたい作業／アカウントや予算の切り替え）・subagent に渡す、の全部があり、番号付きの列挙がちょうど 5 個であることを .autopilot-qa/check.py で確かめた → R1 pass（evidence/R1.txt） |
+| R2 | pass | plugins/spec-autopilot/tests/test_handbook_router.py::test_principles_index_points_at_five_existing_targets と cmd: autopilot.md の 32 行目が「人に問う・示す・待つ・規則を足す・セッションを分ける前に `references/principles/index.md`（原則の索引）を読む」になり、index.md の 8 行目が `references/principles/sessions.md` を名指すことを check.py で確かめた → R2 pass（evidence/R2.txt） |
+| R3 | pass | plugins/spec-autopilot/tests/test_handbook_router.py::test_principles_index_points_at_five_existing_targets・::test_every_stage_and_principle_file_is_named_by_the_router_or_the_index・plugins/spec-autopilot/tests/test_context_budget.py::test_every_document_is_within_its_limit・::test_limits_json_and_targets_have_the_same_names と cmd: state.json の regression（b59bc564）を tip と照合した（exit 0・passed 16）。自分でも回帰テストを回して 16 passed、索引から sessions.md の行を消して（.autopilot-qa/mut-R3-2.patch）2 failed（上の 2 テストが assert で落ちた）、戻して 16 passed になった（evidence/R3.txt。全量は CI が回す。手元では 180 秒を超えたので止めた） |

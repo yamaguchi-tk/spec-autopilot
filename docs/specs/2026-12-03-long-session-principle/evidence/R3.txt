@@ -1,0 +1,26 @@
+- commit: b59bc564907e937ae57985a297041ae5d602808e
+
+cmd: state.json の regression（b59bc564907e937ae57985a297041ae5d602808e）を tip と照合した（exit 0・passed 16・failed 0・error 0）。加えて自分でも回した。
+
+$ python3 -m pytest plugins/spec-autopilot/tests/test_handbook_router.py plugins/spec-autopilot/tests/test_context_budget.py plugins/spec-autopilot/tests/test_spec_command.py -q
+16 passed in 0.83s
+
+$ git apply .autopilot-qa/mut-R3-2.patch   # 索引から sessions.md の行を消す
+$ python3 -m pytest plugins/spec-autopilot/tests/test_handbook_router.py plugins/spec-autopilot/tests/test_context_budget.py plugins/spec-autopilot/tests/test_spec_command.py -q
+>       assert not unnamed, f"名指しされないファイル: {unnamed}"
+E       assert not ['references/principles/sessions.md']
+>       assert paths == expected | {"commands/autopilot.md"}  # 頭の 1 行が振り分け役を名指しする
+E       AssertionError: assert {'commands/au...s-as-code.md'} == {'commands/au...code.md', ...}
+FAILED plugins/spec-autopilot/tests/test_handbook_router.py::test_every_stage_and_principle_file_is_named_by_the_router_or_the_index
+FAILED plugins/spec-autopilot/tests/test_handbook_router.py::test_principles_index_points_at_five_existing_targets
+2 failed, 14 passed in 0.97s
+
+$ git apply -R .autopilot-qa/mut-R3-2.patch && git diff --quiet HEAD -- plugins && echo "作業ツリーは HEAD と同じ"
+作業ツリーは HEAD と同じ
+$ python3 -m pytest plugins/spec-autopilot/tests/test_handbook_router.py plugins/spec-autopilot/tests/test_context_budget.py plugins/spec-autopilot/tests/test_spec_command.py -q
+16 passed in 0.83s
+
+$ python3 -c "...len(read())"   # 字数と上限 JSON の突き合わせ
+commands/autopilot.md 2041
+references/principles/index.md 511
+references/principles/sessions.md 420
