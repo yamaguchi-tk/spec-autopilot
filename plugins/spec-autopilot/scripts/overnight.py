@@ -564,7 +564,8 @@ def cmd_ready(a):
         return 1
     reviews = got(s, "reviews", [])
     reviewed = reviews[-1].get("sha") if reviews else None
-    pr_head = gh_json("pr", "view", str(a.pr), "--json", "state,headRefOid").get("headRefOid")
+    v = gh_json("pr", "view", str(a.pr), "--json", "state,headRefOid,baseRefOid")
+    pr_head = v.get("headRefOid")
     if not reviewed or (pr_head != reviewed and not stages.only_tests_and_docs(stages.repo_root(d), reviewed, pr_head)):
         print(f"ERROR: 評価役が見た HEAD（{reviewed}）と PR の head（{pr_head}）が違い、テスト・文書の外も変わっている。"
               "評価役を 1 本だけ回し直して review を記録してからマージする")
@@ -572,7 +573,11 @@ def cmd_ready(a):
     if not any(x.get("kind") == "ci" and x.get("result") == "success" and x.get("sha") == pr_head for x in awaits(d, s)):
         print(f"ERROR: PR の head（{pr_head}）で CI が通った記録が無い。overnight.py await <dir> --kind ci --pr {a.pr}")
         return 1
-    if adds_import_block(stages.repo_root(d), s.get("start"), pr_head):
+    added = import_added(d, s, v)
+    if added is None:
+        print("ERROR: PR が import ブロックを足したかを確かめられない（git の diff か merge-base が失敗した）。PR の head と base を fetch してから打ち直す")
+        return 1
+    if added:
         print(f"ERROR: PR が import ブロックを足している。revert をマージすると取り込んだ資源を消すので、範囲を「{PR}」にし、"
               "playbook に iac-import を足して承認し直す（この PR はマージしない）")
         return 1
@@ -582,6 +587,16 @@ def cmd_ready(a):
         return 1
     print("ready: 評価役が見た head と同じ（またはテスト・文書だけの違い）で、CI が通り、PR の前の検査も通る。gh pr merge を打つ")
     return 0
+
+
+def import_added(d, s, v):
+    """PR が足した import ブロックの有無。PR の base との分岐点から数える（base から入ったものを数えない）。
+    base が読めなければ init の時点から。確かめられなければ None。"""
+    root, head = stages.repo_root(d), v.get("headRefOid")
+    if not v.get("baseRefOid"):
+        return adds_import_block(root, s.get("start"), head)
+    fork = stages.run_git(root, ["merge-base", v["baseRefOid"], head])
+    return adds_import_block(root, fork.stdout.strip(), head) if fork.returncode == 0 else None
 
 
 def ready_rollback(d, s, pr):

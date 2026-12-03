@@ -49,6 +49,7 @@ QA_ROW = re.compile(r"^\|\s*(R\d+)\s*\|\s*(pass|fail|unverified)\s*\|(.*)\|\s*$"
 SIZE_LINE = re.compile(r"^- 大きさ:[ \t]*([SML])[ \t]*$", re.M)
 SIZE_ANY = re.compile(r"^- 大きさ:.*$", re.M)
 SESSION_ID = re.compile(r"[A-Za-z0-9][A-Za-z0-9_-]{0,127}")  # 先頭は英数字（見回り役が claude の引数に置くので、option と読まれない形だけを受ける。ladder.py も autopilot に依らず使う）
+EMPTY_TREE = "4b825dc642cb6eb9a060e54bf8d69288fbee4904"  # git の空の木（sha1。deploy・light_rules が読む）
 SPEC_FILES = re.compile(r"^docs/(?:specs|adr)/|^\.autopilot-qa/")
 TASK = re.compile(r"^- \[( |x|X)\] (T\d+):(?:.*\])?[^\[\]]*\[([^\]]*)\]\s*$")  # 最後の ] の前の [ ... ] を、行の長さに比例して読む
 MAX_REWORKS = 2  # references/dead-end.md の段: 作り直しは要件ごとに 2 回

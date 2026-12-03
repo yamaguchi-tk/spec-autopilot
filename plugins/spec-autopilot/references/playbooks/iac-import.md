@@ -4,7 +4,7 @@
 
 ## spec を書くとき（A・B）
 
-- 範囲は「PR まで」にする。マージと apply は人が 1 つずつ確かめて打つ。lint は playbook に iac-import があれば範囲とロールバックの形を、ready は playbook に依らず PR が import ブロックを足していないかを見て止める
+- 範囲は「PR まで」にする。マージと apply は人が 1 つずつ確かめて打つ。lint は playbook に iac-import があれば範囲とロールバックの形を、ready は playbook に依らず、PR の base との分岐点から PR が `*.tf`・`*.tf.json` の import ブロックを足したか・変えたかを両側の中身で見て止める（CDKTF・Terragrunt の generate・`.tofu` など、この 2 つの外で書く取り込みは見ない）
 - ロールバックは「`- ロールバック: 手順: removed ブロックで state から外す PR をマージする`」と書く。removed ブロックは `lifecycle { destroy = false }` にする。丸ごと revert すると resource ブロックと `prevent_destroy` が消え、マージで destroy の plan が apply されて、取り込んだ本番の資源を消す。`手順:` の形は、範囲が「PR まで」のときだけ lint が受ける（agent はこの戻し方を打たない）
 - 目的の spec の子は、`## 自走の範囲` のうち、この `手順:` のロールバックの行だけ親と違ってよい（ほかの行は親と同じでないと子の承認が通らない）
 - 合格基準は「取り込む <n>・作る 0・変える 0・消す 0」の形にする（取り込みで中身を変えない）。子の n は、前の子がまだ apply されていなければ、その子の取り込みの数も足した数にする（子は前の子の枝に積むので、前の子の import ブロックも plan に出る）。夜の間は前の子の done で次の子に着手し、人の apply を待たない

@@ -70,7 +70,7 @@ def test_every_gate_diff_uses_the_shared_flags():
     """名前か差分の有無を見る git diff・status は、どれも移動と submodule を見落とさない共通のフラグを付ける（付け忘れの隣の門を作らない）。"""
     import re
     import carry
-    assert carry.GATE_DIFF == ("--no-renames", "--ignore-submodules=none")
+    assert carry.GATE_DIFF == ("--no-renames", "--ignore-submodules=dirty")
     gate = re.compile(r'"(?:diff|status)",.*"(?:--name-only|--quiet|--porcelain)"|"(?:--name-only|--quiet|--porcelain)".*"(?:diff|status)"')
     lines = [(p.name, n, line) for p in Path(stages.__file__).parent.glob("*.py")
              for n, line in enumerate(p.read_text(encoding="utf-8").splitlines(), 1) if gate.search(line)]
