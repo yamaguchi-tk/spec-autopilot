@@ -1,0 +1,22 @@
+- commit: 599e428e1bc26ec9312edf3eb346816cc9b024ce
+
+5 巡目（origin/main の merge）。merge で足された overnight.py applied と、done の後の merged も、spec.md の無い dir を overnight.py の main の入口で断るかを、.autopilot-qa/work に state.json だけの dir（phase=done）を作って確かめた。spec.md を置くと入口を通り、autopilot.py status は spec.md 無しでも断らない。
+
+$ python3 .autopilot-qa/check.py
+R2 pass
+R2 pass
+R2 pass
+R2 pass
+exit=0
+
+$ .venv/bin/python -m pytest plugins/spec-autopilot/tests/test_goal_block.py plugins/spec-autopilot/tests/test_after_done.py -q
+70 passed in 207.87s (0:03:27)
+
+変異（.autopilot-qa/mut-R2-2.patch: overnight.py の main の入口の detached_error を `if False and (...)` にして素通しにする）
+$ .venv/bin/python -m pytest plugins/spec-autopilot/tests/test_goal_block.py -k overnight_commands_refuse -q -n 4
+変異の前: 13 passed in 9.91s
+変異の後: E       AssertionError: await は自走中（building）だけ受ける（phase=blocked）
+E        +  where False = <built-in method startswith ...>('ERROR: ')
+（git apply -R で戻し、git diff --quiet HEAD -- plugins/spec-autopilot/scripts/overnight.py が通り、印を消した）
+
+cmd: state.json の regression（599e428e）を tip と照合して回帰テストを省いた

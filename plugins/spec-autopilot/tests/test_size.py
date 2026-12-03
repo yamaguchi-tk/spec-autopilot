@@ -309,16 +309,16 @@ def test_check_stage_pr_prints_only_the_base_error_when_the_spec_is_not_approved
 
 
 def test_check_stage_pr_prints_the_base_error_when_spec_md_is_missing_and_does_not_traceback(repo):
-    """spec.md が無い spec でも、check --stage pr は Traceback にせず base と同じ ERROR で終わる。"""
+    """spec.md が無い spec でも、check --stage pr は Traceback にせず、spec.md が作業ツリーに無いことを ERROR 1 行で出して終わる（main の入口で断る）。"""
     d = existing_spec(repo)
     (d / "spec.md").unlink()
     r = run(repo, "check", str(d), "--stage", "pr")
-    assert r.returncode == 1 and "ERROR: 承認されていない（phase=discovery）" in r.stdout, r.stdout + r.stderr
+    assert r.returncode == 1 and r.stderr.startswith("ERROR: ") and "spec.md が作業ツリーに無い" in r.stderr, r.stdout + r.stderr
     assert "Traceback" not in r.stderr, r.stderr
 
 
 def test_check_prints_a_spec_md_missing_error_for_an_approved_spec_without_traceback(repo):
-    """承認した spec（building と done）から spec.md を消しても、check は Traceback にせず `spec.md が無い` の ERROR 1 行で終わる。"""
+    """承認した spec（building と done）から spec.md を消しても、check は Traceback にせず `spec.md が作業ツリーに無い` の ERROR 1 行で終わる。"""
     from test_autopilot import make_done
     d = approved_medium_spec(repo)
     for phase in ("building", "done"):
@@ -327,6 +327,6 @@ def test_check_prints_a_spec_md_missing_error_for_an_approved_spec_without_trace
         (d / "spec.md").rename(d / "spec.md.bak")
         for args in (("check", str(d)), ("check", str(d), "--stage", "pr")):
             r = run(repo, *args)
-            assert r.returncode == 1 and "ERROR: spec.md が無い" in r.stdout, (phase, args, r.stdout + r.stderr)
+            assert r.returncode == 1 and r.stderr.startswith("ERROR: ") and "spec.md が作業ツリーに無い" in r.stderr, (phase, args, r.stdout + r.stderr)
             assert "Traceback" not in r.stderr, (phase, args, r.stderr)
         (d / "spec.md.bak").rename(d / "spec.md")

@@ -1,0 +1,244 @@
+"""目的の spec で、親・子の spec.md が作業ツリーに無くなった後（既定のブランチへ切り替えた後）も、goal の記録で判定が続くこと（#290・#292）。
+spec.md は子のブランチでだけ追われる。切り替えは spec.md を消すことで再現する（state.json は git が追わないので残る）。"""
+import json
+import os
+import shutil
+import subprocess
+import sys
+import time
+
+import pytest
+
+from test_advisor_approval import both_ran, out
+from test_autopilot import CLI, context, init_spec, repo, run, session_start, state, user_says  # noqa: F401
+from test_overnight import night
+from test_goal_child import child_spec, parent_goal, queue_by_advisor
+from test_goal_stop import demand, goal_with_children, human_row, set_phase, stop
+
+
+def leave_branch(*dirs):
+    """spec.md が追われていない側のブランチへ切り替えた後の作業ツリー。"""
+    for d in dirs:
+        (d / "spec.md").unlink()
+
+
+def test_child_is_approved_after_the_parent_spec_md_is_gone(repo):
+    parent = parent_goal(repo)
+    d = child_spec(repo, parent, reqs="R1")
+    leave_branch(parent)
+    both_ran(asked=d)
+    r = queue_by_advisor(repo, d)
+    assert r.returncode == 0, out(r)
+    assert state(d)["phase"] == "queued"
+
+
+def test_goal_command_lists_the_parent_requirements_after_the_parent_spec_md_is_gone(repo):
+    parent, _ = goal_with_children(repo, ("c1", "R1", "done"))
+    leave_branch(parent)
+    r = run(repo, "goal", str(parent))
+    assert "R1: " in r.stdout and "c1（done）" in r.stdout and "R2: 子なし" in r.stdout, out(r)
+    assert "読めない" not in r.stdout
+
+
+def test_stop_demands_the_requirement_without_a_child_after_the_parent_spec_md_is_gone(repo, tmp_path):
+    parent, _ = goal_with_children(repo, ("c1", "R1", "done"))
+    leave_branch(parent)
+    reason = demand(repo, tmp_path)
+    assert "R2" in reason and "読めない" not in reason
+
+
+def queued_children(repo, parent):
+    """相談役 2 本の記録で承認した子 c1（R1）・c2（R2）。"""
+    c1, c2 = child_spec(repo, parent, "c1", "R1"), child_spec(repo, parent, "c2", "R2")
+    time.sleep(0.02)
+    both_ran(asked=c1)
+    assert queue_by_advisor(repo, c1).returncode == 0
+    time.sleep(0.02)
+    both_ran(asked=c2)
+    assert queue_by_advisor(repo, c2).returncode == 0
+    return c1, c2
+
+
+def test_blocked_child_keeps_its_requirement_after_the_child_spec_md_is_gone(repo, tmp_path):
+    parent = parent_goal(repo)
+    c1, c2 = queued_children(repo, parent)
+    set_phase(c1, "blocked")
+    set_phase(c2, "done")
+    leave_branch(c1)
+    r = run(repo, "goal", str(parent))
+    assert f"R1: {c1.name}（blocked）" in r.stdout and "子なし" not in r.stdout, out(r)
+    assert stop(repo, tmp_path, human_row()).get("decision") != "block"
+
+
+def test_second_child_needs_its_own_consultation_after_the_first_child_spec_md_is_gone(repo):
+    parent = parent_goal(repo)
+    first, second = child_spec(repo, parent, "first", "R1"), child_spec(repo, parent, "second", "R2")
+    time.sleep(0.02)
+    both_ran(asked=first)
+    assert queue_by_advisor(repo, first).returncode == 0
+    leave_branch(first)
+    r = queue_by_advisor(repo, second)
+    assert r.returncode == 1 and "fable-advisor" in r.stdout, out(r)
+    assert state(second)["phase"] == "discovery"
+
+
+def block_with_rollback_note(d, no_rollback):
+    set_phase(d, "blocked")
+    s = state(d)
+    if no_rollback:
+        s["blocked"]["no_rollback"] = "本番の設定を戻していない"
+    (d / "state.json").write_text(json.dumps(s), encoding="utf-8")
+
+
+@pytest.mark.parametrize("no_rollback, demands", [(True, False), (False, True)])
+def test_stop_does_not_demand_a_child_while_a_blocked_child_left_production_unreverted(repo, tmp_path, no_rollback, demands):
+    parent, (c1,) = goal_with_children(repo, ("c1", "R1", "done"))
+    block_with_rollback_note(c1, no_rollback)
+    assert (stop(repo, tmp_path, human_row()).get("decision") == "block") == demands
+
+
+def test_stop_does_not_demand_a_child_while_a_spec_of_this_session_waits_for_confirmation(repo, tmp_path):
+    goal_with_children(repo, ("c1", "R1", "done"))
+    assert "R2" in demand(repo, tmp_path)
+    other = init_spec(repo, "other")
+    user_says(repo)
+    assert run(repo, "approve", str(other), "--by", "OK").returncode == 0
+    assert run(repo, "wait", str(other), "--reason", "apply の確認").returncode == 0
+    assert stop(repo, tmp_path, human_row()).get("decision") != "block"
+
+
+def blocked_first_child_left_behind(repo):
+    """相談役 2 段で承認して block した子 c1 を残し、子のブランチの外（spec.md の無い作業ツリー）へ切り替えた後。"""
+    parent = parent_goal(repo)
+    c1, _ = queued_children(repo, parent)
+    set_phase(c1, "blocked")
+    leave_branch(c1)
+    return c1
+
+
+def test_status_of_a_blocked_child_runs_from_state_json_after_the_child_spec_md_is_gone(repo):
+    c1 = blocked_first_child_left_behind(repo)
+    r = run(repo, "status", str(c1))
+    assert r.returncode == 0, out(r)
+    assert f"{c1}: phase=blocked" in r.stdout and "人に戻した: R1（x）" in r.stdout and "spec.md が作業ツリーに無い" in r.stdout, out(r)
+    assert "Traceback" not in r.stderr
+
+
+def test_session_start_reports_the_blocked_child_instead_of_unreadable_after_the_child_spec_md_is_gone(repo):
+    c1 = blocked_first_child_left_behind(repo)
+    text = context(session_start(repo))
+    assert f"{c1}: phase=blocked" in text and "人に戻した: R1（x）" in text, text
+    assert f"{c1}: state.json か成果物が読めない" not in text
+
+
+def test_status_of_a_blocked_child_with_its_spec_md_prints_the_state(repo):
+    c1, _ = queued_children(repo, parent_goal(repo))
+    set_phase(c1, "blocked")
+    r = run(repo, "status", str(c1))
+    assert r.returncode == 0, out(r)
+    assert f"{c1}: phase=blocked" in r.stdout and "人に戻した: R1（x）" in r.stdout, out(r)
+    assert "spec.md が作業ツリーに無い" not in r.stdout
+
+
+def test_stop_demands_only_the_requirement_without_a_child_while_a_blocked_child_spec_md_is_gone(repo, tmp_path):
+    c1 = child_spec(repo, parent_goal(repo), "c1", "R1")
+    both_ran(asked=c1)
+    assert queue_by_advisor(repo, c1).returncode == 0
+    set_phase(c1, "blocked")
+    leave_branch(c1)
+    reason = demand(repo, tmp_path)
+    assert "子の無い親の要件: R2。" in reason and "R1" not in reason and "読めない" not in reason
+
+
+DETACHED_COMMANDS = [
+    ("resume",),
+    ("approve", "--by", "再承認", "--by-advisor"),
+    ("lint",),
+    ("block", "--req", "R1", "--reason", "x", "--evidence", "y"),
+    ("wait", "--reason", "x"),
+    ("fail", "--req", "R1", "--from", "review", "--evidence", "y"),
+    ("review", "--high", "R1"),
+    ("rework", "--req", "R1", "--adr", "docs/adr/x.md"),
+    ("size",),
+    ("check",),
+    ("done",),
+    ("adopt",),
+]
+
+
+@pytest.mark.parametrize("cmd", DETACHED_COMMANDS, ids=[c[0] for c in DETACHED_COMMANDS])
+def test_commands_that_read_spec_md_refuse_in_one_line_without_changing_state_after_the_child_spec_md_is_gone(repo, cmd):
+    c1 = blocked_first_child_left_behind(repo)
+    both_ran(asked=c1)
+    before = (c1 / "state.json").read_bytes()
+    r = run(repo, cmd[0], str(c1), *cmd[1:])
+    assert r.returncode != 0 and "Traceback" not in r.stderr, out(r)
+    assert "spec.md が作業ツリーに無い" in r.stdout + r.stderr and "ブランチへ切り替えて" in r.stdout + r.stderr, out(r)
+    assert (c1 / "state.json").read_bytes() == before
+
+
+def test_lineup_next_starts_the_queued_second_child_and_leaves_the_blocked_child_after_their_spec_md_is_gone(repo):
+    from test_lineup import line
+    parent = parent_goal(repo)
+    c1, c2 = queued_children(repo, parent)
+    set_phase(c1, "blocked")
+    leave_branch(parent, c1)
+    r = line(repo, "next")
+    assert r.returncode == 0 and "Traceback" not in r.stderr, out(r)
+    assert state(c2)["phase"] == "building", out(r)
+    assert state(c1)["phase"] == "blocked"
+
+
+NIGHT_COMMANDS = [
+    ("report",),
+    ("notify",),
+    ("ready", "--pr", "1"),
+    ("agent", "--role", "review"),
+    ("await", "--kind", "ci", "--pr", "1"),
+    ("merged", "--pr", "1"),
+    ("qa", "--evidence", "x", "--smoke", "pass"),
+    ("park", "--kind", "other", "--op", "x", "--reason", "y", "--req", "R1"),
+    ("handoff", "--task", "T1"),
+    ("dispatch", "--task", "T1"),
+    ("rolled-back", "--evidence", "x", "--reason", "y"),
+    ("raise", "--role", "review", "--reason", "x"),
+    ("lens", "--name", "x", "--found", "0", "--reproduced", "0", "--fixed", "0"),
+]
+
+
+@pytest.mark.parametrize("cmd", NIGHT_COMMANDS, ids=[c[0] for c in NIGHT_COMMANDS])
+def test_overnight_commands_refuse_in_one_line_without_changing_state_after_the_child_spec_md_is_gone(repo, cmd):
+    """overnight.py の dir を取るサブコマンドは、spec.md の無い spec のディレクトリを入口で既定で断る（朝の報告・知らせの出し直しの traceback）。"""
+    c1 = blocked_first_child_left_behind(repo)
+    files = {p.name: p.read_bytes() for p in c1.iterdir()}
+    r = night(repo, cmd[0], str(c1), *cmd[1:])
+    assert r.returncode == 1 and "Traceback" not in r.stdout + r.stderr, out(r)
+    assert r.stderr.startswith("ERROR: ") and len(r.stderr.splitlines()) == 1, out(r)
+    assert "spec.md が作業ツリーに無い" in r.stderr and "ブランチへ切り替えて" in r.stderr, out(r)
+    assert {p.name: p.read_bytes() for p in c1.iterdir()} == files
+
+
+# 入口の判定に Path.is_file を使うと、python 3.12・3.13 は権限の無いディレクトリで PermissionError を投げる（3.14 は False を返す）
+PYTHONS = {**{f"python3.{v}": p for v in (12, 13) if (p := shutil.which(f"python3.{v}"))},
+           f"python{sys.version_info[0]}.{sys.version_info[1]}": sys.executable}
+
+
+@pytest.mark.skipif(hasattr(os, "geteuid") and os.geteuid() == 0, reason="root は権限の誤りにならない")
+@pytest.mark.parametrize("exe", list(PYTHONS.values()), ids=list(PYTHONS))
+def test_every_command_on_an_unreadable_spec_dir_ends_with_the_permission_error_without_traceback(repo, tmp_path, exe):
+    """権限の無い spec のディレクトリ（state.json だけ・chmod 0）には、どのサブコマンドも権限の誤りを 1 行で出して終わる（Issue 195）。
+    spec.md が作業ツリーに無いとは案内しない。"""
+    d = tmp_path / "locked"
+    d.mkdir()
+    (d / "state.json").write_text("{}\n", encoding="utf-8")
+    env = {**os.environ, "CLAUDE_CODE_SESSION_ID": "s1"}
+    for cmd in [*DETACHED_COMMANDS, ("status",), ("goal",)]:
+        os.chmod(d, 0)
+        try:
+            r = subprocess.run([exe, str(CLI), cmd[0], str(d), *cmd[1:]], cwd=repo, capture_output=True, text=True, env=env, timeout=60)
+        finally:
+            os.chmod(d, 0o755)
+        assert r.returncode != 0 and "Traceback" not in r.stdout + r.stderr, (cmd, out(r))
+        assert "権限が無い" in r.stderr or "Permission" in r.stdout, (cmd, out(r))
+        assert "作業ツリーに無い" not in r.stdout + r.stderr, (cmd, out(r))
+    assert (d / "state.json").read_text(encoding="utf-8") == "{}\n"

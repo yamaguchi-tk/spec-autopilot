@@ -29,10 +29,17 @@ PARENT_REQS = re.compile(r"^- 親の要件:[ \t]*(.*?)[ \t]*$", re.M)
 REQ_ID = re.compile(r"R\d+")
 
 
-def record(d, by, scope):
-    """目的として承認した記録（時刻・要約・自走の範囲の節のハッシュ）を足す。書く直前に state.json を読み直し、goal のキーだけを変える。"""
+def req_ids(text):
+    """spec.md の本文の `## 要件` の要件の番号の、書かれた順のリスト（重ねない）。"""
+    body = COMMENT_BLOCK.sub("", section(text, "要件") or "")
+    return list(dict.fromkeys(m[0] for m in REQ.findall(body)))
+
+
+def record(d, by, scope, reqs=None):
+    """目的として承認した記録（時刻・要約・自走の範囲の節のハッシュ・親の要件の番号 reqs）を足す。書く直前に state.json を読み直し、goal のキーだけを変える。
+    reqs は spec.md が追われないブランチへ切り替えた後も、親の要件を読むため（state.json は git が追わない）。"""
     s = load_state(d)
-    s["goal"] = {"at": time.time(), "by": by, "scope_sha256": scope}
+    s["goal"] = {"at": time.time(), "by": by, "scope_sha256": scope, **({"reqs": reqs} if reqs else {})}
     save_state(d, s)
 
 
@@ -97,7 +104,7 @@ def approve(d, by, scope, warnings, session=None):
             warnings = [*warnings, "承認したセッションが分からないので、残りの子を Stop hook が求める記録は書けなかった"]
     except OSError as e:
         sys.exit(f"このセッションの目的の記録を書けない（{type(e).__name__}）ので承認しない")
-    record(d, by, scope)
+    record(d, by, scope, req_ids((d / "spec.md").read_text(encoding="utf-8")))
     return report([], warnings, "goal: 目的として承認した（phase は discovery のまま。子の spec は main が分けて --queue で承認する）")
 
 
@@ -107,6 +114,11 @@ def parse_reqs(text):
     return ids if all(REQ_ID.fullmatch(x) for x in ids) else None
 
 
+def valid_reqs(x):
+    """state.json に残した要件の番号が、`R<n>` の空でないリストか。"""
+    return isinstance(x, list) and bool(x) and all(isinstance(r, str) and REQ_ID.fullmatch(r) for r in x)
+
+
 def parent_lines(d):
     """子の `## 制約` の (`- 親 spec:` の値のリスト, `- 親の要件:` の値のリスト)。コメントの中は読まない。"""
     text = COMMENT_BLOCK.sub("", section((d / "spec.md").read_text(encoding="utf-8"), "制約") or "")
@@ -114,17 +126,38 @@ def parent_lines(d):
 
 
 def parent_facts(parent):
-    """親の (目的の承認の記録 or None, 親の要件の番号の `## 要件` の順のリスト or None)。読めなければ None（親が無い・壊れた）。"""
+    """親の (目的の承認の記録 or None, 親の要件の番号の `## 要件` の順のリスト or None)。読めなければ None（親が無い・壊れた）。
+    親の spec.md が作業ツリーに無いときだけ、承認のときに goal の記録に残した reqs を使う。"""
     try:
         g = load_state(parent).get("goal")
         g = g if isinstance(g, dict) and isinstance(g.get("scope_sha256"), str) else None
     except (OSError, ValueError):
         g = None
     try:
-        body = COMMENT_BLOCK.sub("", section((parent / "spec.md").read_text(encoding="utf-8"), "要件") or "")
-        return g, list(dict.fromkeys(m[0] for m in REQ.findall(body)))
+        return g, req_ids((parent / "spec.md").read_text(encoding="utf-8"))
     except OSError:
-        return g, None
+        return g, (g or {}).get("reqs") if valid_reqs((g or {}).get("reqs")) else None
+
+
+def child_link(x):
+    """子 x の ([`- 親 spec:` の値のリスト], 親の要件の番号のリスト or None)。spec.md が読めればそれ（今のとおり）。
+    作業ツリーに spec.md が無いときだけ、子の承認のときに state.json に残した parent を使う。それも無ければ None。"""
+    if (x / "spec.md").is_file():
+        names, lines = parent_lines(x)
+        return names, parse_reqs(lines[0]) if len(lines) == 1 else None
+    try:
+        p = load_state(x).get("parent")
+        if isinstance(p, dict) and isinstance(p.get("spec"), str) and valid_reqs(p.get("reqs")):
+            return [p["spec"]], p["reqs"]
+    except (OSError, ValueError):
+        pass
+    return None
+
+
+def parent_record(d):
+    """子 d の spec.md の (親の名前, 親の要件) を state.json の parent に残す形で返す。child_errors が通った後だけ呼ぶ。"""
+    names, reqs = child_link(d)
+    return {"spec": names[0], "reqs": reqs}
 
 
 def last_sibling_queued_at(d, name):
@@ -132,11 +165,11 @@ def last_sibling_queued_at(d, name):
     先の子のための相談の記録で、相談していない後の子が通らないように、相談の記録を数え始める時刻に使う。"""
     times = [0.0]
     for x in d.parent.iterdir():
-        if x.resolve() == d.resolve() or not (x / "state.json").is_file() or not (x / "spec.md").is_file():
+        if x.resolve() == d.resolve() or not (x / "state.json").is_file():
             continue
         try:
             at = load_state(x).get("queued_at")
-            if parent_lines(x)[0] == [name] and isinstance(at, (int, float)) and not isinstance(at, bool):
+            if (child_link(x) or ([], None))[0] == [name] and isinstance(at, (int, float)) and not isinstance(at, bool):
                 times.append(float(at))
         except (OSError, ValueError):
             continue
@@ -184,11 +217,10 @@ def cover(parent):
     _, ids = parent_facts(parent)
     table, unreadable = {}, []
     for x in sorted(parent.parent.iterdir()):
-        if x.resolve() == parent.resolve() or not (x / "state.json").is_file() or not (x / "spec.md").is_file():
+        if x.resolve() == parent.resolve() or not (x / "state.json").is_file():
             continue
         try:
-            names, lines = parent_lines(x)
-            reqs = parse_reqs(lines[0]) if len(lines) == 1 else None
+            names, reqs = child_link(x) or ([], None)
             if names != [parent.name] or reqs is None:
                 continue
             s = load_state(x)
@@ -203,6 +235,15 @@ def cover(parent):
     return table, ids, unreadable
 
 
+def unreverted(child):
+    """子 child の block の記録が、本番を戻していない（no_rollback を持つ）か。読めなければ False。"""
+    try:
+        b = load_state(child).get("blocked")
+    except (OSError, ValueError):
+        return False
+    return isinstance(b, dict) and bool(b.get("no_rollback"))
+
+
 def remaining(parent, session):
     """目的の spec（親）の、いま進める子と要件の ([discovery の子のディレクトリ名], [子の無い親の要件の番号])。
     R1 で断られた子（この子についての否が、親の目的の承認より後にある）は、残る子に数えない。親が discovery の目的の spec でなければ ([], [])。
@@ -215,6 +256,8 @@ def remaining(parent, session):
     table, ids, _ = cover(parent)
     if not ids:
         raise ValueError(f"{parent.name} の `## 要件` が読めない")
+    if any(unreverted(parent.parent / n) for kids in table.values() for n, p in kids if p == "blocked"):
+        return [], []  # 本番を戻していない block は、人が決めるまで子を作らない
     open_children = sorted({n for kids in table.values() for n, p in kids if p == "discovery"})
     return ([n for n in open_children if not advisor_approval.no_errors(session, float(at), parent.parent / n)],
             [r for r in ids if r not in table])
@@ -283,7 +326,7 @@ def handoff_lines(d):
     .git/info/exclude に足す（前の版の init で作った repo の docs/specs/.gitignore には行が無い。clone のほかの spec には効かせない）。
     親が無い・spec が読めない・メモが無ければ []。"""
     try:
-        name = None if (d / HANDOFF).is_file() else parent_name(parent_lines(d)[0])
+        name = None if (d / HANDOFF).is_file() else parent_name((child_link(d) or ([], None))[0])
         memo = d / HANDOFF if name is None else d.parent / name / HANDOFF
         if not memo.is_file():
             return []

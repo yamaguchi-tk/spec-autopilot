@@ -1,0 +1,7 @@
+- commit: 599e428e1bc26ec9312edf3eb346816cc9b024ce
+
+$ .venv/bin/python -m pytest plugins/spec-autopilot/tests/ -q -n auto 2>&1 | tail -8; echo "exit=${pipestatus[1]}"
+........................................................................ [ 97%]
+.                                                                        [100%]
+3385 passed in 294.35s (0:04:54)
+exit=0

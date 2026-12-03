@@ -959,6 +959,8 @@ def main(argv=None):
     for k in ("found", "reproduced", "fixed"):
         n.add_argument(f"--{k}", type=int, required=True)
     a = p.parse_args(argv)
+    if e := state.detached_error(a.dir, a.cmd):  # spec.md の無い spec は全サブコマンドを既定で断る（autopilot.py の main と同じ判定）
+        sys.exit(e)
     return {"await": cmd_await, "ready": cmd_ready, "merged": cmd_merged, "applied": cmd_applied, "qa": cmd_qa, "park": cmd_park,
             "handoff": cmd_handoff, "dispatch": cmd_dispatch, "report": cmd_report, "lens": cmd_lens, "notify": cmd_notify, "rolled-back": cmd_rolled_back,
             "agent": cmd_agent, "raise": cmd_raise}[a.cmd](a)

@@ -1,0 +1,11 @@
+- commit: 55e4d3b587229692d61bdc826cb68a540910ae5d
+
+$ grep -n -o "前の子が止まったとき.\{0,260\}" plugins/spec-autopilot/references/stages/prepare-a.md
+44:前の子が止まったとき（block・相談役の否・マージを積んだ done）は、まず return.md の resume と承認し直しを先に試す。通らなければ、既定のブランチを fetch した先端から、止まった子の要件に依らない残りの要件で次の子を書く（ブランチを切り替えても、止まった子と親の要件は state.json の記録から数える）。残りの全部が止まった子の要件に依るとき、または止まった子が本番を戻さずに block したときは、子を書かずに朝の報告に残りの要件を書く。これを親の要件が尽きるまで繰り返す。(5) 子が全部 do
+$ grep -n "resume\|承認し直し" plugins/spec-autopilot/references/stages/return.md
+16:原因が spec の外（…）なら、`--outside` を付けて block する。…
+18:`--outside` でない block と、resume が断った block は、…まず下の承認し直しの手順（1〜5）を回す。…
+26:block の後の承認し直し（…相談役 2 段で承認し直す）は、次の手順で通す。…
+$ python3 -m pytest plugins/spec-autopilot/tests/test_goal_command.py -q （state.json の regression の記録 55e4d3b5・exit 0・passed 218・failed 0 に含まれる）
+
+止まったときの順（resume・承認し直しを先に）・切る元（既定のブランチを fetch した先端）・依る要件の扱い（全部が依るか本番を戻さない block なら書かずに朝の報告）が書いてあり、return.md の手順と Stop hook の求め（no_rollback の block では求めない）と合う。

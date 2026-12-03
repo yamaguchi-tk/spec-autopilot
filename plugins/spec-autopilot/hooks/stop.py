@@ -460,7 +460,7 @@ def lineup_demand(autopilot, payload):
 
 def goal_demand(autopilot, payload, deadline=None):
     """このセッションが目的として承認した親に、進める子か子の無い要件が残るとき、子を作る・相談役で承認する・`lineup.py next` で進める求めの文か None。
-    自走中の spec か着手できる spec があるときと、同じ文を続けて 2 回押し返した後（transcript が読めないときも）は None。
+    自走中の spec・着手できる spec・確認待ち（wait）の spec があるときと、同じ文を続けて 2 回押し返した後（transcript が読めないときも）は None。
     見回り役は lineup_demand だけを読む（この求めだけでは止まったセッションを起こさない）。"""
     import goal
     import lineup
@@ -471,7 +471,7 @@ def goal_demand(autopilot, payload, deadline=None):
     if not parents:
         return None
     rows = [(d, autopilot.load_state(d)) for d in recorded(autopilot, payload, [])]
-    if any(s.get("phase") == "building" or lineup.startable(d, s, rows) or lineup.review_wait(s) for d, s in rows):
+    if any(s.get("phase") == "building" or lineup.startable(d, s, rows) or s.get("phase") == "wait" for d, s in rows):
         return None
     lines = []
     for parent in parents:

@@ -1,0 +1,22 @@
+- commit: 55e4d3b587229692d61bdc826cb68a540910ae5d
+
+一時の git repo（.autopilot-qa/work/a/repo）で、親を approve --goal し、子 c1（R1）を相談役 2 段で approve --queue --by-advisor して、親・c1 の spec.md を child-c1 ブランチに commit し、c1 を blocked にしてから main ブランチへ git checkout した（親・c1 の spec.md が作業ツリーから消え、state.json は残る）。
+
+$ python3 .autopilot-qa/check.py
+state(c1).parent = {'spec': '2026-12-04-parent', 'reqs': ['R1']}  goal.reqs = ['R1', 'R2']
+git status after switch: ?? docs/
+$ CLI goal parent (after switch)
+R1: 2026-12-04-c1（blocked）
+R2: 子なし
+ERROR: R2 を `- 親の要件:` に挙げた子が無い（子の無い要件）
+ERROR: 2026-12-04-c1 が done でない（phase=blocked。R1 の子）
+$ Stop hook (after switch, c1 blocked w/o no_rollback)
+ {"decision": "block", "reason": "…目的の spec 2026-12-04-parent に残りがある。子の無い親の要件: R2。子を作る（子の無い要件）か、…`lineup.py next` で進める（人に聞かずに続ける）"}
+$ approve c2 after consultation
+queued: 承認した。lineup.py next で承認した順に着手する（人の発言は要らない）
+R1 pass
+R2 pass
+R3 pass
+R4 pass
+
+親の要件が読めない ERROR は出ず、goal は親の要件ごとの行（R1・R2）を出した。親の spec.md の無い作業ツリーで子 c2 の承認が通った。

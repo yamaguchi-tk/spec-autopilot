@@ -60,7 +60,7 @@ import morning  # noqa: E402（overnight.py から出した朝の報告と通知
 import review_rules  # noqa: E402（overnight.py から出した review の前提の判定。stages・deploy だけを import する下の層）
 from out import refuse, report  # noqa: E402（goal.py が autopilot に依らないよう下の層に移した名前。テストは autopilot.<名前> で使い続ける）
 from session import open_record, record_spec, recorded_specs, release, session_file  # noqa: E402
-from state import approver_line, load_state, save_state  # noqa: E402
+from state import approver_line, detached_error, load_state, save_state  # noqa: E402
 from transcript import _iso_epoch, anomaly_line, cmd_anomalies, done_anomalies, done_usage, transcript_lines, usage_line  # noqa: E402
 
 TEMPLATES = Path(__file__).resolve().parents[1] / "templates"
@@ -981,7 +981,10 @@ def cmd_lint(a):
 
 def queue_minutes(d):
     """承認から夜の終わりまでの見込み（予算とマージ後の予算）。"""
-    budget, post = stages.budgets((d / "spec.md").read_text(encoding="utf-8"))
+    try:
+        budget, post = stages.budgets((d / "spec.md").read_text(encoding="utf-8"))
+    except FileNotFoundError:  # 別のブランチの spec（spec.md が作業ツリーに無い）の見込みは数えない
+        return 0
     return budget + post
 
 
@@ -1118,6 +1121,8 @@ def cmd_approve(a):
     by = advisor_approval.BY_PREFIX + by if a.by_advisor else by
     if a.goal: return goal.approve(d, by, scope, warnings, session)  # noqa: E701
     advisor_approval.record_approval(s, text, scope, excused)  # 次の --by-advisor が突き合わせる控えと、数えなかった確かめられないの主張を state に置く（enqueue・begin はそのまま save する）
+    if child:
+        s["parent"] = goal.parent_record(d)  # spec.md が追われないブランチへ切り替えた後も、goal・次の子の承認が親のつながりを読めるように残す
     if a.queue:
         return enqueue(d, s, by, session, warnings)
     budget = begin(d, s, by, s.get("phase"))
@@ -1267,7 +1272,12 @@ def status(d):
                 lines.append(f"{rid}: 作り直し {len(adrs)} 回（{', '.join(adrs)}）")
         errors, _ = check(d)
         lines += [f"残り: {e}" for e in errors] or ["残り: なし。autopilot.py done を実行する"]
-    lines.append(outside.status_line(s, d, scope_of(d), reply_needed(s, d)) if phase == "blocked" else handbook.follow(d, s))
+    if phase != "blocked":
+        lines.append(handbook.follow(d, s))
+    elif (d / "spec.md").is_file():
+        lines.append(outside.status_line(s, d, scope_of(d), reply_needed(s, d)))
+    else:  # 子のブランチの外へ切り替えた後。spec.md を読む判定は使えないので、state.json の記録だけで案内する
+        lines.append(outside.detached_line(s, d))
     return lines + goal.handoff_lines(d) + [handbook.next_line(d, s)]
 
 
@@ -1493,6 +1503,8 @@ def main(argv=None):
     cmds = {"init": cmd_init, "lint": cmd_lint, "done": cmd_done, "status": cmd_status, "goal": goal.cmd, "check": cmd_check,  # main が呼ばれたときに名前で引く（テストの差し替えが効く）
             "approve": cmd_approve, "block": cmd_block, "wait": cmd_wait, "resume": cmd_resume, "adopt": cmd_adopt, "fail": cmd_fail,
             "review": cmd_review, "rework": cmd_rework, "size": cmd_size, "active": cmd_active, "anomalies": cmd_anomalies}
+    if a.cmd not in ("status", "goal") and (e := detached_error(getattr(a, "dir", None), a.cmd)):  # spec.md の無い spec は、spec.md 無しで動くと確かめた status・goal のほかを既定で断る
+        sys.exit(e)
     try:
         return cmds[a.cmd](a)
     except PermissionError as e:  # 読めない spec のディレクトリ（chmod 0）で traceback にしない（Issue 195）
