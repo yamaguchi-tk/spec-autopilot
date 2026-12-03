@@ -85,3 +85,15 @@ def test_word_in_a_code_block_counts(repo):
 def test_these_still_count(repo, line):
     r = lint(repo, with_line(line))
     assert r.returncode == 1 and "決めていない点" in r.stdout, r.stdout
+
+
+def test_a_human_line_that_premises_accepts_is_not_undecided_even_with_two_quotes(repo):
+    # premises.py が 1 行の「人の発言」と読む行は、原文の引用として丸ごと数えない（2 つ目の「」の中も）
+    assert lint(repo, with_line("  - 人の発言: 「通知は」「未決です」")).returncode == 0
+
+
+@pytest.mark.parametrize("line", ["- 人の発言: 「通知の先は未決です」", "  - 人の発言: 「原文」 通知の先は未決"])
+def test_a_line_that_premises_does_not_read_as_a_human_quote_counts(repo, line):
+    # 字下げの無い行・」の後ろに本文が続く行は、premises.py が「人の発言」と読まないので数える
+    r = lint(repo, with_line(line))
+    assert "決めていない点「未決」" in r.stdout, r.stdout

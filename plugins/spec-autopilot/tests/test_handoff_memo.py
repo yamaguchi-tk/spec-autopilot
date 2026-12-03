@@ -81,3 +81,24 @@ def test_status_keeps_the_memo_out_of_git(repo):
     assert subprocess.run(["git", "check-ignore", "-q", str(rel)], cwd=repo).returncode == 1
     assert run(repo, "status", str(parent)).returncode == 0
     assert subprocess.run(["git", "check-ignore", "-q", str(rel)], cwd=repo).returncode == 0
+    added = [x for x in exclude.read_text().splitlines() if "handoff.md" in x]
+    assert added == [f"/{rel.as_posix()}"]  # そのメモ 1 本だけ。clone のほかの spec のメモには効かせない
+    other = rel.parent.parent / "2026-01-01-other" / "handoff.md"
+    assert subprocess.run(["git", "check-ignore", "-q", str(other)], cwd=repo).returncode == 1
+
+
+def test_lineup_next_keeps_the_memo_out_of_git_and_points_to_it(repo):
+    """status を通らずに lineup.py next で着手した spec でも、メモを git に載せず、着手の出力でメモを知らせる。"""
+    import subprocess
+    from test_lineup import line, queue, spec
+    a = spec(repo, "a")
+    queue(repo, a)
+    (repo / "docs" / "specs" / ".gitignore").unlink(missing_ok=True)  # 前の版の init で作った repo（行が無い）
+    exclude = repo / ".git" / "info" / "exclude"
+    exclude.write_text("".join(f"{x}\n" for x in exclude.read_text().splitlines() if "handoff.md" not in x))
+    (a / "handoff.md").write_text("x\n", encoding="utf-8")
+    rel = (a / "handoff.md").relative_to(repo)
+    r = line(repo, "next")
+    assert r.returncode == 0, r.stdout + r.stderr
+    assert f"引き継ぎのメモ: {a / 'handoff.md'}" in r.stdout
+    assert subprocess.run(["git", "check-ignore", "-q", str(rel)], cwd=repo).returncode == 0
