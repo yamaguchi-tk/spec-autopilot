@@ -1,0 +1,12 @@
+- commit: 89999c62
+
+$ ls -la docs/specs/2026-12-01-faster-runs/state.json docs/specs/2026-12-01-cna-6-lint-approve-parity/awaits.jsonl
+-rw-r--r--@ 1 *** staff 527 Dec  1 23:57 docs/specs/2026-12-01-cna-6-lint-approve-parity/awaits.jsonl
+-rw-r--r--@ 1 *** staff 576 Dec  2 17:13 docs/specs/2026-12-01-faster-runs/state.json
+$ git status --short -- docs/specs/2026-12-01-faster-runs/state.json docs/specs/2026-12-01-cna-6-lint-approve-parity/awaits.jsonl
+（出力なし。変更として出ない）
+$ git status --short --ignored -- docs/specs/2026-12-01-faster-runs/state.json docs/specs/2026-12-01-cna-6-lint-approve-parity/awaits.jsonl
+!! docs/specs/2026-12-01-cna-6-lint-approve-parity/awaits.jsonl
+!! docs/specs/2026-12-01-faster-runs/state.json
+$ python3 .autopilot-qa/check.py 89999c62
+R2 pass

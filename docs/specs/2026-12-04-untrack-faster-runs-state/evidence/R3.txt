@@ -1,0 +1,23 @@
+- commit: 89999c62
+
+$ git worktree add --detach .autopilot-qa/wt-tip 89999c62
+HEAD is now at 89999c62 実行の記録 2 件（faster-runs の state.json・cna-6 の awaits.jsonl）を git の追跡から外す
+$ ls .autopilot-qa/wt-tip/docs/specs/*/state.json
+（0 件。on disk state.json in wt-tip: []）
+$ echo '{"cwd": "<worktree>/.autopilot-qa/wt-tip", "session_id": "qa-untrack-r3", "source": "startup"}' | SPEC_AUTOPILOT_HOME=.autopilot-qa/home python3 .autopilot-qa/wt-tip/plugins/spec-autopilot/hooks/session_start.py
+exit 0
+additionalContext: 相談役の規則の段落だけ（「続きのある spec がある」の段落が無く、faster-runs の文字列が 0 回）
+$ git worktree remove --force .autopilot-qa/wt-tip
+
+対照（base c8e1dc7e から同じ手順）:
+$ git worktree add --detach .autopilot-qa/wt-base c8e1dc7e
+on disk state.json in wt-base: ['docs/specs/2026-12-01-faster-runs/state.json']
+$ echo '{"cwd": "<worktree>/.autopilot-qa/wt-base", "session_id": "qa-untrack-r3", "source": "startup"}' | SPEC_AUTOPILOT_HOME=.autopilot-qa/home python3 .autopilot-qa/wt-base/plugins/spec-autopilot/hooks/session_start.py
+exit 0
+spec-autopilot: 続きのある spec がある。…
+<worktree>/.autopilot-qa/wt-base/docs/specs/2026-12-01-faster-runs: phase=discovery
+壁打ち中: /autopilot の A・B の手順で spec を詰める
+$ git worktree remove --force .autopilot-qa/wt-base
+
+$ python3 .autopilot-qa/check.py 89999c62
+R3 pass
