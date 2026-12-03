@@ -932,7 +932,7 @@ def keep_out_of_commits(root, uncommitted):
 
 
 def keep_run_records_out(root, s):
-    """docs/specs を追う repo だけ、置き場の .gitignore に実行の記録の 2 行を足し（重ねず、ほかの行は残す）、git がまだ追う分は外し方を NOTE に出す。"""
+    """docs/specs を追う repo だけ、置き場の .gitignore に実行の記録の行を足し（重ねず、ほかの行は残す）、git がまだ追う分は外し方を NOTE に出す。"""
     if "docs/specs/" in (s.get("uncommitted") or []):
         return
     ignore = ("*/state.json", "*/awaits.jsonl", "*/handoff.md")
@@ -942,7 +942,7 @@ def keep_run_records_out(root, s):
     p.write_text("".join(f"{ln}\n" for ln in [*lines, *(x for x in ignore if x not in lines)]), encoding="utf-8")
     out = try_git(root, ["ls-files", "-z", "--", *spec])
     if n := len([f for f in out.stdout.split("\0") if f]) if out and out.returncode == 0 else 0:
-        print(f"NOTE: 実行の記録（state.json・awaits.jsonl）を git がまだ {n} 件追っている。ファイルは消さずに外すには `git ls-files -z -- {' '.join(map(repr, spec))} | xargs -0 git rm --cached -q --` を回す（init は index を変えない）", file=sys.stderr)
+        print(f"NOTE: 実行の記録（state.json・awaits.jsonl・handoff.md）を git がまだ {n} 件追っている。ファイルは消さずに外すには `git ls-files -z -- {' '.join(map(repr, spec))} | xargs -0 git rm --cached -q --` を回す（init は index を変えない）", file=sys.stderr)
 
 
 def commit_note(s):
