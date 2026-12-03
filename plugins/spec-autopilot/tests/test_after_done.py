@@ -2,13 +2,19 @@
 import json
 
 from test_autopilot import approved, make_done, repo, run, state  # noqa: F401
-from test_overnight import gh, merged_pr, night  # noqa: F401
+from test_overnight import git_head, gh, night  # noqa: F401
 from test_runlog import rows
 
 
 def iso(epoch):
     from datetime import datetime
     return datetime.fromtimestamp(epoch).astimezone().isoformat()
+
+
+def merged_after(repo, d, minutes=30, head=None):
+    """done の後に人がこの spec の PR をマージした gh の応答。"""
+    return {"out": {"state": "MERGED", "mergedAt": iso(state(d)["done_at"] + minutes * 60), "mergeCommit": {"oid": "m1"},
+                    "headRefOid": head or git_head(repo)}}
 
 
 def with_merge(d):
@@ -37,7 +43,7 @@ def done_spec(repo):
 
 def test_merged_records_the_merge_on_a_done_spec(repo, gh):
     d = done_spec(repo)
-    gh.answers("pr view", [merged_pr("h1")])
+    gh.answers("pr view", [merged_after(repo, d)])
     r = night(repo, "merged", str(d), "--pr", "7")
     assert r.returncode == 0, r.stdout + r.stderr
     s = state(d)
@@ -74,11 +80,11 @@ def test_applied_refuses_a_spec_that_is_not_done(repo):
 def test_merged_after_done_records_the_merge_time_from_github(repo, gh):
     from datetime import datetime
     d = done_spec(repo)
-    gh.answers("pr view", [merged_pr("h1")])
+    gh.answers("pr view", [merged_after(repo, d)])
     assert night(repo, "merged", str(d), "--pr", "7").returncode == 0
-    want = datetime.fromisoformat("2026-11-22T00:00:00+00:00").timestamp()
     s = state(d)
-    assert s["merged_at"] == want and s["merges"][0]["at"] == want
+    want = s["done_at"] + 30 * 60
+    assert abs(s["merged_at"] - want) < 1 and abs(s["merges"][0]["at"] - want) < 1
 
 
 def test_applied_takes_the_time_the_apply_finished(repo):
@@ -106,7 +112,7 @@ def test_merged_after_done_is_only_for_a_spec_whose_scope_is_pr(repo, gh):
     s = state(d)
     s.update(phase="done", done_at=s["created_at"] + 60)
     (d / "state.json").write_text(json.dumps(s), encoding="utf-8")
-    gh.answers("pr view", [merged_pr("h1")])
+    gh.answers("pr view", [merged_after(repo, d)])
     r = night(repo, "merged", str(d), "--pr", "7")
     assert r.returncode != 0 and "PR まで" in r.stdout + r.stderr
     assert not state(d).get("merges")
@@ -130,7 +136,7 @@ def test_applied_refuses_an_unreadable_time(repo):
 
 def test_applied_row_has_the_minutes_to_the_merge(repo, gh):
     d = done_spec(repo)
-    gh.answers("pr view", [merged_pr("h1")])
+    gh.answers("pr view", [merged_after(repo, d)])
     night(repo, "merged", str(d), "--pr", "7")
     s = state(d)
     assert applied(repo, d).returncode == 0
@@ -190,7 +196,7 @@ def test_applied_needs_the_merge_recorded_first(repo):
 
 def test_applied_row_counts_the_minutes_to_the_last_merge(repo, gh):
     d = done_spec(repo)
-    gh.answers("pr view", [merged_pr("h1")])
+    gh.answers("pr view", [merged_after(repo, d)])
     night(repo, "merged", str(d), "--pr", "7")
     s = state(d)
     s["merges"].append({**s["merges"][0], "pr": 8, "at": s["merges"][0]["at"] + 600})
@@ -198,3 +204,37 @@ def test_applied_row_counts_the_minutes_to_the_last_merge(repo, gh):
     assert applied(repo, d).returncode == 0
     row = rows()[-1]
     assert row["merged_min"] == round((s["merges"][0]["at"] + 600 - s["created_at"]) / 60, 1) and row["prs"] == [7, 8]
+
+
+def test_merged_after_done_refuses_a_merge_before_done(repo, gh):
+    d = done_spec(repo)
+    gh.answers("pr view", [merged_after(repo, d, minutes=-60)])
+    r = night(repo, "merged", str(d), "--pr", "7")
+    assert r.returncode != 0 and "done より前" in r.stdout + r.stderr
+    assert not state(d).get("merges")
+
+
+def test_merged_after_done_refuses_a_pr_without_the_reviewed_commit(repo, gh):
+    d = done_spec(repo)
+    gh.answers("pr view", [merged_after(repo, d, head="0" * 40)])
+    r = night(repo, "merged", str(d), "--pr", "7")
+    assert r.returncode != 0 and "評価役が見た" in r.stdout + r.stderr
+    assert not state(d).get("merges")
+
+
+def test_merged_after_done_writes_a_row(repo, gh):
+    d = done_spec(repo)
+    gh.answers("pr view", [merged_after(repo, d)])
+    assert night(repo, "merged", str(d), "--pr", "7").returncode == 0
+    row = rows()[-1]
+    assert row["kind"] == "merged" and row["prs"] == [7] and row["merged_min"] == round((state(d)["merged_at"] - state(d)["created_at"]) / 60, 1)
+
+
+def test_applied_does_not_write_the_row_twice(repo):
+    d = done_spec(repo)
+    applied(repo, d)
+    s = state(d)
+    del s["applied_at"]  # 行を書いた後に state の保存だけが落ちた形
+    (d / "state.json").write_text(json.dumps(s), encoding="utf-8")
+    assert applied(repo, d).returncode == 0
+    assert [x["kind"] for x in rows()].count("applied") == 1

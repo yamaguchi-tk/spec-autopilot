@@ -1,4 +1,5 @@
 """評価の後・handoff を閉じた後の変更の検査が、ファイルの移動（rename）で移動元の消えたことを見落とさない。"""
+import ast
 import subprocess
 import sys
 from pathlib import Path
@@ -66,23 +67,38 @@ def test_the_carry_and_evidence_gates_count_an_ignored_submodule_change(tmp_path
     assert not stages.same_outside_as(tmp_path, a, b)
 
 
+def git_items(node):
+    """git の diff・status を呼ぶなら、その引数の並び（helper の呼び出し・`["git", ...]` の list・引数の tuple）。違えば None。"""
+    helpers = {"git", "git_out", "git_lines", "run_git"}
+    if isinstance(node, ast.Call):
+        name = node.func.attr if isinstance(node.func, ast.Attribute) else getattr(node.func, "id", "")
+        items = [*node.args, *(x for a in node.args if isinstance(a, ast.List) for x in a.elts)]
+        words = {x.value for x in items if isinstance(x, ast.Constant)}
+        return items if name in helpers and words & {"diff", "status"} else None
+    if isinstance(node, (ast.List, ast.Tuple)):
+        words = {x.value for x in node.elts if isinstance(x, ast.Constant)}
+        flagged = "git" in words or any(isinstance(w, str) and w.startswith("-") for w in words)
+        return node.elts if words & {"diff", "status"} and flagged else None
+    return None
+
+
 def test_every_gate_diff_uses_the_shared_flags():
-    """git diff・status は（名前・差分の有無・戻しのパッチのどれでも）、どれも移動と submodule を見落とさない共通のフラグを付ける（付け忘れの隣の門を作らない）。
-    引数を複数行に分けた呼び出しも拾えるよう、ast で list と呼び出しの引数を見る。"""
-    import ast
+    """git diff・status は（名前・差分の有無・戻しのパッチのどれでも）、どれも移動と submodule を見落とさない共通のフラグを付ける。
+    git を呼ぶ helper の呼び出しは、フラグの有無によらず拾う。受けるのは carry・stages の GATE_DIFF だけ。"""
     import carry
     assert carry.GATE_DIFF == ("--no-renames", "--ignore-submodules=untracked")
     plugin = Path(stages.__file__).resolve().parents[1]
     seen, missing = 0, []
     for p in [*plugin.glob("scripts/*.py"), *plugin.glob("hooks/*.py")]:
         for node in ast.walk(ast.parse(p.read_text(encoding="utf-8"))):
-            items = node.elts if isinstance(node, (ast.List, ast.Tuple)) else node.args if isinstance(node, ast.Call) else []
-            words = {x.value for x in items if isinstance(x, ast.Constant)}
-            if words & {"diff", "status"} and any(isinstance(w, str) and w.startswith("-") for w in words):
-                seen += 1
-                if not any(isinstance(x, ast.Starred) and ast.unparse(x.value).endswith("GATE_DIFF") for x in items):
-                    missing.append(f"{p.name}:{node.lineno}")
-    assert seen >= 10 and missing == []
+            items = git_items(node)
+            if items is None:
+                continue
+            seen += 1
+            if not any(isinstance(x, ast.Starred) and ast.unparse(x.value) in ("carry.GATE_DIFF", "stages.GATE_DIFF", "GATE_DIFF")
+                       for x in items):
+                missing.append(f"{p.name}:{node.lineno}")
+    assert seen >= 12 and missing == []
 
 DECL = {"paths": set(), "names": set(), "callers": set(), "inputs": set(), "others": set()}
 
