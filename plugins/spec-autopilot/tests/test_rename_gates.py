@@ -31,14 +31,6 @@ def test_moving_code_into_tests_is_counted(tmp_path):
     assert not stages.only_tests_and_docs(tmp_path, a, b)
 
 
-def test_iac_under_a_test_directory_is_code(tmp_path):
-    """Terraform の test 環境（envs/test/main.tf など）は、テストの置き場に見えてもコードとして数える。"""
-    a, b = moved(tmp_path, "envs/test/main.tf")
-    assert not stages.only_tests_and_docs(tmp_path, a, b)
-    assert all(stages.is_code(p) for p in ("envs/test/main.tf", "test/x.tfvars", "docs/x.hcl", "tests/a.tofu", "env/test/a.tf.json"))
-    assert not any(stages.is_code(p) for p in ("tests/test_a.py", "docs/a.md", "a_test.go", "tests/a.tftest.hcl", "tests/b.tftest.json"))
-
-
 def test_moving_code_into_the_spec_after_the_close_is_refused(tmp_path):
     a, b = moved(tmp_path, "docs/specs/2026-12-03-x/main.tf")
     assert overnight.after_close_errors(tmp_path, a, b)

@@ -309,3 +309,14 @@ def test_applied_is_idempotent_after_a_later_merge(repo):
     r = applied(repo, d)
     assert r.returncode == 0, r.stdout + r.stderr
     assert [x["kind"] for x in rows()].count("applied") == 1
+
+
+def test_merged_after_done_refuses_a_merge_after_the_apply_was_recorded(repo, gh):
+    """apply を記録した後のマージは、apply までの分と順が食い違うので受けない（applied は打ち直せない）。"""
+    d = done_spec(repo)
+    applied(repo, d)
+    n = len(state(d)["merges"])
+    gh.answers("pr view", [merged_after(repo, d, minutes=60)])
+    r = night(repo, "merged", str(d), "--pr", "8")
+    assert r.returncode != 0 and "apply を記録した後" in r.stdout + r.stderr
+    assert len(state(d)["merges"]) == n

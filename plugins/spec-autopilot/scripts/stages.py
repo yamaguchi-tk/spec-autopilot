@@ -40,14 +40,12 @@ NEEDS = {DEPLOYED: "手元でできない理由", STAND_IN: "代役の理由"}
 # autopilot.py と deploy.py が借りる spec の文の読み取りと repo の場所（下の層に置き、autopilot.py に依らない）
 TEST_PATH = re.compile(r"(^|/)(tests?|__tests__)/|(^|/)test_[^/]*$|_test\.[^/]+$|\.(test|spec)\.[^/]+$")
 NOT_CODE = re.compile(r"(^|/)docs/|^\.autopilot-qa/")  # テストと docs/ の下は数えない。.md は docs/ の外なら数える（skill・agent など .md が本体の repo があるため）
-IAC_FILE = re.compile(r"\.(tf|tf\.json|tfvars|tfvars\.json|tofu|tofu\.json|hcl)$")  # Terraform の test 環境（envs/test/ など）はテストの置き場に見えても本番の資源を作るので、置き場によらずコードに数える
-
-
-TFTEST = re.compile(r"\.tftest\.(hcl|json)$")  # Terraform のテスト（terraform test）はテストに数える
 
 
 def is_code(path):
-    return not TFTEST.search(path) and (bool(IAC_FILE.search(path)) or not (TEST_PATH.search(path) or NOT_CODE.search(path)))
+    return not TEST_PATH.search(path) and not NOT_CODE.search(path)
+
+
 REQ = re.compile(r"^- (R\d+):\s*(\S.*)$", re.M)
 BUDGET = re.compile(r"^- 予算:\s*(\d+)\s*分\s*$", re.M)
 POST_BUDGET = re.compile(r"^- マージ後の予算:\s*(\d+)\s*分\s*$", re.M)

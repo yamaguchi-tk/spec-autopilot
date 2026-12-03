@@ -623,6 +623,9 @@ def cmd_merged(a):
         if at < s.get("done_at", 0):
             print(f"ERROR: PR {a.pr} は done より前にマージされている（PR の番号を確かめる）")
             return 1
+        if s.get("applied_at") is not None:
+            print(f"ERROR: apply を記録した後のマージは受けない（apply までの分と順が食い違う。PR {a.pr} が別の spec の PR でないかを確かめる）")
+            return 1
         head, root = v.get("headRefOid"), stages.repo_root(d)
         # stacked PR で commit を作り直した head は、spec の置き場の外が評価役の commit と同じなら、この spec の PR とみなす
         if not reviewed or not (head == reviewed or contains(root, reviewed, head) or (head and stages.same_outside_as(root, head, reviewed))):
