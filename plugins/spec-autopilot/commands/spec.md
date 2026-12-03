@@ -7,14 +7,14 @@ argument-hint: <やりたいこと>
 
 依頼: $ARGUMENTS
 
-この本文の `CLI <sub> ...` は、`python3 "${CLAUDE_PLUGIN_ROOT}/scripts/autopilot.py" <sub> ...` をそのまま実行することを指す（シェル変数に入れない）。`/autopilot` の A（壁打ち）の、依頼に要件と完了条件が明示されていないときの手順を、ここに 1 か所で書く。承認のあと（自走）は `commands/autopilot.md` の C に従う。
+この本文の `CLI <sub> ...` は、`python3 "${CLAUDE_PLUGIN_ROOT}/scripts/autopilot.py" <sub> ...` をそのまま実行することを指す（シェル変数に入れない）。`/autopilot` の A（壁打ち）の、依頼に要件と完了条件が明示されていないときの手順を、ここに 1 か所で書く。承認のあと（自走）は `references/stages/c-build.md` の C に従う。
 
 ## 0. 最初の返事の前に判断する
 
 依頼に、**要件**（何を作る・変えるか）と**完了条件**（何が見えたら満たしたと言えるか。Issue の受入条件を指すのでもよい）の両方が明示されているかを判断する。迷ったら明示されていないとして扱う。
 
-- 両方明示されている: 壁打ちに入らず、まず `commands/autopilot.md` の「## 0. 準備」（worktree で始める・既存の repo の下調べ・GDD の確かめ・verify skill・Issue の重複の確かめ）を済ませ、A の 0 から B の手順（最初の返事から lint を通した草案を示す）で進める。
-- どちらかが無い: 下の壁打ちに入る。`commands/autopilot.md` の「## 0. 準備」は、壁打ちの間は Read・Grep・Glob で読むだけにし（その 5 の Issue の重複の確かめだけは、最初の返事の前に Bash で回す）、worktree と verify skill は「固めて」の前に用意する（この文書の 5 の 1）。
+- 両方明示されている: 壁打ちに入らず、まず `references/stages/prepare-a.md` の「## 0. 準備」（worktree で始める・既存の repo の下調べ・GDD の確かめ・verify skill・Issue の重複の確かめ）を済ませ、A の 0 から B の手順（最初の返事から lint を通した草案を示す）で進める。
+- どちらかが無い: 下の壁打ちに入る。`references/stages/prepare-a.md` の「## 0. 準備」は、壁打ちの間は Read・Grep・Glob で読むだけにし（その 5 の Issue の重複の確かめだけは、最初の返事の前に Bash で回す）、worktree と verify skill は「固めて」の前に用意する（この文書の 5 の 1）。
 
 ## 1. 壁打ちの間は速く返す
 
@@ -24,7 +24,7 @@ argument-hint: <やりたいこと>
 
 ## 問いの書き方
 
-人に問う・示す文（壁打ちの問い、草案・spec を示すときの問い、`commands/autopilot.md` の「人に戻るとき」の 1 通、自走中に確認待ち〔wait〕にしてから人に確かめる文、直した点の提示など）は、done より前のどの段でも次の形で書く。上の「1. 壁打ちの間は速く返す」の箇条は全部、壁打ちの間だけの決まりで、この節には含まない。壁打ちの間にこの節の 4・6 で案を書き分けるときは、案ごとに 1 行までにする（その「案の比較」には当たらない）。done の後（`commands/autopilot.md` の C の 6 と「done の後に直しを頼まれたとき」）は、この節の対象の外で、そこの決まりに従う。/autopilot・/spec の外で人に判断を求める文にも、SessionStart の相談役の規則が、この節の 1〜5 を当てる。
+人に問う・示す文（壁打ちの問い、草案・spec を示すときの問い、`references/stages/return.md` の「人に戻るとき」の 1 通、自走中に確認待ち〔wait〕にしてから人に確かめる文、直した点の提示など）は、done より前のどの段でも次の形で書く。上の「1. 壁打ちの間は速く返す」の箇条は全部、壁打ちの間だけの決まりで、この節には含まない。壁打ちの間にこの節の 4・6 で案を書き分けるときは、案ごとに 1 行までにする（その「案の比較」には当たらない）。done の後（`references/stages/c-build.md` の C の 6 と、`references/stages/c-after-done.md` の「done の後に直しを頼まれたとき」）は、この節の対象の外で、そこの決まりに従う。/autopilot・/spec の外で人に判断を求める文にも、SessionStart の相談役の規則が、この節の 1〜5 を当てる。
 
 問いは、この会話の経緯を覚えていない人が、その文だけを読んで答えられる形にする。事例（2026-11-28 の壁打ちで人が「よくわからない」と返した 2 件と、推奨の無い選択肢に「効果があるのはどれ？」と返された 1 件）では、問いが内部の呼び名・何を答えればよいかが抽象的な問い・推奨の無い並列の選択肢のどれかを含んでいた。壁打ちの 2 件は、下の 1・2（出来事の例を先に書く）・3・5 の形で言い直すと、次の 1 往復で答えが返った（2 の出どころと「仮の場面:」、この節の前置きの「案ごとに 1 行まで」は、事例の後に足したもので、まだ測っていない）。
 
@@ -38,7 +38,7 @@ argument-hint: <やりたいこと>
 
 ## 2. 最初の返事の型
 
-次の 2 つだけを返す（例外: `commands/autopilot.md` の「## 0. 準備」の 5 で Issue の重複の確かめを回したときは、その結果を 1 行足してよい。重複があったときか、確かめられずに人に聞くときは、下の 2 つの代わりにその問い 1 つだけを返す。確かめのコマンドにかかった時間は、1 の 60 秒に数えない）。
+次の 2 つだけを返す（例外: `references/stages/prepare-a.md` の「## 0. 準備」の 5 で Issue の重複の確かめを回したときは、その結果を 1 行足してよい。重複があったときか、確かめられずに人に聞くときは、下の 2 つの代わりにその問い 1 つだけを返す。確かめのコマンドにかかった時間は、1 の 60 秒に数えない）。
 
 1. 4 項目のたたき台（推測で埋め、足りない所は「仮」と書く）: **要件**・**完了条件**・**制約**（予算・範囲・守るもの）・**実装方法**（一言。「問いの書き方」の 6 の層で）
 2. 問い 1 つ。答えで 4 項目のどれかが最も変わる問いを選ぶ。
@@ -55,11 +55,11 @@ argument-hint: <やりたいこと>
 
 人が「固めて」と言ったら、次を順に 1 回ずつ行う。
 
-1. `commands/autopilot.md` の「## 0. 準備」を済ませる（worktree で始める・既存の repo の下調べ・GDD の確かめ・verify skill の用意・Issue の重複の確かめ。済んでいる分は繰り返さないが、Issue の重複の確かめは壁打ちの間に別のセッションが進めうるので、init の直前〔init 済みなら spec.md を書く前〕にもう一度回す）。そのあと `CLI init <slug>` を実行する（この会話で init していなければ。init 済みならそのまま使う）
-2. playbook を選んで読み（`commands/autopilot.md` の A の 0）、spec.md と ADR を書く（`commands/autopilot.md` の B の 1・2）。たたき台の完了条件を要件の `〜とき、〜になる` にし、QA の方向性に `- 目的の確かめ: R<n>`（目的に届いたかをその要件の QA で確かめる）か `- 目的の確かめ: マージ後（<確かめ方>）` の行を 1 本書く
+1. `references/stages/prepare-a.md` の「## 0. 準備」を済ませる（worktree で始める・既存の repo の下調べ・GDD の確かめ・verify skill の用意・Issue の重複の確かめ。済んでいる分は繰り返さないが、Issue の重複の確かめは壁打ちの間に別のセッションが進めうるので、init の直前〔init 済みなら spec.md を書く前〕にもう一度回す）。そのあと `CLI init <slug>` を実行する（この会話で init していなければ。init 済みならそのまま使う）
+2. playbook を選んで読み（`references/stages/prepare-a.md` の A の 0）、spec.md と ADR を書く（`references/stages/b-agree.md` の B の 1・2）。たたき台の完了条件を要件の `〜とき、〜になる` にし、QA の方向性に `- 目的の確かめ: R<n>`（目的に届いたかをその要件の QA で確かめる）か `- 目的の確かめ: マージ後（<確かめ方>）` の行を 1 本書く
 3. `CLI lint <dir>` を通す。ERROR は直す
-4. 先に `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/said.py" <dir>` を実行し、`autopilot-spec-checker` agent を前景で 1 回起動する（`commands/autopilot.md` の B の 3 と同じ。渡すのは spec のディレクトリと said.py の出力〔ファイルのパスか、読めない理由〕の行）。`ng` は直し、直したら `CLI lint <dir>` だけを通し直す（照合役は回し直さない）
+4. 先に `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/said.py" <dir>` を実行し、`autopilot-spec-checker` agent を前景で 1 回起動する（`references/stages/b-agree.md` の B の 3 と同じ。渡すのは spec のディレクトリと said.py の出力〔ファイルのパスか、読めない理由〕の行）。`ng` は直し、直したら `CLI lint <dir>` だけを通し直す（照合役は回し直さない）
 5. S と、新しく作る repo の M（`- 依る spec:` の行が無いもの）では、`references/small-prototype.md` に従って試作を作る（壁打ちの道では、ここで初めて作る）
-6. spec を示して OK を求める（示す中身は `commands/autopilot.md` の B の 4）。この turn では approve を打たない
+6. spec を示して OK を求める（示す中身は `references/stages/b-agree.md` の B の 4）。この turn では approve を打たない
 
-人の OK の返事を受けたら、`commands/autopilot.md` の B の 5（approve）に進み、承認のあとは C で自走する。OK でなく直しの返事なら、spec を直して `CLI lint <dir>` を通してから示し直す（照合役は回し直さない）。
+人の OK の返事を受けたら、`references/stages/b-agree.md` の B の 5（approve）に進み、承認のあとは C で自走する。OK でなく直しの返事なら、spec を直して `CLI lint <dir>` を通してから示し直す（照合役は回し直さない）。

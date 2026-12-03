@@ -13,7 +13,7 @@
   autopilot.py wait <dir> --reason ..             安全規則の確認を人に求める間、自走を止める（phase=wait）
   autopilot.py resume <dir>                        人の返事の後に自走へ戻す（phase=building）。block --outside の後は、spec が承認のときと同じなら人の発言なしに戻す
   autopilot.py adopt <dir>                         自走中・確認待ちの spec をこのセッションが引き継ぐ（以後 Stop hook が止める）
-  autopilot.py status <dir>                        phase・予算・梯子・残り・続け方を出す（中断・引き継ぎ・compaction の後に読む）
+  autopilot.py status <dir>                        phase・予算・梯子・残り・続け方・次に読む段のファイルを出す（中断・引き継ぎ・compaction の後に読む）
   autopilot.py active                              自走中（building）の spec のディレクトリを出す
   autopilot.py anomalies <transcript>...           承認から done までの自走の異常を型ごとに数える（知らせるだけで止めない）
 
@@ -47,6 +47,7 @@ from after import NEXT, after_name, pairs, pairs_file  # noqa: E402（lineup.py 
 from building import begin, head_and_body, sha  # noqa: E402（同上。light.py・lineup.py も使う）
 from consent import ADR_LINE, ADR_NUMBER, adr_error  # noqa: E402
 import goal  # noqa: E402
+import handbook  # noqa: E402
 import premises  # noqa: E402
 from premises import RANGE, at_start  # noqa: E402（前提の節の文法を下の層に移した。RANGE は影響範囲の文法も使う）
 import stages  # noqa: E402
@@ -57,7 +58,7 @@ from light_rules import errors as light_errors, reapproval_errors  # noqa: E402�
 import outside  # noqa: E402（外の原因の block から resume で戻す判定と案内。building・stages だけに依る下の層）
 import morning  # noqa: E402（overnight.py から出した朝の報告と通知。deploy・transcript・stages・state だけを import する下の層。`from morning import report` は out.report とぶつかるので使わない）
 import review_rules  # noqa: E402（overnight.py から出した review の前提の判定。stages・deploy だけを import する下の層）
-from out import AFTER_DONE, refuse, report  # noqa: E402（goal.py が autopilot に依らないよう下の層に移した名前。テストは autopilot.<名前> で使い続ける）
+from out import refuse, report  # noqa: E402（goal.py が autopilot に依らないよう下の層に移した名前。テストは autopilot.<名前> で使い続ける）
 from session import open_record, record_spec, recorded_specs, release, session_file  # noqa: E402
 from state import approver_line, load_state, save_state  # noqa: E402
 from transcript import _iso_epoch, anomaly_line, cmd_anomalies, done_anomalies, transcript_lines  # noqa: E402
@@ -1250,22 +1251,8 @@ def status(d):
                 lines.append(f"{rid}: 作り直し {len(adrs)} 回（{', '.join(adrs)}）")
         errors, _ = check(d)
         lines += [f"残り: {e}" for e in errors] or ["残り: なし。autopilot.py done を実行する"]
-        lines.append("続け方: /autopilot の C の手順を、上の残りを消す段から人に聞かずに続ける")
-    elif phase == "wait":
-        lines.append(f"確認待ち: {(s.get('wait') or {}).get('reason')}。人の返事を受けてから autopilot.py resume {d}")
-    elif phase == "queued":
-        w = (s.get("waiting_on") or {}).get("reason")
-        lines.append("承認済みで着手待ち: lineup.py next で承認した順に着手する（人の発言は要らない）"
-                     + (f"。今は待つ: {w}（戻れば次の next が着手する）" if w else ""))
-    elif phase == "blocked":
-        lines.append(outside.status_line(s, d, scope_of(d), reply_needed(s, d)))
-    elif phase == "discovery":
-        lines.append("壁打ち中: /autopilot の A・B の手順で spec を詰める")
-    elif phase == "done":
-        lines.append(f"完了。{AFTER_DONE.replace('<dir>', str(d))}")
-    else:
-        lines.append("完了")
-    return lines
+    lines.append(outside.status_line(s, d, scope_of(d), reply_needed(s, d)) if phase == "blocked" else handbook.follow(d, s))
+    return lines + [handbook.next_line(d, s)]
 
 
 def cmd_status(a):

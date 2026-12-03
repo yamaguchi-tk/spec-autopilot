@@ -1,4 +1,4 @@
-原則のファイル。段のファイル `references/stages/prepare-a.md`（A の 2）と `references/stages/return.md`（人に戻るとき）の 1 行から読まれる。`references/stages/c-build.md`（C の頭）と SessionStart の相談役の規則も、(c) の例外としてここを指す。
+原則のファイル。原則の索引 `references/principles/index.md` と、段のファイル `references/stages/prepare-a.md`（A の 2）と `references/stages/return.md`（人に戻るとき）の 1 行から読まれる。`references/stages/c-build.md`（C の頭）と SessionStart の相談役の規則も、(c) の例外としてここを指す。
 
 ## 人に問う範囲
 
@@ -15,3 +15,7 @@
 例: 要件が「UDP 53・TCP 53・TCP 853 を拒む」とポートを並べていて、目的（外の DNS への問い合わせを拒む）を守るために、実装で UDP 853 も拒む直し（要件の文は変えない）。フローログでその通信が 0 件なら 3 を満たす。
 
 例外にする前に必ず、`推奨:`・`理由:`（3 つの条件それぞれと証拠の場所）・`引いた決定:` を spec-autopilot:advice-checker に 1 本だけ渡して反証を探させ、`判定: 反証なし（確かめられない 0 / <n>）` のときだけ例外にする。確かめられないが 1 以上なら例外にしない。例外にしたら、ADR に `- (c) の例外: <直し>（証拠: <場所>。<advice-checker の判定の行>）` の 1 行を残すか、tasks.md のタスクの下に `  - メモ: (c) の例外: <直し>（証拠: <場所>。<判定の行>）` を書き、PR の本文と最後の報告の「自分で決めたこと」にも同じ行を出す。1〜3 のどれかが言えないときや例外にできないときは、今までどおり (c) として扱う（自走していないときは問い、自走中は当たる要件を park に積む）。
+
+## 人に問う・示す文の書き方
+
+人に問う・示す文は、done より前のどの段でも `commands/spec.md` の「問いの書き方」を読んで従う。

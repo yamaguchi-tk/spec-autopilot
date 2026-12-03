@@ -1,0 +1,24 @@
+- commit: 87db46d329de5466fd9c8b4a1c2925aac2e2b1bb
+
+$ cd plugins/spec-autopilot && ls references/principles/{asking,no-waiting,rules-as-code}.md references/advisor-rule.md commands/spec.md
+commands/spec.md
+references/advisor-rule.md
+references/principles/asking.md
+references/principles/no-waiting.md
+references/principles/rules-as-code.md
+
+$ grep -rlF "人に問う・示す文は、done より前の" commands references
+references/principles/asking.md
+
+$ sed -n 9p references/principles/asking.md
+人に問う・示す文は、done より前のどの段でも `commands/spec.md` の「問いの書き方」を読んで従う。
+
+$ git show 4d5d582:plugins/spec-autopilot/commands/autopilot.md | sed -n 21p
+人に問う・示す文は、done より前のどの段でも `commands/spec.md` の「問いの書き方」を読んで従う。
+
+$ python3 .autopilot-qa/check_hr6b.py
+R1 pass
+R2 pass
+R3 pass
+R4 pass
+（R2 の検査: 索引の 5 行が 5 つの指し先を 1 本ずつ持ち実在、spec.md に「## 問いの書き方」の見出し、文の置き場は git grep で asking.md だけ）

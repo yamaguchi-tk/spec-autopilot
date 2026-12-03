@@ -1,0 +1,15 @@
+- commit: 9d31f02
+
+$ grep -n -o '`python3 <plugin>/scripts/stats.py <dir>` の出力（実装役の起動の回数・承認から done までの分数・最初の high・巡。前と後を人が比べる）' plugins/spec-autopilot/references/stages/c-build.md
+24:`python3 <plugin>/scripts/stats.py <dir>` の出力（実装役の起動の回数・承認から done までの分数・最初の high・巡。前と後を人が比べる）
+
+$ python3 plugins/spec-autopilot/scripts/stats.py docs/specs/2026-12-02-faster-runs-one-implementer
+2026-12-02-faster-runs-one-implementer	実装役 2 回（dispatch の数）	121.0 分	最初の high 1	巡 2
+
+$ python3 .autopilot-qa/check_stats.py; echo rc=$?
+R1 pass
+R2 pass
+rc=0
+
+$ .venv/bin/python3 -m pytest plugins/spec-autopilot/tests/test_stats.py plugins/spec-autopilot/tests/test_spec_autopilot_wiring.py plugins/spec-autopilot/tests/test_import_layers.py plugins/spec-autopilot/tests/test_handbook_router.py plugins/spec-autopilot/tests/test_overnight.py plugins/spec-autopilot/tests/test_runlog.py -q -n auto
+248 passed in 17.51s

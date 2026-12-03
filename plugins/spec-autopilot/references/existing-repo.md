@@ -1,6 +1,6 @@
 # 既存の repo（docs/specs・docs/adr の外に git が追っているファイル〔git の外では、ファイル〕がある repo）
 
-既存の repo の spec では、playbook の選びによらずこのファイルに従う（`commands/autopilot.md` の A の 0・3 と B の 1 から読む。新しく作る repo では読まない）。
+既存の repo の spec では、playbook の選びによらずこのファイルに従う（`references/stages/prepare-a.md` の A の 0・3 と `references/stages/b-agree.md` の B の 1 から読む。新しく作る repo では読まない）。
 
 ## 影響範囲と変えない挙動（B の 1）
 
@@ -20,5 +20,5 @@
   - 別の実装: `- 同じ入力:` の名前を含むほかのファイルと、`- 別の実装:` のパス
 - 変えたファイルが 1 つで、呼び出し元と別の実装が合わせて 2 つまでなら S、6 つ以上なら L、ほかは M
 - `- 大きさ:` が数えた大きさより小さいと lint が ERROR にするので、数えた大きさに上げる。人の発言で小さくする道は無い
-- 初回の合意で数えた大きさが L なら、上げずに `commands/autopilot.md` の A の 3 の L の項のとおり spec を分ける
-- block・done の後の合意し直しでは、lint は L を理由には止めない（実装はもう同じブランチにあるので、`commands/autopilot.md` の C の 5 で PR を分ける）
+- 初回の合意で数えた大きさが L なら、上げずに `references/stages/prepare-a.md` の A の 3 の L の項のとおり spec を分ける
+- block・done の後の合意し直しでは、lint は L を理由には止めない（実装はもう同じブランチにあるので、`references/stages/c-build.md` の C の 5 で PR を分ける）

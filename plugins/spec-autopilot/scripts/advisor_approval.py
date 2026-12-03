@@ -34,7 +34,7 @@ NAMES = {label: {agent for agent, _, _ in ladder.ADVISORS[role].values()} for la
 BY_PREFIX = f"相談役（{ADVISOR}・{CHECKER} 反証なし）: "
 CLAIM_QUOTE = re.compile(r"（spec の未確認: (.+)）\s*$")  # 確かめられないの主張に添える、spec の前提の原文
 CLAIM_UNVERIFIED = re.compile(r": 確かめられない[ \t]*—")  # 確かめられないの主張の行
-ASKED = "spec のディレクトリ:"  # 起動の prompt に、どの spec についての相談かを書く行の頭（commands/autopilot.md）
+ASKED = "spec のディレクトリ:"  # 起動の prompt に、どの spec についての相談かを書く行の頭（references/advisor-rule.md・references/stages/return.md）
 READ_ERRORS = (OSError, ValueError, KeyError, IndexError, TypeError, AttributeError)
 
 

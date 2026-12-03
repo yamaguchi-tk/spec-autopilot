@@ -18,7 +18,18 @@ argument-hint: <やりたいこと>
 
 ユーザーの CLAUDE.md の安全規則（インフラ操作の 1 操作ごとの確認など）は、この本文より優先する。
 
-人に問う・示す文は、done より前のどの段でも `commands/spec.md` の「問いの書き方」を読んで従う。
+今の phase（`CLI status <dir>` が出す）ごとに、次に読む段のファイルは下の表のとおり。
+
+| phase | 次に読む |
+|---|---|
+| discovery（spec.md の「## 要件」に `- R<n>:` の行がまだ無い） | `references/stages/prepare-a.md` |
+| discovery（要件の行がある） | `references/stages/b-agree.md` |
+| queued・building | `references/stages/c-build.md` |
+| queued・building（軽量フロー。state.json の `light` が真） | `references/stages/light.md` |
+| wait・blocked | `references/stages/return.md` |
+| done | `references/stages/c-after-done.md` |
+
+どの段でも、人に問う・示す・待つ・規則を足す前に `references/principles/index.md`（原則の索引）を読む。
 
 ## 0. 準備
 

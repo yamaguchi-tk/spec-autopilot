@@ -165,8 +165,8 @@ def test_evidence_and_size_note_are_folded_into_autopilot():
     assert {"evidence_items", "size_notes"} <= names
 
 
-def test_autopilot_imports_twenty_one_scripts_modules():  # 名前は他の spec の影響範囲が名指しするので変えない（数は undecided を足して 22）
-    assert len(imported(tree("autopilot.py")) & MODULES) == 22
+def test_autopilot_imports_twenty_two_scripts_modules():  # 名前は他の spec の影響範囲が名指しするので変えない（数は undecided を足して 23）
+    assert len(imported(tree("autopilot.py")) & MODULES) == 23
 
 
 def test_outside_imports_only_building_and_never_autopilot():
@@ -214,7 +214,7 @@ def test_premise_grammar_and_at_start_live_in_premises_and_adr_error_in_consent_
     assert "adr_error" not in {n.attr for n in ast.walk(tree("light.py")) if isinstance(n, ast.Attribute) and isinstance(n.value, ast.Name) and n.value.id == "ap"}
 
 
-LOWER = {"state": {"load_state", "save_state"}, "out": {"report", "refuse", "AFTER_DONE"}, "session": {"session_file", "recorded_specs", "release"}}
+LOWER = {"state": {"load_state", "save_state"}, "out": {"report", "refuse"}, "session": {"session_file", "recorded_specs", "release"}}
 
 
 def test_goal_does_not_import_or_name_autopilot_even_inside_functions():

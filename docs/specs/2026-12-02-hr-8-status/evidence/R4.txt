@@ -1,0 +1,24 @@
+- commit: 5c7c6493811fe3922cbd010a5dbe0ad1a5decacd
+
+$ python3 .autopilot-qa/check_hr8_r4.py   # 旧版 771acd80 の commands/autopilot.md の番号つきの項と `- ` の項を数え、各項の文の頭が map.md の表の行の「文の頭」に当たるかと、行き先が空の行を見る
+旧版の項: 79（番号つき 32、`- ` 47）
+hr-2〜hr-5 の表の行: 101
+行の無い旧版の項: 0
+R4 pass
+
+$ git diff --stat 06b828a..5c7c649 -- docs/specs/2026-12-02-handbook-router/map.md
+（出力なし。対応表は 06b828a から変わっていない）
+
+$ （行き先の path:行 を 5 本抜き取って読む。plugins/spec-autopilot の下）
+map.md:84 A. 壁打ち の 1 → references/stages/prepare-a.md:29
+1. 依頼を自分の言葉で言い直し、**なぜ欲しいのか**と、**できあがったら何が変わるのか**を聞く。…
+map.md:105 B. 合意 の 1 → references/stages/b-agree.md:6
+   - 「## 作り方」の後ろに「## 要件と作り方」の表を書く（`CLI lint` が求める。…
+map.md:140 C. 自走 の 3（直し方） → references/stages/c-build.md:18
+   - **直し方**: 指摘をそのまま渡して、`NIGHT dispatch` が出した名前の実装役を新しく起動…
+map.md:178 L. 軽量フロー の 3 → references/stages/light.md:11
+   - **コマンドを打たない**: 止まったら `CLI block` で記録して人に戻る。…
+hr-8 の行 振り分け役の phase の表 → scripts/autopilot.py:1254-1255 と scripts/handbook.py:15
+    lines.append(outside.status_line(s, d, scope_of(d), reply_needed(s, d)) if phase == "blocked" else handbook.follow(d, s))
+    return lines + [handbook.next_line(d, s)]
+def next_file(d, s):
