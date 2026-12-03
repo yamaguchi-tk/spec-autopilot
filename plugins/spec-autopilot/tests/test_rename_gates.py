@@ -67,18 +67,18 @@ def test_the_carry_and_evidence_gates_count_an_ignored_submodule_change(tmp_path
 
 
 def test_every_gate_diff_uses_the_shared_flags():
-    """名前か差分の有無を見る git diff・status は、どれも移動と submodule を見落とさない共通のフラグを付ける（付け忘れの隣の門を作らない）。
+    """git diff・status は（名前・差分の有無・戻しのパッチのどれでも）、どれも移動と submodule を見落とさない共通のフラグを付ける（付け忘れの隣の門を作らない）。
     引数を複数行に分けた呼び出しも拾えるよう、ast で list と呼び出しの引数を見る。"""
     import ast
     import carry
-    assert carry.GATE_DIFF == ("--no-renames", "--ignore-submodules=dirty")
+    assert carry.GATE_DIFF == ("--no-renames", "--ignore-submodules=untracked")
     plugin = Path(stages.__file__).resolve().parents[1]
     seen, missing = 0, []
     for p in [*plugin.glob("scripts/*.py"), *plugin.glob("hooks/*.py")]:
         for node in ast.walk(ast.parse(p.read_text(encoding="utf-8"))):
             items = node.elts if isinstance(node, (ast.List, ast.Tuple)) else node.args if isinstance(node, ast.Call) else []
             words = {x.value for x in items if isinstance(x, ast.Constant)}
-            if words & {"diff", "status"} and words & {"--name-only", "--quiet", "--porcelain"}:
+            if words & {"diff", "status"} and any(isinstance(w, str) and w.startswith("-") for w in words):
                 seen += 1
                 if not any(isinstance(x, ast.Starred) and ast.unparse(x.value).endswith("GATE_DIFF") for x in items):
                     missing.append(f"{p.name}:{node.lineno}")
@@ -145,9 +145,7 @@ def test_the_regression_snapshot_sees_a_staged_ignored_submodule_change(tmp_path
     assert regression.snapshot(tmp_path) != before
 
 
-def test_dirt_inside_a_submodule_is_not_uncommitted_code(tmp_path):
-    """submodule の中の作業ツリー（ビルドの出力など）は superproject の commit で消せないので数えない（gitlink の変更は数える）。"""
-    import review_rules
+def submodule_with(tmp_path, change):
     sub = tmp_path / "sub"
     sub.mkdir(parents=True)
     subprocess.run(["git", "init", "-q"], cwd=sub, check=True)
@@ -156,6 +154,18 @@ def test_dirt_inside_a_submodule_is_not_uncommitted_code(tmp_path):
     subprocess.run(["git", "init", "-q"], cwd=tmp_path, check=True)
     subprocess.run(["git", "add", "sub"], cwd=tmp_path, check=True)
     commit(tmp_path)
-    (sub / "a.txt").write_text("b\n", encoding="utf-8")
-    (sub / "build.out").write_text("x\n", encoding="utf-8")
+    change(sub)
+
+
+def test_untracked_output_inside_a_submodule_is_not_uncommitted_code(tmp_path):
+    """submodule の中の未追跡のファイル（ビルドの出力など）は superproject からは消せないので数えない。"""
+    import review_rules
+    submodule_with(tmp_path, lambda sub: (sub / "build.out").write_text("x\n", encoding="utf-8"))
     assert review_rules.dirty_code(tmp_path) == []
+
+
+def test_a_tracked_change_inside_a_submodule_is_uncommitted_code(tmp_path):
+    """submodule の中の追跡済みのファイルの変更は、commit しないと PR に入らないので数える。"""
+    import review_rules
+    submodule_with(tmp_path, lambda sub: (sub / "a.txt").write_text("b\n", encoding="utf-8"))
+    assert review_rules.dirty_code(tmp_path) == ["sub"]
