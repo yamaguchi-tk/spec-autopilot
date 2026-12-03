@@ -67,15 +67,22 @@ def test_the_carry_and_evidence_gates_count_an_ignored_submodule_change(tmp_path
 
 
 def test_every_gate_diff_uses_the_shared_flags():
-    """名前か差分の有無を見る git diff・status は、どれも移動と submodule を見落とさない共通のフラグを付ける（付け忘れの隣の門を作らない）。"""
-    import re
+    """名前か差分の有無を見る git diff・status は、どれも移動と submodule を見落とさない共通のフラグを付ける（付け忘れの隣の門を作らない）。
+    引数を複数行に分けた呼び出しも拾えるよう、ast で list と呼び出しの引数を見る。"""
+    import ast
     import carry
     assert carry.GATE_DIFF == ("--no-renames", "--ignore-submodules=dirty")
-    gate = re.compile(r'"(?:diff|status)",.*"(?:--name-only|--quiet|--porcelain)"|"(?:--name-only|--quiet|--porcelain)".*"(?:diff|status)"')
-    lines = [(p.name, n, line) for p in Path(stages.__file__).parent.glob("*.py")
-             for n, line in enumerate(p.read_text(encoding="utf-8").splitlines(), 1) if gate.search(line)]
-    assert len(lines) >= 10
-    assert [x for x in lines if "GATE_DIFF" not in x[2]] == []
+    plugin = Path(stages.__file__).resolve().parents[1]
+    seen, missing = 0, []
+    for p in [*plugin.glob("scripts/*.py"), *plugin.glob("hooks/*.py")]:
+        for node in ast.walk(ast.parse(p.read_text(encoding="utf-8"))):
+            items = node.elts if isinstance(node, (ast.List, ast.Tuple)) else node.args if isinstance(node, ast.Call) else []
+            words = {x.value for x in items if isinstance(x, ast.Constant)}
+            if words & {"diff", "status"} and words & {"--name-only", "--quiet", "--porcelain"}:
+                seen += 1
+                if not any(isinstance(x, ast.Starred) and ast.unparse(x.value).endswith("GATE_DIFF") for x in items):
+                    missing.append(f"{p.name}:{node.lineno}")
+    assert seen >= 10 and missing == []
 
 DECL = {"paths": set(), "names": set(), "callers": set(), "inputs": set(), "others": set()}
 

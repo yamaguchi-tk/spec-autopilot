@@ -11,7 +11,17 @@ def iso(epoch):
     return datetime.fromtimestamp(epoch).astimezone().isoformat()
 
 
-def applied(repo, d, minutes=1):
+def with_merge(d):
+    """人のマージを記録した形にする（applied は merged の後だけ受ける）。"""
+    s = state(d)
+    if not s.get("merges"):
+        s.update(merges=[{"pr": 7, "at": s["done_at"] + 30, "head": "h1", "sha": "m1"}], merged_at=s["done_at"] + 30)
+        (d / "state.json").write_text(json.dumps(s), encoding="utf-8")
+
+
+def applied(repo, d, minutes=1, merge=True):
+    if merge:
+        with_merge(d)
     return night(repo, "applied", str(d), "--at", iso(state(d)["done_at"] + minutes * 60))
 
 
@@ -76,6 +86,7 @@ def test_applied_takes_the_time_the_apply_finished(repo):
     d = done_spec(repo)
     s = state(d)
     at = s["done_at"] + 30 * 60
+    with_merge(d)
     r = night(repo, "applied", str(d), "--at", datetime.fromtimestamp(at).astimezone().isoformat())
     assert r.returncode == 0, r.stdout + r.stderr
     assert abs(state(d)["applied_at"] - at) < 1
@@ -168,3 +179,22 @@ def test_applied_is_only_for_a_spec_whose_scope_is_pr(repo):
     r = applied(repo, d)
     assert r.returncode != 0 and "PR まで" in r.stdout + r.stderr
     assert "applied_at" not in state(d)
+
+
+def test_applied_needs_the_merge_recorded_first(repo):
+    d = done_spec(repo)
+    r = applied(repo, d, merge=False)
+    assert r.returncode != 0 and "merged" in r.stdout + r.stderr
+    assert "applied_at" not in state(d)
+
+
+def test_applied_row_counts_the_minutes_to_the_last_merge(repo, gh):
+    d = done_spec(repo)
+    gh.answers("pr view", [merged_pr("h1")])
+    night(repo, "merged", str(d), "--pr", "7")
+    s = state(d)
+    s["merges"].append({**s["merges"][0], "pr": 8, "at": s["merges"][0]["at"] + 600})
+    (d / "state.json").write_text(json.dumps(s), encoding="utf-8")
+    assert applied(repo, d).returncode == 0
+    row = rows()[-1]
+    assert row["merged_min"] == round((s["merges"][0]["at"] + 600 - s["created_at"]) / 60, 1) and row["prs"] == [7, 8]

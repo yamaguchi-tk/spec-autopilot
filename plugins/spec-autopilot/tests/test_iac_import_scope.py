@@ -24,3 +24,9 @@ def test_iac_import_refuses_a_rollback_that_is_not_the_removed_steps(repo, row):
     r = lint(repo, IMPORT.replace(STEPS, row))
     assert r.returncode == 1 and "iac-import" in r.stdout and "手順:" in r.stdout
 
+
+
+def test_iac_import_needs_iac_beside_it(repo):
+    """iac-import は取り込みの差分だけを書くので、plan の手順と認証を決める iac と並べる。"""
+    r = lint(repo, IMPORT.replace("- playbook: iac、iac-import\n", "- playbook: iac-import\n"))
+    assert r.returncode == 1 and "iac-import" in r.stdout and "iac と並べ" in r.stdout
