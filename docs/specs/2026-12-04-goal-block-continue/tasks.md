@@ -13,3 +13,4 @@
   - メモ: 前提: 入口を 1 つずつ挙げて塞げば足りる → 崩れた（3 巡で status、resume・approve、overnight.py の report・notify・ready・agent が順に見つかった）
   - メモ: 前提: Path.is_file は権限の無いディレクトリで False を返す → 崩れた（python 3.12・3.13 は PermissionError を投げる。評価役の検査の節 7）
   - メモ: inputs/R2.md のテストの欄が `-` の行（overnight.py report・notify・ready・agent と権限の無い dir）を、足したテストで埋める
+  - メモ: check が大きさ L（変えるファイル 8）と NOTE を出したが、PR は 1 本にした。plugins の差分は 345 行（テスト 244 行・コード約 100 行）で 400 行に収まり、2 つの塊のテストが同じ test_goal_block.py に入っていて、分けると切り分けの誤りが増えるため
