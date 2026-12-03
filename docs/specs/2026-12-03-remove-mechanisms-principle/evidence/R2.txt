@@ -1,0 +1,19 @@
+- commit: 20a30213d2896d253b235bcd14021dcc76b283a8
+
+$ python3 -m pytest plugins/spec-autopilot/tests/test_context_budget.py plugins/spec-autopilot/tests/test_ci_workflow.py -q
+14 passed in 0.12s
+
+$ git apply .autopilot-qa/mut-R2-1.patch   # CLAUDE.md の 1 行目に 1 字（X）を足す
+$ python3 -m pytest plugins/spec-autopilot/tests/test_context_budget.py plugins/spec-autopilot/tests/test_ci_workflow.py -q
+E       AssertionError: 字数が上限を超えた（削るか、JSON の上限を上げて PR 本文に理由を書く）:
+E         CLAUDE.md: 4216 字 > 上限 4215 字
+FAILED plugins/spec-autopilot/tests/test_context_budget.py::test_every_document_is_within_its_limit
+
+$ git apply -R .autopilot-qa/mut-R2-1.patch
+$ git status --short CLAUDE.md
+(出力なし)
+$ python3 -m pytest plugins/spec-autopilot/tests/test_context_budget.py plugins/spec-autopilot/tests/test_ci_workflow.py -q
+14 passed in 0.12s
+
+$ python3 -m pytest plugins/spec-autopilot/tests/ -q -n auto
+3278 passed in 469.43s (0:07:49)
