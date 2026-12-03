@@ -171,50 +171,6 @@ def playbook_names(text):
     return {n.strip() for n in m.group(1).split("、")} if m else set()
 
 
-IMPORT_START = re.compile(r"^[ \t]*import[ \t]*\{", re.M)
-
-
-def import_blocks(text, path):
-    """中身の import ブロックの集合（空白を詰めた文字列）。読めない `.tf.json` は None。"""
-    if path.endswith(".json"):
-        try:
-            data = json.loads(text)
-        except ValueError:
-            return None
-        items = data.get("import") if isinstance(data, dict) else None
-        return {json.dumps(x, sort_keys=True) for x in (items if isinstance(items, list) else [items] if items else [])}
-    found = set()
-    for m in IMPORT_START.finditer(text):
-        depth, i = 0, m.end() - 1
-        for j in range(i, len(text)):
-            depth += {"{": 1, "}": -1}.get(text[j], 0)
-            if depth == 0:
-                break
-        found.add(" ".join(text[i:j + 1].split()))
-    return found
-
-
-def adds_import_block(root, a, b):
-    """a..b が `*.tf`・`*.tf.json` に新しい import ブロックを足したか（足した・変えたものは True、無ければ False、確かめられなければ None）。
-    diff の出力は利用者の設定（外部 diff・色・属性）で形が変わるので読まず、変わったファイルの両側の中身を比べる。a が無ければ空の木から数える。"""
-    a = a or stages.EMPTY_TREE
-    out = subprocess.run(["git", "-c", "core.quotePath=false", "diff", "--name-only", "-z", *carry.GATE_DIFF, a, b,
-                          "--", "*.tf", "*.tf.json"], cwd=root, capture_output=True, text=True)
-    if out.returncode != 0:
-        return None
-    sides = []
-    for rev in (a, b):
-        blocks = set()
-        for path in filter(None, out.stdout.split("\0")):
-            blob = subprocess.run(["git", "cat-file", "blob", f"{rev}:{path}"], cwd=root, capture_output=True)
-            got = import_blocks(blob.stdout.decode("utf-8", "replace"), path) if blob.returncode == 0 else set()  # 片側に無いファイルは空
-            if got is None:
-                return None
-            blocks |= got
-        sides.append(blocks)
-    return bool(sides[1] - sides[0])
-
-
 def scope_of(d):
     """範囲の値。節の無い旧い spec は PR まで（今までの完了条件）として扱う。"""
     rows = scope_rows((d / "spec.md").read_text(encoding="utf-8"))
