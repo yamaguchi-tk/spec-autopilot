@@ -1,10 +1,11 @@
-"""iac-import を選んだ spec は、範囲を「PR まで」にする（revert で取り込んだ資源を消さないため）。"""
+"""iac-import を選んだ spec は、範囲を「PR まで」にし、戻し方を removed ブロックの手順にする（revert で取り込んだ資源を消さないため）。"""
 import pytest
 
 from test_autopilot import GOOD_SPEC, repo  # noqa: F401（repo は fixture）
 from test_stages import lint
 
-IMPORT = GOOD_SPEC.replace("- playbook: feature\n", "- playbook: iac、iac-import\n")
+STEPS = "- ロールバック: 手順: removed ブロックで state から外す PR をマージする\n"
+IMPORT = GOOD_SPEC.replace("- playbook: feature\n", "- playbook: iac、iac-import\n").replace("- ロールバック:\n", STEPS)
 
 
 @pytest.mark.parametrize("scope", ["マージまで", "マージ・デプロイ・QA まで"])
@@ -13,6 +14,12 @@ def test_iac_import_refuses_a_scope_that_merges(repo, scope):
     assert r.returncode == 1 and "iac-import" in r.stdout
 
 
-def test_iac_import_accepts_the_pr_scope(repo):
+def test_iac_import_accepts_the_pr_scope_with_the_removed_steps(repo):
     r = lint(repo, IMPORT)
-    assert "iac-import" not in r.stdout
+    assert r.returncode == 0, r.stdout + r.stderr
+
+
+@pytest.mark.parametrize("row", ["- ロールバック:\n", "- ロールバック: revert の PR をマージし、デプロイの完了を確かめる\n"])
+def test_iac_import_refuses_a_rollback_that_is_not_the_removed_steps(repo, row):
+    r = lint(repo, IMPORT.replace(STEPS, row))
+    assert r.returncode == 1 and "iac-import" in r.stdout and "手順:" in r.stdout
