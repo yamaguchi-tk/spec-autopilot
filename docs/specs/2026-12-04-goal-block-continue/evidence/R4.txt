@@ -1,0 +1,13 @@
+- commit: 55e4d3b587229692d61bdc826cb68a540910ae5d
+
+一時の git repo で、親（R1・R2）と done の子 c1（R1）を作り、子の無い R2 を Stop hook が求めることを見てから、同じセッションで別の spec を approve して CLI wait（kind の無い wait）にし、Stop hook を回し直した。
+
+$ python3 .autopilot-qa/check.py
+$ CLI wait other
+wait: 確認を人に 1 通で示す。返事を受けたら resume で戻る
+ wait = {'reason': 'apply の確認', 'at': 1796312934.226416}
+$ Stop hook (other in wait)
+ {}
+R4 pass
+
+wait の前は R2 を求め（decision=block）、kind の無い wait の spec がある間は子を作る求めが出なかった。

@@ -1,0 +1,23 @@
+- commit: 6a9675d990d105d23bbdb07e19ff733673c7cf7f
+
+一時の git repo（.autopilot-qa/tmp/r1/repo）で子 c1（R1）・c2（R2）を相談役 2 段の記録つきで承認し、c1 を blocked にして c1 の spec.md を消した（子のブランチの外へ切り替えた作業ツリー）。overnight.py の report・notify・ready・agent、相対パス・末尾 / の resume・report、status・goal（blocked・queued・done・wait）、python3.12・3.13 で chmod 0 の dir に autopilot.py の resume・lint・size・status・goal を回した。
+
+$ .venv/bin/python .autopilot-qa/check.py
+low: light approve discovery: rc=1 "FileNotFoundError: [Errno 2] No such file or directory: '<worktree>/.autopilot-qa/tmp/r1/repo/docs/specs/2026-12-04-c1/spec.md'"
+low: lineup hold building: rc=1 "FileNotFoundError: [Errno 2] No such file or directory: '<worktree>/.autopilot-qa/tmp/r1/repo/docs/specs/2026-12-04-c1/spec.md'"
+low: python3.12 overnight.py report chmod0: rc=1 "PermissionError: [Errno 13] Permission denied: '<worktree>/.autopilot-qa/tmp/locked/state.json'"
+low: python3.13 overnight.py report chmod0: rc=1 "PermissionError: [Errno 13] Permission denied: '<worktree>/.autopilot-qa/tmp/locked/state.json'"
+R2 pass
+
+$ .venv/bin/python -m pytest plugins/spec-autopilot/tests/test_goal_block.py -q
+41 passed
+
+変異（.autopilot-qa/mut-R2-1.patch: state.detached_error を常に None にする）
+$ .venv/bin/python -m pytest plugins/spec-autopilot/tests/test_goal_block.py -k overnight_commands_refuse -q
+変異の前: 13 passed, 28 deselected
+変異の後: >       assert r.stderr.startswith("ERROR: ") and len(r.stderr.splitlines()) == 1, out(r)
+E       assert (False)
+13 failed, 28 deselected
+（git apply -R で戻し、git diff --quiet HEAD -- plugins/spec-autopilot/scripts/state.py が通った）
+
+cmd: state.json の regression（6a9675d9）を tip と照合して回帰テストを省いた

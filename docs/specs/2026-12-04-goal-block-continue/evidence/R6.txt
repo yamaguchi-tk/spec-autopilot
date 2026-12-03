@@ -1,0 +1,6 @@
+- commit: 55e4d3b587229692d61bdc826cb68a540910ae5d
+
+$ grep -n -o "範囲の終点（.\{0,80\}" plugins/spec-autopilot/references/stages/c-after-done.md
+23:範囲の終点（PR まで なら PR、マージ以上ならマージ・apply の確認。範囲が「マージ・デプロイ・QA まで」ならデプロイの後の QA）まで済んだら、`lineup.
+
+23 行目の範囲の終点の括弧に、「マージ・デプロイ・QA まで」の終点（デプロイの後の QA）が入っている。

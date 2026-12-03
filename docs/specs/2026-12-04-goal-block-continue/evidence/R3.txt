@@ -1,0 +1,12 @@
+- commit: 55e4d3b587229692d61bdc826cb68a540910ae5d
+
+一時の git repo で、blocked の子 c1（R1）と子の無い要件 R2 を作り、c1 の block の記録に no_rollback を足す前と後で Stop hook を回した。
+
+$ python3 .autopilot-qa/check.py
+$ Stop hook (after switch, c1 blocked w/o no_rollback)
+ {"decision": "block", "reason": "…子の無い親の要件: R2。…"}
+$ Stop hook (c1 blocked with no_rollback)
+ {}
+R3 pass
+
+no_rollback の無い blocked では今のとおり R2 を求め、no_rollback を持つ blocked では子を作る求めが出なかった。
