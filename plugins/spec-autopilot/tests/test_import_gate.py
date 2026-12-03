@@ -6,7 +6,7 @@ from pathlib import Path
 import pytest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
-import deploy  # noqa: E402
+import iac_import as deploy  # noqa: E402（取り込みの検査は iac_import にある）
 from test_autopilot import approved, make_done, repo, run  # noqa: E402,F401
 from test_overnight import GIT  # noqa: E402
 
@@ -29,6 +29,12 @@ def two_commits(tmp_path, name, body):
     ("envs/test/imports.tf", '  import{\n to = x.y\n id = "z"\n}\n'),
     ("infra/main.tf.json", '{\n  "import": [{"to": "x.y", "id": "z"}]\n}\n'),
     ("infra/main.tofu", 'import {\n to = x.y\n id = "z"\n}\n'),
+    ("infra/main.tf", '/* c */ import {\n to = x.y\n id = "z"\n}\n'),
+    ("infra/main.tf", 'import # c\n{\n to = x.y\n id = "z"\n}\n'),
+    ("infra/main.tf.json", '{"import": [], "import": [{"to": "x.y", "id": "z"}]}'),
+    ("ci/import.sh", "terraform -chdir=infra import aws_s3_bucket.a a\n"),
+    (".github/workflows/x.yml", "jobs:\n  a:\n    steps:\n      - run: tofu import x.y z\n"),
+    ("Makefile", "imp:\n\tterraform import x.y z\n"),
 ])
 def test_an_added_import_block_is_found(tmp_path, name, body):
     start = two_commits(tmp_path, name, body)
@@ -39,6 +45,11 @@ def test_an_added_import_block_is_found(tmp_path, name, body):
     ("infra/main.tf", 'resource "x" "y" {}\n# import { はコメント\n'),
     ("app/import.py", "import {\n"),
     ("infra/main.tf", 'resource "x" "y" {\n  imports = {}\n}\n'),
+    ("infra/appsync.tf", 'resource "aws_appsync_resolver" "a" {\n  code = <<EOF\nimport { util } from "@aws-appsync/utils";\nEOF\n}\n'),
+    ("infra/main.tf", '/*\nimport {\n  to = x.y\n}\n*/\n'),
+    ("infra/main.tf", 'locals {\n  s = "import { x }"\n}\n'),
+    ("ci/deploy.sh", "echo terraform plan\n"),
+    ("docs/howto.md", "terraform import x.y z\n"),
 ])
 def test_other_lines_are_not_import_blocks(tmp_path, name, body):
     start = two_commits(tmp_path, name, body)
@@ -97,6 +108,17 @@ def test_a_broken_tf_json_is_refused(tmp_path):
         deploy.added_import_blocks(tmp_path, start, "HEAD")
 
 
+def test_a_symlinked_tf_file_is_refused(tmp_path):
+    """symlink の .tf は中身を読めないので、判定できないとして止める。"""
+    subprocess.run(["git", "init", "-q"], cwd=tmp_path, check=True)
+    start = commit_file(tmp_path, "real/x.txt", 'import {\n to = x.y\n}\n')
+    (tmp_path / "main.tf").symlink_to("real/x.txt")
+    subprocess.run(["git", "add", "-A"], cwd=tmp_path, check=True)
+    subprocess.run([*GIT, "commit", "-qm", "link"], cwd=tmp_path, check=True)
+    with pytest.raises(RuntimeError, match="symlink"):
+        deploy.added_import_blocks(tmp_path, start, "HEAD")
+
+
 def test_check_refuses_an_import_block_without_iac_import(repo):
     d = approved(repo)
     (repo / "infra").mkdir()
@@ -112,3 +134,37 @@ def test_moving_a_file_with_an_import_block_is_not_a_new_import(tmp_path):
     subprocess.run(["git", "mv", "old", "new"], cwd=tmp_path, check=True)
     subprocess.run([*GIT, "commit", "-qm", "mv"], cwd=tmp_path, check=True)
     assert deploy.added_import_blocks(tmp_path, start, "HEAD") == []
+
+
+def test_check_stops_when_the_import_check_cannot_read_the_diff(repo):
+    d = approved(repo)
+    (repo / "infra").mkdir()
+    (repo / "infra" / "main.tf.json").write_text("{", encoding="utf-8")
+    make_done(repo, d)
+    r = run(repo, "check", str(d))
+    assert r.returncode != 0 and "取り込みの検査で差分を読めない" in r.stdout
+
+
+def test_check_does_not_ask_an_iac_import_spec_to_agree_again(repo):
+    import json as _json
+    d = approved(repo)
+    spec = d / "spec.md"
+    spec.write_text(spec.read_text(encoding="utf-8").replace("- playbook: feature", "- playbook: iac、iac-import"), encoding="utf-8")
+    s = _json.loads((d / "state.json").read_text(encoding="utf-8"))
+    import autopilot
+    s["spec_sha256"] = autopilot.sha(d)
+    (d / "state.json").write_text(_json.dumps(s), encoding="utf-8")
+    (repo / "infra").mkdir()
+    (repo / "infra" / "main.tf").write_text('import {\n  to = aws_s3_bucket.a\n  id = "a"\n}\n', encoding="utf-8")
+    make_done(repo, d)
+    r = run(repo, "check", str(d))
+    assert "iac-import で合意し直す" not in r.stdout
+
+
+def test_the_error_says_how_to_set_origin_head_when_it_is_missing(repo):
+    d = approved(repo)
+    (repo / "infra").mkdir()
+    (repo / "infra" / "main.tf").write_text('import {\n  to = aws_s3_bucket.a\n  id = "a"\n}\n', encoding="utf-8")
+    make_done(repo, d)
+    r = run(repo, "check", str(d))
+    assert "git remote set-head origin --auto" in r.stdout

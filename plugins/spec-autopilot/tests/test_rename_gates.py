@@ -82,12 +82,18 @@ def git_items(node):
         name = node.func.attr if isinstance(node.func, ast.Attribute) else getattr(node.func, "id", "")
         items = [*node.args, *(x for a in node.args if isinstance(a, ast.List) for x in a.elts)]
         words = {x.value for x in items if isinstance(x, ast.Constant)}
-        return items if name in helpers and words & {"diff", "status"} else None
+        return items if (name in helpers or "git" in name) and words & {"diff", "status"} else None
     if isinstance(node, (ast.List, ast.Tuple)):
         words = {x.value for x in node.elts if isinstance(x, ast.Constant)}
         flagged = "git" in words or any(isinstance(w, str) and w.startswith("-") for w in words)
         return node.elts if words & {"diff", "status"} and flagged else None
     return None
+
+
+def test_a_private_git_helper_is_counted():
+    """`_git` のような名前の helper の diff も、GATE_DIFF を付けるかを数える。"""
+    node = ast.parse('_git(root, "diff", "--name-only", a, b)').body[0].value
+    assert git_items(node) is not None
 
 
 def test_every_gate_diff_uses_the_shared_flags():

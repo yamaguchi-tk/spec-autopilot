@@ -297,3 +297,15 @@ def test_merged_after_done_accepts_a_rebuilt_head_with_the_same_tree(repo, gh):
     r = night(repo, "merged", str(d), "--pr", "9")
     assert r.returncode == 0, r.stdout + r.stderr
     assert "unreviewed" not in state(d)["merges"][0]
+
+
+def test_applied_is_idempotent_after_a_later_merge(repo):
+    """applied の後に後の PR のマージを記録しても、同じ --at の打ち直しは記録済みとして通る。"""
+    d = done_spec(repo)
+    applied(repo, d)
+    s = state(d)
+    s["merges"].append({"pr": 8, "at": s["applied_at"] + 60, "head": "h2", "sha": "m2"})
+    (d / "state.json").write_text(json.dumps(s), encoding="utf-8")
+    r = applied(repo, d)
+    assert r.returncode == 0, r.stdout + r.stderr
+    assert [x["kind"] for x in rows()].count("applied") == 1
