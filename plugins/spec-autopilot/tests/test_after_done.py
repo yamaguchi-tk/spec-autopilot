@@ -19,6 +19,9 @@ def done_spec(repo):
     d = approved(repo)
     make_done(repo, d)
     assert run(repo, "done", str(d)).returncode == 0
+    s = state(d)  # apply の時刻は「今」より後を受けないので、done を 2 時間前にずらす
+    s.update(created_at=s["created_at"] - 7200, done_at=s["done_at"] - 7200)
+    (d / "state.json").write_text(json.dumps(s), encoding="utf-8")
     return d
 
 

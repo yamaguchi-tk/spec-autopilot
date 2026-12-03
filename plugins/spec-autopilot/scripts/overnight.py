@@ -20,7 +20,7 @@
   overnight.py ready <dir> --pr <n> [--rollback]    マージの前に、評価役が見た HEAD と PR の head が同じかを確かめる。本番が壊れたままなら、
                                                     spec のマージを戻す PR（--rollback）だけを受ける
   overnight.py merged <dir> --pr <n> [--rollback --reason <理由>]   マージを gh で確かめて記録する（冪等）。マージ後の予算はここから数える。done の後も受ける
-  overnight.py applied <dir> [--at <ISO 8601>]   done の後に apply（デプロイの完了）の時刻を残し、runs.jsonl に done まで・apply までの分を書く（冪等）
+  overnight.py applied <dir> --at <ISO 8601>     範囲が「PR まで」の spec の done の後に apply が終わった時刻を残し、runs.jsonl に done まで・マージまで・apply までの分を書く（同じ時刻なら冪等、違う時刻は止める）
   overnight.py qa <dir> --evidence <file> --smoke pass|fail|unknown   デプロイの後に実環境で QA を回した証拠と、変えない挙動の smoke を記録する
       （`- デプロイの起動: なし（マージした commit で QA）` の spec は、デプロイの代わりに最後のマージの記録の後に書いた証拠を受ける）
   overnight.py notify <dir>                         spec の `- 通知:` の先に、今の状態と本番の状態を知らせる（Slack の DM は朝の報告の行。done と block も出す）
@@ -651,9 +651,14 @@ def cmd_applied(a):
     if not all(isinstance(s.get(k), (int, float)) for k in ("done_at", "created_at")):
         print("ERROR: done_at か created_at が読めないので、apply までの分を出せない")
         return 1
-    at = iso_time(a.at) if a.at else time.time()
-    if s.get("applied_at") is None and at < s["done_at"]:
-        print("ERROR: --at が done より前（apply が終わった時刻を渡す）")
+    if scope_of(d) != PR:
+        out.refuse(s, f"applied は範囲が「{PR}」の spec だけ受ける（ほかの範囲は自走がデプロイまで記録する）")
+    at = iso_time(a.at)
+    if not s["done_at"] <= at <= time.time() + 60:
+        print("ERROR: --at が done より前か未来（apply が終わった時刻を渡す）")
+        return 1
+    if s.get("applied_at") is not None and abs(s["applied_at"] - at) >= 1:
+        print("ERROR: apply の時刻は記録済みで、--at と違う（記録済みの時刻は変えない）")
         return 1
     if s.get("applied_at") is None:
         s["applied_at"] = at
@@ -886,7 +891,7 @@ def main(argv=None):
             x.add_argument("--reason")
     applied = sub.add_parser("applied")
     applied.add_argument("dir")
-    applied.add_argument("--at")  # apply が終わった時刻（ISO 8601）。無ければ打った時刻
+    applied.add_argument("--at", required=True)  # apply が終わった時刻（ISO 8601）
     q = sub.add_parser("qa")
     q.add_argument("dir")
     q.add_argument("--evidence", required=True)
