@@ -53,3 +53,17 @@ def test_error_shows_the_line(repo):
 @pytest.mark.parametrize("line", ["- 置き場は `src/tbd.js`", "    - URL: https://example.com/tbd/page", "- 旗は TBD_FLAG", "- 版は TBD2"])
 def test_code_url_and_identifiers_are_not_undecided(repo, line):
     assert lint(repo, with_line(line)).returncode == 0
+
+
+@pytest.mark.parametrize("line", ["- 置き場は feature-tbd", "  - path: src/tbd/x.py", "  - 人の発言: 「通知の先は未決です」", "- 名は a.tbd"])
+def test_identifiers_and_quoted_words_are_not_undecided(repo, line):
+    assert lint(repo, with_line(line)).returncode == 0, lint(repo, with_line(line)).stdout
+
+
+def test_word_after_a_url_on_the_same_line_counts(repo):
+    r = lint(repo, with_line("    - URL: https://example.com/page、通知の先はTBD"))
+    assert r.returncode == 1 and "TBD" in r.stdout, r.stdout
+
+
+def test_word_in_a_code_block_does_not_count(repo):
+    assert lint(repo, with_line("```\nTBD\n```")).returncode == 0
