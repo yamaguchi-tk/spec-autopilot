@@ -604,6 +604,9 @@ def cmd_merged(a):
     if s.get("phase") == "done" and scope_of(d) != PR:
         print(f"ERROR: done の後のマージの記録は、範囲が「{PR}」の spec だけ（範囲がマージ以上の spec は自走の中でマージを記録する）")
         return 1
+    if s.get("phase") == "done" and not all(isinstance(s.get(k), (int, float)) for k in ("done_at", "created_at")):
+        print("ERROR: done_at か created_at が読めないので、done の後のマージを記録できない")
+        return 1
     merges = s.setdefault("merges", [])
     if any(m.get("pr") == a.pr for m in merges):
         print(f"merged: PR {a.pr} は記録済み")
@@ -620,11 +623,13 @@ def cmd_merged(a):
         if at < s.get("done_at", 0):
             print(f"ERROR: PR {a.pr} は done より前にマージされている（PR の番号を確かめる）")
             return 1
-        head = v.get("headRefOid")
-        if not reviewed or not (head == reviewed or contains(stages.repo_root(d), reviewed, head)
-                                and stages.only_tests_and_docs(stages.repo_root(d), reviewed, head)):
-            print(f"ERROR: PR {a.pr} の head が、評価役が見た commit（{(reviewed or '?')[:8]}）か、その後にテスト・文書だけを足したものでない（この spec の PR か、head を fetch したかを確かめる）")
+        head, root = v.get("headRefOid"), stages.repo_root(d)
+        if not reviewed or not (head == reviewed or contains(root, reviewed, head)):
+            print(f"ERROR: PR {a.pr} の head が、評価役が見た commit（{(reviewed or '?')[:8]}）を含まない（この spec の PR か、head を fetch したかを確かめる。"
+                  "stacked PR で commit を作り直したなら、評価役の commit を含む PR を渡す）")
             return 1
+        if head != reviewed and not stages.only_tests_and_docs(root, reviewed, head):
+            entry["unreviewed"] = True  # Update branch・done の後の直しなど。記録はするが、評価の後に変わったことを残す
     if a.rollback:
         if not (a.reason or "").strip():
             sys.exit("--rollback には --reason が要る")
@@ -640,7 +645,8 @@ def cmd_merged(a):
         return 1  # runs.jsonl に書けなければ state も書かない（打ち直せば記録できる）
     state.save_state(d, s)
     if s.get("phase") == "done":
-        print(f"merged: PR {a.pr}（{v['mergedAt']} にマージ）")
+        note = "。評価の後にテスト・文書の外が変わった head（unreviewed）" if entry.get("unreviewed") else ""
+        print(f"merged: PR {a.pr}（{v['mergedAt']} にマージ）{note}")
     else:
         print(f"merged: PR {a.pr}。マージ後の予算 {s.get('post_budget_min') or s['budget_min']} 分")
     return 0
