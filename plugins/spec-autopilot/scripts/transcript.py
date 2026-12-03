@@ -391,7 +391,7 @@ def main_usage(path, since):
     if not path:
         return None
     u = {"input_tokens": 0, "calls": 0, "wakes": 0, "idle_wakes": 0}
-    seen, woke, tools = set(), False, 0
+    seen, woke, tools, origins = set(), False, 0, False
     for line in transcript_lines(path):
         r = _record(line)
         t = _iso_epoch(r.get("timestamp")) if r else None
@@ -408,10 +408,13 @@ def main_usage(path, since):
                 u["input_tokens"] += sum(v for k in ("input_tokens", "cache_read_input_tokens", "cache_creation_input_tokens")
                                          if isinstance(v := use.get(k), int))
         elif r.get("type") == "user" and not _results(content) and (_from_human(r) or isinstance(origin, dict)):
+            origins |= isinstance(origin, dict)
             u["idle_wakes"] += woke and tools == 0
             woke, tools = isinstance(origin, dict) and origin.get("kind") != "human", 0
             u["wakes"] += woke
     u["idle_wakes"] += woke and tools == 0
+    if not origins:  # headless（claude -p）の transcript は origin を書かず、起きた回を見分けられない
+        u.update(wakes=None, idle_wakes=None)
     return u
 
 
@@ -424,5 +427,7 @@ def done_usage(s, path):
 
 
 def usage_line(u):
-    return "計っていない" if not isinstance(u, dict) else (
-        f"入力 {u['input_tokens']} トークン（呼び出し {u['calls']} 回）、起きた回 {u['wakes']}（何もしないで {u['idle_wakes']}）")
+    if not isinstance(u, dict):
+        return "計っていない"
+    woke = "は計っていない" if u["wakes"] is None else f" {u['wakes']}（何もしないで {u['idle_wakes']}）"
+    return f"入力 {u['input_tokens']} トークン（呼び出し {u['calls']} 回）、起きた回{woke}"

@@ -302,10 +302,11 @@ def exclude_memo(memo):
         p = Path(out.stdout.strip())
         p = p if p.is_absolute() else root / p
         line = "/" + re.sub(r"([*?\[\\])", r"\\\1", memo.resolve().relative_to(root.resolve()).as_posix())
-        lines = p.read_text(encoding="utf-8").splitlines() if p.exists() else []
-        if line not in lines:
+        old = p.read_text(encoding="utf-8").splitlines() if p.exists() else []
+        lines = [x for x in old if x != "docs/specs/*/handoff.md"]  # 0.1.32 が書いた、clone のすべての spec に効く行を外す
+        if line not in lines or lines != old:
             p.parent.mkdir(parents=True, exist_ok=True)
-            p.write_text("\n".join([*lines, line]) + "\n", encoding="utf-8")
+            p.write_text("\n".join([*lines, *([line] if line not in lines else [])]) + "\n", encoding="utf-8")
         return []
     except (OSError, ValueError):
         return ["NOTE: .git/info/exclude に区切りのメモの行を足せなかった。メモを commit しないよう確かめる"]

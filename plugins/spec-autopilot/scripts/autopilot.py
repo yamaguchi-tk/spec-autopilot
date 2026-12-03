@@ -1190,7 +1190,8 @@ def cmd_block(a):
     wait_at = float(s["wait"]["at"]) if s.get("phase") == "wait" and s.get("wait") else None
     s.update(phase="blocked", blocked=outside.mark(s, {"req": a.req, "reason": stages.masked(d, a.reason), "evidence": stages.masked(d, a.evidence),
                                                        "at": time.time(), **({"no_rollback": stages.masked(d, a.no_rollback)} if gate else {})}, a.outside))
-    s["anomalies"] = done_anomalies(s, session_transcript())  # 朝の報告に出す前に、Stop hook が数えた発言を判定し直す（done と同じ）
+    s["anomalies"] = done_anomalies(s, path := session_transcript())  # 朝の報告に出す前に、Stop hook が数えた発言を判定し直す（done と同じ）
+    s["main_usage"] = done_usage(s, path)
     save_state(d, s)
     release(d)
     __import__("runlog").record(d, s, "block", s["blocked"]["at"], top_end=wait_at or s["blocked"]["at"])

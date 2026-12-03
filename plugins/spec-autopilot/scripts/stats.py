@@ -36,11 +36,16 @@ def first_high(s):
     return None
 
 
-def usage(u):
-    """done が残した main の量。この版より前の done・done の前は「計っていない」。"""
-    if not isinstance(u, dict):
+def usage(s):
+    """done・block が残した main の量を、承認し直した巡も足して出す。この版より前の巡・欄の形が違う巡は数えず、1 巡も無ければ「計っていない」。"""
+    us = [u for r in rounds(s) if isinstance(u := r.get("main_usage"), dict)
+          and all(isinstance(u.get(k), int) for k in ("input_tokens", "calls")) and all(isinstance(u.get(k), (int, type(None))) for k in ("wakes", "idle_wakes"))]
+    if not us:
         return "main 計っていない"
-    return f"main 入力 {u['input_tokens']} トークン・起きた {u['wakes']} 回（何もしないで {u['idle_wakes']}）"
+    tokens = sum(u["input_tokens"] for u in us)
+    if any(u.get("wakes") is None for u in us):
+        return f"main 入力 {tokens} トークン・起きた回は計っていない"
+    return f"main 入力 {tokens} トークン・起きた {sum(u['wakes'] for u in us)} 回（何もしないで {sum(u['idle_wakes'] for u in us)}）"
 
 
 def line(d):
@@ -60,7 +65,7 @@ def line(d):
         minutes = runlog.active_min(s, end)
         high = first_high(s)
         return (f"{slug}\t実装役 {dispatch_count(s)} 回（dispatch の数）\t{minutes} 分\t"
-                f"最初の high {'なし' if high is None else high}\t巡 {sum(len(r.get('reviews') or []) for r in rounds(s))}\t{usage(s.get('main_usage'))}")
+                f"最初の high {'なし' if high is None else high}\t巡 {sum(len(r.get('reviews') or []) for r in rounds(s))}\t{usage(s)}")
     except (TypeError, ValueError, AttributeError) as e:
         return f"{slug}\t読めない（state.json の形が違う: {type(e).__name__}）"
 
