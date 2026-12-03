@@ -1,0 +1,322 @@
+"""範囲が「PR まで」の spec で、done の後にマージと apply の時刻を記録する。"""
+import json
+
+from test_autopilot import approved, make_done, repo, run, state  # noqa: F401
+from test_overnight import git_head, gh, night  # noqa: F401
+from test_runlog import rows
+
+
+def iso(epoch):
+    from datetime import datetime
+    return datetime.fromtimestamp(epoch).astimezone().isoformat()
+
+
+def merged_after(repo, d, minutes=30, head=None):
+    """done の後に人がこの spec の PR をマージした gh の応答。"""
+    return {"out": {"state": "MERGED", "mergedAt": iso(state(d)["done_at"] + minutes * 60), "mergeCommit": {"oid": "m1"},
+                    "headRefOid": head or git_head(repo)}}
+
+
+def with_merge(d):
+    """人のマージを記録した形にする（applied は merged の後だけ受ける）。"""
+    s = state(d)
+    if not s.get("merges"):
+        s.update(merges=[{"pr": 7, "at": s["done_at"] + 30, "head": "h1", "sha": "m1"}], merged_at=s["done_at"] + 30)
+        (d / "state.json").write_text(json.dumps(s), encoding="utf-8")
+
+
+def applied(repo, d, minutes=1, merge=True):
+    if merge:
+        with_merge(d)
+    return night(repo, "applied", str(d), "--at", iso(state(d)["done_at"] + minutes * 60))
+
+
+def done_spec(repo):
+    d = approved(repo)
+    make_done(repo, d)
+    assert run(repo, "done", str(d)).returncode == 0
+    s = state(d)  # apply の時刻は「今」より後を受けないので、done を 2 時間前にずらす
+    s.update(created_at=s["created_at"] - 7200, done_at=s["done_at"] - 7200)
+    (d / "state.json").write_text(json.dumps(s), encoding="utf-8")
+    return d
+
+
+def test_merged_records_the_merge_on_a_done_spec(repo, gh):
+    d = done_spec(repo)
+    gh.answers("pr view", [merged_after(repo, d)])
+    r = night(repo, "merged", str(d), "--pr", "7")
+    assert r.returncode == 0, r.stdout + r.stderr
+    s = state(d)
+    assert s["phase"] == "done" and [m["pr"] for m in s["merges"]] == [7] and s["merged_at"]
+
+
+def test_applied_records_the_time_and_logs_done_and_apply_minutes(repo):
+    d = done_spec(repo)
+    s = state(d)
+    s.update(created_at=s["done_at"] - 60 * 60)
+    (d / "state.json").write_text(json.dumps(s), encoding="utf-8")
+    r = applied(repo, d)
+    assert r.returncode == 0, r.stdout + r.stderr
+    assert state(d)["applied_at"] >= s["done_at"]
+    row = rows()[-1]
+    assert row["kind"] == "applied" and row["done_min"] == 60.0 and row["applied_min"] >= 60.0
+    assert "done まで 60.0 分" in r.stdout and "apply まで" in r.stdout
+
+
+def test_applied_is_idempotent(repo):
+    d = done_spec(repo)
+    applied(repo, d)
+    at = state(d)["applied_at"]
+    assert applied(repo, d).returncode == 0
+    assert state(d)["applied_at"] == at and [x["kind"] for x in rows()].count("applied") == 1
+
+
+def test_applied_refuses_a_spec_that_is_not_done(repo):
+    d = approved(repo)
+    assert night(repo, "applied", str(d), "--at", iso(state(d)["created_at"] + 60)).returncode != 0
+    assert "applied_at" not in state(d)
+
+
+def test_merged_after_done_records_the_merge_time_from_github(repo, gh):
+    from datetime import datetime
+    d = done_spec(repo)
+    gh.answers("pr view", [merged_after(repo, d)])
+    assert night(repo, "merged", str(d), "--pr", "7").returncode == 0
+    s = state(d)
+    want = s["done_at"] + 30 * 60
+    assert abs(s["merged_at"] - want) < 1 and abs(s["merges"][0]["at"] - want) < 1
+
+
+def test_applied_takes_the_time_the_apply_finished(repo):
+    from datetime import datetime
+    d = done_spec(repo)
+    s = state(d)
+    at = s["done_at"] + 30 * 60
+    with_merge(d)
+    r = night(repo, "applied", str(d), "--at", datetime.fromtimestamp(at).astimezone().isoformat())
+    assert r.returncode == 0, r.stdout + r.stderr
+    assert abs(state(d)["applied_at"] - at) < 1
+
+
+def test_applied_refuses_a_time_before_done(repo):
+    from datetime import datetime
+    d = done_spec(repo)
+    early = datetime.fromtimestamp(state(d)["done_at"] - 60).astimezone().isoformat()
+    assert night(repo, "applied", str(d), "--at", early).returncode != 0
+    assert "applied_at" not in state(d)
+
+
+def test_merged_after_done_is_only_for_a_spec_whose_scope_is_pr(repo, gh):
+    from test_overnight import full_spec
+    d = full_spec(repo)  # 範囲はマージ・デプロイ・QA まで
+    s = state(d)
+    s.update(phase="done", done_at=s["created_at"] + 60)
+    (d / "state.json").write_text(json.dumps(s), encoding="utf-8")
+    gh.answers("pr view", [merged_after(repo, d)])
+    r = night(repo, "merged", str(d), "--pr", "7")
+    assert r.returncode != 0 and "PR まで" in r.stdout + r.stderr
+    assert not state(d).get("merges")
+
+
+def test_merged_is_refused_outside_building_and_done(repo, gh):
+    d = approved(repo)
+    s = state(d)
+    s["phase"] = "queued"
+    (d / "state.json").write_text(json.dumps(s), encoding="utf-8")
+    assert night(repo, "merged", str(d), "--pr", "7").returncode != 0
+    assert not state(d).get("merges")
+
+
+def test_applied_refuses_an_unreadable_time(repo):
+    d = done_spec(repo)
+    r = night(repo, "applied", str(d), "--at", "きのう")
+    assert r.returncode != 0 and "時刻が読めない" in r.stdout + r.stderr
+    assert "applied_at" not in state(d)
+
+
+def test_applied_row_has_the_minutes_to_the_merge(repo, gh):
+    d = done_spec(repo)
+    gh.answers("pr view", [merged_after(repo, d)])
+    night(repo, "merged", str(d), "--pr", "7")
+    s = state(d)
+    assert applied(repo, d, minutes=60).returncode == 0
+    row = rows()[-1]
+    assert row["merged_min"] == round((s["merged_at"] - s["created_at"]) / 60, 1) and row["prs"] == [7]
+
+
+def test_applied_leaves_no_time_when_the_row_cannot_be_written(repo):
+    import os
+    from pathlib import Path
+    d = done_spec(repo)
+    (Path(os.environ["SPEC_AUTOPILOT_HOME"]) / "runs.jsonl").unlink(missing_ok=True)
+    (Path(os.environ["SPEC_AUTOPILOT_HOME"]) / "runs.jsonl").mkdir(parents=True)
+    assert applied(repo, d).returncode == 1
+    assert "applied_at" not in state(d)
+
+
+def test_applied_needs_the_time_the_apply_finished(repo):
+    d = done_spec(repo)
+    assert night(repo, "applied", str(d)).returncode != 0
+    assert "applied_at" not in state(d)
+
+
+def test_applied_refuses_a_time_in_the_future(repo):
+    import time
+    d = done_spec(repo)
+    assert night(repo, "applied", str(d), "--at", iso(time.time() + 3600)).returncode != 0
+    assert "applied_at" not in state(d)
+
+
+def test_applied_refuses_a_different_time_once_recorded(repo):
+    d = done_spec(repo)
+    applied(repo, d, 1)
+    at = state(d)["applied_at"]
+    r = applied(repo, d, 2)
+    assert r.returncode != 0 and "記録済み" in r.stdout + r.stderr
+    assert state(d)["applied_at"] == at
+
+
+def test_applied_is_only_for_a_spec_whose_scope_is_pr(repo):
+    from test_overnight import full_spec
+    d = full_spec(repo)
+    s = state(d)
+    s.update(phase="done", done_at=s["created_at"] + 60)
+    (d / "state.json").write_text(json.dumps(s), encoding="utf-8")
+    r = applied(repo, d)
+    assert r.returncode != 0 and "PR まで" in r.stdout + r.stderr
+    assert "applied_at" not in state(d)
+
+
+def test_applied_needs_the_merge_recorded_first(repo):
+    d = done_spec(repo)
+    r = applied(repo, d, merge=False)
+    assert r.returncode != 0 and "merged" in r.stdout + r.stderr
+    assert "applied_at" not in state(d)
+
+
+def test_applied_row_counts_the_minutes_to_the_last_merge(repo, gh):
+    d = done_spec(repo)
+    gh.answers("pr view", [merged_after(repo, d)])
+    night(repo, "merged", str(d), "--pr", "7")
+    s = state(d)
+    s["merges"].append({**s["merges"][0], "pr": 8, "at": s["merges"][0]["at"] + 600})
+    (d / "state.json").write_text(json.dumps(s), encoding="utf-8")
+    assert applied(repo, d, minutes=60).returncode == 0
+    row = rows()[-1]
+    assert row["merged_min"] == round((s["merges"][0]["at"] + 600 - s["created_at"]) / 60, 1) and row["prs"] == [7, 8]
+
+
+def test_merged_after_done_refuses_a_merge_before_done(repo, gh):
+    d = done_spec(repo)
+    gh.answers("pr view", [merged_after(repo, d, minutes=-60)])
+    r = night(repo, "merged", str(d), "--pr", "7")
+    assert r.returncode != 0 and "done より前" in r.stdout + r.stderr
+    assert not state(d).get("merges")
+
+
+def test_merged_after_done_refuses_a_pr_without_the_reviewed_commit(repo, gh):
+    d = done_spec(repo)
+    gh.answers("pr view", [merged_after(repo, d, head="0" * 40)])
+    r = night(repo, "merged", str(d), "--pr", "7")
+    assert r.returncode != 0 and "評価役が見た" in r.stdout + r.stderr
+    assert not state(d).get("merges")
+
+
+def test_merged_after_done_writes_a_row(repo, gh):
+    d = done_spec(repo)
+    gh.answers("pr view", [merged_after(repo, d)])
+    assert night(repo, "merged", str(d), "--pr", "7").returncode == 0
+    row = rows()[-1]
+    assert row["kind"] == "merged" and row["prs"] == [7] and row["merged_min"] == round((state(d)["merged_at"] - state(d)["created_at"]) / 60, 1)
+
+
+def test_applied_does_not_write_the_row_twice(repo):
+    d = done_spec(repo)
+    applied(repo, d)
+    s = state(d)
+    del s["applied_at"]  # 行を書いた後に state の保存だけが落ちた形
+    (d / "state.json").write_text(json.dumps(s), encoding="utf-8")
+    assert applied(repo, d).returncode == 0
+    assert [x["kind"] for x in rows()].count("applied") == 1
+
+
+def test_applied_and_merged_skip_an_unreadable_line_in_the_run_log(repo, gh):
+    import os
+    from pathlib import Path
+    d = done_spec(repo)
+    log = Path(os.environ["SPEC_AUTOPILOT_HOME"]) / "runs.jsonl"
+    log.parent.mkdir(parents=True, exist_ok=True)
+    with log.open("a", encoding="utf-8") as f:
+        f.write('{"kind": "done", "spe\n[1, 2]\n')
+    gh.answers("pr view", [merged_after(repo, d)])
+    assert night(repo, "merged", str(d), "--pr", "7").returncode == 0
+    assert night(repo, "applied", str(d), "--at", iso(state(d)["done_at"] + 3600)).returncode == 0
+
+
+def test_applied_refuses_a_time_before_the_last_merge(repo):
+    d = done_spec(repo)
+    with_merge(d)  # done の 30 秒後にマージ
+    r = night(repo, "applied", str(d), "--at", iso(state(d)["done_at"] + 10))
+    assert r.returncode != 0 and "マージより前" in r.stdout + r.stderr
+    assert "applied_at" not in state(d)
+
+
+def test_merged_after_done_marks_a_head_with_code_after_the_review(repo, gh):
+    """Update branch や done の後の直しで、評価の後にコードが変わった head も、この spec のマージとして印を付けて記録する。"""
+    import subprocess
+    from test_overnight import GIT
+    d = done_spec(repo)
+    (repo / "later.js").write_text("x\n", encoding="utf-8")
+    subprocess.run(["git", "add", "later.js"], cwd=repo, check=True)
+    subprocess.run([*GIT, "commit", "-qm", "update branch"], cwd=repo, check=True)
+    gh.answers("pr view", [merged_after(repo, d)])
+    r = night(repo, "merged", str(d), "--pr", "8")
+    assert r.returncode == 0, r.stdout + r.stderr
+    assert state(d)["merges"][0]["unreviewed"] is True and "評価の後" in r.stdout
+    assert [x.get("unreviewed") for x in rows() if x["kind"] == "merged"] == [True]
+
+
+def test_merged_after_done_refuses_unreadable_times(repo, gh):
+    d = done_spec(repo)
+    s = state(d)
+    s["done_at"] = None
+    (d / "state.json").write_text(json.dumps(s), encoding="utf-8")
+    gh.answers("pr view", [{"out": {"state": "MERGED", "mergedAt": "2026-12-03T00:00:00Z", "mergeCommit": {"oid": "m1"}, "headRefOid": git_head(repo)}}])
+    r = night(repo, "merged", str(d), "--pr", "7")
+    assert r.returncode == 1 and "読めない" in r.stdout + r.stderr
+    assert not state(d).get("merges")
+
+
+def test_merged_after_done_accepts_a_rebuilt_head_with_the_same_tree(repo, gh):
+    """stacked PR の分け方で commit を作り直し、評価役の commit を含まなくても、spec の置き場の外が同じなら受ける。"""
+    import subprocess
+    from test_overnight import GIT
+    d = done_spec(repo)
+    subprocess.run([*GIT, "commit", "-q", "--amend", "-m", "rebuilt"], cwd=repo, check=True)
+    gh.answers("pr view", [merged_after(repo, d)])
+    r = night(repo, "merged", str(d), "--pr", "9")
+    assert r.returncode == 0, r.stdout + r.stderr
+    assert "unreviewed" not in state(d)["merges"][0]
+
+
+def test_applied_is_idempotent_after_a_later_merge(repo):
+    """前の版で記録したか、state.json を手で直して apply の後のマージがあっても、同じ --at の打ち直しは記録済みとして通る。"""
+    d = done_spec(repo)
+    applied(repo, d)
+    s = state(d)
+    s["merges"].append({"pr": 8, "at": s["applied_at"] + 60, "head": "h2", "sha": "m2"})
+    (d / "state.json").write_text(json.dumps(s), encoding="utf-8")
+    r = applied(repo, d)
+    assert r.returncode == 0, r.stdout + r.stderr
+    assert [x["kind"] for x in rows()].count("applied") == 1
+
+
+def test_merged_after_done_refuses_a_merge_after_the_apply_was_recorded(repo, gh):
+    """apply を記録した後のマージは、apply までの分と順が食い違うので受けない（applied は打ち直せない）。"""
+    d = done_spec(repo)
+    applied(repo, d)
+    n = len(state(d)["merges"])
+    gh.answers("pr view", [merged_after(repo, d, minutes=60)])
+    r = night(repo, "merged", str(d), "--pr", "8")
+    assert r.returncode != 0 and "apply を記録した後" in r.stdout + r.stderr
+    assert len(state(d)["merges"]) == n

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""spec-autopilot の PR の後のループ（範囲がマージ以上の spec。手順は references/after-pr.md）。
+"""spec-autopilot の PR の後のループ（範囲がマージ以上の spec。手順は references/after-pr.md。範囲が「PR まで」の spec も、done の後の merged・applied で時刻を残す）。
 
 使い方:
   overnight.py dispatch <dir> --task T<n>...        （building と、discovery の試作〔大きさ S、新しく作る repo の M〕）実装役に渡す時点の HEAD を記録し、起動する実装役の段の agent を最後の行に出す（渡すたびに打つ）
@@ -19,7 +19,8 @@
   overnight.py await <dir> --kind review --pr <n>   レビューの承認を待つ（gh pr merge が承認の要件で断られたときだけ。既定の上限 600 分）
   overnight.py ready <dir> --pr <n> [--rollback]    マージの前に、評価役が見た HEAD と PR の head が同じかを確かめる。本番が壊れたままなら、
                                                     spec のマージを戻す PR（--rollback）だけを受ける
-  overnight.py merged <dir> --pr <n> [--rollback --reason <理由>]   マージを gh で確かめて記録する（冪等）。マージ後の予算はここから数える
+  overnight.py merged <dir> --pr <n> [--rollback --reason <理由>]   マージを gh で確かめて記録する（冪等）。自走中（building）はマージ後の予算をここから数える。done の後は範囲が「PR まで」の spec だけ受け、GitHub のマージの時刻を残す
+  overnight.py applied <dir> --at <ISO 8601>     範囲が「PR まで」の spec の done の後に apply が終わった時刻を残し、runs.jsonl に done まで・マージまで・apply までの分を書く（stacked PR は全部のマージを merged で記録してから打つ。同じ時刻なら冪等、違う時刻は止める）
   overnight.py qa <dir> --evidence <file> --smoke pass|fail|unknown   デプロイの後に実環境で QA を回した証拠と、変えない挙動の smoke を記録する
       （`- デプロイの起動: なし（マージした commit で QA）` の spec は、デプロイの代わりに最後のマージの記録の後に書いた証拠を受ける）
   overnight.py notify <dir>                         spec の `- 通知:` の先に、今の状態と本番の状態を知らせる（Slack の DM は朝の報告の行。done と block も出す）
@@ -52,11 +53,11 @@ import stages  # noqa: E402
 from deploy import (  # noqa: E402
     AWAITS_LOG, AWAIT_FILE, DEFAULT_TIMEOUT, FLAKE, GRACE_SEC, MAX_DEPLOY_FIXES, OK, PARK_KINDS,
     PENDING, RUN_ID, SKIP, SMOKE, UNREADABLE_PROD, UnreadableAwaits, awaits, contains, deploy_exhausted,
-    deploy_floor, deploy_workflows, head, no_deploy, parked_ops,
+    PR, deploy_floor, deploy_workflows, head, no_deploy, parked_ops, scope_of,
     production_errors, production_label, rollback_cmd, rollback_error,
 )
 from morning import notify, report, task_rows  # noqa: E402（朝の報告と通知は下の層。autopilot.py も morning から呼ぶ）
-from review_rules import dirty_code, input_kinds, round_cap_errors  # noqa: E402
+from review_rules import dirty_code, dirty_message, input_kinds, round_cap_errors  # noqa: E402
 
 
 def got(s, key, empty):
@@ -438,7 +439,7 @@ def after_close_errors(root, tip, now):
         out = subprocess.run(["git", "-c", "core.quotePath=false", *args], cwd=root, capture_output=True, text=True)
         return out.stdout.strip() if out.returncode == 0 else None
     def names(a, b):
-        out = subprocess.run(["git", "-c", "core.quotePath=false", "diff", "-z", "--name-only", a, b], cwd=root, capture_output=True, text=True)
+        out = subprocess.run(["git", "-c", "core.quotePath=false", "diff", "-z", "--name-only", *stages.GATE_DIFF, a, b], cwd=root, capture_output=True, text=True)
         if out.returncode != 0:
             raise RuntimeError(out.stderr.strip())
         return {f for f in out.stdout.split("\0") if f}
@@ -531,7 +532,7 @@ def every_handoff_errors(d, s, tasks, reqs, root):
     errors = input_handoff_errors(d, s, reqs, root)
     dirty = dirty_code(root)
     if dirty:
-        errors.append(f"commit していないコードがある: {', '.join(dirty)}")
+        errors.append(dirty_message(root, dirty))
     done = checked_tasks(d)[0]
     return errors + [f"{t} が tasks.md で [x] になっていない{example_hint(d, t)}" for t in tasks if t not in done]
 
@@ -598,8 +599,14 @@ def ready_rollback(d, s, pr):
 def cmd_merged(a):
     d = Path(a.dir)
     s = state.load_state(d)
-    if s.get("phase") != "building":
-        out.refuse(s, "merged は自走中（building）だけ受ける")
+    if s.get("phase") not in ("building", "done"):
+        out.refuse(s, "merged は自走中（building）か done の後だけ受ける（範囲が「PR まで」の spec は done の後にマージする）")
+    if s.get("phase") == "done" and scope_of(d) != PR:
+        print(f"ERROR: done の後のマージの記録は、範囲が「{PR}」の spec だけ（範囲がマージ以上の spec は自走の中でマージを記録する）")
+        return 1
+    if s.get("phase") == "done" and not all(isinstance(s.get(k), (int, float)) for k in ("done_at", "created_at")):
+        print("ERROR: done_at か created_at が読めないので、done の後のマージを記録できない")
+        return 1
     merges = s.setdefault("merges", [])
     if any(m.get("pr") == a.pr for m in merges):
         print(f"merged: PR {a.pr} は記録済み")
@@ -609,7 +616,23 @@ def cmd_merged(a):
         print(f"ERROR: PR {a.pr} はマージされていない（state={v.get('state')}）。branch protection に断られたら回避せず park する")
         return 1
     sha = got(v, "mergeCommit", {}).get("oid")
-    entry = {"pr": a.pr, "at": time.time(), "sha": sha, "head": v.get("headRefOid")}
+    at = iso_time(v["mergedAt"]) if s.get("phase") == "done" else time.time()  # done の後は人が先にマージしているので GitHub の時刻。自走中は予算の時計なので打った時刻
+    entry = {"pr": a.pr, "at": at, "sha": sha, "head": v.get("headRefOid")}
+    if s.get("phase") == "done":
+        reviewed = (got(s, "reviews", [{}])[-1] or {}).get("sha")
+        if at < s.get("done_at", 0):
+            print(f"ERROR: PR {a.pr} は done より前にマージされている（PR の番号を確かめる）")
+            return 1
+        if s.get("applied_at") is not None:
+            print(f"ERROR: apply を記録した後のマージは受けない（apply までの分と順が食い違う。PR {a.pr} が別の spec の PR でないかを確かめる。同じ spec の残りの PR なら、記録済みの apply は変えられないので、このマージは記録に残らない）")
+            return 1
+        head, root = v.get("headRefOid"), stages.repo_root(d)
+        # stacked PR で commit を作り直した head は、spec の置き場の外が評価役の commit と同じなら、この spec の PR とみなす
+        if not reviewed or not (head == reviewed or contains(root, reviewed, head) or (head and stages.same_outside_as(root, head, reviewed))):
+            print(f"ERROR: PR {a.pr} の head が、評価役が見た commit（{(reviewed or '?')[:8]}）を含まず、spec の置き場の外も同じでない（この spec の PR か、head を fetch したかを確かめる）")
+            return 1
+        if head != reviewed and not stages.only_tests_and_docs(root, reviewed, head):
+            entry["unreviewed"] = True  # Update branch・done の後の直しなど。記録はするが、評価の後に変わったことを残す
     if a.rollback:
         if not (a.reason or "").strip():
             sys.exit("--rollback には --reason が要る")
@@ -620,9 +643,63 @@ def cmd_merged(a):
         entry.update(rollback=True, reason=stages.masked(d, a.reason))
     merges.append(entry)
     if s.get("merged_at") is None:  # マージ後の予算は承認のときに固めた値（spec を読み直さない）
-        s.update(merged_at=time.time(), paused_at_merge=float(s.get("paused_sec", 0)))
+        s.update(merged_at=at, paused_at_merge=float(s.get("paused_sec", 0)))
+    if s.get("phase") == "done" and not __import__("runlog").record_after_done(d, s, "merged"):
+        return 1  # runs.jsonl に書けなければ state も書かない（打ち直せば記録できる）
     state.save_state(d, s)
-    print(f"merged: PR {a.pr}。マージ後の予算 {s.get('post_budget_min') or s['budget_min']} 分")
+    if s.get("phase") == "done":
+        note = "。評価の後にテスト・文書の外が変わった head（unreviewed）" if entry.get("unreviewed") else ""
+        print(f"merged: PR {a.pr}（{v['mergedAt']} にマージ）{note}")
+    else:
+        print(f"merged: PR {a.pr}。マージ後の予算 {s.get('post_budget_min') or s['budget_min']} 分")
+    return 0
+
+
+def iso_time(text):
+    """ISO 8601 の時刻（GitHub の `Z` 付きを含む）を epoch 秒にする。読めなければ止める。"""
+    try:
+        return datetime.fromisoformat(str(text).replace("Z", "+00:00")).timestamp()
+    except ValueError:
+        sys.exit(f"時刻が読めない（ISO 8601 で渡す。例 2026-12-03T10:00:00+09:00）: {text}")
+
+
+def cmd_applied(a):
+    """done の後に apply（デプロイの完了）の時刻を記録し、done まで・apply までの分を出す。"""
+    d = Path(a.dir)
+    s = state.load_state(d)
+    if s.get("phase") != "done":
+        out.refuse(s, "applied は done の後だけ受ける")
+    if not all(isinstance(s.get(k), (int, float)) for k in ("done_at", "created_at")):
+        print("ERROR: done_at か created_at が読めないので、apply までの分を出せない")
+        return 1
+    if scope_of(d) != PR:
+        print(f"ERROR: applied は範囲が「{PR}」の spec だけ受ける（ほかの範囲は自走がデプロイまで記録する）")
+        return 1
+    at = iso_time(a.at)
+    if not s["done_at"] <= at <= time.time() + 60:
+        print("ERROR: --at が done より前か未来（apply が終わった時刻を渡す）")
+        return 1
+    if s.get("applied_at") is not None:
+        if abs(s["applied_at"] - at) >= 1:
+            print("ERROR: apply の時刻は記録済みで、--at と違う（記録済みの時刻は変えない）")
+            return 1
+        return _print_applied(s)  # 同じ時刻の打ち直しは記録済みとして通す（前の版で記録した、または state.json を手で直した、apply の後のマージがあっても）
+    if not got(s, "merges", []):
+        print(f"ERROR: マージの記録が無い。先に overnight.py merged {d} --pr <n> を打つ（apply はマージの後）")
+        return 1
+    if at < max(float(m.get("at", 0)) for m in got(s, "merges", [])):
+        print("ERROR: --at が最後のマージより前（apply が終わった時刻を渡す）")
+        return 1
+    s["applied_at"] = at
+    if not __import__("runlog").record_after_done(d, s, "applied"):
+        return 1  # runs.jsonl に書けなければ state も書かない（打ち直せば記録できる）
+    state.save_state(d, s)
+    return _print_applied(s)
+
+
+def _print_applied(s):
+    done_min, applied_min = (round((s[k] - s["created_at"]) / 60, 1) for k in ("done_at", "applied_at"))
+    print(f"applied: done まで {done_min} 分、apply まで {applied_min} 分（spec を作ってから）")
     return 0
 
 
@@ -845,6 +922,9 @@ def main(argv=None):
         x.add_argument("--rollback", action="store_true")
         if name == "merged":
             x.add_argument("--reason")
+    applied = sub.add_parser("applied")
+    applied.add_argument("dir")
+    applied.add_argument("--at", required=True)  # apply が終わった時刻（ISO 8601）
     q = sub.add_parser("qa")
     q.add_argument("dir")
     q.add_argument("--evidence", required=True)
@@ -881,7 +961,7 @@ def main(argv=None):
     a = p.parse_args(argv)
     if e := state.detached_error(a.dir, a.cmd):  # spec.md の無い spec は全サブコマンドを既定で断る（autopilot.py の main と同じ判定）
         sys.exit(e)
-    return {"await": cmd_await, "ready": cmd_ready, "merged": cmd_merged, "qa": cmd_qa, "park": cmd_park,
+    return {"await": cmd_await, "ready": cmd_ready, "merged": cmd_merged, "applied": cmd_applied, "qa": cmd_qa, "park": cmd_park,
             "handoff": cmd_handoff, "dispatch": cmd_dispatch, "report": cmd_report, "lens": cmd_lens, "notify": cmd_notify, "rolled-back": cmd_rolled_back,
             "agent": cmd_agent, "raise": cmd_raise}[a.cmd](a)
 

@@ -44,8 +44,8 @@ def block(d, s, reason):
 
     if s.get("queued_from", "discovery") != "discovery" and (s.get("approved_at") is not None or s.get("blocked")):
         # 前の巡（最上位の approved_at・blocked・paused_sec）を history に移し、最上位は空ける。次の begin が同じ巡を移し直さない
-        s["history"] = list(s.get("history") or []) + [{k: s.get(k) for k in ("approved_at", "blocked", "done_at", "paused_sec", "merges")}]
-        s.update(approved_at=None, paused_sec=0, done_at=None)
+        s["history"] = list(s.get("history") or []) + [{k: s.get(k) for k in ("approved_at", "blocked", "done_at", "applied_at", "paused_sec", "merges")}]
+        s.update(approved_at=None, paused_sec=0, done_at=None, applied_at=None)
     s.update(phase="blocked", blocked={"req": "着手", "reason": reason, "evidence": NEXT, "at": time.time()})
     state.save_state(d, s)
     release(d)
@@ -75,7 +75,7 @@ SPECS_DIR = "docs/specs/"
 def commit_spec_changes(root):
     """載せ替えの前に、追跡済みのファイルの変更が全部 docs/specs の下なら、それだけを 1 つの commit にする（未追跡のファイルは入れない）。
     外にも変更があるときは何もしない（rebase が今のとおり失敗する）。commit できなければ誤りの文、それ以外は None。--no-verify は使わない。"""
-    out = git(root, "diff", "--no-renames", "--name-only", "-z", "HEAD")
+    out = git(root, "diff", *stages.GATE_DIFF, "--name-only", "-z", "HEAD")
     paths = [x for x in out.stdout.split("\0") if x] if out.returncode == 0 else []
     if not paths or not all(x.startswith(SPECS_DIR) for x in paths):
         return None

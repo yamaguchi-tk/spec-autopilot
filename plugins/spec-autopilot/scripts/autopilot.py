@@ -52,7 +52,7 @@ import premises  # noqa: E402
 from premises import RANGE, at_start  # noqa: E402（前提の節の文法を下の層に移した。RANGE は影響範囲の文法も使う）
 import stages  # noqa: E402
 from stages import (  # noqa: E402（deploy.py・stages.py が autopilot に依らないよう下の層に移した名前。テストは autopilot.<名前> で使い続ける）
-    COMMENT_BLOCK, MAX_REWORKS, NOT_CODE, QA_ROW, SPEC_FILES, TASK, TEST_PATH, classify, git_lines, repo_root, try_git, requirement_lines, requirements, section, stated_size,
+    COMMENT_BLOCK, MAX_REWORKS, QA_ROW, SPEC_FILES, TASK, classify, git_lines, repo_root, try_git, requirement_lines, requirements, section, stated_size,
 )
 from light_rules import errors as light_errors, reapproval_errors  # noqa: E402（light.py の判定を下の層に出した。light.py は autopilot.py の上に立つ入口）
 import outside  # noqa: E402（外の原因の block から resume で戻す判定と案内。building・stages だけに依る下の層）
@@ -269,7 +269,7 @@ def take_over(d, session, what):
 
 
 def counted(path):
-    return not TEST_PATH.search(path) and not NOT_CODE.search(path)
+    return stages.is_code(path)
 
 
 def _input_row(found, start, o, m, decl):
@@ -387,8 +387,8 @@ def main_only(root, start, tip):
         return set()
     out = set()
     for merged in {git_out(root, "merge-base", here, ref), ref} - {""}:  # 取り込んだ点と、統合先の先端（取り込みの途中や squash の形）
-        mine = set(git_lines(root, "diff", "--name-only", merged, *([tip] if tip else [])))
-        out |= set(git_lines(root, "diff", "--name-only", base0, merged)) - mine
+        mine = set(git_lines(root, "diff", "--name-only", *stages.GATE_DIFF, merged, *([tip] if tip else [])))
+        out |= set(git_lines(root, "diff", "--name-only", *stages.GATE_DIFF, base0, merged)) - mine
     return out
 
 
@@ -408,9 +408,9 @@ def diff_size(root, start, tip, decl):
     git が失敗したら例外を投げる。"""
     theirs = main_only(root, start, tip)
     if tip:
-        files = [f for f in git_lines(root, "diff", "--name-only", start, tip) if f not in theirs]
+        files = [f for f in git_lines(root, "diff", "--name-only", *stages.GATE_DIFF, start, tip) if f not in theirs]
     else:
-        files = ([f for f in git_lines(root, "diff", "--name-only", start) if f not in theirs]
+        files = ([f for f in git_lines(root, "diff", "--name-only", *stages.GATE_DIFF, start) if f not in theirs]
                  + git_lines(root, "ls-files", "--others", "--exclude-standard"))
     diffed = {f for f in files if not SPEC_FILES.search(f) and (counted(f) or f in decl["paths"])}  # 試作の有無は、数えるファイルか、影響範囲に書いたパスの差分で決める
     changed = {f for f in diffed | decl["paths"] if counted(f)}
