@@ -238,3 +238,37 @@ def test_applied_does_not_write_the_row_twice(repo):
     (d / "state.json").write_text(json.dumps(s), encoding="utf-8")
     assert applied(repo, d).returncode == 0
     assert [x["kind"] for x in rows()].count("applied") == 1
+
+
+def test_applied_and_merged_skip_an_unreadable_line_in_the_run_log(repo, gh):
+    import os
+    from pathlib import Path
+    d = done_spec(repo)
+    log = Path(os.environ["SPEC_AUTOPILOT_HOME"]) / "runs.jsonl"
+    log.parent.mkdir(parents=True, exist_ok=True)
+    with log.open("a", encoding="utf-8") as f:
+        f.write('{"kind": "done", "spe\n[1, 2]\n')
+    gh.answers("pr view", [merged_after(repo, d)])
+    assert night(repo, "merged", str(d), "--pr", "7").returncode == 0
+    assert night(repo, "applied", str(d), "--at", iso(state(d)["done_at"] + 3600)).returncode == 0
+
+
+def test_applied_refuses_a_time_before_the_last_merge(repo):
+    d = done_spec(repo)
+    with_merge(d)  # done の 30 秒後にマージ
+    r = night(repo, "applied", str(d), "--at", iso(state(d)["done_at"] + 10))
+    assert r.returncode != 0 and "マージより前" in r.stdout + r.stderr
+    assert "applied_at" not in state(d)
+
+
+def test_merged_after_done_refuses_a_head_with_code_after_the_review(repo, gh):
+    """後の spec の PR（前の spec のブランチから切って、コードを足したもの）を前の spec に記録しない。"""
+    import subprocess
+    from test_overnight import GIT
+    d = done_spec(repo)
+    (repo / "later.js").write_text("x\n", encoding="utf-8")
+    subprocess.run(["git", "add", "later.js"], cwd=repo, check=True)
+    subprocess.run([*GIT, "commit", "-qm", "later spec"], cwd=repo, check=True)
+    gh.answers("pr view", [merged_after(repo, d)])
+    r = night(repo, "merged", str(d), "--pr", "8")
+    assert r.returncode != 0 and "評価役が見た" in r.stdout + r.stderr
