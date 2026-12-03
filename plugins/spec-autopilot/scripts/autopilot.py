@@ -1452,6 +1452,11 @@ def session_transcript():
     return p if isinstance(p, str) and p else None
 
 
+# spec.md を読むサブコマンド。子のブランチの外へ切り替えた後（state.json だけが残る）は、traceback の代わりに入口で 1 行で断る。
+# status・goal は state.json の記録だけで続け、check・done は `spec.md が無い` の ERROR で終わるので入れない。
+NEEDS_SPEC = ("lint", "approve", "block", "wait", "resume", "fail", "review", "rework", "size")
+
+
 def main(argv=None):
     p = argparse.ArgumentParser(prog="autopilot.py")
     sub = p.add_subparsers(dest="cmd", required=True)
@@ -1503,6 +1508,8 @@ def main(argv=None):
     cmds = {"init": cmd_init, "lint": cmd_lint, "done": cmd_done, "status": cmd_status, "goal": goal.cmd, "check": cmd_check,  # main が呼ばれたときに名前で引く（テストの差し替えが効く）
             "approve": cmd_approve, "block": cmd_block, "wait": cmd_wait, "resume": cmd_resume, "adopt": cmd_adopt, "fail": cmd_fail,
             "review": cmd_review, "rework": cmd_rework, "size": cmd_size, "active": cmd_active, "anomalies": cmd_anomalies}
+    if a.cmd in NEEDS_SPEC and (d := Path(a.dir)).joinpath("state.json").is_file() and not d.joinpath("spec.md").exists():
+        sys.exit(f"ERROR: {d / 'spec.md'} が作業ツリーに無い（この spec のブランチでだけ追われている）。{a.cmd} はこの spec のブランチへ切り替えてから打つ")
     try:
         return cmds[a.cmd](a)
     except PermissionError as e:  # 読めない spec のディレクトリ（chmod 0）で traceback にしない（Issue 195）

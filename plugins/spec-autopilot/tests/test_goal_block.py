@@ -143,3 +143,27 @@ def test_stop_demands_only_the_requirement_without_a_child_while_a_blocked_child
     leave_branch(c1)
     reason = demand(repo, tmp_path)
     assert "子の無い親の要件: R2。" in reason and "R1" not in reason and "読めない" not in reason
+
+
+DETACHED_COMMANDS = [
+    ("resume",),
+    ("approve", "--by", "再承認", "--by-advisor"),
+    ("lint",),
+    ("block", "--req", "R1", "--reason", "x", "--evidence", "y"),
+    ("wait", "--reason", "x"),
+    ("fail", "--req", "R1", "--from", "review", "--evidence", "y"),
+    ("review", "--high", "R1"),
+    ("rework", "--req", "R1", "--adr", "docs/adr/x.md"),
+    ("size",),
+]
+
+
+@pytest.mark.parametrize("cmd", DETACHED_COMMANDS, ids=[c[0] for c in DETACHED_COMMANDS])
+def test_commands_that_read_spec_md_refuse_in_one_line_without_changing_state_after_the_child_spec_md_is_gone(repo, cmd):
+    c1 = blocked_first_child_left_behind(repo)
+    both_ran(asked=c1)
+    before = (c1 / "state.json").read_bytes()
+    r = run(repo, cmd[0], str(c1), *cmd[1:])
+    assert r.returncode != 0 and "Traceback" not in r.stderr, out(r)
+    assert "spec.md が作業ツリーに無い" in r.stdout + r.stderr and "ブランチへ切り替えて" in r.stdout + r.stderr, out(r)
+    assert (c1 / "state.json").read_bytes() == before
