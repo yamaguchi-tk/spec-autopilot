@@ -181,26 +181,65 @@ def playbook_names(text):
 
 
 EMPTY_TREE = "4b825dc642cb6eb9a060e54bf8d69288fbee4904"
-IMPORT_LINE = re.compile(r'^\+\s*(?:import\s*\{|"import"\s*:)')  # HCL の import ブロックの始まりと、.tf.json の "import" キー
+IMPORT_HCL = re.compile(r"^[ \t]*import[ \t]*\{", re.M)  # HCL の import ブロックの始まり
+IMPORT_FILE = re.compile(r"\.(tf|tofu)(\.json)?$")
+
+
+def _git(root, *args):
+    out = subprocess.run(["git", *args], cwd=root, capture_output=True)
+    if out.returncode:
+        raise RuntimeError(out.stderr.decode("utf-8", "replace").strip() or f"git {args[0]} が {out.returncode} で終わった")
+    return out.stdout
+
+
+def _blocks(path, data):
+    """ファイルの import ブロックの集合（空白をそろえた本文。.tf.json はトップレベルの "import" の要素）。読めない .tf.json は ValueError。"""
+    text = data.decode("utf-8", "replace")
+    if path.endswith(".json"):
+        v = json.loads(text).get("import") if text.strip() else None  # dict でない JSON は AttributeError になるので下で ValueError にする
+        return {json.dumps(x, sort_keys=True) for x in (v if isinstance(v, list) else [v] if v is not None else [])}
+    found = set()
+    for m in IMPORT_HCL.finditer(text):
+        depth, i = 0, m.end() - 1
+        for i in range(m.end() - 1, len(text)):
+            depth += {"{": 1, "}": -1}.get(text[i], 0)
+            if depth == 0:
+                break
+        found.add(" ".join(text[m.start():i + 1].split()))
+    return found
+
+
+def _blocks_at(root, rev, names):
+    """rev の names（無いファイルは飛ばす）の import ブロックを、ファイルごとに返す。中身は blob を直に読むので、diff の設定・属性・filter に依らない。"""
+    out = {}
+    for n in names:
+        if not rev or subprocess.run(["git", "cat-file", "-e", f"{rev}:{n}"], cwd=root, capture_output=True).returncode:
+            continue
+        try:
+            out[n] = _blocks(n, _git(root, "cat-file", "blob", f"{rev}:{n}"))
+        except (ValueError, AttributeError) as e:
+            raise RuntimeError(f"{n} を JSON として読めない（{rev[:8]}）") from e
+    return out
+
+
+def _integration_base(root, head):
+    """統合先（origin の既定の枝）と head の merge-base。引けなければ None（統合先の分を引かず、止める側に倒す）。"""
+    try:
+        return _git(root, "merge-base", head, "refs/remotes/origin/HEAD").decode().strip() or None
+    except RuntimeError:
+        return None
 
 
 def added_import_blocks(root, start, head):
-    """start..head で足した行に import ブロックのある IaC のファイル（stages.IAC_FILE）。外部 diff・textconv は使わない。git が落ちたら RuntimeError。"""
-    out = subprocess.run(["git", "-c", "core.quotePath=false", "diff", "--no-ext-diff", "--no-textconv", "-U0", *carry.GATE_DIFF, start, head],
-                         cwd=root, capture_output=True, text=True, errors="replace")
-    if out.returncode:
-        raise RuntimeError(out.stderr.strip() or f"git diff が {out.returncode} で終わった")
-    found, path, header = [], None, False
-    for line in out.stdout.splitlines():
-        if line.startswith("diff --git "):
-            path, header = None, True
-        elif header and line.startswith("+++ "):
-            path = line[6:] if line.startswith("+++ b/") else None
-        elif line.startswith("@@"):
-            header = False
-        elif not header and path and stages.IAC_FILE.search(path) and IMPORT_LINE.match(line) and path not in found:
-            found.append(path)
-    return found
+    """start..head で変わった IaC のファイルのうち、足した・書き換えた import ブロックのあるもの。
+    変わったファイルの start と統合先の merge-base の時点のブロック（移動元を含む）にあるものは数えない。git が落ちたら RuntimeError。"""
+    changed = [n for n in _git(root, "diff", "--name-only", "-z", "--no-color", *carry.GATE_DIFF, start, head).decode("utf-8", "surrogateescape").split("\0")
+               if IMPORT_FILE.search(n)]
+    known = set()
+    for rev in (start, _integration_base(root, head)):
+        for b in _blocks_at(root, rev, changed).values():
+            known |= b
+    return sorted(n for n, b in _blocks_at(root, head, changed).items() if b - known)
 
 
 def import_errors(d, s):

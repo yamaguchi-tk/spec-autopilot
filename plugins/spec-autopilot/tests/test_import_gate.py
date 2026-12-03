@@ -104,3 +104,11 @@ def test_check_refuses_an_import_block_without_iac_import(repo):
     make_done(repo, d)
     r = run(repo, "check", str(d))
     assert r.returncode != 0 and "infra/main.tf" in r.stdout and "iac-import" in r.stdout
+
+
+def test_moving_a_file_with_an_import_block_is_not_a_new_import(tmp_path):
+    subprocess.run(["git", "init", "-q"], cwd=tmp_path, check=True)
+    start = commit_file(tmp_path, "old/main.tf", 'import {\n  to = x.y\n  id = "z"\n}\n')
+    subprocess.run(["git", "mv", "old", "new"], cwd=tmp_path, check=True)
+    subprocess.run([*GIT, "commit", "-qm", "mv"], cwd=tmp_path, check=True)
+    assert deploy.added_import_blocks(tmp_path, start, "HEAD") == []
