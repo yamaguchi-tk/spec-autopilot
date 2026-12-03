@@ -157,14 +157,21 @@ def scope_lint(text, root=None):
     errors, warnings = _scope_needs(text, rows, root)
     if rows.get("範囲") in (MERGE, FULL) and ROLLBACK_STEPS.match(rows.get("ロールバック") or ""):
         errors.append(f"`- ロールバック: 手順:` は範囲が「{PR}」のときだけ（agent がマージする範囲では、夜の間に打てる戻し方を書く）")
-    if "iac-import" in playbook_names(text):
-        if "iac" not in playbook_names(text):
+    names = playbook_names(text)
+    if "iac" in names and "iac-import" not in names and not NO_IMPORT.search(COMMENT_BLOCK.sub("", section(text, "制約") or "")):
+        errors.append("playbook に iac があるので、「## 制約」に `- 取り込み: なし` と書くか、既にある資源を取り込むなら playbook に iac-import を足す"
+                      "（書き漏れた取り込みは、revert をマージしたときに取り込んだ資源を消す）")
+    if "iac-import" in names:
+        if "iac" not in names:
             errors.append("playbook の iac-import は iac と並べる（`- playbook: iac、iac-import`。plan の手順と認証は iac が決める）")
         if rows.get("範囲") in (MERGE, FULL):
             errors.append(f"playbook に iac-import があるので、範囲は「{PR}」にする（revert をマージすると取り込んだ資源を消す。戻し方は removed ブロックの手順にする）")
         if not ROLLBACK_STEPS.match(rows.get("ロールバック") or ""):
             errors.append("playbook に iac-import があるので、ロールバックは「手順: removed ブロックで state から外す PR をマージする」の形にする（revert をマージすると取り込んだ資源を消す）")
     return _row_errors(text, rows) + _shape_errors(rows) + errors, warnings
+
+
+NO_IMPORT = re.compile(r"^- 取り込み:[ \t]*なし[ \t]*$", re.M)
 
 
 def playbook_names(text):

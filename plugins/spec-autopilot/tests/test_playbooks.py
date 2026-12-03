@@ -21,7 +21,7 @@ def test_lint_requires_the_playbook_line(repo):
     assert r.returncode == 1 and "playbook" in r.stdout
 
 
-@pytest.mark.parametrize("value", ["feature", "feature、external-service", "bug-fix、iac", "refactor", "なし（依存の更新だけ）"])
+@pytest.mark.parametrize("value", ["feature", "feature、external-service", "bug-fix、iac\n- 取り込み: なし", "refactor", "なし（依存の更新だけ）"])
 def test_lint_accepts_known_names_or_none_with_a_reason(repo, value):
     r = lint(repo, with_playbook(f"- playbook: {value}"))
     assert r.returncode == 0, r.stdout
