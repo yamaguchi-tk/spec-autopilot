@@ -136,3 +136,19 @@ def test_the_regression_snapshot_sees_a_staged_ignored_submodule_change(tmp_path
     before = regression.snapshot(tmp_path)
     subprocess.run(["git", "update-index", "--cacheinfo", f"160000,{'3' * 40},sub"], cwd=tmp_path, check=True)
     assert regression.snapshot(tmp_path) != before
+
+
+def test_dirt_inside_a_submodule_is_not_uncommitted_code(tmp_path):
+    """submodule の中の作業ツリー（ビルドの出力など）は superproject の commit で消せないので数えない（gitlink の変更は数える）。"""
+    import review_rules
+    sub = tmp_path / "sub"
+    sub.mkdir(parents=True)
+    subprocess.run(["git", "init", "-q"], cwd=sub, check=True)
+    (sub / "a.txt").write_text("a\n", encoding="utf-8")
+    commit(sub)
+    subprocess.run(["git", "init", "-q"], cwd=tmp_path, check=True)
+    subprocess.run(["git", "add", "sub"], cwd=tmp_path, check=True)
+    commit(tmp_path)
+    (sub / "a.txt").write_text("b\n", encoding="utf-8")
+    (sub / "build.out").write_text("x\n", encoding="utf-8")
+    assert review_rules.dirty_code(tmp_path) == []
