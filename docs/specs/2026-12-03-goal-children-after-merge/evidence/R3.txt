@@ -1,0 +1,14 @@
+- commit: 238c1e0404f055d1f6d98c39b2dd8a453258d9d3
+
+cmd: state.json の regression（238c1e0404f055d1f6d98c39b2dd8a453258d9d3）を tip と照合して回帰テストを省いた（command は spec の `- 回帰テスト:` と同じ、exit 0・passed 77・failed 0・error 0）
+
+$ python3 -m pytest plugins/spec-autopilot/tests/test_context_budget.py -q -p no:cacheprovider
+......                                                                   [100%]
+6 passed in 0.09s
+
+$ git grep -l -F '9583' -- plugins/spec-autopilot/tests
+（出力なし）
+
+$ python3 .autopilot-qa/check.py
+--- R3 字数: base 9583 → tip 9832（増 249）、上限 9832
+R3 pass
