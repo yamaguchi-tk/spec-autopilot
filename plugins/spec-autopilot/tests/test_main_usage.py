@@ -5,8 +5,10 @@ import subprocess
 import sys
 import time
 
+import pytest
+
 from test_anomalies import prompt_with_transcript, reply, result, say, tool
-from test_autopilot import PLUGIN, approved, iso, make_done, repo, run, state, transcript  # noqa: F401（repo は fixture）
+from test_autopilot import PLUGIN, approved, done_spec, iso, make_done, repo, run, state, transcript, user_says  # noqa: F401（repo は fixture）
 
 sys.path.insert(0, str(PLUGIN / "scripts"))
 import transcript as tr  # noqa: E402
@@ -18,6 +20,10 @@ def used(row, mid, inp=100, read=1000, made=10):
     row["message"]["id"] = mid
     row["message"]["usage"] = {"input_tokens": inp, "cache_read_input_tokens": read, "cache_creation_input_tokens": made, "output_tokens": 5}
     return row
+
+
+def stats_last(d):
+    return subprocess.run([sys.executable, str(STATS), str(d)], capture_output=True, text=True).stdout.rstrip("\n").split("\t")[-1]
 
 
 def woke(text="<task-notification>\n<task-id>b1</task-id>\n</task-notification>", ago=30, kind="task-notification"):
@@ -69,3 +75,43 @@ def test_stats_says_not_measured_without_main_usage(tmp_path):
     (d / "state.json").write_text(json.dumps({"approved_at": 1.0, "done_at": 61.0}), encoding="utf-8")
     out = subprocess.run([sys.executable, str(STATS), str(d)], capture_output=True, text=True).stdout
     assert out.rstrip("\n").split("\t")[-1] == "main 計っていない"
+
+
+def test_wakes_are_not_measured_when_no_row_in_the_window_has_an_origin(tmp_path):
+    # headless（claude -p）の transcript は origin を書かないので、起きた回を 0 と数えずに「計っていない」にする
+    rows = [say("OK", ago=40), used(reply(ago=39), "m1"), say("<task-notification>x</task-notification>", ago=30), used(reply(ago=29), "m2")]
+    u = tr.main_usage(transcript(tmp_path, *rows), since=time.time() - 60)
+    assert u == {"input_tokens": 2220, "calls": 2, "wakes": None, "idle_wakes": None}
+    assert tr.usage_line(u) == "入力 2220 トークン（呼び出し 2 回）、起きた回は計っていない"
+
+
+def test_reapproval_moves_main_usage_to_the_history_and_stats_sums_the_rounds(repo):
+    d = done_spec(repo)
+    s = state(d)
+    s["main_usage"] = {"input_tokens": 100, "calls": 1, "wakes": 2, "idle_wakes": 1}
+    (d / "state.json").write_text(json.dumps(s, ensure_ascii=False), encoding="utf-8")
+    user_says(repo, prompt="直してからマージ")
+    assert run(repo, "approve", str(d), "--by", "直す").returncode == 0
+    s = state(d)
+    assert "main_usage" not in s and s["history"][-1]["main_usage"]["input_tokens"] == 100
+    s["main_usage"] = {"input_tokens": 50, "calls": 1, "wakes": 1, "idle_wakes": 1}
+    (d / "state.json").write_text(json.dumps(s, ensure_ascii=False), encoding="utf-8")
+    assert stats_last(d) == "main 入力 150 トークン・起きた 3 回（何もしないで 2）"
+
+
+def test_block_records_the_main_usage(repo, tmp_path):
+    path = transcript(tmp_path)
+    d = approved(repo)
+    prompt_with_transcript(repo, path)
+    with path.open("a", encoding="utf-8") as f:
+        f.write(json.dumps(used(reply(ago=-2), "m1"), ensure_ascii=False) + "\n")
+    assert run(repo, "block", str(d), "--req", "R1", "--reason", "x", "--evidence", "y").returncode == 0
+    assert state(d)["main_usage"]["input_tokens"] == 1110
+
+
+@pytest.mark.parametrize("usage", [{}, {"input_tokens": "x"}, [1]])
+def test_stats_with_a_broken_main_usage_says_not_measured(tmp_path, usage):
+    d = tmp_path / "bad"
+    d.mkdir()
+    (d / "state.json").write_text(json.dumps({"approved_at": 1.0, "done_at": 61.0, "main_usage": usage}), encoding="utf-8")
+    assert stats_last(d) == "main 計っていない"
