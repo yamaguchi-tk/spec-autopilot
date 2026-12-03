@@ -167,3 +167,15 @@ def test_commands_that_read_spec_md_refuse_in_one_line_without_changing_state_af
     assert r.returncode != 0 and "Traceback" not in r.stderr, out(r)
     assert "spec.md が作業ツリーに無い" in r.stdout + r.stderr and "ブランチへ切り替えて" in r.stdout + r.stderr, out(r)
     assert (c1 / "state.json").read_bytes() == before
+
+
+def test_lineup_next_starts_the_queued_second_child_and_leaves_the_blocked_child_after_their_spec_md_is_gone(repo):
+    from test_lineup import line
+    parent = parent_goal(repo)
+    c1, c2 = queued_children(repo, parent)
+    set_phase(c1, "blocked")
+    leave_branch(parent, c1)
+    r = line(repo, "next")
+    assert r.returncode == 0 and "Traceback" not in r.stderr, out(r)
+    assert state(c2)["phase"] == "building", out(r)
+    assert state(c1)["phase"] == "blocked"
