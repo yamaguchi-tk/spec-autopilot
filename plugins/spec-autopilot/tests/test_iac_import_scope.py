@@ -30,3 +30,17 @@ def test_iac_import_needs_iac_beside_it(repo):
     """iac-import は取り込みの差分だけを書くので、plan の手順と認証を決める iac と並べる。"""
     r = lint(repo, IMPORT.replace("- playbook: iac、iac-import\n", "- playbook: iac-import\n"))
     assert r.returncode == 1 and "iac-import" in r.stdout and "iac と並べ" in r.stdout
+
+
+IAC = GOOD_SPEC.replace("- playbook: feature\n", "- playbook: iac\n")
+
+
+def test_iac_needs_to_say_whether_it_imports(repo):
+    """iac の spec は取り込みの有無を書く（書き漏れた取り込みは、revert で取り込んだ資源を消す）。"""
+    r = lint(repo, IAC)
+    assert r.returncode == 1 and "- 取り込み: なし" in r.stdout and "iac-import" in r.stdout
+
+
+def test_iac_that_says_it_does_not_import_passes(repo):
+    r = lint(repo, IAC.replace("- playbook: iac\n", "- playbook: iac\n- 取り込み: なし\n"))
+    assert r.returncode == 0, r.stdout + r.stderr
