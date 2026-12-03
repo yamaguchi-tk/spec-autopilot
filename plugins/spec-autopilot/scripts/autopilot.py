@@ -606,7 +606,7 @@ def lint(d, at_approve=False, preflight=False, base=None, ahead=0, goal=False):
         warnings += more_warn
     elif first_agreement and stated == "L":
         errors.append(SPLIT_L + goal_way)
-    errors += _own_adr_errors(text)
+    errors += _own_adr_errors(text) + __import__("undecided").lint(COMMENT_BLOCK.sub("", text))
     method_err, method_note = _method_lint(text, reqs)
     errors += method_err
     warnings += method_note

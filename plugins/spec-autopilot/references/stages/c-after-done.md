@@ -16,3 +16,11 @@ PR のレビューや人の指摘で直しを頼まれたら、done のまま直
 ### 行き詰まり
 
 `references/dead-end.md` に従う。人に聞かずに作り直す。1 つの要件だけが進められないときは、そこに書いたとおり `overnight.py park` で積んでほかを進める。人に戻るのは、どの要件も進められないときだけで、そのときは `CLI block` で記録してから 1 通で示す。
+
+### 目的の spec の子の区切りで会話を軽くする
+
+main の会話は、子が進んでも読み直す量が減らない（実際の run で、入力のトークンの大半が main の読み直しだった）。目的の spec の子が done になり、範囲の終点（PR まで なら PR、マージ以上ならマージ・apply の確認）まで済んだら、`lineup.py next` の前に次を行う。
+
+1. 引き継ぎに要る決まりを、repo の外のメモ `<SPEC_AUTOPILOT_HOME〔無ければ ~/.claude/spec-autopilot〕>/handoff/<repo の root のディレクトリ名>-<親の spec のディレクトリ名>.md`（区切りのたびに書き直し、親を `CLI goal` で done にしたら消す）に書く。書くのは、この会話で採った運用の決まり（人の答え・自分で決めたことのうち、spec・ADR に無いもの）と、次にやること（`CLI status` の残りから続けること）だけにする。spec・ADR・state.json にあるものは写さない
+2. 自走の中は、main が自分で会話を軽くする手段が無いので、メモだけ書いて `lineup.py next` に進む。人がいるとき（子の done の報告の時点など）は、報告の末尾に「区切りなので `/compact` してから続けるとよい」と 1 行書く（問いにしない）
+3. 人が `/compact` したら、メモを読み、`references/stages/return.md` の再開の手順で `lineup.py next` から続ける。人が新しいセッションで引き継ぐときは、return.md のとおり、人がそのセッションで引き継ぐと言ってから adopt する
