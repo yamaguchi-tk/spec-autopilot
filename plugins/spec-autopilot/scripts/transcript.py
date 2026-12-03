@@ -382,3 +382,60 @@ def cmd_anomalies(a):
             continue
         print(f"{p}: 承認なし" if c is None else f"{p}: " + "、".join(f"{k} {v}" for k, v in c.items()))
     return 0
+
+
+def _waiting_tool(b):
+    """待ちを続けるだけの tool（Stop hook が促す裏の sleep のタイマー・TaskStop）。何もしないで起きた回の「何もしない」に数える。"""
+    inp = b.get("input") if isinstance(b.get("input"), dict) else {}
+    cmd = inp.get("command")
+    return b.get("name") == "TaskStop" or (b.get("name") == "Bash" and inp.get("run_in_background") is True
+                                            and isinstance(cmd, str) and _LONE_SLEEP.fullmatch(cmd) is not None)
+
+
+def main_usage(path, since):
+    """since（epoch）から後の main の入力トークン（input・cache の読み・cache の書きの和。同じ message の行は 1 回）と呼び出しの回数、
+    人でない知らせ（origin の kind が human でない行。task-notification・タイマーなど）で起きた回と、そのうち待ちを続ける tool のほかを呼ばずに
+    次の発言か知らせまでで終えた回（何もしないで起きた回）。path が無ければ None。読めなければ例外を投げる。"""
+    if not path:
+        return None
+    u = {"input_tokens": 0, "calls": 0, "wakes": 0, "idle_wakes": 0}
+    seen, woke, tools, origins = set(), False, 0, False
+    for line in transcript_lines(path):
+        r = _record(line)
+        origins |= isinstance((r or {}).get("origin"), dict)  # headless かは窓の外の行（承認の発言など）も見て決める
+        t = _iso_epoch(r.get("timestamp")) if r else None
+        if t is None or t < since:
+            continue
+        m = r.get("message") if isinstance(r.get("message"), dict) else {}
+        content, origin = m.get("content"), r.get("origin")
+        if r.get("type") == "assistant":
+            tools += sum(isinstance(b, dict) and b.get("type") == "tool_use" and not _waiting_tool(b) for b in (content if isinstance(content, list) else []))
+            use = m.get("usage")
+            if isinstance(use, dict) and (m.get("id") is None or m.get("id") not in seen):
+                seen.add(m.get("id"))
+                u["calls"] += 1
+                u["input_tokens"] += sum(v for k in ("input_tokens", "cache_read_input_tokens", "cache_creation_input_tokens")
+                                         if isinstance(v := use.get(k), int))
+        elif r.get("type") == "user" and not _results(content) and not r.get("isCompactSummary") and (_from_human(r) or isinstance(origin, dict)):
+            u["idle_wakes"] += woke and tools == 0
+            woke, tools = isinstance(origin, dict) and origin.get("kind") != "human", 0
+            u["wakes"] += woke
+    u["idle_wakes"] += woke and tools == 0
+    if not origins:  # headless（claude -p）の transcript は origin を書かず、起きた回を見分けられない
+        u.update(wakes=None, idle_wakes=None)
+    return u
+
+
+def done_usage(s, path):
+    """承認から done までの main の量（references/principles/no-waiting.md の何もしないで起きた回を含む）。読めなければ None。"""
+    try:
+        return main_usage(path, float(s["approved_at"]))
+    except (OSError, ValueError, KeyError, TypeError):
+        return None
+
+
+def usage_line(u):
+    if not isinstance(u, dict):
+        return "計っていない"
+    woke = "は計っていない" if u["wakes"] is None else f" {u['wakes']}（何もしないで {u['idle_wakes']}）"
+    return f"入力 {u['input_tokens']} トークン（呼び出し {u['calls']} 回）、起きた回{woke}"

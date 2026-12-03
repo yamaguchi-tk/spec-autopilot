@@ -35,7 +35,7 @@ def test_stats_prints_dispatch_count_minutes_first_high_and_rounds(tmp_path):
         "dispatches": [disp("a", T0 + 10, ("T1", "T2")), disp("b", T0 + 900)],
         "reviews": [{"high": ["R1", "R2"], "at": T0 + 800}, {"high": [], "at": T0 + 1500}],
     })
-    assert stats(d) == [["s1", "実装役 2 回（dispatch の数）", "25.0 分", "最初の high 2", "巡 2"]]
+    assert stats(d) == [["s1", "実装役 2 回（dispatch の数）", "25.0 分", "最初の high 2", "巡 2", "main 計っていない"]]
 
 
 def test_stats_counts_reapproved_rounds_and_carried_dispatch_once(tmp_path):
@@ -50,7 +50,7 @@ def test_stats_counts_reapproved_rounds_and_carried_dispatch_once(tmp_path):
         "dispatches": [carried, disp("c", T0 + 5100)],
         "reviews": [{"high": [], "at": T0 + 5500}],
     })
-    assert stats(d) == [["s2", "実装役 2 回（dispatch の数）", "30.0 分", "最初の high 1", "巡 2"]]
+    assert stats(d) == [["s2", "実装役 2 回（dispatch の数）", "30.0 分", "最初の high 1", "巡 2", "main 計っていない"]]
 
 
 def test_stats_first_high_skips_rounds_without_reviews_and_says_none_without_any(tmp_path):
@@ -58,7 +58,7 @@ def test_stats_first_high_skips_rounds_without_reviews_and_says_none_without_any
                              "history": [{"approved_at": T0 - 100, "done_at": T0 - 40}, {"phase": "block"}],
                              "dispatches": [disp("a", T0 + 1)], "reviews": [{"high": ["R1", "R2", "R3"], "at": T0 + 50}]})
     b = spec(tmp_path, "b", {"approved_at": T0, "done_at": T0 + 60, "dispatches": [disp("a", T0 + 1)]})
-    assert [r[3:] for r in stats(a, b)] == [["最初の high 3", "巡 1"], ["最初の high なし", "巡 0"]]
+    assert [r[3:5] for r in stats(a, b)] == [["最初の high 3", "巡 1"], ["最初の high なし", "巡 0"]]
 
 
 def test_stats_blocked_spec_ends_at_blocked_at_and_open_spec_runs_to_now(tmp_path):

@@ -61,7 +61,7 @@ import review_rules  # noqa: E402（overnight.py から出した review の前�
 from out import refuse, report  # noqa: E402（goal.py が autopilot に依らないよう下の層に移した名前。テストは autopilot.<名前> で使い続ける）
 from session import open_record, record_spec, recorded_specs, release, session_file  # noqa: E402
 from state import approver_line, load_state, save_state  # noqa: E402
-from transcript import _iso_epoch, anomaly_line, cmd_anomalies, done_anomalies, transcript_lines  # noqa: E402
+from transcript import _iso_epoch, anomaly_line, cmd_anomalies, done_anomalies, done_usage, transcript_lines, usage_line  # noqa: E402
 
 TEMPLATES = Path(__file__).resolve().parents[1] / "templates"
 ARTIFACTS = ("spec.md", "tasks.md", "qa.md")
@@ -953,17 +953,16 @@ def commit_note(s):
 
 
 def exclude_check_scripts(root):
-    """評価役が直しの確かめのために残す .autopilot-qa/ と、目的の spec の区切りのメモ（人の答えを含む）を、git add -A が拾わないようにする（git の外では何もしない）。"""
+    """評価役が直しの確かめのために残す .autopilot-qa/ を、git add -A が拾わないようにする（git の外では何もしない）。"""
     out = try_git(root, ["rev-parse", "--git-path", "info/exclude"])
     if not out or out.returncode != 0:
         return
     p = Path(out.stdout.strip())
     p = p if p.is_absolute() else root / p
     lines = p.read_text(encoding="utf-8").splitlines() if p.exists() else []
-    add = [x for x in (".autopilot-qa/", "docs/specs/*/handoff.md") if x not in lines]
-    if add:
+    if ".autopilot-qa/" not in lines:
         p.parent.mkdir(parents=True, exist_ok=True)
-        p.write_text("\n".join([*lines, *add]) + "\n", encoding="utf-8")
+        p.write_text("\n".join([*lines, ".autopilot-qa/"]) + "\n", encoding="utf-8")
 
 
 def cmd_lint(a):
@@ -1159,13 +1158,15 @@ def cmd_done(a):
     s = load_state(d)
     was_done = s.get("phase") == "done"
     s.update(phase="done", done_at=time.time())
-    s["anomalies"] = done_anomalies(s, session_transcript())
+    s["anomalies"] = done_anomalies(s, path := session_transcript())
+    s["main_usage"] = done_usage(s, path)
     save_state(d, s)
     release(d)
     if not was_done:
         __import__("runlog").record(d, s, "done", s["done_at"])
     minutes = lambda since: round((s["done_at"] - since) / 60, 1)  # noqa: E731
     print(f"done: 承認から {minutes(s['approved_at'] + s.get('paused_sec', 0))} 分（確認待ちを除く）、着手から {minutes(s['created_at'])} 分。異常: {anomaly_line(s.get('anomalies') or {})}。{commit_note(s)}")
+    print(f"main: {usage_line(s['main_usage'])}")
     for line in size_notes(d, s):
         print(f"NOTE: {line}")
     print("\n".join(morning.report(d)))
@@ -1189,7 +1190,8 @@ def cmd_block(a):
     wait_at = float(s["wait"]["at"]) if s.get("phase") == "wait" and s.get("wait") else None
     s.update(phase="blocked", blocked=outside.mark(s, {"req": a.req, "reason": stages.masked(d, a.reason), "evidence": stages.masked(d, a.evidence),
                                                        "at": time.time(), **({"no_rollback": stages.masked(d, a.no_rollback)} if gate else {})}, a.outside))
-    s["anomalies"] = done_anomalies(s, session_transcript())  # 朝の報告に出す前に、Stop hook が数えた発言を判定し直す（done と同じ）
+    s["anomalies"] = done_anomalies(s, path := session_transcript())  # 朝の報告に出す前に、Stop hook が数えた発言を判定し直す（done と同じ）
+    s["main_usage"] = done_usage(s, path)
     save_state(d, s)
     release(d)
     __import__("runlog").record(d, s, "block", s["blocked"]["at"], top_end=wait_at or s["blocked"]["at"])
@@ -1266,12 +1268,7 @@ def status(d):
         errors, _ = check(d)
         lines += [f"残り: {e}" for e in errors] or ["残り: なし。autopilot.py done を実行する"]
     lines.append(outside.status_line(s, d, scope_of(d), reply_needed(s, d)) if phase == "blocked" else handbook.follow(d, s))
-    if memo := goal.handoff_lines(d):
-        try:
-            exclude_check_scripts(repo_root(d))  # 前の版の init で作った repo でも、メモを git に載せない
-        except (OSError, ValueError):
-            memo.append("NOTE: .git/info/exclude に区切りのメモの行を足せなかった。メモを commit しないよう確かめる")
-    return lines + memo + [handbook.next_line(d, s)]
+    return lines + goal.handoff_lines(d) + [handbook.next_line(d, s)]
 
 
 def cmd_status(a):
