@@ -1,23 +1,22 @@
-- commit: 6a9675d990d105d23bbdb07e19ff733673c7cf7f
+- commit: 599e428e1bc26ec9312edf3eb346816cc9b024ce
 
-一時の git repo（.autopilot-qa/tmp/r1/repo）で子 c1（R1）・c2（R2）を相談役 2 段の記録つきで承認し、c1 を blocked にして c1 の spec.md を消した（子のブランチの外へ切り替えた作業ツリー）。overnight.py の report・notify・ready・agent、相対パス・末尾 / の resume・report、status・goal（blocked・queued・done・wait）、python3.12・3.13 で chmod 0 の dir に autopilot.py の resume・lint・size・status・goal を回した。
+5 巡目（origin/main の merge）。merge で足された overnight.py applied と、done の後の merged も、spec.md の無い dir を overnight.py の main の入口で断るかを、.autopilot-qa/work に state.json だけの dir（phase=done）を作って確かめた。spec.md を置くと入口を通り、autopilot.py status は spec.md 無しでも断らない。
 
-$ .venv/bin/python .autopilot-qa/check.py
-low: light approve discovery: rc=1 "FileNotFoundError: [Errno 2] No such file or directory: '<worktree>/.autopilot-qa/tmp/r1/repo/docs/specs/2026-12-04-c1/spec.md'"
-low: lineup hold building: rc=1 "FileNotFoundError: [Errno 2] No such file or directory: '<worktree>/.autopilot-qa/tmp/r1/repo/docs/specs/2026-12-04-c1/spec.md'"
-low: python3.12 overnight.py report chmod0: rc=1 "PermissionError: [Errno 13] Permission denied: '<worktree>/.autopilot-qa/tmp/locked/state.json'"
-low: python3.13 overnight.py report chmod0: rc=1 "PermissionError: [Errno 13] Permission denied: '<worktree>/.autopilot-qa/tmp/locked/state.json'"
+$ python3 .autopilot-qa/check.py
 R2 pass
+R2 pass
+R2 pass
+R2 pass
+exit=0
 
-$ .venv/bin/python -m pytest plugins/spec-autopilot/tests/test_goal_block.py -q
-41 passed
+$ .venv/bin/python -m pytest plugins/spec-autopilot/tests/test_goal_block.py plugins/spec-autopilot/tests/test_after_done.py -q
+70 passed in 207.87s (0:03:27)
 
-変異（.autopilot-qa/mut-R2-1.patch: state.detached_error を常に None にする）
-$ .venv/bin/python -m pytest plugins/spec-autopilot/tests/test_goal_block.py -k overnight_commands_refuse -q
-変異の前: 13 passed, 28 deselected
-変異の後: >       assert r.stderr.startswith("ERROR: ") and len(r.stderr.splitlines()) == 1, out(r)
-E       assert (False)
-13 failed, 28 deselected
-（git apply -R で戻し、git diff --quiet HEAD -- plugins/spec-autopilot/scripts/state.py が通った）
+変異（.autopilot-qa/mut-R2-2.patch: overnight.py の main の入口の detached_error を `if False and (...)` にして素通しにする）
+$ .venv/bin/python -m pytest plugins/spec-autopilot/tests/test_goal_block.py -k overnight_commands_refuse -q -n 4
+変異の前: 13 passed in 9.91s
+変異の後: E       AssertionError: await は自走中（building）だけ受ける（phase=blocked）
+E        +  where False = <built-in method startswith ...>('ERROR: ')
+（git apply -R で戻し、git diff --quiet HEAD -- plugins/spec-autopilot/scripts/overnight.py が通り、印を消した）
 
-cmd: state.json の regression（6a9675d9）を tip と照合して回帰テストを省いた
+cmd: state.json の regression（599e428e）を tip と照合して回帰テストを省いた
