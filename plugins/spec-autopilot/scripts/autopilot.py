@@ -387,8 +387,8 @@ def main_only(root, start, tip):
         return set()
     out = set()
     for merged in {git_out(root, "merge-base", here, ref), ref} - {""}:  # 取り込んだ点と、統合先の先端（取り込みの途中や squash の形）
-        mine = set(git_lines(root, "diff", "--name-only", merged, *([tip] if tip else [])))
-        out |= set(git_lines(root, "diff", "--name-only", base0, merged)) - mine
+        mine = set(git_lines(root, "diff", "--name-only", *stages.GATE_DIFF, merged, *([tip] if tip else [])))
+        out |= set(git_lines(root, "diff", "--name-only", *stages.GATE_DIFF, base0, merged)) - mine
     return out
 
 
@@ -408,9 +408,9 @@ def diff_size(root, start, tip, decl):
     git が失敗したら例外を投げる。"""
     theirs = main_only(root, start, tip)
     if tip:
-        files = [f for f in git_lines(root, "diff", "--name-only", start, tip) if f not in theirs]
+        files = [f for f in git_lines(root, "diff", "--name-only", *stages.GATE_DIFF, start, tip) if f not in theirs]
     else:
-        files = ([f for f in git_lines(root, "diff", "--name-only", start) if f not in theirs]
+        files = ([f for f in git_lines(root, "diff", "--name-only", *stages.GATE_DIFF, start) if f not in theirs]
                  + git_lines(root, "ls-files", "--others", "--exclude-standard"))
     diffed = {f for f in files if not SPEC_FILES.search(f) and (counted(f) or f in decl["paths"])}  # 試作の有無は、数えるファイルか、影響範囲に書いたパスの差分で決める
     changed = {f for f in diffed | decl["paths"] if counted(f)}

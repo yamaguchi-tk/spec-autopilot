@@ -67,13 +67,15 @@ def test_the_carry_and_evidence_gates_count_an_ignored_submodule_change(tmp_path
 
 
 def test_every_gate_diff_uses_the_shared_flags():
-    """門の git diff は、移動と submodule を見落とさないフラグを共通の値から付ける（付け忘れの隣の門を作らない）。"""
+    """名前か差分の有無を見る git diff・status は、どれも移動と submodule を見落とさない共通のフラグを付ける（付け忘れの隣の門を作らない）。"""
+    import re
     import carry
-    src = {p.name: p.read_text(encoding="utf-8") for p in (Path(stages.__file__).parent).glob("*.py")}
     assert carry.GATE_DIFF == ("--no-renames", "--ignore-submodules=none")
-    for name in ("carry.py", "stages.py", "overnight.py", "light_rules.py"):
-        assert "--ignore-submodules=none" not in src[name] or name == "carry.py", name
-
+    gate = re.compile(r'"(?:diff|status)",.*"(?:--name-only|--quiet|--porcelain)"|"(?:--name-only|--quiet|--porcelain)".*"(?:diff|status)"')
+    lines = [(p.name, n, line) for p in Path(stages.__file__).parent.glob("*.py")
+             for n, line in enumerate(p.read_text(encoding="utf-8").splitlines(), 1) if gate.search(line)]
+    assert len(lines) >= 10
+    assert [x for x in lines if "GATE_DIFF" not in x[2]] == []
 
 DECL = {"paths": set(), "names": set(), "callers": set(), "inputs": set(), "others": set()}
 

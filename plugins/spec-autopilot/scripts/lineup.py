@@ -74,7 +74,7 @@ SPECS_DIR = "docs/specs/"
 def commit_spec_changes(root):
     """載せ替えの前に、追跡済みのファイルの変更が全部 docs/specs の下なら、それだけを 1 つの commit にする（未追跡のファイルは入れない）。
     外にも変更があるときは何もしない（rebase が今のとおり失敗する）。commit できなければ誤りの文、それ以外は None。--no-verify は使わない。"""
-    out = git(root, "diff", "--no-renames", "--name-only", "-z", "HEAD")
+    out = git(root, "diff", *stages.GATE_DIFF, "--name-only", "-z", "HEAD")
     paths = [x for x in out.stdout.split("\0") if x] if out.returncode == 0 else []
     if not paths or not all(x.startswith(SPECS_DIR) for x in paths):
         return None

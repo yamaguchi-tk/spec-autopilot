@@ -4,6 +4,7 @@ import re
 from pathlib import Path
 
 from deploy import head
+import stages
 from stages import SPEC_FILES, git_lines, only_tests_and_docs, repo_root
 
 INPUT_HEAD = ["入力の種類", "例", "期待", "今の結果", "テスト"]
@@ -132,7 +133,7 @@ def sha_errors(d, s):
 
 
 def dirty_code(root):
-    return [line[3:] for line in git_lines(root, "status", "--porcelain", "--untracked-files=all")
+    return [line[3:] for line in git_lines(root, "status", "--porcelain", "--untracked-files=all", *stages.GATE_DIFF)
             if not SPEC_FILES.search(line[3:].strip('"'))]
 
 
