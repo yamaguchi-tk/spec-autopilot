@@ -9,3 +9,7 @@
   - メモ: goal.parent_lines を spec.md から読むほかの箇所（autopilot.py:533、goal.py の handoff_lines）を確かめる
 - [x] T4: 手順書の目的の spec の項の (4) と c-after-done.md の範囲の終点を直し、字数の上限を合わせる [R5, R6, R7]
   - メモ: (4) に足す文では resume・承認し直しを `CLI ...` の code span にしない（test_goal_command.py が番号で読む）
+- [ ] T5: spec.md の無い spec のディレクトリを、autopilot.py と overnight.py の main で既定で断る（許すのは autopilot.py の status・goal だけ。判定は os.path.isfile） [R2]
+  - メモ: 前提: 入口を 1 つずつ挙げて塞げば足りる → 崩れた（3 巡で status、resume・approve、overnight.py の report・notify・ready・agent が順に見つかった）
+  - メモ: 前提: Path.is_file は権限の無いディレクトリで False を返す → 崩れた（python 3.12・3.13 は PermissionError を投げる。評価役の検査の節 7）
+  - メモ: inputs/R2.md のテストの欄が `-` の行（overnight.py report・notify・ready・agent と権限の無い dir）を、足したテストで埋める

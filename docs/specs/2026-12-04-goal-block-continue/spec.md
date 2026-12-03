@@ -96,6 +96,8 @@
 
 remaining は、親の子のどれかが blocked で、block の記録に no_rollback を持つなら ([], []) を返す。goal_demand は、このセッションの記録に phase が wait の spec があれば None を返す（review の待ちの扱いを、`CLI wait` の確認待ちを含む wait 全体に広げる）。
 
+spec.md が作業ツリーに無い spec のディレクトリ（state.json だけが残る）には、autopilot.py と overnight.py の main が、spec.md 無しで動くと確かめたサブコマンド（autopilot.py の status・goal）のほかを既定で 1 行の ERROR で断り、state.json を変えない（作り直し: docs/adr/2026-12-04-goal-block-continue-detached.md）。判定は `os.path.isfile` で行い、権限の無いディレクトリでも例外を投げない。status は spec.md が無いとき state.json の block の記録だけで続け方を出す。
+
 手順書の目的の spec の項の (4) に、範囲がマージ以上で前の子が止まったとき（block・相談役の否・マージを積んだ done）の順を書く。return.md の resume と承認し直しを先に試す（足す文では resume・承認し直しを `CLI ...` の code span にせず地の文で書く。test_goal_command.py が印の行の code span の呼び出しを番号で読むため）。通らなければ、既定のブランチを fetch した先端から、止まった子の要件に依らない要件で次の子を書く。全部が依るなら書かずに朝の報告に残す。c-after-done.md の括弧を直す。字数の上限は直した後の字数に上げる。
 
 ## 要件と作り方
