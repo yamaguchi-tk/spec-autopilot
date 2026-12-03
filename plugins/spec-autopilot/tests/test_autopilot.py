@@ -3579,7 +3579,7 @@ def test_init_keeps_specs_and_adr_out_of_commits_in_an_existing_repo_that_tracks
     staged = staged_after_add_all(repo)
     assert "docs/specs/" not in staged and "docs/adr/" not in staged
     assert "src/new.js" in staged
-    assert "docs/specs/" not in (repo / ".git" / "info" / "exclude").read_text()  # clone 全体には効かせない
+    assert not {"docs/specs/", "docs/specs", "docs/"} & set((repo / ".git" / "info" / "exclude").read_text().splitlines())  # clone 全体には効かせない（区切りのメモの行だけは足す）
     assert state(Path(r.stdout.strip()))["uncommitted"] == ["docs/specs/", "docs/adr/"]
 
 
@@ -3630,7 +3630,7 @@ def test_done_says_to_commit_qa_and_tasks_but_not_the_run_records_in_a_repo_that
     assert "state.json・awaits.jsonl は commit しない" in r.stdout and "qa.md・tasks.md を commit する" in r.stdout, r.stdout
 
 
-RUN_RECORD_LINES = ["*/state.json", "*/awaits.jsonl"]
+RUN_RECORD_LINES = ["*/state.json", "*/awaits.jsonl", "*/handoff.md"]
 
 
 def specs_ignore_lines(repo):
@@ -3638,7 +3638,7 @@ def specs_ignore_lines(repo):
 
 
 def test_init_ignores_run_records_in_a_new_repo(repo):
-    """新しく作る repo の init は docs/specs/.gitignore に 2 行を 1 回ずつ書き、git が state.json・awaits.jsonl を拾わない。"""
+    """新しく作る repo の init は docs/specs/.gitignore に 3 行を 1 回ずつ書き、git が state.json・awaits.jsonl・handoff.md を拾わない。"""
     r = run(repo, "init", "game")
     assert r.returncode == 0
     assert specs_ignore_lines(repo) == RUN_RECORD_LINES
@@ -3654,8 +3654,8 @@ def test_init_adds_the_run_record_lines_once_and_keeps_other_lines_in_a_repo_tha
     assert run(repo, "init", "one").returncode == 0
     assert run(repo, "init", "two").returncode == 0
     lines = specs_ignore_lines(repo)
-    assert lines.count("*/state.json") == 1 and lines.count("*/awaits.jsonl") == 1 and "keep-me" in lines
-    for name in ("state.json", "awaits.jsonl"):
+    assert all(lines.count(x) == 1 for x in RUN_RECORD_LINES) and "keep-me" in lines
+    for name in ("state.json", "awaits.jsonl", "handoff.md"):
         assert subprocess.run(["git", "check-ignore", "-q", f"docs/specs/2026-01-01-old/{name}"], cwd=repo).returncode == 0
 
 
