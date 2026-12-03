@@ -1,0 +1,7 @@
+# QA の結果
+
+<!-- 結果は pass / unverified / fail。pass の証拠は `<path>::<テスト名>`（pytest の node id `<path>::<クラス>::<テスト名>` も可。複数は `・` で並べ、同じファイルの続きは `::<テスト名>`。続けて ` と cmd: ...` を書ける。末尾の 1 組の（…）は注記）・`cmd: <実行したことと結果>`・`manual: <操作と結果>`。並べたテストが 1 つでも無ければ check が落ちる。spec の段が手元で実物の要件の pass は `evidence/R<n>.*` に、デプロイ後の pass は `evidence/R<n>.txt` に、`$ <コマンド>` の行とその出力を残す（デプロイ後はデプロイの後に書き、頭に `- commit: <マージの sha>` と `- 結果: Confirmed` を 1 本ずつ）。unverified は spec の `- unverified の承認:` か、その要件を積んだ park があるときだけ通る -->
+| 要件 | 結果 | 証拠 |
+|---|---|---|
+| R1 | pass | plugins/spec-autopilot/tests/test_lineup.py::test_queue_accepts_a_dependency_that_cmd_done_dropped_from_the_record_and_next_starts_on_it と cmd: tip 3e01d8c で回帰テスト test_lineup.py が 122 passed。autopilot.py を base の中身に戻す patch（.autopilot-qa/mut-R1-3.patch）を当てると、同じテストが「ERROR: 依る spec 2026-12-03-a がこのセッションの記録に無い」の rc 1（assert 1 == 0）で落ちた。戻した後は HEAD と同じ。wc -l plugins/spec-autopilot/scripts/autopilot.py は 1500 で、目安の 1500 行以内（e233524..3e01d8c の差分は dependency_dirs の docstring だけ） |
+| R2 | pass | plugins/spec-autopilot/tests/test_lineup.py::test_queue_refuses_a_dependency_missing_from_the_record_unless_it_is_a_done_spec_of_the_same_place と cmd: dependency_dirs の `"/" in name` の条件を外す変異（.autopilot-qa/mut-R2-1.patch）で [path_with_slash] が assert (0 == 1) で落ちた。戻した後は HEAD と同じ（no_such_spec・not_done・unreadable_state・state_not_a_dict・path_with_slash・dot_dot の 6 通り） |

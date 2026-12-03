@@ -993,6 +993,19 @@ def ahead_minutes(d):  # このセッションで d の前に並ぶ spec（queue
     return sum(queue_minutes(x) for x in recorded_specs(session_of(d)) if x.resolve() != d.resolve() and load_state(x).get("phase") in ("queued", "building"))
 
 
+def dependency_dirs(d, name, session):
+    """後の spec d が依る spec（名前 name）のディレクトリの一覧。まずこのセッションの記録から引く。
+    無ければ、d と同じ置き場の同じ名前で phase が done のものを引く（`/` を含む・`.`・`..` の名前、state.json が読めないときは引かない）。"""
+    found = [x for x in recorded_specs(session) if x.name == name]
+    if found or "/" in name or name in (".", ".."):
+        return found
+    try:
+        phase = load_state(d.parent / name).get("phase")
+    except (OSError, ValueError, AttributeError):
+        return []
+    return [d.parent / name] if phase == "done" else []
+
+
 def queue_lint(d):
     """approve --queue の lint。前に並ぶ spec の予算を足して夜通しの前提を見る。依る spec があれば、
     init の時点との突き合わせ（前提の path・影響範囲・大きさ）は着手のときに回す。"""
@@ -1001,7 +1014,7 @@ def queue_lint(d):
     if name is None:
         return lint(d, at_approve=True, ahead=extra)
     errors, warnings = lint(d, at_approve=True, base=False, ahead=extra)
-    if not any(x.name == name for x in recorded_specs(session_of(d))):
+    if not dependency_dirs(d, name, session_of(d)):
         errors.append(f"依る spec {name} がこのセッションの記録に無い。依る spec を先に承認する")
     text = COMMENT_BLOCK.sub("", section((d / "spec.md").read_text(encoding="utf-8"), "制約") or "")
     if stated_size(text)[0] == "S":
@@ -1031,7 +1044,7 @@ def remember(d, dep):
 
 def enqueue(d, s, by, session, warnings):
     name = after_name(d)
-    deps = [x for x in recorded_specs(session) if x.name == name]
+    deps = dependency_dirs(d, name, session) if name else []
     if name and len(deps) == 1:  # 依る spec が done・block で記録から外れても引けるよう、承認のときに対を残す
         remember(d, deps[0])
     s.update(phase="queued", queued_from=s.get("phase"), queued_at=time.time(), approved_by=by, spec_sha256=sha(d), after=name)  # 手元のパスを残さないため名前だけ（利用する repo では state.json が commit されうる）

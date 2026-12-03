@@ -702,6 +702,55 @@ def test_next_starts_a_dependent_spec_after_cmd_done_dropped_its_dependency_from
     assert state(b)["phase"] == "building" and state(b)["after"] == a.name, state(b).get("blocked", {}).get("reason")
 
 
+def done_dependency(repo, name_of=lambda a: a.name):
+    """a に着手して done にし（記録から外れる）、a と、a に依る b（依る spec の名前は name_of(a)）を返す。
+    b は a が done になる前に作る（done の後は repo が既存になり、M の spec に影響範囲の節が要る）。b はまだ承認しない。"""
+    subprocess.run([*GIT, "commit", "-q", "--allow-empty", "-m", "c0"], cwd=repo, check=True)
+    a = spec(repo, "a")
+    b = spec(repo, "b", after=type("Name", (), {"name": name_of(a)}), size="M")
+    queue(repo, a)
+    assert line(repo, "next").returncode == 0 and state(a)["phase"] == "building"
+    finish(repo, a)
+    return a, b
+
+
+def lineup_pairs():
+    sys.path.insert(0, str(PLUGIN / "scripts"))
+    import after
+    return after.pairs()
+
+
+def test_queue_accepts_a_dependency_that_cmd_done_dropped_from_the_record_and_next_starts_on_it(repo):
+    a, b = done_dependency(repo)
+    queue(repo, b)  # 依る spec が記録に無くても、同じ置き場の done の spec を引いて通る
+    assert state(b)["phase"] == "queued" and state(b)["after"] == a.name
+    assert lineup_pairs()[str(b.resolve())] == str(a.resolve())
+    r = line(repo, "next")
+    assert r.returncode == 0, r.stdout + r.stderr
+    assert state(b)["phase"] == "building" and state(b)["after"] == a.name, state(b).get("blocked", {}).get("reason")
+
+
+@pytest.mark.parametrize("case", ["no_such_spec", "not_done", "unreadable_state", "state_not_a_dict", "path_with_slash", "dot_dot"])
+def test_queue_refuses_a_dependency_missing_from_the_record_unless_it_is_a_done_spec_of_the_same_place(repo, case):
+    name = {"no_such_spec": "2026-01-01-no-such-spec", "not_done": "2026-01-01-draft", "unreadable_state": "2026-01-01-broken",
+            "state_not_a_dict": "2026-01-01-list", "dot_dot": ".."}.get(case)
+    a, b = done_dependency(repo, lambda a: name or f"../specs/{a.name}")  # path_with_slash は置き場の外を経由して a の done を指す名前
+    if case in ("not_done", "unreadable_state", "state_not_a_dict"):
+        d = a.parent / name
+        d.mkdir()
+        (d / "state.json").write_text({"not_done": json.dumps({"phase": "blocked"}), "unreadable_state": "{", "state_not_a_dict": "[]"}[case], encoding="utf-8")
+    user_says(repo)
+    r = run(repo, "approve", str(b), "--by", "OK", "--queue")
+    assert r.returncode == 1 and r.stdout.strip().splitlines() == [f"ERROR: 依る spec {b_after(b)} がこのセッションの記録に無い。依る spec を先に承認する"], r.stdout
+    assert state(b)["phase"] == "discovery" and str(b.resolve()) not in lineup_pairs()
+
+
+def b_after(b):
+    sys.path.insert(0, str(PLUGIN / "scripts"))
+    import after
+    return after.after_name(b)
+
+
 def test_next_keeps_a_dependent_spec_queued_after_cmd_block_dropped_its_dependency_from_the_record(repo, tmp_path):
     a, b = dependent_pair(repo, tmp_path, True)
     r = run(repo, "block", str(a), "--req", "R1", "--reason", "x", "--evidence", "y")
