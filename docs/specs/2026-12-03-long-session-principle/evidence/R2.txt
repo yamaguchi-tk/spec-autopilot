@@ -1,0 +1,12 @@
+- commit: b59bc564907e937ae57985a297041ae5d602808e
+
+$ python3 .autopilot-qa/check.py
+R1 pass
+R2 pass
+R3 pass
+
+$ grep -n "references/principles/index.md" plugins/spec-autopilot/commands/autopilot.md
+32:どの段でも、人に問う・示す・待つ・規則を足す・セッションを分ける前に `references/principles/index.md`（原則の索引）を読む。
+
+$ grep -n "sessions.md" plugins/spec-autopilot/references/principles/index.md
+8:- `references/principles/sessions.md`: 複数の作業は同じセッションで続けて回す。セッションを分けるのは決まった 5 つの場合だけ
