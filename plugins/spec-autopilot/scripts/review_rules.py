@@ -145,7 +145,7 @@ def dirty_message(root, dirty):
         subs = set()
     named = [p.strip('"') for p in dirty if p.strip('"') in subs]
     hint = (f"。submodule の中（{', '.join(named)}）の変更は、中で commit するか、ビルドの出力などは submodule の .gitignore か "
-            ".git/modules/<path>/info/exclude で除く") if named else ""
+            "`git -C <path> rev-parse --git-path info/exclude` が示すファイルで除く") if named else ""
     return f"commit していないコードがある: {', '.join(dirty)}{hint}"
 
 

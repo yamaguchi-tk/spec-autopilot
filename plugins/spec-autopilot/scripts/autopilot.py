@@ -728,7 +728,6 @@ def check(d, stage="all"):
     import deploy
     errors += ladder_errors(s) + review_rules.review_errors(d, s) + review_rules.round_cap_errors(d, s)
     errors += deploy.stage_errors(d, s, {r: rows[r] for r in reqs if r in rows}, stage)
-    errors += deploy.import_errors(d, s)
     return errors + (deploy.scope_errors(d, s) if stage != "pr" else []) + light_errors(d, s), notes
 
 

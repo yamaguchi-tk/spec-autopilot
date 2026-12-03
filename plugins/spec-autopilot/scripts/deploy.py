@@ -7,6 +7,7 @@ import time
 from pathlib import Path
 
 import carry
+import iac_import
 import stages
 from stages import COMMENT_BLOCK, MAX_REWORKS, QA_ROW, repo_root, section
 
@@ -181,79 +182,13 @@ def playbook_names(text):
 
 
 EMPTY_TREE = "4b825dc642cb6eb9a060e54bf8d69288fbee4904"
-IMPORT_HCL = re.compile(r"^[ \t]*import[ \t]*\{", re.M)  # HCL の import ブロックの始まり
-IMPORT_FILE = re.compile(r"\.(tf|tofu)(\.json)?$")
-
-
-def _git(root, *args):
-    out = subprocess.run(["git", *args], cwd=root, capture_output=True)
-    if out.returncode:
-        raise RuntimeError(out.stderr.decode("utf-8", "replace").strip() or f"git {args[0]} が {out.returncode} で終わった")
-    return out.stdout
-
-
-def _blocks(path, data):
-    """ファイルの import ブロックの集合（空白をそろえた本文。.tf.json はトップレベルの "import" の要素）。読めない .tf.json は ValueError。"""
-    text = data.decode("utf-8", "replace")
-    if path.endswith(".json"):
-        v = json.loads(text).get("import") if text.strip() else None  # dict でない JSON は AttributeError になるので下で ValueError にする
-        return {json.dumps(x, sort_keys=True) for x in (v if isinstance(v, list) else [v] if v is not None else [])}
-    found = set()
-    for m in IMPORT_HCL.finditer(text):
-        depth, i = 0, m.end() - 1
-        for i in range(m.end() - 1, len(text)):
-            depth += {"{": 1, "}": -1}.get(text[i], 0)
-            if depth == 0:
-                break
-        found.add(" ".join(text[m.start():i + 1].split()))
-    return found
-
-
-def _blocks_at(root, rev, names):
-    """rev の names（無いファイルは飛ばす）の import ブロックを、ファイルごとに返す。中身は blob を直に読むので、diff の設定・属性・filter に依らない。"""
-    out = {}
-    for n in names:
-        if not rev or subprocess.run(["git", "cat-file", "-e", f"{rev}:{n}"], cwd=root, capture_output=True).returncode:
-            continue
-        try:
-            out[n] = _blocks(n, _git(root, "cat-file", "blob", f"{rev}:{n}"))
-        except (ValueError, AttributeError) as e:
-            raise RuntimeError(f"{n} を JSON として読めない（{rev[:8]}）") from e
-    return out
-
-
-def _integration_base(root, head):
-    """統合先（origin の既定の枝）と head の merge-base。引けなければ None（統合先の分を引かず、止める側に倒す）。"""
-    try:
-        return _git(root, "merge-base", head, "refs/remotes/origin/HEAD").decode().strip() or None
-    except RuntimeError:
-        return None
-
-
-def added_import_blocks(root, start, head):
-    """start..head で変わった IaC のファイルのうち、足した・書き換えた import ブロックのあるもの。
-    変わったファイルの start と統合先の merge-base の時点のブロック（移動元を含む）にあるものは数えない。git が落ちたら RuntimeError。"""
-    changed = [n for n in _git(root, "diff", "--name-only", "-z", "--no-color", *carry.GATE_DIFF, start, head).decode("utf-8", "surrogateescape").split("\0")
-               if IMPORT_FILE.search(n)]
-    known = set()
-    for rev in (start, _integration_base(root, head)):
-        for b in _blocks_at(root, rev, changed).values():
-            known |= b
-    return sorted(n for n, b in _blocks_at(root, head, changed).items() if b - known)
 
 
 def import_errors(d, s):
-    """playbook に iac-import が無い spec の差分に import ブロックがあれば ERROR（評価役の読み落としの後ろの守り。スクリプトの terraform import は拾わない）。"""
+    """playbook に iac-import が無い spec の差分の取り込みの ERROR（iac_import.py）。"""
     if "iac-import" in playbook_names((d / "spec.md").read_text(encoding="utf-8")):
         return []
-    try:
-        files = added_import_blocks(repo_root(d), s.get("start") or EMPTY_TREE, "HEAD")  # 着手の commit が無い repo は全部を差分に数える
-    except (OSError, RuntimeError) as e:
-        return [f"取り込みの検査で差分を読めない（{e}）"]
-    if not files:
-        return []
-    return [f"差分に import ブロックがある（{', '.join(files)}）のに playbook に iac-import が無い。取り込みの spec を iac-import で合意し直す"
-            "（範囲がマージ以上で戻し方が revert のままだと、revert をマージしたときに取り込んだ資源を消す）"]
+    return iac_import.import_errors(repo_root(d), s.get("start") or EMPTY_TREE)  # 着手の commit が無い repo は全部を差分に数える
 
 
 def scope_of(d):
@@ -430,12 +365,13 @@ def deploys_of_last_merge(d, s):
 
 
 def stage_errors(d, s, rows, stage="all"):
-    """段ごとの証拠の要求（stages.check）を、検査の時点・積んだ要件・最後のマージとそのデプロイの時刻で当てる。"""
+    """段ごとの証拠の要求（stages.check）を、検査の時点・積んだ要件・最後のマージとそのデプロイの時刻で当てる。取り込みの検査（import_errors）も合わせて返す。"""
     parked = {p.get("req") for p in parked_ops(d, s) if p.get("req")}
     deployed = qa_origins(d, s)
     merges = s.get("merges") or []
     errors = stages.check(d, rows, parked, max(deployed) if deployed else None, stage,
                           merges[-1].get("sha") if merges else None, s.get("reviews") or [], s.get("approved_at"), no_deploy(d))
+    errors += import_errors(d, s)
     if going_back(s):
         late = stages.deployed_reqs((d / "spec.md").read_text(encoding="utf-8"))
         errors += [f"{rid} は段がデプロイ後で、本番は spec のマージを戻した後なので pass にしない（unverified にして park で積む）"

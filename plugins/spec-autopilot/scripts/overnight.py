@@ -676,20 +676,25 @@ def cmd_applied(a):
     if not s["done_at"] <= at <= time.time() + 60:
         print("ERROR: --at が done より前か未来（apply が終わった時刻を渡す）")
         return 1
-    if s.get("applied_at") is not None and abs(s["applied_at"] - at) >= 1:
-        print("ERROR: apply の時刻は記録済みで、--at と違う（記録済みの時刻は変えない）")
-        return 1
+    if s.get("applied_at") is not None:
+        if abs(s["applied_at"] - at) >= 1:
+            print("ERROR: apply の時刻は記録済みで、--at と違う（記録済みの時刻は変えない）")
+            return 1
+        return _print_applied(s)  # 同じ時刻の打ち直しは、後に記録したマージの順によらず記録済みとして通す
     if not got(s, "merges", []):
         print(f"ERROR: マージの記録が無い。先に overnight.py merged {d} --pr <n> を打つ（apply はマージの後）")
         return 1
     if at < max(float(m.get("at", 0)) for m in got(s, "merges", [])):
         print("ERROR: --at が最後のマージより前（apply が終わった時刻を渡す）")
         return 1
-    if s.get("applied_at") is None:
-        s["applied_at"] = at
-        if not __import__("runlog").record_after_done(d, s, "applied"):
-            return 1  # runs.jsonl に書けなければ state も書かない（打ち直せば記録できる）
-        state.save_state(d, s)
+    s["applied_at"] = at
+    if not __import__("runlog").record_after_done(d, s, "applied"):
+        return 1  # runs.jsonl に書けなければ state も書かない（打ち直せば記録できる）
+    state.save_state(d, s)
+    return _print_applied(s)
+
+
+def _print_applied(s):
     done_min, applied_min = (round((s[k] - s["created_at"]) / 60, 1) for k in ("done_at", "applied_at"))
     print(f"applied: done まで {done_min} 分、apply まで {applied_min} 分（spec を作ってから）")
     return 0
