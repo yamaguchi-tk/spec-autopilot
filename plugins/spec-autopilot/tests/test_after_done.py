@@ -273,6 +273,7 @@ def test_merged_after_done_marks_a_head_with_code_after_the_review(repo, gh):
     r = night(repo, "merged", str(d), "--pr", "8")
     assert r.returncode == 0, r.stdout + r.stderr
     assert state(d)["merges"][0]["unreviewed"] is True and "評価の後" in r.stdout
+    assert [x.get("unreviewed") for x in rows() if x["kind"] == "merged"] == [True]
 
 
 def test_merged_after_done_refuses_unreadable_times(repo, gh):
@@ -284,3 +285,15 @@ def test_merged_after_done_refuses_unreadable_times(repo, gh):
     r = night(repo, "merged", str(d), "--pr", "7")
     assert r.returncode == 1 and "読めない" in r.stdout + r.stderr
     assert not state(d).get("merges")
+
+
+def test_merged_after_done_accepts_a_rebuilt_head_with_the_same_tree(repo, gh):
+    """stacked PR の分け方で commit を作り直し、評価役の commit を含まなくても、spec の置き場の外が同じなら受ける。"""
+    import subprocess
+    from test_overnight import GIT
+    d = done_spec(repo)
+    subprocess.run([*GIT, "commit", "-q", "--amend", "-m", "rebuilt"], cwd=repo, check=True)
+    gh.answers("pr view", [merged_after(repo, d)])
+    r = night(repo, "merged", str(d), "--pr", "9")
+    assert r.returncode == 0, r.stdout + r.stderr
+    assert "unreviewed" not in state(d)["merges"][0]

@@ -31,6 +31,14 @@ def test_moving_code_into_tests_is_counted(tmp_path):
     assert not stages.only_tests_and_docs(tmp_path, a, b)
 
 
+def test_iac_under_a_test_directory_is_code(tmp_path):
+    """Terraform の test 環境（envs/test/main.tf など）は、テストの置き場に見えてもコードとして数える。"""
+    a, b = moved(tmp_path, "envs/test/main.tf")
+    assert not stages.only_tests_and_docs(tmp_path, a, b)
+    assert all(stages.is_code(p) for p in ("envs/test/main.tf", "test/x.tfvars", "docs/x.hcl", "tests/a.tofu", "env/test/a.tf.json"))
+    assert not any(stages.is_code(p) for p in ("tests/test_a.py", "docs/a.md", "a_test.go"))
+
+
 def test_moving_code_into_the_spec_after_the_close_is_refused(tmp_path):
     a, b = moved(tmp_path, "docs/specs/2026-12-03-x/main.tf")
     assert overnight.after_close_errors(tmp_path, a, b)
@@ -199,3 +207,14 @@ def test_a_tracked_change_inside_a_submodule_is_uncommitted_code(tmp_path):
     import review_rules
     submodule_with(tmp_path, lambda sub: (sub / "a.txt").write_text("b\n", encoding="utf-8"))
     assert review_rules.dirty_code(tmp_path) == ["sub"]
+
+
+def test_the_uncommitted_message_names_how_to_exclude_files_inside_a_submodule(tmp_path):
+    """submodule の中の変更で止まったときは、中のファイルを commit するか submodule 側で除くと名指しする。"""
+    import review_rules
+    submodule_with(tmp_path, lambda sub: (sub / "new.py").write_text("x\n", encoding="utf-8"))
+    (tmp_path / "b.py").write_text("x\n", encoding="utf-8")
+    msg = review_rules.dirty_message(tmp_path, review_rules.dirty_code(tmp_path))
+    assert msg.startswith("commit していないコードがある: ") and "b.py" in msg
+    assert "submodule の中（sub）" in msg and ".gitignore" in msg
+    assert "submodule" not in review_rules.dirty_message(tmp_path, ["b.py"])

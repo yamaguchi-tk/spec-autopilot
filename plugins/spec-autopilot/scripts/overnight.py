@@ -57,7 +57,7 @@ from deploy import (  # noqa: E402
     production_errors, production_label, rollback_cmd, rollback_error,
 )
 from morning import notify, report, task_rows  # noqa: E402（朝の報告と通知は下の層。autopilot.py も morning から呼ぶ）
-from review_rules import dirty_code, input_kinds, round_cap_errors  # noqa: E402
+from review_rules import dirty_code, dirty_message, input_kinds, round_cap_errors  # noqa: E402
 
 
 def got(s, key, empty):
@@ -532,7 +532,7 @@ def every_handoff_errors(d, s, tasks, reqs, root):
     errors = input_handoff_errors(d, s, reqs, root)
     dirty = dirty_code(root)
     if dirty:
-        errors.append(f"commit していないコードがある: {', '.join(dirty)}")
+        errors.append(dirty_message(root, dirty))
     done = checked_tasks(d)[0]
     return errors + [f"{t} が tasks.md で [x] になっていない{example_hint(d, t)}" for t in tasks if t not in done]
 
@@ -624,9 +624,9 @@ def cmd_merged(a):
             print(f"ERROR: PR {a.pr} は done より前にマージされている（PR の番号を確かめる）")
             return 1
         head, root = v.get("headRefOid"), stages.repo_root(d)
-        if not reviewed or not (head == reviewed or contains(root, reviewed, head)):
-            print(f"ERROR: PR {a.pr} の head が、評価役が見た commit（{(reviewed or '?')[:8]}）を含まない（この spec の PR か、head を fetch したかを確かめる。"
-                  "stacked PR で commit を作り直したなら、評価役の commit を含む PR を渡す）")
+        # stacked PR で commit を作り直した head は、spec の置き場の外が評価役の commit と同じなら、この spec の PR とみなす
+        if not reviewed or not (head == reviewed or contains(root, reviewed, head) or (head and stages.same_outside_as(root, head, reviewed))):
+            print(f"ERROR: PR {a.pr} の head が、評価役が見た commit（{(reviewed or '?')[:8]}）を含まず、spec の置き場の外も同じでない（この spec の PR か、head を fetch したかを確かめる）")
             return 1
         if head != reviewed and not stages.only_tests_and_docs(root, reviewed, head):
             entry["unreviewed"] = True  # Update branch・done の後の直しなど。記録はするが、評価の後に変わったことを残す

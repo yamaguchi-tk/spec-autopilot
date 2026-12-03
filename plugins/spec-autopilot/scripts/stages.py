@@ -40,6 +40,11 @@ NEEDS = {DEPLOYED: "手元でできない理由", STAND_IN: "代役の理由"}
 # autopilot.py と deploy.py が借りる spec の文の読み取りと repo の場所（下の層に置き、autopilot.py に依らない）
 TEST_PATH = re.compile(r"(^|/)(tests?|__tests__)/|(^|/)test_[^/]*$|_test\.[^/]+$|\.(test|spec)\.[^/]+$")
 NOT_CODE = re.compile(r"(^|/)docs/|^\.autopilot-qa/")  # テストと docs/ の下は数えない。.md は docs/ の外なら数える（skill・agent など .md が本体の repo があるため）
+IAC_FILE = re.compile(r"\.(tf|tf\.json|tfvars|tfvars\.json|tofu|tofu\.json|hcl)$")  # Terraform の test 環境（envs/test/ など）はテストの置き場に見えても本番の資源を作るので、置き場によらずコードに数える
+
+
+def is_code(path):
+    return bool(IAC_FILE.search(path)) or not (TEST_PATH.search(path) or NOT_CODE.search(path))
 REQ = re.compile(r"^- (R\d+):\s*(\S.*)$", re.M)
 BUDGET = re.compile(r"^- 予算:\s*(\d+)\s*分\s*$", re.M)
 POST_BUDGET = re.compile(r"^- マージ後の予算:\s*(\d+)\s*分\s*$", re.M)
@@ -197,7 +202,7 @@ def only_tests_and_docs(root, a, b):
         changed = git_lines(root, "diff", "--name-only", *carry.GATE_DIFF, f"{a}..{b}")
     except RuntimeError:
         return False
-    return all(TEST_PATH.search(f) or NOT_CODE.search(f) for f in changed)
+    return not any(is_code(f) for f in changed)
 
 
 def plan(text):

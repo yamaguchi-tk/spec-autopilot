@@ -137,6 +137,18 @@ def dirty_code(root):
             if not SPEC_FILES.search(line[3:].strip('"'))]
 
 
+def dirty_message(root, dirty):
+    """commit していないコードの誤りの文。submodule の中の変更は、中で commit するか submodule 側で除くと名指しする（GATE_DIFF は .gitmodules の ignore を上書きする）。"""
+    try:
+        subs = {line.split("\t", 1)[1] for line in git_lines(root, "ls-files", "-s") if line.startswith("160000 ")}
+    except RuntimeError:
+        subs = set()
+    named = [p.strip('"') for p in dirty if p.strip('"') in subs]
+    hint = (f"。submodule の中（{', '.join(named)}）の変更は、中で commit するか、ビルドの出力などは submodule の .gitignore か "
+            ".git/modules/<path>/info/exclude で除く") if named else ""
+    return f"commit していないコードがある: {', '.join(dirty)}{hint}"
+
+
 def closed_handoff(s, now):
     """最後の dispatch を閉じた handoff のうち、tip が now のもの。無ければ None（dispatch の番号の無い旧い記録は閉じていない）。"""
     n = len(s.get("dispatches") or []) - 1
@@ -169,5 +181,5 @@ def review_gate(d, s):
                 "実装役の報告を確かめてから評価役に進む"), now
     dirty = dirty_code(root)
     if dirty:
-        return f"commit していないコードがある: {', '.join(dirty)}", now
+        return dirty_message(root, dirty), now
     return None, now
