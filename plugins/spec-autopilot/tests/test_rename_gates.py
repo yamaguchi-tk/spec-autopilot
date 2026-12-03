@@ -73,3 +73,64 @@ def test_every_gate_diff_uses_the_shared_flags():
     assert carry.GATE_DIFF == ("--no-renames", "--ignore-submodules=none")
     for name in ("carry.py", "stages.py", "overnight.py", "light_rules.py"):
         assert "--ignore-submodules=none" not in src[name] or name == "carry.py", name
+
+
+DECL = {"paths": set(), "names": set(), "callers": set(), "inputs": set(), "others": set()}
+
+
+def test_the_size_counts_code_moved_into_tests(tmp_path):
+    import autopilot
+    subprocess.run(["git", "init", "-q"], cwd=tmp_path, check=True)
+    (tmp_path / "app.py").write_text("x = 1\n", encoding="utf-8")
+    a = commit(tmp_path)
+    (tmp_path / "tests").mkdir()
+    subprocess.run(["git", "mv", "app.py", "tests/app.py"], cwd=tmp_path, check=True)
+    b = commit(tmp_path, "mv")
+    assert autopilot.diff_size(tmp_path, a, b, DECL)[1]["変える"] == 1
+
+
+def test_the_size_counts_an_ignored_submodule_change(tmp_path):
+    import autopilot
+    a, b = ignored_submodule(tmp_path)
+    assert autopilot.diff_size(tmp_path, a, b, DECL)[1]["変える"] == 1
+
+
+def staged_submodule(tmp_path):
+    a, _ = ignored_submodule(tmp_path)
+    subprocess.run(["git", "update-index", "--cacheinfo", f"160000,{'3' * 40},sub"], cwd=tmp_path, check=True)
+
+
+def test_uncommitted_code_counts_a_staged_ignored_submodule_change(tmp_path):
+    import review_rules
+    staged_submodule(tmp_path)
+    assert review_rules.dirty_code(tmp_path) == ["sub"]
+
+
+def test_uncommitted_code_names_the_destination_of_a_staged_move(tmp_path):
+    import review_rules
+    subprocess.run(["git", "init", "-q"], cwd=tmp_path, check=True)
+    (tmp_path / "docs/specs/x").mkdir(parents=True)
+    (tmp_path / "docs/specs/x/a.py").write_text("x = 1\n", encoding="utf-8")
+    commit(tmp_path)
+    (tmp_path / "src").mkdir()
+    subprocess.run(["git", "mv", "docs/specs/x/a.py", "src/a.py"], cwd=tmp_path, check=True)
+    assert review_rules.dirty_code(tmp_path) == ["src/a.py"]
+
+
+def test_the_spec_commit_before_a_rebase_skips_a_staged_ignored_submodule_change(tmp_path):
+    import lineup
+    staged_submodule(tmp_path)
+    (tmp_path / "docs/specs/x").mkdir(parents=True)
+    (tmp_path / "docs/specs/x/spec.md").write_text("a\n", encoding="utf-8")
+    subprocess.run(["git", "add", "docs"], cwd=tmp_path, check=True)
+    head = subprocess.run(["git", "rev-parse", "HEAD"], cwd=tmp_path, capture_output=True, text=True).stdout
+    assert lineup.commit_spec_changes(tmp_path) is None
+    assert subprocess.run(["git", "rev-parse", "HEAD"], cwd=tmp_path, capture_output=True, text=True).stdout == head
+
+
+def test_the_regression_snapshot_sees_a_staged_ignored_submodule_change(tmp_path):
+    import regression
+    a, _ = ignored_submodule(tmp_path)
+    before = regression.snapshot(tmp_path)
+    subprocess.run(["git", "update-index", "--cacheinfo", f"160000,{'3' * 40},sub"], cwd=tmp_path, check=True)
+    assert regression.snapshot(tmp_path) != before
