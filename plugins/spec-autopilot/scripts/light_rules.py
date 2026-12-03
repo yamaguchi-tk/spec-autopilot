@@ -14,7 +14,7 @@ DEFAULT_PROTECTED = ("*.tf", "*.tf.json", "*.tfvars", "*.tfvars.json", "*.tfstat
                      "*guardrails*", "CLAUDE.md", "CLAUDE.local.md", "AGENTS.md", "GEMINI.md", ".claude", ".mcp.json", ".github",
                      ".spec-autopilot")
 CONFIG = Path(".spec-autopilot") / "protected-paths"
-EMPTY_TREE = "4b825dc642cb6eb9a060e54bf8d69288fbee4904"
+EMPTY_TREE = deploy.EMPTY_TREE
 
 
 def config_lines(text):

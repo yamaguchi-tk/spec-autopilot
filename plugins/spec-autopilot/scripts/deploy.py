@@ -180,6 +180,43 @@ def playbook_names(text):
     return {n.strip() for n in m.group(1).split("、")} if m else set()
 
 
+EMPTY_TREE = "4b825dc642cb6eb9a060e54bf8d69288fbee4904"
+IMPORT_LINE = re.compile(r'^\+\s*(?:import\s*\{|"import"\s*:)')  # HCL の import ブロックの始まりと、.tf.json の "import" キー
+
+
+def added_import_blocks(root, start, head):
+    """start..head で足した行に import ブロックのある IaC のファイル（stages.IAC_FILE）。外部 diff・textconv は使わない。git が落ちたら RuntimeError。"""
+    out = subprocess.run(["git", "-c", "core.quotePath=false", "diff", "--no-ext-diff", "--no-textconv", "-U0", *carry.GATE_DIFF, start, head],
+                         cwd=root, capture_output=True, text=True, errors="replace")
+    if out.returncode:
+        raise RuntimeError(out.stderr.strip() or f"git diff が {out.returncode} で終わった")
+    found, path, header = [], None, False
+    for line in out.stdout.splitlines():
+        if line.startswith("diff --git "):
+            path, header = None, True
+        elif header and line.startswith("+++ "):
+            path = line[6:] if line.startswith("+++ b/") else None
+        elif line.startswith("@@"):
+            header = False
+        elif not header and path and stages.IAC_FILE.search(path) and IMPORT_LINE.match(line) and path not in found:
+            found.append(path)
+    return found
+
+
+def import_errors(d, s):
+    """playbook に iac-import が無い spec の差分に import ブロックがあれば ERROR（評価役の読み落としの後ろの守り。スクリプトの terraform import は拾わない）。"""
+    if "iac-import" in playbook_names((d / "spec.md").read_text(encoding="utf-8")):
+        return []
+    try:
+        files = added_import_blocks(repo_root(d), s.get("start") or EMPTY_TREE, "HEAD")  # 着手の commit が無い repo は全部を差分に数える
+    except (OSError, RuntimeError) as e:
+        return [f"取り込みの検査で差分を読めない（{e}）"]
+    if not files:
+        return []
+    return [f"差分に import ブロックがある（{', '.join(files)}）のに playbook に iac-import が無い。取り込みの spec を iac-import で合意し直す"
+            "（範囲がマージ以上で戻し方が revert のままだと、revert をマージしたときに取り込んだ資源を消す）"]
+
+
 def scope_of(d):
     """範囲の値。節の無い旧い spec は PR まで（今までの完了条件）として扱う。"""
     rows = scope_rows((d / "spec.md").read_text(encoding="utf-8"))
