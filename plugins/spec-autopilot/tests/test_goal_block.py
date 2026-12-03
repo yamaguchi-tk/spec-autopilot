@@ -6,7 +6,7 @@ import time
 import pytest
 
 from test_advisor_approval import both_ran, out
-from test_autopilot import init_spec, repo, run, state, user_says  # noqa: F401
+from test_autopilot import context, init_spec, repo, run, session_start, state, user_says  # noqa: F401
 from test_goal_child import child_spec, parent_goal, queue_by_advisor
 from test_goal_stop import demand, goal_with_children, human_row, set_phase, stop
 
@@ -100,3 +100,27 @@ def test_stop_does_not_demand_a_child_while_a_spec_of_this_session_waits_for_con
     assert run(repo, "approve", str(other), "--by", "OK").returncode == 0
     assert run(repo, "wait", str(other), "--reason", "apply の確認").returncode == 0
     assert stop(repo, tmp_path, human_row()).get("decision") != "block"
+
+
+def blocked_first_child_left_behind(repo):
+    """相談役 2 段で承認して block した子 c1 を残し、子のブランチの外（spec.md の無い作業ツリー）へ切り替えた後。"""
+    parent = parent_goal(repo)
+    c1, _ = queued_children(repo, parent)
+    set_phase(c1, "blocked")
+    leave_branch(c1)
+    return c1
+
+
+def test_status_of_a_blocked_child_runs_from_state_json_after_the_child_spec_md_is_gone(repo):
+    c1 = blocked_first_child_left_behind(repo)
+    r = run(repo, "status", str(c1))
+    assert r.returncode == 0, out(r)
+    assert f"{c1}: phase=blocked" in r.stdout and "人に戻した: R1（x）" in r.stdout and "spec.md が作業ツリーに無い" in r.stdout, out(r)
+    assert "Traceback" not in r.stderr
+
+
+def test_session_start_reports_the_blocked_child_instead_of_unreadable_after_the_child_spec_md_is_gone(repo):
+    c1 = blocked_first_child_left_behind(repo)
+    text = context(session_start(repo))
+    assert f"{c1}: phase=blocked" in text and "人に戻した: R1（x）" in text, text
+    assert f"{c1}: state.json か成果物が読めない" not in text

@@ -1272,7 +1272,12 @@ def status(d):
                 lines.append(f"{rid}: 作り直し {len(adrs)} 回（{', '.join(adrs)}）")
         errors, _ = check(d)
         lines += [f"残り: {e}" for e in errors] or ["残り: なし。autopilot.py done を実行する"]
-    lines.append(outside.status_line(s, d, scope_of(d), reply_needed(s, d)) if phase == "blocked" else handbook.follow(d, s))
+    if phase != "blocked":
+        lines.append(handbook.follow(d, s))
+    elif (d / "spec.md").is_file():
+        lines.append(outside.status_line(s, d, scope_of(d), reply_needed(s, d)))
+    else:  # 子のブランチの外へ切り替えた後。spec.md を読む判定は使えないので、state.json の記録だけで案内する
+        lines.append(outside.detached_line(s, d))
     return lines + goal.handoff_lines(d) + [handbook.next_line(d, s)]
 
 
