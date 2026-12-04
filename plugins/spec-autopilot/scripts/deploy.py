@@ -19,7 +19,7 @@ REQUIRED_FOR_FULL = ("QA の環境", "QA の書き込み先", "デプロイの�
 AUTO_DEPLOY = "マージで自動"
 NO_DEPLOY = "なし（マージした commit で QA）"  # デプロイの workflow が無い repo: 最後のマージの記録を QA の起点にする
 ROUND_KEYS = ("merges", "merged_at", "paused_at_merge", "parked", "qa_runs", "handoffs", "dispatches", "lenses",
-              "rolled_back", "review_launches")
+              "rolled_back", "review_launches", "recheck")
 OPTIONAL_KEYS = ("通知",)  # 無くてよい行（無ければ なし）
 NOTIFY = ("デスクトップ", "Slack の DM", "なし")
 PROFILE = re.compile(r"^[A-Za-z0-9_.-]+$")

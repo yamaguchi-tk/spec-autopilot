@@ -7,6 +7,7 @@ import time
 
 import pytest
 
+from test_agent_gate import REVIEWER, denial, fire  # noqa: F401
 from test_autopilot import PLUGIN, make_done, real_run, repo, run, state, user_says  # noqa: F401（repo は fixture）
 from test_lineup import line
 from test_overnight import GIT, deploy_ok, full_spec, gh, git_head, merged_pr, night  # noqa: F401
@@ -333,3 +334,145 @@ def test_check_asks_for_the_merge_containing_head_after_a_code_change_when_the_e
     commit(repo, "fix.js", msg="code after the carry")
     r = run(repo, "check", str(d))
     assert r.returncode == 1 and CONTAINS in r.stdout
+
+
+RECHECK = "確かめ直しの巡: "
+
+
+def finished_then_head_moved(repo, scope="マージまで"):
+    """実装・handoff・review まで済んで blocked にし、文を直して、別の spec のマージで外のファイルが変わった（dispatch を持ち越さない）spec。"""
+    d = full_spec(repo, scope)
+    make_done(repo, d)
+    block(repo, d)
+    fix_the_words(repo, d)
+    spoil_code(repo, d)
+    return d
+
+
+def recheck_round(repo, scope="マージまで"):
+    d = finished_then_head_moved(repo, scope)
+    r = reapprove(repo, d)
+    return d, r
+
+
+def test_reapproval_of_a_finished_spec_prints_the_recheck_line_and_keeps_the_head_at_approval(repo):
+    d, r = recheck_round(repo)
+    lines = [x for x in r.stdout.splitlines() if x.startswith(RECHECK)]
+    assert len(lines) == 1 and NOT_CARRIED_DISPATCH in r.stdout, r.stdout
+    s = state(d)
+    assert s["recheck"]["tip"] == git_head(repo) and s["recheck"]["at"] <= time.time()
+    assert not s.get("dispatches") and not s.get("handoffs") and s["history"][-1]["handoffs"]
+
+
+def unchecked_task(repo, d):
+    p = d / "tasks.md"
+    p.write_text(p.read_text(encoding="utf-8").replace("- [x] T1", "- [ ] T1"), encoding="utf-8")
+
+
+def no_task(repo, d):
+    (d / "tasks.md").write_text("# タスク\n", encoding="utf-8")
+
+
+def unclosed_dispatch(repo, d):
+    edit_state(d, lambda s: s.update(handoffs=[]))
+
+
+def only_in_a_comment(repo, d):
+    (d / "tasks.md").write_text("# タスク\n\n<!--\n- [x] T1: 例 [R1]\n-->\n", encoding="utf-8")
+
+
+@pytest.mark.parametrize("spoil", [unchecked_task, no_task, unclosed_dispatch, only_in_a_comment])
+def test_reapproval_prints_no_recheck_line_and_keeps_no_head_when_a_condition_is_missing(repo, spoil):
+    d = finished_then_head_moved(repo)
+    spoil(repo, d)
+    r = reapprove(repo, d)
+    assert RECHECK not in r.stdout and "recheck" not in state(d), r.stdout
+
+
+def test_reapproval_that_carries_the_dispatch_prints_no_recheck_line(repo):
+    d = blocked_after_handoff(repo)
+    fix_the_words(repo, d)
+    r = reapprove(repo, d)
+    assert CARRIED_DISPATCH in r.stdout and RECHECK not in r.stdout and "recheck" not in state(d)
+
+
+def test_first_approval_and_approval_after_done_keep_no_recheck_head(repo):
+    d = full_spec(repo, "PR まで")
+    assert "recheck" not in state(d)
+    make_done(repo, d)
+    r = run(repo, "done", str(d))
+    assert r.returncode == 0 and state(d)["phase"] == "done", r.stdout + r.stderr
+    fix_the_words(repo, d)
+    spoil_code(repo, d)
+    r = reapprove(repo, d)
+    assert RECHECK not in r.stdout and "recheck" not in state(d)
+
+
+def launch_reviewer(repo, d):
+    return fire(repo, f"評価して: {d}", agent=REVIEWER)
+
+
+def test_recheck_round_passes_the_reviewer_launch_review_merged_check_and_done_without_a_new_commit(repo, gh):
+    d, _ = recheck_round(repo)
+    head_before = git_head(repo)
+    assert launch_reviewer(repo, d).stdout.strip() == ""  # 評価役の起動は通る（deny が出ない）
+    for rid in ("R1", "R2"):
+        real_run(repo, d, rid)
+    v = run(repo, "review", str(d), "--high", "none")
+    assert v.returncode == 0, v.stdout + v.stderr
+    assert state(d)["reviews"][-1]["sha"] == head_before
+    gh.answers("pr view", [merged_pr(head_before)])
+    m = night(repo, "merged", str(d), "--pr", "9")
+    assert m.returncode == 0, m.stdout + m.stderr
+    c = run(repo, "check", str(d))
+    assert c.returncode == 0, c.stdout + c.stderr
+    done = run(repo, "done", str(d))
+    assert done.returncode == 0, done.stdout + done.stderr
+    assert state(d)["phase"] == "done" and git_head(repo) == head_before
+
+
+CLOSED = "確かめ直しの巡が閉じた"
+
+
+def test_recheck_round_stops_the_reviewer_and_review_after_a_commit_outside_the_spec_and_says_the_round_closed(repo):
+    d, _ = recheck_round(repo)
+    (repo / "later.js").write_text("z\n", encoding="utf-8")
+    commit(repo, "later.js", msg="main wrote code")
+    kind, why = denial(launch_reviewer(repo, d))
+    assert kind == "deny" and CLOSED in why and "overnight.py dispatch" in why
+    v = run(repo, "review", str(d), "--high", "none")
+    assert v.returncode == 1 and CLOSED in v.stdout + v.stderr and "dispatch" in v.stdout + v.stderr
+    assert not state(d).get("reviews")
+
+
+def test_recheck_round_passes_after_a_commit_that_changes_only_the_spec_directory(repo):
+    d, _ = recheck_round(repo)
+    fix_the_words(repo, d, "（文を直した）", "（もう一度直した）")
+    assert launch_reviewer(repo, d).stdout.strip() == ""
+
+
+def test_recheck_round_goes_back_to_the_handoff_requirement_once_a_dispatch_is_made(repo):
+    d, _ = recheck_round(repo)
+    r = night(repo, "dispatch", str(d), "--task", "T1")
+    assert r.returncode == 0, r.stdout + r.stderr
+    kind, why = denial(launch_reviewer(repo, d))
+    assert kind == "deny" and "handoff が閉じていない" in why and CLOSED not in why
+    v = run(repo, "review", str(d), "--high", "none")
+    assert v.returncode == 1 and "handoff が閉じていない" in v.stdout + v.stderr
+
+
+def test_recheck_round_still_stops_the_reviewer_when_code_is_uncommitted(repo):
+    d, _ = recheck_round(repo)
+    (repo / "uncommitted.js").write_text("x\n", encoding="utf-8")
+    kind, why = denial(launch_reviewer(repo, d))
+    assert kind == "deny" and "commit していないコードがある: uncommitted.js" in why
+
+
+def test_next_reapproval_moves_the_recheck_head_to_history_and_counts_again(repo):
+    d, _ = recheck_round(repo)
+    first = state(d)["recheck"]
+    block(repo, d)
+    fix_the_words(repo, d, "（文を直した）", "（もう一度直した）")
+    r = reapprove(repo, d)
+    s = state(d)
+    assert s["history"][-1]["recheck"] == first and "recheck" not in s and RECHECK not in r.stdout

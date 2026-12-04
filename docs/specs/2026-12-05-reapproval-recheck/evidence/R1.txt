@@ -1,0 +1,29 @@
+- commit: c311721ff512b9e981e67d913f34864a41ab749e
+$ python3 .autopilot-qa/check.py plugins/spec-autopilot tip
+  R1 4 つを満たす: 行 1 本、recheck あり（tip 04a0a05e、HEAD 04a0a05e）
+  R1 [X] と [x] が混ざる: 行 1 本、recheck あり（tip 1b4461a6、HEAD 1b4461a6）
+  R1 [ ] にした: 行 0 本、recheck なし
+  R1 [x] と [ ] が混ざる: 行 0 本、recheck なし
+  R1 タスクが 0: 行 0 本、recheck なし
+  R1 tasks.md が無い: 行 0 本、recheck なし
+  R1 コメントの中だけ: 行 0 本、recheck なし
+  R1 handoff が無い: 行 0 本、recheck なし
+  R1 UTF-8 でない tasks.md の後の check: rc 1 「UnicodeDecodeError: 'utf-8' codec can't decode byte 0xff in position 2: invalid start byte」
+  R1 UTF-8 でない tasks.md: 行 0 本、recheck なし
+  R1 最後の dispatch が開いている（dispatch rc 0）: 行 0、recheck なし
+  R1 dispatch を持ち越す: 持ち越しの行 あり、行 0、recheck なし
+  R1 最初の承認: recheck なし／done（rc 0）の後の承認し直し: 行 0、recheck なし
+R1 pass
+$ python3 .autopilot-qa/check.py .autopilot-qa/base/plugins/spec-autopilot base   （base 6851c765 を git archive で写したもの）
+  R1 4 つを満たす: 行 0 本、recheck なし
+  R1 [X] と [x] が混ざる: 行 0 本、recheck なし
+  R1 [ ] にした: 行 0 本、recheck なし
+  R1 [x] と [ ] が混ざる: 行 0 本、recheck なし
+  R1 タスクが 0: 行 0 本、recheck なし
+  R1 tasks.md が無い: 行 0 本、recheck なし
+  R1 コメントの中だけ: 行 0 本、recheck なし
+  R1 handoff が無い: 行 0 本、recheck なし
+  R1 最後の dispatch が開いている（dispatch rc 0）: 行 0、recheck なし
+  R1 dispatch を持ち越す: 持ち越しの行 あり、行 0、recheck なし
+  R1 最初の承認: recheck なし／done（rc 0）の後の承認し直し: 行 0、recheck なし
+R1 base-ok
