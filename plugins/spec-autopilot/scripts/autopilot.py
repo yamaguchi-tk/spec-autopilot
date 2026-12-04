@@ -971,6 +971,8 @@ def cmd_lint(a):
         errors, warnings = lint(Path(a.dir), at_approve=a.goal, preflight=True, goal=a.goal, ahead=ahead_minutes(Path(a.dir)) if a.queue else 0)
         errors += consent.refusals(Path(a.dir), goal=True) if a.goal else []  # approve --goal が人の発言のほかで断る検査（依る spec・phase・ADR 行）
     except OSError as e:  # spec.md や state.json を開けない（読み取り権が無い）。traceback にせず、lint を通せないと返す
+        if isinstance(e, (FileNotFoundError, NotADirectoryError)) and not os.path.lexists(os.path.join(a.dir, "state.json")):
+            raise  # state.json の無いディレクトリは、enter が state.missing_line の 1 行にする（Issue 306）
         return report([f"spec.md を読めない（{type(e).__name__}）。{a.dir} の権限を確かめる"], [], "")
     code = report(errors, warnings, "lint: OK")
     if not errors:
