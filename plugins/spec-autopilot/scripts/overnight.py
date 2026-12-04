@@ -583,8 +583,12 @@ def cmd_ready(a):
 REFUSE_ROLLBACK = "ロールバックは人が打つ手順なので、agent は戻さない。block --no-rollback で人に渡す"
 
 
-def refuses_rollback(d):
-    """戻しを断る spec（ロールバックが人の手順、または playbook が iac）か。断るなら理由を出す。"""
+def refuses_rollback(d, s):
+    """戻しを断る spec（ロールバックが人の手順、または playbook が iac）か。断るなら理由を出す。
+    spec.md が承認の後に変わっていたら、書き換えで断りを外せるので、承認した中身を確かめられず断る。"""
+    if building.sha(d) != s.get("spec_sha256"):
+        print("ERROR: spec.md が承認の後に変わっていて、戻すかを承認した spec で決められないので、agent は戻さない。block --no-rollback で人に渡す")
+        return True
     if agent_cannot_rollback((d / "spec.md").read_text(encoding="utf-8")):
         print("ERROR: " + REFUSE_ROLLBACK)
         return True
@@ -593,7 +597,7 @@ def refuses_rollback(d):
 
 def ready_rollback(d, s, pr):
     """戻す PR: 評価役の巡は要らない。PR の head が spec のマージを戻していて、その head で CI が通っている。"""
-    if refuses_rollback(d):
+    if refuses_rollback(d, s):
         return 1
     v = gh_json("pr", "view", str(pr), "--json", "state,headRefOid,baseRefOid")
     pr_head = v.get("headRefOid")
@@ -614,7 +618,7 @@ def cmd_merged(a):
     s = state.load_state(d)
     if s.get("phase") not in ("building", "done"):
         out.refuse(s, "merged は自走中（building）か done の後だけ受ける（範囲が「PR まで」の spec は done の後にマージする）")
-    if a.rollback and refuses_rollback(d):
+    if a.rollback and refuses_rollback(d, s):
         return 1
     if s.get("phase") == "done" and scope_of(d) != PR:
         print(f"ERROR: done の後のマージの記録は、範囲が「{PR}」の spec だけ（範囲がマージ以上の spec は自走の中でマージを記録する）")

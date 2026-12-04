@@ -6,7 +6,7 @@ import time
 import pytest
 
 from test_deploy_equivalence import CMD, FULL, MERGE, PR, REVERT, build, merge, smoke, spec
-from test_overnight import deployed, gh, git_head, night, scoped  # noqa: F401（gh は fixture）
+from test_overnight import deployed, full_spec, gh, git_head, night, scoped  # noqa: F401（gh は fixture）
 from test_autopilot import init_spec, make_done, repo, run, state, stop_hook, user_says  # noqa: F401（repo は fixture）
 from test_rollback import base_commit, merged_and_deployed, smoke as smoke_qa  # noqa: F401
 
@@ -93,6 +93,38 @@ def test_human_rollback_returns_the_procedure_text():
     assert deploy.human_rollback(spec(rows={"ロールバック": CMD})) is None
 
 
+def cli_lint(repo, scope, playbook, rollback):
+    d = init_spec(repo)
+    text = scoped(scope, **{"ロールバック": rollback}).replace("- playbook: feature", f"- playbook: {playbook}")
+    (d / "spec.md").write_text(deployed(text) if scope == FULL else text, encoding="utf-8")
+    return d, run(repo, "lint", str(d))
+
+
+@pytest.mark.parametrize("rollback", ["", REVERT, "コマンド: ./deploy.sh"], ids=["empty", "revert", "command"])
+def test_cli_lint_and_approve_refuse_an_iac_merge_spec_without_a_procedure(repo, rollback):
+    d, r = cli_lint(repo, MERGE, "iac", rollback)
+    assert r.returncode == 1, r.stdout
+    assert "「手順: <人が打つ戻し方>」にする" in r.stdout, r.stdout
+    user_says(repo)
+    a = run(repo, "approve", str(d), "--by", "OK")
+    assert a.returncode != 0 and "「手順: <人が打つ戻し方>」にする" in a.stdout + a.stderr
+
+
+def test_cli_lint_takes_an_iac_merge_spec_with_a_procedure(repo):
+    _, r = cli_lint(repo, MERGE, "iac", PROC)
+    assert "手順: <人が打つ戻し方>" not in r.stdout, r.stdout
+
+
+def test_cli_lint_does_not_demand_a_procedure_for_an_iac_spec_that_stops_at_the_pr(repo):
+    _, r = cli_lint(repo, PR, "iac", "")
+    assert "手順: <人が打つ戻し方>" not in r.stdout, r.stdout
+
+
+def test_lint_demands_a_procedure_for_an_empty_rollback_of_an_iac_merge_spec():
+    errors = rollback_errors({"範囲": MERGE, "ロールバック": ""}, "iac")
+    assert any("手順: <人が打つ戻し方>" in e for e in errors), errors
+
+
 # --- R3: 戻したと記録する 3 つの入口 ---
 
 def refuses(r):
@@ -120,10 +152,37 @@ def test_a_procedure_spec_refuses_ready_merged_and_rolled_back_even_when_broken(
     assert_three_entrances_refuse_and_record_nothing(repo, d, tmp_path)
 
 
+def test_a_feature_spec_with_a_procedure_refuses_the_three_rollback_entrances(repo, gh, tmp_path):
+    d = full_spec(repo, FULL, **{"ロールバック": PROC})
+    assert_three_entrances_refuse_and_record_nothing(repo, d, tmp_path)
+
+
+def test_an_iac_merge_spec_with_a_procedure_refuses_the_three_rollback_entrances(repo, gh, tmp_path):
+    d = iac_spec(repo, MERGE, **{"ロールバック": PROC})
+    assert_three_entrances_refuse_and_record_nothing(repo, d, tmp_path)
+
+
 @pytest.mark.parametrize("rollback", [REVERT, "コマンド: ./rollback.sh"])
 def test_an_iac_playbook_spec_refuses_the_three_rollback_entrances_without_a_procedure(repo, gh, tmp_path, rollback):
     d = iac_spec(repo, PR, **{"ロールバック": rollback})  # 範囲が PR までなら lint は revert・コマンドも受ける
     assert_three_entrances_refuse_and_record_nothing(repo, d, tmp_path)
+
+
+@pytest.mark.parametrize("rewrite", [
+    {"- playbook: iac": "- playbook: feature", PROC: REVERT},
+    {"- playbook: iac": "- playbook: feature", PROC: "コマンド: ./rollback.sh"},
+], ids=["to_revert", "to_command"])
+def test_a_spec_rewritten_after_approval_refuses_ready_and_merged_rollback(repo, gh, rewrite):
+    d = iac_spec(repo, MERGE, **{"ロールバック": PROC})
+    before = state(d)
+    text = (d / "spec.md").read_text(encoding="utf-8")
+    for old, new in rewrite.items():
+        assert old in text
+        text = text.replace(old, new)
+    (d / "spec.md").write_text(text, encoding="utf-8")
+    assert refuses(night(repo, "ready", str(d), "--pr", "8", "--rollback"))
+    assert refuses(night(repo, "merged", str(d), "--pr", "8", "--rollback", "--reason", "smoke が落ちた"))
+    assert state(d).get("merges") == before.get("merges")
 
 
 # --- R4: 本番が良くないときの文 ---

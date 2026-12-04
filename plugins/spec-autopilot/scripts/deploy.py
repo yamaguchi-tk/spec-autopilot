@@ -183,7 +183,7 @@ def scope_lint(text, root=None):
 def _iac_errors(text, rows):
     """playbook が iac で範囲がマージ以上なら、ロールバックは人が打つ手順にする（agent は IaC の本番を戻さない。Issue #291）。"""
     value = rows.get("ロールバック")
-    if rows.get("範囲") not in (FULL, MERGE) or not value or HUMAN_ROLLBACK.match(value) or not iac_playbook(text):
+    if rows.get("範囲") not in (FULL, MERGE) or value is None or HUMAN_ROLLBACK.match(value) or not iac_playbook(text):
         return []
     return [f"playbook が {IAC} で範囲が「{rows['範囲']}」なので、`- ロールバック:` は「手順: <人が打つ戻し方>」にする"
             f"（agent は IaC の本番を戻さず、人が spec の手順で戻す。今は「{value}」）"]
