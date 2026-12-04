@@ -1,0 +1,16 @@
+- commit: 611037bbb979e4e0bca3a40daadb521f75fa5ad4
+変異: .autopilot-qa/mut-R2-1.patch（overnight.py:737 の `if not deployed or f.stat().st_mtime <= max(deployed):` を `if not deployed:` にする）。当てた後に git apply -R で戻し、git diff --quiet HEAD で戻ったことを確かめた
+$ sh .autopilot-qa/mut-R2.sh
+.                                                                        [100%]
+1 passed in 2.29s
+F                                                                        [100%]
+>       assert r.returncode == 1 and "最後に終わったデプロイの待ち" in r.stderr
+E       AssertionError: assert (0 == 1)
+E        +  where 0 = CompletedProcess(args=[...'--smoke', 'pass'], returncode=0, stdout='qa: 記録した。本番: 確かめた\n', stderr='').returncode
+plugins/spec-autopilot/tests/test_overnight.py:304: AssertionError
+FAILED plugins/spec-autopilot/tests/test_overnight.py::test_qa_refuses_evidence_from_before_the_deploy
+1 failed in 2.24s
+mutant exit=1
+R2 pass
+$ git status --short
+（出力なし）
