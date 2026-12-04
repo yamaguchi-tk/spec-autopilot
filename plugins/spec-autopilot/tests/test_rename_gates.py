@@ -216,3 +216,22 @@ def test_the_uncommitted_message_names_how_to_exclude_files_inside_a_submodule(t
     assert msg.startswith("commit していないコードがある: ") and "b.py" in msg
     assert "submodule の中（sub）" in msg and ".gitignore" in msg
     assert "submodule" not in review_rules.dirty_message(tmp_path, ["b.py"])
+
+
+def test_the_spec_commit_before_a_rebase_names_the_failed_git_step_and_prints_its_stderr(tmp_path, capsys):
+    """Issue 249 の診断: docs/specs の変更を commit できないとき、理由に失敗した git のサブコマンドと終了コードを書き、git の stderr を標準エラーに出す。
+    stderr は手元のパスを含みうるので、理由（state に入る）には入れない。"""
+    import lineup
+    subprocess.run(["git", "init", "-q"], cwd=tmp_path, check=True)
+    (tmp_path / "docs/specs/x").mkdir(parents=True)
+    (tmp_path / "docs/specs/x/spec.md").write_text("a\n", encoding="utf-8")
+    commit(tmp_path)
+    for k, v in (("user.name", "t"), ("user.email", "t@t"), ("commit.gpgsign", "false")):  # CI の runner には git の identity が無い（hook より先に落ちないように）
+        subprocess.run(["git", "config", k, v], cwd=tmp_path, check=True)
+    (tmp_path / "docs/specs/x/spec.md").write_text("b\n", encoding="utf-8")
+    hook = tmp_path / ".git/hooks/pre-commit"
+    hook.write_text("#!/bin/sh\necho hook-marker-249 >&2\nexit 1\n", encoding="utf-8")
+    hook.chmod(0o755)
+    err = lineup.commit_spec_changes(tmp_path)
+    assert err == "載せ替えの前に docs/specs の変更を commit できない（git commit の終了コード 1）"
+    assert "hook-marker-249" in capsys.readouterr().err
