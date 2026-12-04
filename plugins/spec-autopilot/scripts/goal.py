@@ -48,7 +48,10 @@ def record(d, by, scope, reqs=None):
 def goal_at(g):
     """goal の記録の at（目的の承認の時刻）。数（bool・nan・inf を除く）でなければ None。"""
     at = g.get("at") if isinstance(g, dict) else None
-    return float(at) if isinstance(at, (int, float)) and not isinstance(at, bool) and math.isfinite(at) else None
+    try:  # float にできない桁数の整数（OverflowError）も読めないとみなす
+        return float(at) if isinstance(at, (int, float)) and not isinstance(at, bool) and math.isfinite(at) else None
+    except OverflowError:
+        return None
 
 
 def approved_at(d):
@@ -206,7 +209,7 @@ def child_errors(d, scope, session, origin):
     """子の承認の条件（親が目的として承認されている・自走の範囲の節が親と同じ・`- 親の要件:` が全部親にある・相談役の条件）
     を満たさないものの一覧と、数えなかった確かめられないの主張の (errors, excused)。errors が空なら通る。足りない条件は全部挙げる。
     origin は承認の起点（consent.origin。lint が通した中身なら lint が初めて見た時刻で、spec.md の最後の変更とは限らない）。"""
-    errors, goal_at = [], 0.0
+    errors, since_goal = [], 0.0
     names, reqs_lines = parent_lines(d)
     name = parent_name(names)
     if name is None:
@@ -224,15 +227,15 @@ def child_errors(d, scope, session, origin):
             errors.append(f"親 spec {name} が目的として承認されていない（`approve --goal` の記録が無い）")
         elif g["scope_sha256"] != scope:
             errors.append("`## 自走の範囲` の節が親の承認のときと違う（子は親と同じ節だけを受ける）")
-        if g is not None and isinstance(g.get("at"), (int, float)) and not isinstance(g["at"], bool):
-            goal_at = float(g["at"])  # 親の目的の承認より後の、この子についての否を数える（読めなければ全部数える）
+        if g is not None:
+            since_goal = goal_at(g) or 0.0  # 親の目的の承認より後の、この子についての否を数える（読めなければ全部数える）
         if ids is None:
             errors.append(f"親 spec {name} の `## 要件` が読めない")
         elif reqs and (missing := [x for x in reqs if x not in ids]):
             errors.append(f"`- 親の要件:` に親 spec {name} の要件に無い番号がある: {'、'.join(missing)}")
     since = max(origin, last_sibling_queued_at(d, name) if name else 0.0)
     more, excused = advisor_approval.reply_errors(session, since, d)
-    return errors + more + advisor_approval.no_errors(session, goal_at, d), excused
+    return errors + more + advisor_approval.no_errors(session, since_goal, d), excused
 
 
 def cover(parent):
@@ -306,7 +309,7 @@ def withdraw_children(d, table, ids, satisfied):
 
 
 def cmd(a):
-    """goal <親> [--satisfied R<n>].. [--by 文]。受け持ちの表を出し、親の要件が全部どれかの子に挙がり、挙げた子が全部 done なら親を done にする。
+    """goal <親> [--satisfied R<n>.. --by 文]。受け持ちの表を出し、親の要件が全部どれかの子に挙がり、挙げた子が全部 done なら親を done にする。
     --satisfied の要件は、人が別の PR で満たしたと決めたものとして子の判定から外し、親に satisfied_elsewhere を残し、その要件だけを受け持つ done でない子を取り下げる。
     判定と書き込みは spec のディレクトリに掛けたロックの中で、その時点の子と親の記録から求める（同時の呼び出しで done の行を 2 つ書かない）。"""
     d = Path(a.dir)
@@ -331,6 +334,8 @@ def cmd(a):
             return report([], [], "goal: 親はすでに done")
         if getattr(a, "satisfied", None) and goal_at(g) is None:  # 人の発言の門は at を基準にする。読めない親には当てられないので断る
             return report([f"{d.name} の目的の承認の時刻（state.json の goal.at）が読めない。`approve --goal` を人の発言の後でやり直す"], [], "")
+        if getattr(a, "satisfied", None) and goal_at(g) != getattr(a, "gate_at", None):  # 門の後に approve --goal が at を書き換えた
+            return report([f"{d.name} の目的の承認の時刻（goal.at）が、人の発言を確かめた後に変わった。goal --satisfied を打ち直す"], [], "")
         table, ids, unreadable = cover(d)
         if not ids:
             return report([f"{d.name} の `## 要件` が読めない"], [], "")
@@ -360,7 +365,7 @@ def cmd(a):
         os.close(fd)
     release(d)
     withdrawn = withdraw_children(d, table, ids, satisfied)
-    __import__("runlog").record(d, {**s, "approved_at": g.get("at")}, "done", s["done_at"])  # 親に approved_at は無いので、目的の承認の時刻から数える
+    __import__("runlog").record(d, {**s, "approved_at": goal_at(g)}, "done", s["done_at"])  # 親に approved_at は無いので、目的の承認の時刻から数える
     try:
         (d / HANDOFF).unlink(missing_ok=True)  # 区切りのメモの後始末
     except OSError as e:

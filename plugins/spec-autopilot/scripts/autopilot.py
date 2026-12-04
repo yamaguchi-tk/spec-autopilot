@@ -1481,10 +1481,13 @@ def main(argv=None):
     sub.add_parser("active")
     sub.add_parser("anomalies").add_argument("paths", nargs="+")
     a = p.parse_args(argv)
+    if a.cmd == "goal" and a.by and not a.satisfied:
+        gp.error("--by は --satisfied と一緒に使う")
     if a.cmd == "goal" and a.satisfied:
         a.by or gp.error("--satisfied には --by \"<どこで満たしたか>\" が要る")
         if (at := goal.approved_at(Path(a.dir))) is not None:  # 親が読めない・目的でなければ門を当てず、goal.cmd が断る
             require_user_after(Path(a.dir), at, "目的の承認")
+        a.gate_at = at  # goal.cmd はロックの中の goal.at がこれと同じときだけ通す（間に approve --goal が書いた at で門を飛ばさない）
     cmds = {"init": cmd_init, "lint": cmd_lint, "done": cmd_done, "status": cmd_status, "goal": goal.cmd, "check": cmd_check,  # main が呼ばれたときに名前で引く（テストの差し替えが効く）
             "approve": cmd_approve, "block": cmd_block, "wait": cmd_wait, "resume": cmd_resume, "adopt": cmd_adopt, "fail": cmd_fail,
             "review": cmd_review, "rework": cmd_rework, "size": cmd_size, "active": cmd_active, "anomalies": cmd_anomalies}
