@@ -300,7 +300,8 @@ def test_qa_refuses_evidence_from_before_the_deploy(repo, gh, tmp_path):
     assert night(repo, "merged", str(d), "--pr", "7").returncode == 0
     gh.answers("run list", [deploy_ok()])
     assert night(repo, "await", str(d), "--kind", "deploy", "--interval", "0").returncode == 0
-    assert night(repo, "qa", str(d), "--evidence", str(ev), "--smoke", "pass").returncode != 0
+    r = night(repo, "qa", str(d), "--evidence", str(ev), "--smoke", "pass")
+    assert r.returncode == 1 and "最後に終わったデプロイの待ち" in r.stderr
 
 
 def test_check_accepts_a_parked_merge_instead(repo):
