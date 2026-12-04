@@ -6,6 +6,7 @@ import shutil
 import subprocess
 import sys
 import time
+from pathlib import Path
 
 import pytest
 
@@ -14,6 +15,9 @@ from test_autopilot import CLI, context, init_spec, repo, run, session_start, st
 from test_overnight import night
 from test_goal_child import child_spec, parent_goal, queue_by_advisor
 from test_goal_stop import demand, goal_with_children, human_row, set_phase, stop
+from test_light import light
+from test_lineup import line
+from test_advisor_approval import subagent_ran, touch_spec
 
 
 def leave_branch(*dirs):
@@ -196,6 +200,7 @@ NIGHT_COMMANDS = [
     ("agent", "--role", "review"),
     ("await", "--kind", "ci", "--pr", "1"),
     ("merged", "--pr", "1"),
+    ("applied", "--at", "2026-01-01T00:00:00Z"),
     ("qa", "--evidence", "x", "--smoke", "pass"),
     ("park", "--kind", "other", "--op", "x", "--reason", "y", "--req", "R1"),
     ("handoff", "--task", "T1"),
@@ -242,3 +247,79 @@ def test_every_command_on_an_unreadable_spec_dir_ends_with_the_permission_error_
         assert "権限が無い" in r.stderr or "Permission" in r.stdout, (cmd, out(r))
         assert "作業ツリーに無い" not in r.stdout + r.stderr, (cmd, out(r))
     assert (d / "state.json").read_text(encoding="utf-8") == "{}\n"
+
+
+def lone_state_dir(tmp_path, phase):
+    """state.json だけの spec のディレクトリ（spec.md が作業ツリーに無い）。"""
+    d = tmp_path / "lone"
+    d.mkdir()
+    (d / "state.json").write_text(json.dumps({"phase": phase}) + "\n", encoding="utf-8")
+    return d
+
+
+def assert_refused_in_one_line(r, d, before):
+    assert r.returncode != 0 and "Traceback" not in r.stdout + r.stderr, out(r)
+    assert r.stderr.startswith("ERROR: ") and len(r.stderr.splitlines()) == 1, out(r)
+    assert "spec.md が作業ツリーに無い" in r.stderr, out(r)
+    assert (d / "state.json").read_bytes() == before
+
+
+def test_light_approve_refuses_a_spec_dir_without_spec_md_in_one_line_without_changing_state(repo, tmp_path):
+    d = lone_state_dir(tmp_path, "discovery")
+    before = (d / "state.json").read_bytes()
+    assert_refused_in_one_line(light(repo, "approve", str(d), "--source", "x"), d, before)
+
+
+def test_lineup_hold_refuses_a_spec_dir_without_spec_md_in_one_line_without_changing_state(repo, tmp_path):
+    d = lone_state_dir(tmp_path, "building")
+    before = (d / "state.json").read_bytes()
+    assert_refused_in_one_line(line(repo, "hold", str(d), "--pr", "1"), d, before)
+
+
+SCRIPTS = Path(__file__).resolve().parent.parent / "scripts"
+LOCKED_COMMANDS = [("overnight.py", *c) for c in NIGHT_COMMANDS if c[0] != "raise"] + [("light.py", "approve", "--source", "x"), ("lineup.py", "hold", "--pr", "1")]
+
+
+@pytest.mark.skipif(hasattr(os, "geteuid") and os.geteuid() == 0, reason="root は権限の誤りにならない")
+@pytest.mark.parametrize("exe", list(PYTHONS.values()), ids=list(PYTHONS))
+def test_overnight_light_and_lineup_commands_on_an_unreadable_spec_dir_end_with_the_permission_error_without_traceback(repo, tmp_path, exe):
+    """権限の無い spec のディレクトリ（chmod 0）。overnight.py・light.py・lineup.py の dir を取るサブコマンドは、権限の 1 行で終わる。"""
+    d = tmp_path / "locked"
+    d.mkdir()
+    (d / "state.json").write_text("{}\n", encoding="utf-8")
+    env = {**os.environ, "CLAUDE_CODE_SESSION_ID": "s1"}
+    for script, cmd, *rest in LOCKED_COMMANDS:
+        os.chmod(d, 0)
+        try:
+            r = subprocess.run([exe, str(SCRIPTS / script), cmd, str(d), *rest], cwd=repo, capture_output=True, text=True, env=env, timeout=60)
+        finally:
+            os.chmod(d, 0o755)
+        assert r.returncode != 0 and "Traceback" not in r.stdout + r.stderr, (script, cmd, out(r))
+        assert r.stderr.startswith("ERROR: ") and "権限が無い" in r.stderr and len(r.stderr.splitlines()) == 1, (script, cmd, out(r))
+    assert (d / "state.json").read_text(encoding="utf-8") == "{}\n"
+
+
+def refused_child_left_behind(repo):
+    """親の R1 を受け持つ子 c1 が、相談役の否の後で断られ（phase は discovery のまま）、子のブランチの外へ切り替えた後。R2 の子 c2 は done。"""
+    parent = parent_goal(repo)
+    c1, c2 = child_spec(repo, parent, "c1", "R1"), child_spec(repo, parent, "c2", "R2")
+    set_phase(c2, "done")
+    subagent_ran("fable-advisor", "承認: 否\n", asked=c1)
+    touch_spec(c1)
+    both_ran(asked=c1)
+    r = queue_by_advisor(repo, c1)
+    assert r.returncode == 1 and "lineup.py next" in r.stdout, out(r)
+    assert state(c1)["phase"] == "discovery"
+    leave_branch(c1)
+    return parent, c1
+
+
+def test_goal_command_counts_the_child_the_advisor_refused_as_the_owner_of_its_requirement_after_its_spec_md_is_gone(repo):
+    parent, c1 = refused_child_left_behind(repo)
+    r = run(repo, "goal", str(parent))
+    assert f"R1: {c1.name}（discovery）" in r.stdout and "R1: 子なし" not in r.stdout, out(r)
+
+
+def test_stop_does_not_demand_the_requirement_of_the_child_the_advisor_refused_after_its_spec_md_is_gone(repo, tmp_path):
+    refused_child_left_behind(repo)
+    assert stop(repo, tmp_path, human_row()).get("decision") != "block"

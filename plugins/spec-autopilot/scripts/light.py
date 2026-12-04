@@ -95,7 +95,7 @@ def main(argv=None):
     x.add_argument("dir")
     x.add_argument("--source", required=True)
     a = p.parse_args(argv)
-    return cmd_approve(a)
+    return state.enter(cmd_approve, a)
 
 
 if __name__ == "__main__":

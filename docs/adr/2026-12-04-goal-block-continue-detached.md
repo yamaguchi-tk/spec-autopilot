@@ -22,4 +22,4 @@ R2 の評価で、spec.md が作業ツリーに無い blocked の子に打つサ
 - 価値観で退けた: 3（同じ形の修正を続ける）
 
 ## Consequences
-spec.md の無い spec のディレクトリには、autopilot.py の status・goal のほかは、どのサブコマンドも 1 行の ERROR で断る。overnight.py も同じ。lineup.py は spec のディレクトリを 1 つずつ受け取る入口でないので変えない（next は spec.md の無い子を前の巡のまま扱う）。
+spec.md の無い spec のディレクトリには、autopilot.py の status・goal のほかは、どのサブコマンドも 1 行の ERROR で断る。overnight.py・light.py・lineup.py の hold も同じ（hold は spec のディレクトリを 1 つ受け取り、spec.md の無いディレクトリを 1 行で断る）。lineup.py の next は spec のディレクトリを受け取らないので断らず、spec.md の無い子を前の巡のまま扱う。権限の無い spec のディレクトリ（chmod 0）は、4 つの CLI とも権限の 1 行で終える。
