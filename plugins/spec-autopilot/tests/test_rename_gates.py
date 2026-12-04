@@ -119,7 +119,7 @@ def test_the_size_counts_code_moved_into_tests(tmp_path):
     (tmp_path / "tests").mkdir()
     subprocess.run(["git", "mv", "app.py", "tests/app.py"], cwd=tmp_path, check=True)
     b = commit(tmp_path, "mv")
-    assert autopilot.diff_size(tmp_path, a, b, DECL)[1]["変える"] == 1
+    assert autopilot.diff_size(tmp_path, a, b, DECL)[1]["変える"] == 2  # 移動元と、ファイル名がテストの形でない移動先
 
 
 def test_the_size_counts_an_ignored_submodule_change(tmp_path):
