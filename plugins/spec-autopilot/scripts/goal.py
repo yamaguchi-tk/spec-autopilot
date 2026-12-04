@@ -309,7 +309,7 @@ def withdraw_children(d, table, ids, satisfied):
 
 
 def cmd(a):
-    """goal <親> [--satisfied R<n>].. [--by 文]。受け持ちの表を出し、親の要件が全部どれかの子に挙がり、挙げた子が全部 done なら親を done にする。
+    """goal <親> [--satisfied R<n>.. --by 文]。受け持ちの表を出し、親の要件が全部どれかの子に挙がり、挙げた子が全部 done なら親を done にする。
     --satisfied の要件は、人が別の PR で満たしたと決めたものとして子の判定から外し、親に satisfied_elsewhere を残し、その要件だけを受け持つ done でない子を取り下げる。
     判定と書き込みは spec のディレクトリに掛けたロックの中で、その時点の子と親の記録から求める（同時の呼び出しで done の行を 2 つ書かない）。"""
     d = Path(a.dir)
@@ -334,6 +334,8 @@ def cmd(a):
             return report([], [], "goal: 親はすでに done")
         if getattr(a, "satisfied", None) and goal_at(g) is None:  # 人の発言の門は at を基準にする。読めない親には当てられないので断る
             return report([f"{d.name} の目的の承認の時刻（state.json の goal.at）が読めない。`approve --goal` を人の発言の後でやり直す"], [], "")
+        if getattr(a, "satisfied", None) and goal_at(g) != getattr(a, "gate_at", None):  # 門の後に approve --goal が at を書き換えた
+            return report([f"{d.name} の目的の承認の時刻（goal.at）が、人の発言を確かめた後に変わった。goal --satisfied を打ち直す"], [], "")
         table, ids, unreadable = cover(d)
         if not ids:
             return report([f"{d.name} の `## 要件` が読めない"], [], "")
@@ -363,7 +365,7 @@ def cmd(a):
         os.close(fd)
     release(d)
     withdrawn = withdraw_children(d, table, ids, satisfied)
-    __import__("runlog").record(d, {**s, "approved_at": g.get("at")}, "done", s["done_at"])  # 親に approved_at は無いので、目的の承認の時刻から数える
+    __import__("runlog").record(d, {**s, "approved_at": goal_at(g)}, "done", s["done_at"])  # 親に approved_at は無いので、目的の承認の時刻から数える
     try:
         (d / HANDOFF).unlink(missing_ok=True)  # 区切りのメモの後始末
     except OSError as e:
