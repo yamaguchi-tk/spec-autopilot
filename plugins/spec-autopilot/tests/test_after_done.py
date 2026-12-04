@@ -1,8 +1,10 @@
 """範囲が「PR まで」の spec で、done の後にマージと apply の時刻を記録する。"""
 import json
+import os
+import subprocess
 
 from test_autopilot import approved, make_done, repo, run, state  # noqa: F401
-from test_overnight import git_head, gh, night  # noqa: F401
+from test_overnight import GIT, git_head, gh, night  # noqa: F401
 from test_runlog import rows
 
 
@@ -11,10 +13,42 @@ def iso(epoch):
     return datetime.fromtimestamp(epoch).astimezone().isoformat()
 
 
-def merged_after(repo, d, minutes=30, head=None):
-    """done の後に人がこの spec の PR をマージした gh の応答。"""
+EMPTY_TREE = "4b825dc642cb6eb9a060e54bf8d69288fbee4904"
+
+
+def spec_files(repo, d):
+    """この spec が（起点の無い repo の空の木から）評価役の commit までに変えたファイル。"""
+    if not state(d).get("reviews"):  # 評価役の巡の無い spec（断る側のテスト）
+        return []
+    reviewed = state(d)["reviews"][-1]["sha"]
+    out = subprocess.run(["git", "diff", "--name-only", "--no-renames", EMPTY_TREE, reviewed], cwd=repo, capture_output=True, text=True)
+    return out.stdout.split()
+
+
+def merged_after(repo, d, minutes=30, head=None, files=None, changed=None):
+    """done の後に人がこの spec の PR をマージした gh の応答。files の既定はこの spec が変えたファイル全部。"""
+    paths = spec_files(repo, d) if files is None else files
     return {"out": {"state": "MERGED", "mergedAt": iso(state(d)["done_at"] + minutes * 60), "mergeCommit": {"oid": "m1"},
-                    "headRefOid": head or git_head(repo)}}
+                    "headRefOid": head or git_head(repo), "files": [{"path": p} for p in paths],
+                    "changedFiles": len(paths) if changed is None else changed}}
+
+
+def commit_file(repo, name, text, msg="later"):
+    (repo / name).write_text(text, encoding="utf-8")
+    subprocess.run(["git", "add", name], cwd=repo, check=True)
+    subprocess.run([*GIT, "commit", "-qm", msg], cwd=repo, check=True)
+
+
+def partial_head(repo, d, *names):
+    """評価役の commit から names のファイルだけを同じ中身で持つ、親の無い commit（stacked PR の最後でない PR の head）。"""
+    reviewed = state(d)["reviews"][-1]["sha"]
+    env = {**os.environ, "GIT_INDEX_FILE": str(repo / ".git" / "partial-index"), "GIT_AUTHOR_NAME": "t", "GIT_AUTHOR_EMAIL": "t@example.com",
+           "GIT_COMMITTER_NAME": "t", "GIT_COMMITTER_EMAIL": "t@example.com"}
+    for n in names:
+        blob = subprocess.run(["git", "rev-parse", f"{reviewed}:{n}"], cwd=repo, capture_output=True, text=True, check=True).stdout.strip()
+        subprocess.run(["git", "update-index", "--add", "--cacheinfo", f"100644,{blob},{n}"], cwd=repo, env=env, check=True)
+    tree = subprocess.run(["git", "write-tree"], cwd=repo, env=env, capture_output=True, text=True, check=True).stdout.strip()
+    return subprocess.run(["git", "commit-tree", tree, "-m", "stack 1"], cwd=repo, env=env, capture_output=True, text=True, check=True).stdout.strip()
 
 
 def with_merge(d):
@@ -31,13 +65,24 @@ def applied(repo, d, minutes=1, merge=True):
     return night(repo, "applied", str(d), "--at", iso(state(d)["done_at"] + minutes * 60))
 
 
-def done_spec(repo):
-    d = approved(repo)
+def put(d, **values):
+    s = state(d)
+    s.update(values)
+    (d / "state.json").write_text(json.dumps(s), encoding="utf-8")
+
+
+def done_spec(repo, d=None, start=None):
+    """この spec を done にする。起点（start）のある既存の repo では、起点を handoff の前に入れる（handoff がその時点の HEAD で、
+    この spec が変えたファイルを記録し、done の後の merged はその記録を読む）。"""
+    d = d or approved(repo)
+    if start:
+        put(d, start=start)
+    (repo / "core.js").write_text("export const core = 1\n", encoding="utf-8")  # この spec が変える code のファイル 2 つ
+    (repo / "ui.js").write_text("export const ui = 1\n", encoding="utf-8")
     make_done(repo, d)
     assert run(repo, "done", str(d)).returncode == 0
     s = state(d)  # apply の時刻は「今」より後を受けないので、done を 2 時間前にずらす
-    s.update(created_at=s["created_at"] - 7200, done_at=s["done_at"] - 7200)
-    (d / "state.json").write_text(json.dumps(s), encoding="utf-8")
+    put(d, created_at=s["created_at"] - 7200, done_at=s["done_at"] - 7200)
     return d
 
 
@@ -214,11 +259,12 @@ def test_merged_after_done_refuses_a_merge_before_done(repo, gh):
     assert not state(d).get("merges")
 
 
-def test_merged_after_done_refuses_a_pr_without_the_reviewed_commit(repo, gh):
+def test_merged_after_done_refuses_a_head_that_is_not_in_the_repo(repo, gh):
+    """R6: head が手元で読めなければ、head を fetch するよう言って記録しない。"""
     d = done_spec(repo)
     gh.answers("pr view", [merged_after(repo, d, head="0" * 40)])
     r = night(repo, "merged", str(d), "--pr", "7")
-    assert r.returncode != 0 and "評価役が見た" in r.stdout + r.stderr
+    assert r.returncode == 1 and "手元で読めない" in r.stdout and "fetch" in r.stdout
     assert not state(d).get("merges")
 
 
@@ -261,19 +307,25 @@ def test_applied_refuses_a_time_before_the_last_merge(repo):
     assert "applied_at" not in state(d)
 
 
-def test_merged_after_done_marks_a_head_with_code_after_the_review(repo, gh):
-    """Update branch や done の後の直しで、評価の後にコードが変わった head も、この spec のマージとして印を付けて記録する。"""
-    import subprocess
-    from test_overnight import GIT
+def test_merged_after_done_marks_a_head_whose_code_changed_after_the_review(repo, gh):
+    """R4: done の後の直しで PR が変えた code のファイルの中身が評価役の commit と違う head は、印を付けて記録する。"""
     d = done_spec(repo)
-    (repo / "later.js").write_text("x\n", encoding="utf-8")
-    subprocess.run(["git", "add", "later.js"], cwd=repo, check=True)
-    subprocess.run([*GIT, "commit", "-qm", "update branch"], cwd=repo, check=True)
+    commit_file(repo, "core.js", "export const core = 2\n", "fix after done")
     gh.answers("pr view", [merged_after(repo, d)])
     r = night(repo, "merged", str(d), "--pr", "8")
     assert r.returncode == 0, r.stdout + r.stderr
     assert state(d)["merges"][0]["unreviewed"] is True and "評価の後" in r.stdout
     assert [x.get("unreviewed") for x in rows() if x["kind"] == "merged"] == [True]
+
+
+def test_merged_after_done_does_not_mark_a_head_that_only_merged_the_default_branch(repo, gh):
+    """R4: Update branch で既定のブランチの別のファイルを取り込んだだけの head（PR のファイルは評価役の commit と同じ）には印を付けない。"""
+    d = done_spec(repo)
+    commit_file(repo, "from_main.js", "x\n", "Merge branch main")
+    gh.answers("pr view", [merged_after(repo, d)])
+    r = night(repo, "merged", str(d), "--pr", "8")
+    assert r.returncode == 0, r.stdout + r.stderr
+    assert "unreviewed" not in state(d)["merges"][0]
 
 
 def test_merged_after_done_refuses_unreadable_times(repo, gh):
@@ -287,16 +339,42 @@ def test_merged_after_done_refuses_unreadable_times(repo, gh):
     assert not state(d).get("merges")
 
 
-def test_merged_after_done_accepts_a_rebuilt_head_with_the_same_tree(repo, gh):
-    """stacked PR の分け方で commit を作り直し、評価役の commit を含まなくても、spec の置き場の外が同じなら受ける。"""
-    import subprocess
-    from test_overnight import GIT
+def test_merged_after_done_accepts_the_first_pr_of_a_stack(repo, gh):
+    """R3: stacked PR の最後でない PR（評価役の commit を含まず、spec のファイルの一部を同じ中身で持つ head）は、印を付けずに記録する。"""
     d = done_spec(repo)
-    subprocess.run([*GIT, "commit", "-q", "--amend", "-m", "rebuilt"], cwd=repo, check=True)
-    gh.answers("pr view", [merged_after(repo, d)])
+    head = partial_head(repo, d, "core.js")
+    gh.answers("pr view", [merged_after(repo, d, head=head, files=["core.js"])])
     r = night(repo, "merged", str(d), "--pr", "9")
     assert r.returncode == 0, r.stdout + r.stderr
     assert "unreviewed" not in state(d)["merges"][0]
+
+
+def test_merged_after_done_refuses_a_pr_with_a_code_file_the_spec_did_not_change(repo, gh):
+    """R1: 後に積んだ別の spec の PR（この spec が変えていない code のファイルを変える）は、ファイル名と確かめる文を出して断る。"""
+    d = done_spec(repo)
+    commit_file(repo, "b.js", "export const b = 1\n", "another spec")
+    gh.answers("pr view", [merged_after(repo, d, files=[*spec_files(repo, d), "b.js"])])
+    r = night(repo, "merged", str(d), "--pr", "99")
+    assert r.returncode == 1 and "b.js" in r.stdout and "後に積んだ別の spec の PR でないかを確かめる" in r.stdout
+    assert not state(d).get("merges")
+
+
+def test_merged_after_done_refuses_a_pr_that_shares_no_file_with_the_spec(repo, gh):
+    """R2: この spec が変えたファイルを 1 つも変えない PR（テストのファイルだけ）は断る。"""
+    d = done_spec(repo)
+    gh.answers("pr view", [merged_after(repo, d, files=["other.test.js"])])
+    r = night(repo, "merged", str(d), "--pr", "99")
+    assert r.returncode == 1 and "ERROR" in r.stdout
+    assert not state(d).get("merges")
+
+
+def test_merged_after_done_refuses_a_pr_whose_files_gh_did_not_return_in_full(repo, gh):
+    """R5: gh が files を 100 件で切る（files が changedFiles より少ない）PR は、全部を読めないので見分けられないと言って断る。"""
+    d = done_spec(repo)
+    gh.answers("pr view", [merged_after(repo, d, files=["core.js", "ui.js"], changed=3)])
+    r = night(repo, "merged", str(d), "--pr", "7")
+    assert r.returncode == 1 and "全部を読めない" in r.stdout
+    assert not state(d).get("merges")
 
 
 def test_applied_is_idempotent_after_a_later_merge(repo):
@@ -320,3 +398,134 @@ def test_merged_after_done_refuses_a_merge_after_the_apply_was_recorded(repo, gh
     r = night(repo, "merged", str(d), "--pr", "8")
     assert r.returncode != 0 and "apply を記録した後" in r.stdout + r.stderr
     assert len(state(d)["merges"]) == n
+
+
+def git_out(repo, *args):
+    return subprocess.run([*GIT, *args], cwd=repo, capture_output=True, text=True, check=True).stdout.strip()
+
+
+def done_with_origin(repo):
+    """起点（start）と origin/HEAD のある既存の repo で、この spec を done にする。"""
+    origin = repo.parent / "origin.git"
+    subprocess.run(["git", "init", "-q", "--bare", str(origin)], check=True)
+    (repo / "docs" / "adr").mkdir(parents=True)
+    (repo / "docs" / "adr" / "0000-base.md").write_text("base\n", encoding="utf-8")
+    git_out(repo, "add", "-A")
+    git_out(repo, "commit", "-qm", "base")
+    b0 = git_head(repo)
+    git_out(repo, "remote", "add", "origin", str(origin))
+    git_out(repo, "push", "-q", "origin", "HEAD:refs/heads/main")
+    git_out(repo, "fetch", "-q", "origin")
+    git_out(repo, "symbolic-ref", "refs/remotes/origin/HEAD", "refs/remotes/origin/main")
+    return done_spec(repo, start=b0), b0
+
+
+def test_merged_after_done_accepts_the_spec_pr_before_the_origin_is_fetched(repo, gh):
+    """R1: 起点のある repo で、マージの後に origin を fetch していないこの spec の PR は記録する。"""
+    d, _ = done_with_origin(repo)
+    gh.answers("pr view", [merged_after(repo, d)])
+    r = night(repo, "merged", str(d), "--pr", "21")
+    assert r.returncode == 0, r.stdout + r.stderr
+    assert state(d)["merges"][0]["pr"] == 21
+
+
+def test_merged_after_done_accepts_the_spec_pr_after_a_merge_commit_and_fetch(repo, gh):
+    """R1: 起点のある repo で、merge commit か早送りでマージして git fetch した後（origin/HEAD が評価役の commit を含む）も、この spec の PR を記録する。"""
+    d, _ = done_with_origin(repo)
+    git_out(repo, "push", "-q", "origin", "HEAD:refs/heads/main")
+    git_out(repo, "fetch", "-q", "origin")
+    gh.answers("pr view", [merged_after(repo, d)])
+    r = night(repo, "merged", str(d), "--pr", "22")
+    assert r.returncode == 0, r.stdout + r.stderr
+    assert "unreviewed" not in state(d)["merges"][0]
+
+
+def test_merged_after_done_accepts_the_spec_pr_after_a_squash_merge_and_fetch(repo, gh):
+    """R1: 起点のある repo で、squash でマージして git fetch した後（origin/HEAD が評価役の commit と同じ木の squash commit）も、この spec の PR を記録する。"""
+    d, b0 = done_with_origin(repo)
+    squash = git_out(repo, "commit-tree", git_out(repo, "rev-parse", "HEAD^{tree}"), "-p", b0, "-m", "squash")
+    git_out(repo, "push", "-q", "origin", f"{squash}:refs/heads/main")
+    git_out(repo, "fetch", "-q", "origin")
+    gh.answers("pr view", [merged_after(repo, d)])
+    r = night(repo, "merged", str(d), "--pr", "23")
+    assert r.returncode == 0, r.stdout + r.stderr
+    assert "unreviewed" not in state(d)["merges"][0]
+
+
+def done_after_main_moved(repo, take_in):
+    """起点 B0（x.js あり）の後に既定のブランチが x.js を変え、spec のブランチがそれを take_in（merge は merge --no-ff、
+    rebase は git rebase origin/main）で取り込んでから、起点を B0 にして done にする。"""
+    origin = repo.parent / "origin.git"
+    subprocess.run(["git", "init", "-q", "--bare", str(origin)], check=True)
+    d = approved(repo)
+    commit_file(repo, "x.js", "export const x = 1\n", "base")
+    b0 = git_head(repo)
+    git_out(repo, "remote", "add", "origin", str(origin))
+    git_out(repo, "push", "-q", "origin", "HEAD:refs/heads/main")
+    me = git_out(repo, "rev-parse", "--abbrev-ref", "HEAD")
+    git_out(repo, "checkout", "-q", "-b", "up")
+    commit_file(repo, "x.js", "export const x = 2\n", "main changes x.js")
+    git_out(repo, "push", "-q", "origin", "up:refs/heads/main")
+    git_out(repo, "checkout", "-q", me)
+    git_out(repo, "fetch", "-q", "origin")
+    git_out(repo, "symbolic-ref", "refs/remotes/origin/HEAD", "refs/remotes/origin/main")
+    commit_file(repo, "core.js", "export const core = 0\n", "spec work")
+    if take_in == "merge":
+        git_out(repo, "merge", "-q", "--no-ff", "--no-edit", "origin/main")
+    else:
+        git_out(repo, "rebase", "-q", "origin/main")
+    return done_spec(repo, d, start=b0)
+
+
+def done_after_taking_in_main(repo):
+    return done_after_main_moved(repo, "merge")
+
+
+def test_merged_after_done_refuses_a_pr_touching_only_a_file_the_spec_took_in_from_main(repo, gh):
+    """R1: spec のブランチが merge commit で取り込んだ既定のブランチの変更（x.js）は、この spec が変えたファイルに数えない。x.js だけを変える別の PR は断る。"""
+    d = done_after_taking_in_main(repo)
+    commit_file(repo, "x.js", "export const x = 3\n", "another spec changes x.js")
+    gh.answers("pr view", [merged_after(repo, d, files=["x.js"])])
+    r = night(repo, "merged", str(d), "--pr", "31")
+    assert r.returncode == 1 and "x.js" in r.stdout and "後に積んだ別の spec の PR でないかを確かめる" in r.stdout
+    assert not state(d).get("merges")
+
+
+def test_merged_after_done_accepts_the_spec_pr_after_the_spec_took_in_main(repo, gh):
+    """R1: 既定のブランチを merge commit で取り込んだ spec 自身の PR は、印を付けずに記録する。"""
+    d = done_after_taking_in_main(repo)
+    gh.answers("pr view", [merged_after(repo, d, files=["core.js", "ui.js", "core.test.js"])])
+    r = night(repo, "merged", str(d), "--pr", "32")
+    assert r.returncode == 0, r.stdout + r.stderr
+    assert "unreviewed" not in state(d)["merges"][0]
+
+
+def test_merged_after_done_refuses_a_pr_touching_only_a_file_the_spec_took_in_by_rebase(repo, gh):
+    """R1: spec のブランチが rebase で載せ替えた既定のブランチの変更（x.js）は、この spec が変えたファイルに数えない
+    （handoff が統合先に入る前に記録する）。x.js だけを変える別の PR は断る。"""
+    d = done_after_main_moved(repo, "rebase")
+    commit_file(repo, "x.js", "export const x = 3\n", "another spec changes x.js")
+    gh.answers("pr view", [merged_after(repo, d, files=["x.js"])])
+    r = night(repo, "merged", str(d), "--pr", "33")
+    assert r.returncode == 1 and "x.js" in r.stdout and "後に積んだ別の spec の PR でないかを確かめる" in r.stdout
+    assert not state(d).get("merges")
+
+
+def test_merged_after_done_accepts_the_spec_pr_after_the_spec_rebased_onto_main(repo, gh):
+    """R1: 既定のブランチの上に rebase で載せ替えた spec 自身の PR は、印を付けずに記録する。"""
+    d = done_after_main_moved(repo, "rebase")
+    gh.answers("pr view", [merged_after(repo, d, files=["core.js", "ui.js", "core.test.js"])])
+    r = night(repo, "merged", str(d), "--pr", "34")
+    assert r.returncode == 0, r.stdout + r.stderr
+    assert "unreviewed" not in state(d)["merges"][0]
+
+
+def test_merged_after_done_refuses_a_spec_without_the_record_of_its_files(repo, gh):
+    """R1: handoff が、この spec が変えたファイルを評価役の commit で記録していない spec（この版より前に done にした）は、
+    見分けられないと言って断る。"""
+    d = done_spec(repo)
+    put(d, handoffs=[{k: v for k, v in h.items() if k != "files"} for h in state(d)["handoffs"]])
+    gh.answers("pr view", [merged_after(repo, d)])
+    r = night(repo, "merged", str(d), "--pr", "7")
+    assert r.returncode == 1 and "記録が無い" in r.stdout
+    assert not state(d).get("merges")

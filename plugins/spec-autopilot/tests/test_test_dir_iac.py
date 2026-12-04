@@ -4,7 +4,7 @@ import subprocess
 
 import pytest
 
-from test_after_done import done_spec as done_spec_after, merged_after
+from test_after_done import done_spec as done_spec_after, merged_after, spec_files
 from test_autopilot import existing_spec, make_done, repo, run, state  # noqa: F401（repo は fixture）
 from test_overnight import GIT, full_spec, gh, git_head, night, wait_for_deploy  # noqa: F401（gh は fixture）
 from test_rename_gates import commit
@@ -73,14 +73,20 @@ def test_ready_asks_for_a_re_review_only_after_a_non_test_file_changes(repo, gh,
     assert ("評価役を 1 本だけ回し直して" in r.stdout) is refused
 
 
-@pytest.mark.parametrize("path,unreviewed", [("envs/test/backend.tfbackend", True), ("x.spec.ts", False)])
-def test_merged_marks_unreviewed_only_after_a_non_test_file_changes(repo, gh, path, unreviewed):
+@pytest.mark.parametrize("path,refused", [("envs/test/backend.tfbackend", True), ("x.spec.ts", False)])
+def test_merged_refuses_a_new_non_test_file_but_records_a_new_test_file_unmarked(repo, gh, path, refused):
+    """done の後に足したファイルを PR の files に含めると、test という名前のディレクトリの tfbackend は code に数えて R1 で断り、
+    x.spec.ts はテストに数えて、unreviewed の印を付けずに記録する。"""
     d = done_spec_after(repo)
     _, head = change(repo, [path])
-    gh.answers("pr view", [merged_after(repo, d, head=head)])
+    gh.answers("pr view", [merged_after(repo, d, head=head, files=[*spec_files(repo, d), path])])
     r = night(repo, "merged", str(d), "--pr", "7")
-    assert r.returncode == 0, r.stdout + r.stderr
-    assert (state(d)["merges"][0].get("unreviewed") is True) is unreviewed
+    if refused:
+        assert r.returncode == 1 and path in r.stdout and "後に積んだ別の spec の PR でないかを確かめる" in r.stdout, r.stdout + r.stderr
+        assert not state(d).get("merges")
+    else:
+        assert r.returncode == 0, r.stdout + r.stderr
+        assert [m["pr"] for m in state(d)["merges"]] == [7] and "unreviewed" not in state(d)["merges"][0]
 
 
 @pytest.mark.parametrize("name,counted", [("helper.py", "変える 2・"), ("test_a.py", "変える 1・")])
