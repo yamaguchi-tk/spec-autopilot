@@ -1003,7 +1003,8 @@ def test_an_unreadable_await_row_still_lets_the_rollback_run_to_the_end(repo, gh
     early = tmp_path / "early.txt"
     early.write_text("smoke pass\n", encoding="utf-8")
     os.utime(early, (time.time() - 3600, time.time() - 3600))
-    assert night(repo, "qa", str(d), "--evidence", str(early), "--smoke", "pass").returncode != 0
+    r = night(repo, "qa", str(d), "--evidence", str(early), "--smoke", "pass")
+    assert r.returncode == 1 and "最後に終わったデプロイの待ち" in r.stderr
     assert smoke(repo, d, tmp_path, "pass", "smoke2.txt").returncode == 0
     r = run(repo, "block", str(d), "--req", "R2", "--reason", "戻した", "--evidence", "smoke2.txt",
             "--no-rollback", "戻したが、待ちの記録が読めず確かめを数えられない")
@@ -1031,7 +1032,8 @@ def test_with_an_unreadable_await_row_qa_takes_only_evidence_newer_than_the_reco
     broken(repo, gh, d, tmp_path)
     old = written(tmp_path, "old.txt", "smoke pass\n")
     cut_await_row(d)
-    assert night(repo, "qa", str(d), "--evidence", str(old), "--smoke", "pass").returncode != 0
+    r = night(repo, "qa", str(d), "--evidence", str(old), "--smoke", "pass")
+    assert r.returncode == 1 and "最後に終わったデプロイの待ち" in r.stderr
     new = written(tmp_path, "new.txt", "smoke pass\n")
     assert night(repo, "qa", str(d), "--evidence", str(new), "--smoke", "pass").returncode == 0
 
