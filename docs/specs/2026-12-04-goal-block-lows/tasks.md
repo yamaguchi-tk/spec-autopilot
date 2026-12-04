@@ -9,3 +9,4 @@
   - メモ: dir を取る CLI は autopilot.py・overnight.py・light.py・lineup.py の 4 つだけ（argparse を持つ scripts を grep で確かめた）。全部 state.enter を通した。hooks・watch.py などは spec のディレクトリを引数に取らないので当てない
 - [x] T4: ADR の Consequences の文を直す [R4]
 - [x] T5: 全量のテストを回す [R6]
+  - メモ: check が大きさ L（変えるファイル 6）と NOTE を出したが、PR は 1 本にした。plugins の差分は 112 行追加・16 行削除で 400 行に収まり、4 つの CLI の入口は 1 つの関数を共有するので、分けると片方だけでは入口が揃わないため
