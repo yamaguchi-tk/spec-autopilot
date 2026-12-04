@@ -1,0 +1,23 @@
+- commit: d8a66bb9174b71697d3ab46ea29f2f0c524f1cbf
+
+$ python3 .autopilot-qa/check.py
+  R2 のファイル 84 件を 1 件ずつ変えて only_tests_and_docs を回した
+  （py go rb js jsx ts tsx mjs cjs mts cts java kt scala swift rs cs php ex exs の 20 の拡張子 × tests/test_a.* ・a_test.* ・x.spec.* ・a.test.* と、tests/main.tftest.hcl・tests/main.tftest.json・docs/a.md・docs/test.yml。すべて only_tests_and_docs=True・is_code=False）
+R1 pass
+R2 pass
+R3 pass
+
+$ python3 -m pytest plugins/spec-autopilot/tests/test_test_name_source_ext.py -v -n auto
+PASSED plugins/spec-autopilot/tests/test_test_name_source_ext.py::test_a_test_code_extension_or_a_tftest_or_a_doc_is_not_code[tests/test_a.py]
+PASSED plugins/spec-autopilot/tests/test_test_name_source_ext.py::test_a_test_code_extension_or_a_tftest_or_a_doc_is_not_code[a_test.go]
+PASSED plugins/spec-autopilot/tests/test_test_name_source_ext.py::test_a_test_code_extension_or_a_tftest_or_a_doc_is_not_code[x.spec.ts]
+PASSED plugins/spec-autopilot/tests/test_test_name_source_ext.py::test_a_test_code_extension_or_a_tftest_or_a_doc_is_not_code[a.test.tsx]
+PASSED plugins/spec-autopilot/tests/test_test_name_source_ext.py::test_a_test_code_extension_or_a_tftest_or_a_doc_is_not_code[x_test.rb]
+PASSED plugins/spec-autopilot/tests/test_test_name_source_ext.py::test_a_test_code_extension_or_a_tftest_or_a_doc_is_not_code[tests/main.tftest.hcl]
+PASSED plugins/spec-autopilot/tests/test_test_name_source_ext.py::test_a_test_code_extension_or_a_tftest_or_a_doc_is_not_code[docs/a.md]
+PASSED plugins/spec-autopilot/tests/test_test_name_source_ext.py::test_check_asks_for_a_re_review_after_a_test_named_config_changes[tests/test_a.py-False]
+PASSED plugins/spec-autopilot/tests/test_test_name_source_ext.py::test_ready_asks_for_a_re_review_after_a_test_named_config_changes[a.test.tsx-False]
+PASSED plugins/spec-autopilot/tests/test_test_name_source_ext.py::test_merged_marks_unreviewed_only_when_a_test_named_config_the_spec_changed_changes_again[tests/test_a.py-False]
+============================== 29 passed in 5.53s ==============================
+
+cmd: state.json の regression（d8a66bb9174b71697d3ab46ea29f2f0c524f1cbf）を tip と照合して回帰テストを省いた（877 passed・failed 0・error 0。test_test_dir_iac.py・test_rename_gates.py::test_moving_code_into_tests_is_counted を含む）
