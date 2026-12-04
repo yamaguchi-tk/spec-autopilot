@@ -1,0 +1,21 @@
+- commit: b71b27fa81e53fc092025ab0c082f576103ca05d
+
+$ python3 .autopilot-qa/cl331/check.py
+tip during lock: ('目的 OK', True) after: done 再承認 [{'req': 'R2', 'by': 'PR 1', 'at': 1.0}]
+base during lock: ('再承認', False) after: done 目的 OK
+cli during lock: ('目的 OK', True) after: done 再承認 [{'req': 'R2', 'by': 'PR 1', 'at': 1.0}] rc 0
+23 passed in 19.37s
+R2 pass
+exit=0
+
+$ python3 -m pytest "plugins/spec-autopilot/tests/test_goal_carried_lows.py::test_approve_goal_cli_waits_for_the_lock_of_the_spec_directory_and_keeps_the_done_the_lock_holder_wrote" -q -p no:cacheprovider
+1 passed in 2.88s
+
+$ git apply .autopilot-qa/mut-R2-1.patch  # record の fcntl.flock を pass に替える変異
+$ perl -e 'alarm 100; exec @ARGV' -- python3 -m pytest "plugins/spec-autopilot/tests/test_goal_carried_lows.py::test_approve_goal_cli_waits_for_the_lock_of_the_spec_directory_and_keeps_the_done_the_lock_holder_wrote" -q -p no:cacheprovider
+E           assert (False)
+E            +  where False = is_alive()
+plugins/spec-autopilot/tests/test_goal_carried_lows.py:107: AssertionError
+1 failed in 1.85s
+$ git apply -R .autopilot-qa/mut-R2-1.patch && git diff --quiet HEAD -- plugins/spec-autopilot/scripts/goal.py
+（戻した。.autopilot-qa に *.applied は残っていない）
