@@ -1,0 +1,27 @@
+- commit: 3ecc60926f0f726fc505099994c736cf516277c2
+
+一時の git repo で、`- ロールバック: 手順: removed ブロックで state から外す PR をマージする`・範囲「マージ・デプロイ・QA まで」の spec を承認し、偽の gh でマージとデプロイを記録し、smoke の fail を記録してから回した（.autopilot-qa/qa_iac_test.py::test_R4_check_stop_hook_ready_block）。
+
+$ python3 .autopilot-qa/check.py
+R4 pass
+
+$ autopilot.py check <tmp>/repo/docs/specs/2026-12-04-s49651
+ERROR: R2 の evidence/R2.txt がデプロイの前のもの。デプロイの後に実環境で確かめ直して書き直す
+ERROR: 本番が壊れたまま（smoke の fail・unknown）。直しより先に、戻さずに、spec の手順（removed ブロックで state から外す PR をマージする）を `block --no-rollback` の理由に写して人に渡す
+(rc=1)
+
+$ hooks/stop.py (stdin: cwd=<tmp>/repo)
+{"decision": "block", "reason": "…（定型の前置き）…\n\n2026-12-04-s49651（マージ後 0 分 / 予算 30 分）:\n- R2 の evidence/R2.txt がデプロイの前のもの。デプロイの後に実環境で確かめ直して書き直す\n- 本番が壊れたまま（smoke の fail・unknown）。直しより先に、戻さずに、spec の手順（removed ブロックで state から外す PR をマージする）を `block --no-rollback` の理由に写して人に渡す"}
+(rc=0)
+
+$ overnight.py ready <tmp>/repo/docs/specs/2026-12-04-s49651 --pr 9
+ERROR: 本番が壊れたまま（smoke の fail・unknown）。直しより先に、戻さずに、spec の手順（removed ブロックで state から外す PR をマージする）を `block --no-rollback` の理由に写して人に渡す。戻す PR でなければマージしない
+(rc=1)
+
+$ autopilot.py block <tmp>/repo/docs/specs/2026-12-04-s49651 --req R2 --reason x --evidence y
+本番が良くない: 本番が壊れたまま（smoke の fail・unknown）。直しより先に、戻さずに、spec の手順（removed ブロックで state から外す PR をマージする）を `block --no-rollback` の理由に写して人に渡す。戻してから block するか、戻せない理由を --no-rollback で書く（朝の報告の先頭に出る）
+(rc=1)
+
+$ autopilot.py block <tmp>/repo/docs/specs/2026-12-04-s49651 --req R2 --reason x --evidence y --no-rollback removed ブロックで state から外す PR をマージする
+blocked: R2。人に示す前に、spec を直し、fable-advisor → advice-checker を起動して `approve --by-advisor` で承認し直すのを試す（数えられるのは spec を直した後に起動した相談役だけ）。通らなければ `lineup.py next` で次に進み、人に 1 通で示す
+(rc=0)

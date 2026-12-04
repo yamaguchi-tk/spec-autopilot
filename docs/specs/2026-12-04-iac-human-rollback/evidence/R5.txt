@@ -1,0 +1,10 @@
+- commit: 3ecc60926f0f726fc505099994c736cf516277c2
+
+references/playbooks/iac.md に「取り込む <n>・作る 0・変える 0・消す 0」・「`手順: <人が打つ戻し方>`」・「1.7 以上」があることを読み、iac.md の例の行（`- ロールバック: 手順: removed ブロックで state から外す PR をマージする`）をそのまま、playbook が iac・範囲「マージまで」の spec に入れて CLI lint を回した（.autopilot-qa/qa_iac_test.py::test_R5_playbook_example_passes_lint）。
+
+$ python3 .autopilot-qa/check.py
+R5 pass
+
+$ autopilot.py lint <tmp>/repo/docs/specs/2026-12-04-s32027
+lint: OK
+(rc=0)
