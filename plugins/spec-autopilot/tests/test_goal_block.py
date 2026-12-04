@@ -397,3 +397,14 @@ def test_commands_on_a_spec_dir_of_another_worktree_name_the_worktree_not_the_pa
     assert r.returncode != 0 and "Traceback" not in r.stdout + r.stderr, out(r)
     assert len(lines) == 1 and "がこの作業ツリーに無い" in r.stderr and "パスを確かめる" not in r.stderr, out(r)
     assert sorted(p.name for p in d.iterdir()) == ["spec.md"]
+
+
+@pytest.mark.parametrize("cmd", [("autopilot.py", "lint"), ("autopilot.py", "goal"), ("autopilot.py", "status")], ids=["lint", "goal", "status"])
+def test_lint_goal_and_status_on_a_spec_dir_of_another_worktree_print_the_missing_line(repo, tmp_path, cmd):
+    """spec.md はあるが state.json は無いディレクトリ（Issue 306）。lint・goal・status も、enter と同じ state.missing_line の 1 行で終わる。"""
+    import state as st
+    d = tmp_path / "other-worktree"
+    d.mkdir()
+    (d / "spec.md").write_text("# x\n", encoding="utf-8")
+    r = run_cli(repo, cmd, d)
+    assert r.returncode != 0 and (r.stdout + r.stderr).splitlines() == [st.missing_line(str(d))], out(r)
