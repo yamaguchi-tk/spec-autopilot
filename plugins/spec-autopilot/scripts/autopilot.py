@@ -966,6 +966,10 @@ def exclude_check_scripts(root):
 
 
 def cmd_lint(a):
+    """lint の CLI。state.json の無いディレクトリ（Issue 306）は、lint・goal とも enter に投げ返して state.missing_line の 1 行にする。
+    範囲: lint と goal の、state.json の無いディレクトリでの FileNotFoundError・NotADirectoryError の文だけ。権限の誤りと state.json のあるディレクトリの文は変えない
+    想定する脅威: 事故（spec を init していない作業ツリーやパスの打ち間違いに打つ）だけ
+    やらないこと: 通す・止めるの判定と終了コードを変えること"""
     __import__("goal").refuse_mix(a)  # approve --goal と同じく --queue と一緒には使えない
     try:
         errors, warnings = lint(Path(a.dir), at_approve=a.goal, preflight=True, goal=a.goal, ahead=ahead_minutes(Path(a.dir)) if a.queue else 0)
