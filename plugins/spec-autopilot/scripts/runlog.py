@@ -89,7 +89,7 @@ def record_after_done(d, s, kind):
                "merged_min": minutes(max(m["at"] for m in merges) - s["created_at"]) if merges else None,  # stacked PR は最後のマージまで
                "applied_min": minutes(s["applied_at"] - s["created_at"]) if s.get("applied_at") is not None else None,
                "prs": prs_of(s), "light": bool(s.get("light")),
-               "unreviewed": any(m.get("unreviewed") for m in merges)}  # 評価の後にテスト・文書の外が変わった head をマージした
+               "unreviewed": any(m.get("unreviewed") for m in merges)}  # 評価の後に、PR が変えた code のファイルが変わった head をマージした
         f = log_path()
         key = lambda r: (r.get("kind"), r.get("spec"), r.get("repo"), r.get("prs"))  # noqa: E731
         if f.exists() and any(key(r) == key(row) for r in readable(f)):

@@ -49,6 +49,7 @@ import out  # noqa: E402
 import regression  # noqa: E402
 import state  # noqa: E402
 import ladder  # noqa: E402
+from light_rules import EMPTY_TREE  # noqa: E402
 import stages  # noqa: E402
 from deploy import (  # noqa: E402
     AWAITS_LOG, AWAIT_FILE, DEFAULT_TIMEOUT, FLAKE, GRACE_SEC, MAX_DEPLOY_FIXES, OK, PARK_KINDS,
@@ -613,6 +614,41 @@ def ready_rollback(d, s, pr):
     return 0
 
 
+def pr_file_verdict(d, s, pr, v, reviewed):
+    """done の後の merged: PR が変えたファイルで、この spec の PR かを見分ける。(断る文か None, 評価の後に code が変わったか)。
+    この spec が変えたファイルは、起点（無ければ空の木）から評価役の commit までの差分から、既定のブランチを取り込んだだけの分を除いて引く。
+    git に渡すのは sha と `--` の後のパスだけで、PR のファイル名は PR の作者が決められるので pathspec の魔法を読ませない（--literal-pathspecs）。"""
+    root, head, start = stages.repo_root(d), v.get("headRefOid"), s.get("start")
+    if not reviewed:
+        return f"PR {pr} を見分けられない: 評価役の commit が state.json に無い", False
+    cat = stages.try_git(root, ["cat-file", "-e", f"{head}^{{commit}}"]) if isinstance(head, str) and stages.FULL_SHA.match(head) else None
+    if cat is None or cat.returncode != 0:
+        return f"PR {pr} の head の commit（{str(head)[:12]}）が手元で読めない。head を fetch してから打ち直す（git fetch origin pull/{pr}/head）", False
+    files, total = v.get("files"), v.get("changedFiles")
+    if not isinstance(files, list) or not all(isinstance(f, dict) and isinstance(f.get("path"), str) for f in files) or not isinstance(total, int) \
+            or len(files) < total:
+        return f"PR {pr} が変えたファイルの全部を読めない（gh は 100 件で切る）ので、この spec の PR かを見分けられない。記録しない", False
+    paths = [f["path"] for f in files]
+    try:
+        mine = set(stages.git_lines(root, "diff", "--name-only", *stages.GATE_DIFF, start or EMPTY_TREE, reviewed))
+        mine -= autopilot.main_only(root, start, reviewed) if start else set()
+    except RuntimeError as e:
+        return f"この spec が変えたファイルを git で引けない（{e}）", False
+    extra = sorted(p for p in paths if stages.is_code(p) and p not in mine)
+    if extra:
+        shown = ", ".join(extra[:5]) + (f" ほか {len(extra) - 5} 件" if len(extra) > 5 else "")
+        return f"PR {pr} が、この spec が評価役の commit までに変えていない code のファイルを変えている: {shown}（後に積んだ別の spec の PR でないかを確かめる）", False
+    if not mine.intersection(paths):
+        return f"PR {pr} が変えたファイルに、この spec が変えたファイルが 1 つも無い（別の spec の PR でないかを確かめる）", False
+    code = [p for p in paths if stages.is_code(p)]
+    if not code:
+        return None, False
+    cmp = stages.try_git(root, ["--literal-pathspecs", "diff", "--quiet", *stages.GATE_DIFF, reviewed, head, "--", *code])
+    if cmp is None or cmp.returncode not in (0, 1):
+        return f"PR {pr} の code のファイルを評価役の commit と比べられない", False
+    return None, cmp.returncode == 1
+
+
 def cmd_merged(a):
     d = Path(a.dir)
     s = state.load_state(d)
@@ -630,7 +666,7 @@ def cmd_merged(a):
     if any(m.get("pr") == a.pr for m in merges):
         print(f"merged: PR {a.pr} は記録済み")
         return 0
-    v = gh_json("pr", "view", str(a.pr), "--json", "state,mergedAt,mergeCommit,headRefOid")
+    v = gh_json("pr", "view", str(a.pr), "--json", "state,mergedAt,mergeCommit,headRefOid,files,changedFiles")
     if v.get("state") != "MERGED" or not v.get("mergedAt"):
         print(f"ERROR: PR {a.pr} はマージされていない（state={v.get('state')}）。branch protection に断られたら回避せず park する")
         return 1
@@ -645,12 +681,11 @@ def cmd_merged(a):
         if s.get("applied_at") is not None:
             print(f"ERROR: apply を記録した後のマージは受けない（apply までの分と順が食い違う。PR {a.pr} が別の spec の PR でないかを確かめる。同じ spec の残りの PR なら、記録済みの apply は変えられないので、このマージは記録に残らない）")
             return 1
-        head, root = v.get("headRefOid"), stages.repo_root(d)
-        # stacked PR で commit を作り直した head は、spec の置き場の外が評価役の commit と同じなら、この spec の PR とみなす
-        if not reviewed or not (head == reviewed or contains(root, reviewed, head) or (head and stages.same_outside_as(root, head, reviewed))):
-            print(f"ERROR: PR {a.pr} の head が、評価役が見た commit（{(reviewed or '?')[:8]}）を含まず、spec の置き場の外も同じでない（この spec の PR か、head を fetch したかを確かめる）")
+        err, unreviewed = pr_file_verdict(d, s, a.pr, v, reviewed)
+        if err:
+            print(f"ERROR: {err}")
             return 1
-        if head != reviewed and not stages.only_tests_and_docs(root, reviewed, head):
+        if unreviewed:
             entry["unreviewed"] = True  # Update branch・done の後の直しなど。記録はするが、評価の後に変わったことを残す
     if a.rollback:
         if not (a.reason or "").strip():
@@ -667,7 +702,7 @@ def cmd_merged(a):
         return 1  # runs.jsonl に書けなければ state も書かない（打ち直せば記録できる）
     state.save_state(d, s)
     if s.get("phase") == "done":
-        note = "。評価の後にテスト・文書の外が変わった head（unreviewed）" if entry.get("unreviewed") else ""
+        note = "。評価の後に code が変わった head（unreviewed）" if entry.get("unreviewed") else ""
         print(f"merged: PR {a.pr}（{v['mergedAt']} にマージ）{note}")
     else:
         print(f"merged: PR {a.pr}。マージ後の予算 {s.get('post_budget_min') or s['budget_min']} 分")
