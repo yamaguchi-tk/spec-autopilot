@@ -75,7 +75,7 @@ def execute(cmd, root):
 def snapshot(root):
     """(HEAD, commit していない tracked の変更)。回す前後で同じなら、HEAD の中身を回した。"""
     head = stages.run_git(root, ["rev-parse", "HEAD"]).stdout.strip()
-    dirty = stages.git_lines(root, "status", "--porcelain", "--untracked-files=no", *stages.GATE_DIFF)
+    dirty = stages.git_lines(root, "status", "--porcelain", "--untracked-files=no", *stages.GATE_DIFF, "--ignore-submodules=untracked")  # submodule の中の未追跡のファイルは数えない（指す commit と中の追跡済みの変更は数える）
     return head, sorted(f for f in dirty if not stages.SPEC_FILES.search(f[3:].strip('"')))
 
 

@@ -1,0 +1,23 @@
+- commit: 224b4c04be43104360197a802854877391363d10
+
+$ python3 .autopilot-qa/check.py
+  R1 ok: (base は落ちる) ignore=None dirt=both base: put_on='依る spec の先端 927afe6c の上に載せ替えられない（git rebase の終了コード 1）' on_base=False head_files=['docs/specs/x/spec.md'] sub_dirt_kept=True
+  R1 ok: ignore=None dirt=both tip: put_on=None on_base=True head_files=['docs/specs/x/spec.md'] sub_dirt_kept=True
+  R1 ok: (base は落ちる) ignore=None dirt=untracked base: put_on='依る spec の先端 4dba7fd6 の上に載せ替えられない（git rebase の終了コード 1）' on_base=False head_files=['docs/specs/x/spec.md'] sub_dirt_kept=True
+  R1 ok: ignore=None dirt=untracked tip: put_on=None on_base=True head_files=['docs/specs/x/spec.md'] sub_dirt_kept=True
+  R1 ok: (base は落ちる) ignore=None dirt=tracked base: put_on='依る spec の先端 4a1786bd の上に載せ替えられない（git rebase の終了コード 1）' on_base=False head_files=['docs/specs/x/spec.md'] sub_dirt_kept=True
+  R1 ok: ignore=None dirt=tracked tip: put_on=None on_base=True head_files=['docs/specs/x/spec.md'] sub_dirt_kept=True
+  R1 ok: (base は落ちる) ignore=all dirt=both base: put_on='依る spec の先端 f3b274c9 の上に載せ替えられない（git rebase の終了コード 1）' on_base=False head_files=['docs/specs/x/spec.md'] sub_dirt_kept=True
+  R1 ok: ignore=all dirt=both tip: put_on=None on_base=True head_files=['docs/specs/x/spec.md'] sub_dirt_kept=True
+  R1 ok: (base は落ちる) ignore=all dirt=untracked base: put_on='依る spec の先端 7cad95c9 の上に載せ替えられない（git rebase の終了コード 1）' on_base=False head_files=['docs/specs/x/spec.md'] sub_dirt_kept=True
+  R1 ok: ignore=all dirt=untracked tip: put_on=None on_base=True head_files=['docs/specs/x/spec.md'] sub_dirt_kept=True
+  R1 ok: (base は落ちる) ignore=all dirt=tracked base: put_on='依る spec の先端 92387900 の上に載せ替えられない（git rebase の終了コード 1）' on_base=False head_files=['docs/specs/x/spec.md'] sub_dirt_kept=True
+  R1 ok: ignore=all dirt=tracked tip: put_on=None on_base=True head_files=['docs/specs/x/spec.md'] sub_dirt_kept=True
+  R1 ok: (base は落ちる) ignore=dirty dirt=both base: put_on='依る spec の先端 fbef68b3 の上に載せ替えられない（git rebase の終了コード 1）' on_base=False head_files=['docs/specs/x/spec.md'] sub_dirt_kept=True
+  R1 ok: ignore=dirty dirt=both tip: put_on=None on_base=True head_files=['docs/specs/x/spec.md'] sub_dirt_kept=True
+  R1 ok: (base は落ちる) ignore=dirty dirt=untracked base: put_on='依る spec の先端 01d536d9 の上に載せ替えられない（git rebase の終了コード 1）' on_base=False head_files=['docs/specs/x/spec.md'] sub_dirt_kept=True
+  R1 ok: ignore=dirty dirt=untracked tip: put_on=None on_base=True head_files=['docs/specs/x/spec.md'] sub_dirt_kept=True
+  R1 ok: (base は落ちる) ignore=dirty dirt=tracked base: put_on='依る spec の先端 c6a5ce8b の上に載せ替えられない（git rebase の終了コード 1）' on_base=False head_files=['docs/specs/x/spec.md'] sub_dirt_kept=True
+  R1 ok: ignore=dirty dirt=tracked tip: put_on=None on_base=True head_files=['docs/specs/x/spec.md'] sub_dirt_kept=True
+R1 pass
+(終了コード 0)
