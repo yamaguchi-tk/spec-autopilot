@@ -40,9 +40,14 @@ def req_ids(text):
 def record(d, by, scope, reqs=None):
     """目的として承認した記録（時刻・要約・自走の範囲の節のハッシュ・親の要件の番号 reqs）を足す。書く直前に state.json を読み直し、goal のキーだけを変える。
     reqs は spec.md が追われないブランチへ切り替えた後も、親の要件を読むため（state.json は git が追わない）。"""
-    s = load_state(d)
-    s["goal"] = {"at": time.time(), "by": by, "scope_sha256": scope, **({"reqs": reqs} if reqs else {})}
-    save_state(d, s)
+    fd = os.open(d, os.O_RDONLY)  # goal.cmd と同じく spec のディレクトリに掛けたロックの中で読み・書きする（goal --satisfied の done を上書きで消さない）
+    try:
+        fcntl.flock(fd, fcntl.LOCK_EX)
+        s = load_state(d)
+        s["goal"] = {"at": time.time(), "by": by, "scope_sha256": scope, **({"reqs": reqs} if reqs else {})}
+        save_state(d, s)
+    finally:
+        os.close(fd)
 
 
 def goal_at(g):
@@ -281,14 +286,14 @@ def remaining(parent, session):
     g = s.get("goal")
     if s.get("phase") != "discovery" or not isinstance(g, dict):
         return [], []
-    at = g["at"] if isinstance(g.get("at"), (int, float)) and not isinstance(g["at"], bool) else 0.0
+    at = goal_at(g) or 0.0  # 読めない at は child_errors と同じく 0 時から数える
     table, ids, _ = cover(parent)
     if not ids:
         raise ValueError(f"{parent.name} の `## 要件` が読めない")
     if any(unreverted(parent.parent / n) for kids in table.values() for n, p in kids if p == "blocked"):
         return [], []  # 本番を戻していない block は、人が決めるまで子を作らない
     open_children = sorted({n for kids in table.values() for n, p in kids if p == "discovery"})
-    return ([n for n in open_children if not advisor_approval.no_errors(session, float(at), parent.parent / n)],
+    return ([n for n in open_children if not advisor_approval.no_errors(session, at, parent.parent / n)],
             [r for r in ids if r not in table])
 
 
@@ -334,8 +339,9 @@ def cmd(a):
             return report([], [], "goal: 親はすでに done")
         if getattr(a, "satisfied", None) and goal_at(g) is None:  # 人の発言の門は at を基準にする。読めない親には当てられないので断る
             return report([f"{d.name} の目的の承認の時刻（state.json の goal.at）が読めない。`approve --goal` を人の発言の後でやり直す"], [], "")
-        if getattr(a, "satisfied", None) and goal_at(g) != getattr(a, "gate_at", None):  # 門の後に approve --goal が at を書き換えた
-            return report([f"{d.name} の目的の承認の時刻（goal.at）が、人の発言を確かめた後に変わった。goal --satisfied を打ち直す"], [], "")
+        if getattr(a, "satisfied", None) and goal_at(g) != getattr(a, "gate_at", None):  # 門の後に approve --goal が at を書き換えたか、門の時点で読めなかった
+            return report([f"{d.name} の目的の承認の時刻（goal.at）が、人の発言を確かめたときに使った時刻と違う"
+                           "（確かめた後に approve --goal が書き換えたか、確かめたときは読めなかった）。goal --satisfied を打ち直す"], [], "")
         table, ids, unreadable = cover(d)
         if not ids:
             return report([f"{d.name} の `## 要件` が読めない"], [], "")

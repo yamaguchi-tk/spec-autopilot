@@ -193,7 +193,7 @@ def test_goal_satisfied_refuses_a_relative_parent_path_without_a_human_prompt(re
     assert (parent / "state.json").read_bytes() == before and state(parent)["phase"] == "discovery" and rows() == []
 
 
-def test_goal_satisfied_refuses_when_the_goal_at_differs_from_the_one_the_gate_used(repo):
+def test_goal_satisfied_refuses_when_the_goal_at_differs_from_the_one_the_gate_used(repo, capsys):
     """門（main）が使った目的の承認の時刻と、ロックの中で読んだ goal.at が違えば（間に approve --goal が書いた）、--satisfied を断る。"""
     parent, _ = family(repo, [("done", "R1"), ("queued", "R2")])
     at = state(parent)["goal"]["at"]
@@ -201,6 +201,8 @@ def test_goal_satisfied_refuses_when_the_goal_at_differs_from_the_one_the_gate_u
     ns = __import__("argparse").Namespace
     for gate_at in (None, at - 1):
         assert goal.cmd(ns(dir=str(parent), satisfied=["R2"], by="PR 1", gate_at=gate_at)) != 0
+        said = capsys.readouterr().out  # R4: 門の後に変わった場合と、門の時点で読めなかった場合のどちらにも当たる文
+        assert "確かめたときに使った時刻と違う" in said and "書き換えた" in said and "読めなかった" in said
         assert (parent / "state.json").read_bytes() == before and rows() == []
     assert goal.cmd(ns(dir=str(parent), satisfied=["R2"], by="PR 1", gate_at=at)) == 0
     assert state(parent)["phase"] == "done"

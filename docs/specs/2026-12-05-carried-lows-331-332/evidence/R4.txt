@@ -1,0 +1,11 @@
+- commit: 312068d2a34b174fc8272914c684ff22b5658cf4
+
+$ python3 .autopilot-qa/cl331/check.py
+gate_at None rc 1 ERROR: 2026-12-05-parent の目的の承認の時刻（goal.at）が、人の発言を確かめたときに使った時刻と違う（確かめた後に approve --goal が書き換えたか、確かめたときは読めなかった）。goal --satisfied を打ち直す
+gate_at at-1 rc 1 ERROR: 2026-12-05-parent の目的の承認の時刻（goal.at）が、人の発言を確かめたときに使った時刻と違う（確かめた後に approve --goal が書き換えたか、確かめたときは読めなかった）。goal --satisfied を打ち直す
+gate_at at+1 rc 1 ERROR: （同じ文）
+PASSED .autopilot-qa/cl331/qa_test.py::test_r4_goal_cmd_message_covers_both_cases
+R4 pass
+
+$ python3 -m pytest plugins/spec-autopilot/tests/test_goal_satisfied.py::test_goal_satisfied_refuses_when_the_goal_at_differs_from_the_one_the_gate_used -q -rA -p no:cacheprovider
+PASSED plugins/spec-autopilot/tests/test_goal_satisfied.py::test_goal_satisfied_refuses_when_the_goal_at_differs_from_the_one_the_gate_used

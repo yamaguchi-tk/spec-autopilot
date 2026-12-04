@@ -1,0 +1,19 @@
+- commit: 312068d2a34b174fc8272914c684ff22b5658cf4
+
+cmd: state.json の regression（312068d2a34b174fc8272914c684ff22b5658cf4）を tip と照合して回帰テストを省いた（exit 0・passed 204・failed 0・error 0）
+
+$ python3 -m pytest plugins/spec-autopilot/tests/test_goal_carried_lows.py plugins/spec-autopilot/tests/test_goal_satisfied.py::test_goal_satisfied_refuses_when_the_goal_at_differs_from_the_one_the_gate_used plugins/spec-autopilot/tests/test_spec_autopilot_wiring.py::test_asking_range_sentence_lives_only_in_asking_md_and_a2_and_return_point_to_it plugins/spec-autopilot/tests/test_context_budget.py -q -rA -p no:cacheprovider
+PASSED plugins/spec-autopilot/tests/test_goal_carried_lows.py::test_child_is_refused_for_a_no_from_before_the_approval_when_the_parent_goal_at_is_unreadable[missing]
+PASSED plugins/spec-autopilot/tests/test_goal_carried_lows.py::test_child_is_refused_for_a_no_from_before_the_approval_when_the_parent_goal_at_is_unreadable[nan]
+PASSED plugins/spec-autopilot/tests/test_goal_carried_lows.py::test_child_is_refused_for_a_no_from_before_the_approval_when_the_parent_goal_at_is_unreadable[inf]
+PASSED plugins/spec-autopilot/tests/test_goal_carried_lows.py::test_goal_done_row_counts_active_min_from_the_goal_at_and_leaves_it_empty_when_unreadable[readable]
+PASSED plugins/spec-autopilot/tests/test_goal_carried_lows.py::test_goal_done_row_counts_active_min_from_the_goal_at_and_leaves_it_empty_when_unreadable[nan]
+22 passed in 12.06s
+
+変異 .autopilot-qa/mut-R3-1.patch（child_errors の `since_goal = goal_at(g) or 0.0` を `or time.time()` に）:
+$ git apply .autopilot-qa/mut-R3-1.patch && perl -e 'alarm 100; exec @ARGV' -- python3 -m pytest plugins/spec-autopilot/tests/test_goal_carried_lows.py -k test_child_is_refused_for_a_no_from_before_the_approval_when_the_parent_goal_at_is_unreadable -q -p no:cacheprovider
+>       assert r.returncode == 1 and "否を返している" in r.stdout and state(d)["phase"] == "discovery", out(r)
+E       AssertionError: queued: 承認した。lineup.py next で承認した順に着手する（人の発言は要らない）
+E       assert (0 == 1)
+$ git apply -R .autopilot-qa/mut-R3-1.patch && git diff --quiet HEAD -- plugins/spec-autopilot/scripts/goal.py && echo reverted-clean
+reverted-clean

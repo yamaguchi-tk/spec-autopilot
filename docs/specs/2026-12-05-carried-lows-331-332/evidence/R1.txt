@@ -1,0 +1,24 @@
+- commit: b71b27fa81e53fc092025ab0c082f576103ca05d
+
+$ python3 .autopilot-qa/cl331/check.py
+tip remaining (nan,) [] ['R1']
+tip remaining (inf,) [] ['R1']
+tip remaining (-inf,) [] ['R1']
+tip remaining (10**400,) [] ['R1']
+tip remaining () [] ['R1']
+base remaining (nan,) ['2026-12-05-child']
+base remaining (inf,) ['2026-12-05-child']
+stop hook (nan,) {'decision': 'block', 'reason': '...目的の spec 2026-12-05-parent に残りがある。子の無い親の要件: R1。...'}（inf・-inf・10**400・無しも同じ。子の名前は出ない）
+23 passed in 19.37s
+R1 pass
+exit=0
+
+$ python3 -m pytest "plugins/spec-autopilot/tests/test_goal_carried_lows.py::test_stop_hook_does_not_demand_a_child_with_a_no_when_the_parent_goal_at_is_unreadable" -q -p no:cacheprovider
+3 passed in 4.06s
+
+$ git apply .autopilot-qa/mut-R1-1.patch  # remaining の at を goal_at(g) or 0.0 から g.get("at") or 0.0 に戻す変異
+$ perl -e 'alarm 100; exec @ARGV' -- python3 -m pytest "plugins/spec-autopilot/tests/test_goal_carried_lows.py::test_stop_hook_does_not_demand_a_child_with_a_no_when_the_parent_goal_at_is_unreadable" -q -p no:cacheprovider
+E       AssertionError: ...（nan・inf の 2 件で reason に 2026-12-05-c1 が出た）
+plugins/spec-autopilot/tests/test_goal_carried_lows.py:52: AssertionError
+$ git apply -R .autopilot-qa/mut-R1-1.patch && git diff --quiet HEAD -- plugins/spec-autopilot/scripts/goal.py
+（戻した。.autopilot-qa に *.applied は残っていない）

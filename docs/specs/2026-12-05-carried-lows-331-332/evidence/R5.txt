@@ -1,0 +1,12 @@
+- commit: 312068d2a34b174fc8272914c684ff22b5658cf4
+
+$ python3 .autopilot-qa/cl331/check.py
+この 1 通は、`commands/spec.md` の「問いの書き方」の 7 の形（...）で締める。この 1 通で人に問うのは、原則の `references/principles/asking.md` の範囲に当たる点だけにする。それ以外の迷いは、SessionStart の相談役の規則で決める。
+PASSED .autopilot-qa/cl331/qa_test.py::test_r5_return_md_paragraph
+R5 pass
+
+$ python3 -m pytest plugins/spec-autopilot/tests/test_spec_autopilot_wiring.py::test_asking_range_sentence_lives_only_in_asking_md_and_a2_and_return_point_to_it plugins/spec-autopilot/tests/test_context_budget.py -q -rA -p no:cacheprovider
+PASSED plugins/spec-autopilot/tests/test_spec_autopilot_wiring.py::test_asking_range_sentence_lives_only_in_asking_md_and_a2_and_return_point_to_it
+PASSED plugins/spec-autopilot/tests/test_context_budget.py::test_every_document_is_within_its_limit
+
+cmd: state.json の regression（312068d2a34b174fc8272914c684ff22b5658cf4）を tip と照合して回帰テストを省いた（exit 0・passed 204・failed 0・error 0）

@@ -1,0 +1,17 @@
+- commit: 312068d2a34b174fc8272914c684ff22b5658cf4
+
+（repo のファイルは変えず、3 つの文書の写しを .autopilot-qa/cl331/tmp に置いて 1 つずつ値の順を入れ替え、足したテストの関数をその写しに向けて回した）
+$ python3 .autopilot-qa/cl331/check.py
+return.md swapped -> added test FAILED
+return.md restored -> added test passed
+commands/spec.md 問いの書き方の 7 swapped -> added test FAILED
+commands/spec.md 問いの書き方の 7 restored -> added test passed
+session_start.py ADVISE swapped -> added test FAILED
+session_start.py ADVISE restored -> added test passed
+R6 pass
+
+$ python3 -m pytest plugins/spec-autopilot/tests/test_goal_carried_lows.py -q -rA -p no:cacheprovider
+PASSED plugins/spec-autopilot/tests/test_goal_carried_lows.py::test_question_kinds_written_in_the_docs_match_stop_question_kinds_in_order[return.md]
+PASSED plugins/spec-autopilot/tests/test_goal_carried_lows.py::test_question_kinds_written_in_the_docs_match_stop_question_kinds_in_order[commands/spec.md 問いの書き方の 7]
+PASSED plugins/spec-autopilot/tests/test_goal_carried_lows.py::test_question_kinds_written_in_the_docs_match_stop_question_kinds_in_order[session_start.py ADVISE]
+PASSED plugins/spec-autopilot/tests/test_goal_carried_lows.py::test_question_kinds_check_fails_for_a_swapped_or_added_kind
