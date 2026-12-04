@@ -326,17 +326,54 @@ def test_stop_does_not_demand_the_requirement_of_the_child_the_advisor_refused_a
 
 
 MISSING_COMMANDS = [("autopilot.py", *c) for c in DETACHED_COMMANDS] + [("overnight.py", *c) for c in NIGHT_COMMANDS if c[0] != "raise"] + [
+    ("overnight.py", "raise", "--role", "review", "--reason", "判定が決まらない"),  # NIGHT_COMMANDS の --reason x は引数の検査で先に断られ、入口の分岐を通らない
     ("light.py", "approve", "--source", "x"), ("lineup.py", "hold", "--pr", "1")]
+OWN_ERROR = {("autopilot.py", "lint"), ("autopilot.py", "size")}  # 前から自分の ERROR を 1 行で出すサブコマンド
+
+
+def run_cli(repo, cmd, path):
+    env = {**os.environ, "CLAUDE_CODE_SESSION_ID": "s1"}
+    return subprocess.run([sys.executable, str(CLI.parent / cmd[0]), cmd[1], str(path), *cmd[2:]], cwd=repo, capture_output=True, text=True, env=env, timeout=60)
+
+
+def assert_missing_line(r, cmd):
+    lines = (r.stdout + r.stderr).splitlines()
+    assert r.returncode != 0 and "Traceback" not in r.stdout + r.stderr, out(r)
+    assert len(lines) == 1 and lines[0].startswith("ERROR: "), out(r)
+    if cmd[:2] not in OWN_ERROR:
+        assert "state.json が無い" in r.stderr, out(r)
 
 
 @pytest.mark.parametrize("cmd", MISSING_COMMANDS, ids=[f"{c[0]}-{c[1]}" for c in MISSING_COMMANDS])
 def test_commands_on_a_dir_without_state_json_end_in_one_line_without_traceback(repo, tmp_path, cmd):
-    """state.json の無いディレクトリ（打ち間違いのパスなど。Issue 298）には、どの CLI も state.json が無いことを 1 行の ERROR で出して終わり、ディレクトリに何も書かない。"""
+    """state.json の無いディレクトリ（打ち間違いのパスなど。Issue 298）には、どの CLI も 1 行の ERROR で終わり、ディレクトリに何も書かない。
+    lint・size は前から自分の ERROR を出し、ほかは state.json が無いことを出す。"""
     d = tmp_path / "missing"
     d.mkdir()
-    env = {**os.environ, "CLAUDE_CODE_SESSION_ID": "s1"}
-    r = subprocess.run([sys.executable, str(CLI.parent / cmd[0]), cmd[1], str(d), *cmd[2:]], cwd=repo, capture_output=True, text=True, env=env, timeout=60)
-    lines = (r.stdout + r.stderr).splitlines()
-    assert r.returncode != 0 and "Traceback" not in r.stdout + r.stderr, out(r)
-    assert len(lines) == 1 and lines[0].startswith("ERROR: "), out(r)  # lint・size は前から自分の ERROR を 1 行で出す。ほかは state.json が無いことを出す
+    assert_missing_line(run_cli(repo, cmd, d), cmd)
     assert list(d.iterdir()) == []
+
+
+@pytest.mark.parametrize("cmd", MISSING_COMMANDS, ids=[f"{c[0]}-{c[1]}" for c in MISSING_COMMANDS])
+def test_commands_on_a_file_path_end_in_one_line_without_traceback(repo, tmp_path, cmd):
+    """ディレクトリの代わりにファイル（spec.md など）を渡しても、どの CLI も 1 行の ERROR で終わり、ファイルを変えない。"""
+    f = tmp_path / "spec.md"
+    f.write_text("# x\n", encoding="utf-8")
+    assert_missing_line(run_cli(repo, cmd, f), cmd)
+    assert f.read_text(encoding="utf-8") == "# x\n"
+
+
+@pytest.mark.parametrize("make_dir", [True, False], ids=["state.json のある dir", "dir を取らない"])
+def test_enter_reraises_file_not_found_outside_a_dir_without_state_json(tmp_path, make_dir):
+    """state.json のあるディレクトリと、ディレクトリを取らないサブコマンドの FileNotFoundError は、1 行にせずそのまま投げる。"""
+    import argparse
+    import state as st
+    if make_dir:
+        (tmp_path / "state.json").write_text("{}\n", encoding="utf-8")
+        (tmp_path / "spec.md").write_text("# x\n", encoding="utf-8")
+    a = argparse.Namespace(cmd="x", **({"dir": str(tmp_path)} if make_dir else {}))
+
+    def boom(_):
+        raise FileNotFoundError(2, "No such file or directory", str(tmp_path / "other.txt"))
+    with pytest.raises(FileNotFoundError):
+        st.enter(boom, a)
