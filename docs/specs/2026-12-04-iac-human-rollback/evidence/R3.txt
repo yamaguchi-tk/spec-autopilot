@@ -1,0 +1,44 @@
+- commit: 4920868ac5d12bd43310924deb6dd4153ddfe61b
+
+一時の git repo（.autopilot-qa/pt の下、gh は偽物）で、(a) iac・範囲「マージ・デプロイ・QA まで」・手順の spec を承認し、マージ・デプロイ・smoke の fail を記録した後に、spec.md の playbook を feature に、ロールバックを revert の PR（to_revert）かコマンド（to_command）に書き換えた spec、(b) 承認のままの iac・マージまで・手順、feature・マージ・デプロイ・QA まで・手順、iac・PR まで・revert の spec、(c) iac・手順の spec の「## 作り方」の節に playbook とロールバックの行を足した spec で、ready --rollback・merged --rollback・rolled-back を回した（.autopilot-qa/qa_iac_test.py::test_R3_*）。どれも 3 つとも rc=1 で、state.json の merges は変わらず、rolled_back は増えなかった。
+
+$ python3 .autopilot-qa/check.py
+R2 pass
+R3 pass
+VIEW pass
+(rc=0)
+
+(a) 承認の後に書き換えた spec（to_revert。to_command も同じ出力）
+$ overnight.py ready <tmp>/repo/docs/specs/2026-12-04-rw --pr 8 --rollback
+ERROR: spec.md が承認の後に変わっていて、戻すかを承認した spec で決められないので、agent は戻さない。block --no-rollback で人に渡す
+(rc=1)
+
+$ overnight.py merged <tmp>/repo/docs/specs/2026-12-04-rw --pr 8 --rollback --reason smoke が落ちた
+ERROR: spec.md が承認の後に変わっていて、戻すかを承認した spec で決められないので、agent は戻さない。block --no-rollback で人に渡す
+(rc=1)
+
+$ overnight.py rolled-back <tmp>/repo/docs/specs/2026-12-04-rw --evidence <wt>/.autopilot-qa/pt/test_R3_rewritten_after_approv0/rb.txt --reason smoke が落ちた
+spec.md が承認の後に変わっている。rolled-back は承認した宣言でだけ受ける
+(rc=1)
+
+(b) 承認のままの spec（3 本とも同じ出力）
+$ overnight.py ready <tmp>/repo/docs/specs/2026-12-04-ok --pr 8 --rollback
+ERROR: ロールバックは人が打つ手順なので、agent は戻さない。block --no-rollback で人に渡す
+(rc=1)
+
+$ overnight.py merged <tmp>/repo/docs/specs/2026-12-04-ok --pr 8 --rollback --reason smoke が落ちた
+ERROR: ロールバックは人が打つ手順なので、agent は戻さない。block --no-rollback で人に渡す
+(rc=1)
+
+$ overnight.py rolled-back <tmp>/repo/docs/specs/2026-12-04-ok --evidence <wt>/.autopilot-qa/pt/test_R3_approved_specs_refuse_0/rb.txt --reason smoke が落ちた
+ロールバックは人が打つ手順なので、agent は戻さない。block --no-rollback で人に渡す
+(rc=1)
+
+変異: .autopilot-qa/mut-R3-1.patch（refuses_rollback の spec_sha256 の照合を `if False:` にする）を当てて
+$ python3 -m pytest plugins/spec-autopilot/tests/test_iac_human_rollback.py::test_a_spec_rewritten_after_approval_refuses_ready_and_merged_rollback -q -p no:xdist
+E       assert False
+plugins/spec-autopilot/tests/test_iac_human_rollback.py:183: AssertionError
+FAILED plugins/spec-autopilot/tests/test_iac_human_rollback.py::test_a_spec_rewritten_after_approval_refuses_ready_and_merged_rollback[to_revert]
+FAILED plugins/spec-autopilot/tests/test_iac_human_rollback.py::test_a_spec_rewritten_after_approval_refuses_ready_and_merged_rollback[to_command]
+2 failed in 6.66s
+戻した後: git diff --quiet HEAD -- plugins/spec-autopilot/scripts/overnight.py が通った（clean）

@@ -1,0 +1,88 @@
+- commit: 4920868ac5d12bd43310924deb6dd4153ddfe61b
+
+一時の git repo（.autopilot-qa/pt の下）に、playbook（iac・feature・「feature、iac」）× 範囲（マージ・デプロイ・QA まで・マージまで・PR まで）× ロールバック（revert の PR・コマンド・手順・空）の 36 本の spec を作り、CLI lint を回した（.autopilot-qa/qa_iac_test.py::test_R2_lint_matrix）。
+m の番号は、playbook が iac → feature → 「feature、iac」、その中で範囲が FULL → MERGE → PR、その中でロールバックが revert → コマンド → 手順 → 空 の順（m0〜m11 が iac、m12〜m23 が feature、m24〜m35 が「feature、iac」）。
+iac の ERROR（「手順: <人が打つ戻し方>」にする）が出たのは、iac を含み範囲がマージ以上でロールバックが手順でない 12 本（m0,m1,m3,m4,m5,m7,m24,m25,m27,m28,m29,m31）だけ。m7・m31（マージまで・空）は前の巡で lint: OK だったものが ERROR になった。
+
+$ python3 .autopilot-qa/check.py
+R2 pass
+R3 pass
+VIEW pass
+(rc=0)
+
+$ autopilot.py lint <tmp>/repo/docs/specs/2026-12-04-m0
+ERROR: playbook が iac で範囲が「マージ・デプロイ・QA まで」なので、`- ロールバック:` は「手順: <人が打つ戻し方>」にする（agent は IaC の本番を戻さず、人が spec の手順で戻す。今は「revert の PR をマージし、デプロイの完了を確かめる」）
+(rc=1)
+
+$ autopilot.py lint <tmp>/repo/docs/specs/2026-12-04-m2
+lint: OK
+(rc=0)
+
+$ autopilot.py lint <tmp>/repo/docs/specs/2026-12-04-m3
+ERROR: playbook が iac で範囲が「マージ・デプロイ・QA まで」なので、`- ロールバック:` は「手順: <人が打つ戻し方>」にする（agent は IaC の本番を戻さず、人が spec の手順で戻す。今は「」）
+ERROR: 範囲が「マージ・デプロイ・QA まで」なので `- ロールバック:` を書く
+(rc=1)
+
+$ autopilot.py lint <tmp>/repo/docs/specs/2026-12-04-m4
+ERROR: playbook が iac で範囲が「マージまで」なので、`- ロールバック:` は「手順: <人が打つ戻し方>」にする（agent は IaC の本番を戻さず、人が spec の手順で戻す。今は「revert の PR をマージし、デプロイの完了を確かめる」）
+(rc=1)
+
+$ autopilot.py lint <tmp>/repo/docs/specs/2026-12-04-m5
+ERROR: playbook が iac で範囲が「マージまで」なので、`- ロールバック:` は「手順: <人が打つ戻し方>」にする（agent は IaC の本番を戻さず、人が spec の手順で戻す。今は「コマンド: ./deploy.sh」）
+(rc=1)
+
+$ autopilot.py lint <tmp>/repo/docs/specs/2026-12-04-m6
+lint: OK
+(rc=0)
+
+$ autopilot.py lint <tmp>/repo/docs/specs/2026-12-04-m7
+ERROR: playbook が iac で範囲が「マージまで」なので、`- ロールバック:` は「手順: <人が打つ戻し方>」にする（agent は IaC の本番を戻さず、人が spec の手順で戻す。今は「」）
+(rc=1)
+
+$ autopilot.py lint <tmp>/repo/docs/specs/2026-12-04-m8
+lint: OK
+(rc=0)
+
+$ autopilot.py lint <tmp>/repo/docs/specs/2026-12-04-m11
+lint: OK
+(rc=0)
+
+$ autopilot.py lint <tmp>/repo/docs/specs/2026-12-04-m12
+lint: OK
+(rc=0)
+
+$ autopilot.py lint <tmp>/repo/docs/specs/2026-12-04-m15
+ERROR: 範囲が「マージ・デプロイ・QA まで」なので `- ロールバック:` を書く
+(rc=1)
+
+$ autopilot.py lint <tmp>/repo/docs/specs/2026-12-04-m16
+lint: OK
+(rc=0)
+
+$ autopilot.py lint <tmp>/repo/docs/specs/2026-12-04-m19
+lint: OK
+(rc=0)
+
+$ autopilot.py lint <tmp>/repo/docs/specs/2026-12-04-m28
+ERROR: playbook が iac で範囲が「マージまで」なので、`- ロールバック:` は「手順: <人が打つ戻し方>」にする（agent は IaC の本番を戻さず、人が spec の手順で戻す。今は「revert の PR をマージし、デプロイの完了を確かめる」）
+(rc=1)
+
+$ autopilot.py lint <tmp>/repo/docs/specs/2026-12-04-m31
+ERROR: playbook が iac で範囲が「マージまで」なので、`- ロールバック:` は「手順: <人が打つ戻し方>」にする（agent は IaC の本番を戻さず、人が spec の手順で戻す。今は「」）
+(rc=1)
+
+$ autopilot.py lint <tmp>/repo/docs/specs/2026-12-04-m35
+lint: OK
+(rc=0)
+
+$ autopilot.py lint <tmp>/repo/docs/specs/2026-12-04-norow
+ERROR: 自走の範囲に `- ロールバック:` の行が無い
+(rc=1)
+
+変異: .autopilot-qa/mut-R2-2.patch（_iac_errors の範囲の条件から MERGE を外す）を当てて
+$ python3 -m pytest plugins/spec-autopilot/tests/test_iac_human_rollback.py::test_cli_lint_and_approve_refuse_an_iac_merge_spec_without_a_procedure plugins/spec-autopilot/tests/test_iac_human_rollback.py::test_lint_demands_a_procedure_for_an_empty_rollback_of_an_iac_merge_spec -q -p no:xdist
+E       AssertionError: lint: OK
+E       assert 0 == 1
+plugins/spec-autopilot/tests/test_iac_human_rollback.py:106: AssertionError
+（3 本の parametrize が同じく落ち、test_lint_demands_... も plugins/spec-autopilot/tests/test_iac_human_rollback.py:125 で AssertionError: []）
+戻した後: git diff --quiet HEAD -- plugins/spec-autopilot/scripts/deploy.py が通った（clean）

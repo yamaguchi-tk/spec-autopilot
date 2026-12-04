@@ -1,0 +1,22 @@
+- commit: 3ecc60926f0f726fc505099994c736cf516277c2
+
+一時の git repo（.autopilot-qa/pt の下）に、範囲が「マージ・デプロイ・QA まで」「マージまで」×playbook が feature・iac で、`- ロールバック: 手順: removed ブロックで state から外す PR をマージする` の spec を 4 本作り、CLI lint を回した（.autopilot-qa/qa_iac_test.py::test_R1_lint_takes_a_procedure）。
+
+$ python3 .autopilot-qa/check.py
+R1 pass
+
+$ autopilot.py lint <tmp>/repo/docs/specs/2026-12-04-s49651
+lint: OK
+(rc=0)
+
+$ autopilot.py lint <tmp>/repo/docs/specs/2026-12-04-s40888
+lint: OK
+(rc=0)
+
+$ autopilot.py lint <tmp>/repo/docs/specs/2026-12-04-s68690
+lint: OK
+(rc=0)
+
+$ autopilot.py lint <tmp>/repo/docs/specs/2026-12-04-s32027
+lint: OK
+(rc=0)

@@ -54,7 +54,7 @@ from deploy import (  # noqa: E402
     AWAITS_LOG, AWAIT_FILE, DEFAULT_TIMEOUT, FLAKE, GRACE_SEC, MAX_DEPLOY_FIXES, OK, PARK_KINDS,
     PENDING, RUN_ID, SKIP, SMOKE, UNREADABLE_PROD, UnreadableAwaits, awaits, contains, deploy_exhausted,
     PR, deploy_floor, deploy_workflows, head, no_deploy, parked_ops, scope_of,
-    production_errors, production_label, rollback_cmd, rollback_error,
+    agent_cannot_rollback, production_errors, production_label, rollback_cmd, rollback_error,
 )
 from morning import notify, report, task_rows  # noqa: E402（朝の報告と通知は下の層。autopilot.py も morning から呼ぶ）
 from review_rules import dirty_code, dirty_message, input_kinds, round_cap_errors  # noqa: E402
@@ -580,8 +580,25 @@ def cmd_ready(a):
     return 0
 
 
+REFUSE_ROLLBACK = "ロールバックは人が打つ手順なので、agent は戻さない。block --no-rollback で人に渡す"
+
+
+def refuses_rollback(d, s):
+    """戻しを断る spec（ロールバックが人の手順、または playbook が iac）か。断るなら理由を出す。
+    spec.md が承認の後に変わっていたら、書き換えで断りを外せるので、承認した中身を確かめられず断る。"""
+    if building.sha(d) != s.get("spec_sha256"):
+        print("ERROR: spec.md が承認の後に変わっていて、戻すかを承認した spec で決められないので、agent は戻さない。block --no-rollback で人に渡す")
+        return True
+    if agent_cannot_rollback((d / "spec.md").read_text(encoding="utf-8")):
+        print("ERROR: " + REFUSE_ROLLBACK)
+        return True
+    return False
+
+
 def ready_rollback(d, s, pr):
     """戻す PR: 評価役の巡は要らない。PR の head が spec のマージを戻していて、その head で CI が通っている。"""
+    if refuses_rollback(d, s):
+        return 1
     v = gh_json("pr", "view", str(pr), "--json", "state,headRefOid,baseRefOid")
     pr_head = v.get("headRefOid")
     err = rollback_error(stages.repo_root(d), s, pr_head, v.get("baseRefOid"))
@@ -601,6 +618,8 @@ def cmd_merged(a):
     s = state.load_state(d)
     if s.get("phase") not in ("building", "done"):
         out.refuse(s, "merged は自走中（building）か done の後だけ受ける（範囲が「PR まで」の spec は done の後にマージする）")
+    if a.rollback and refuses_rollback(d, s):
+        return 1
     if s.get("phase") == "done" and scope_of(d) != PR:
         print(f"ERROR: done の後のマージの記録は、範囲が「{PR}」の spec だけ（範囲がマージ以上の spec は自走の中でマージを記録する）")
         return 1
@@ -752,6 +771,8 @@ def cmd_rolled_back(a):
 
 def declared_rollback(d, s, reason):
     """承認した spec の `- ロールバック:` のコマンド。理由が空・spec が承認の後に変わった・revert の PR の宣言なら止める。"""
+    if agent_cannot_rollback((d / "spec.md").read_text(encoding="utf-8")):
+        sys.exit(REFUSE_ROLLBACK)
     if not reason.strip():
         sys.exit("--reason は空にできない")
     if building.sha(d) != s.get("spec_sha256"):
