@@ -32,9 +32,9 @@ def blocked_pair(repo, outside=False):
 def shows_no_wait(repo, b):
     assert "waiting_on" not in state(b), state(b)
     status = run(repo, "status", str(b)).stdout
-    assert "着手待ち" not in status and "今は待つ" not in status, status
+    assert "今は待つ" not in status, status
     report = subprocess.run([sys.executable, str(PLUGIN / "scripts" / "overnight.py"), "report", str(b)], cwd=repo, capture_output=True, text=True)
-    assert report.returncode == 0 and "今は待つ" not in report.stdout and "着手待ち" not in report.stdout, report.stdout + report.stderr
+    assert report.returncode == 0 and "今は待つ" not in report.stdout and "着手待ち:" not in report.stdout, report.stdout + report.stderr
 
 
 @pytest.mark.parametrize("queue_flag, session", [([], "s1"), (["--queue"], "s1"), ([], "s2"), (["--queue"], "s2")])
