@@ -65,15 +65,24 @@ def applied(repo, d, minutes=1, merge=True):
     return night(repo, "applied", str(d), "--at", iso(state(d)["done_at"] + minutes * 60))
 
 
-def done_spec(repo):
-    d = approved(repo)
+def put(d, **values):
+    s = state(d)
+    s.update(values)
+    (d / "state.json").write_text(json.dumps(s), encoding="utf-8")
+
+
+def done_spec(repo, d=None, start=None):
+    """この spec を done にする。起点（start）のある既存の repo では、起点を handoff の前に入れる（handoff がその時点の HEAD で、
+    この spec が変えたファイルを記録し、done の後の merged はその記録を読む）。"""
+    d = d or approved(repo)
+    if start:
+        put(d, start=start)
     (repo / "core.js").write_text("export const core = 1\n", encoding="utf-8")  # この spec が変える code のファイル 2 つ
     (repo / "ui.js").write_text("export const ui = 1\n", encoding="utf-8")
     make_done(repo, d)
     assert run(repo, "done", str(d)).returncode == 0
     s = state(d)  # apply の時刻は「今」より後を受けないので、done を 2 時間前にずらす
-    s.update(created_at=s["created_at"] - 7200, done_at=s["done_at"] - 7200)
-    (d / "state.json").write_text(json.dumps(s), encoding="utf-8")
+    put(d, created_at=s["created_at"] - 7200, done_at=s["done_at"] - 7200)
     return d
 
 
@@ -408,11 +417,7 @@ def done_with_origin(repo):
     git_out(repo, "push", "-q", "origin", "HEAD:refs/heads/main")
     git_out(repo, "fetch", "-q", "origin")
     git_out(repo, "symbolic-ref", "refs/remotes/origin/HEAD", "refs/remotes/origin/main")
-    d = done_spec(repo)
-    s = state(d)
-    s["start"] = b0
-    (d / "state.json").write_text(json.dumps(s), encoding="utf-8")
-    return d, b0
+    return done_spec(repo, start=b0), b0
 
 
 def test_merged_after_done_accepts_the_spec_pr_before_the_origin_is_fetched(repo, gh):
@@ -447,8 +452,9 @@ def test_merged_after_done_accepts_the_spec_pr_after_a_squash_merge_and_fetch(re
     assert "unreviewed" not in state(d)["merges"][0]
 
 
-def done_after_taking_in_main(repo):
-    """起点 B0（x.js あり）の後に既定のブランチが x.js を変え、spec のブランチがそれを merge --no-ff で取り込んでから done にする。"""
+def done_after_main_moved(repo, take_in):
+    """起点 B0（x.js あり）の後に既定のブランチが x.js を変え、spec のブランチがそれを take_in（merge は merge --no-ff、
+    rebase は git rebase origin/main）で取り込んでから、起点を B0 にして done にする。"""
     origin = repo.parent / "origin.git"
     subprocess.run(["git", "init", "-q", "--bare", str(origin)], check=True)
     d = approved(repo)
@@ -464,15 +470,15 @@ def done_after_taking_in_main(repo):
     git_out(repo, "fetch", "-q", "origin")
     git_out(repo, "symbolic-ref", "refs/remotes/origin/HEAD", "refs/remotes/origin/main")
     commit_file(repo, "core.js", "export const core = 0\n", "spec work")
-    git_out(repo, "merge", "-q", "--no-ff", "--no-edit", "origin/main")
-    (repo / "core.js").write_text("export const core = 1\n", encoding="utf-8")
-    (repo / "ui.js").write_text("export const ui = 1\n", encoding="utf-8")
-    make_done(repo, d)
-    assert run(repo, "done", str(d)).returncode == 0
-    s = state(d)
-    s.update(created_at=s["created_at"] - 7200, done_at=s["done_at"] - 7200, start=b0)
-    (d / "state.json").write_text(json.dumps(s), encoding="utf-8")
-    return d
+    if take_in == "merge":
+        git_out(repo, "merge", "-q", "--no-ff", "--no-edit", "origin/main")
+    else:
+        git_out(repo, "rebase", "-q", "origin/main")
+    return done_spec(repo, d, start=b0)
+
+
+def done_after_taking_in_main(repo):
+    return done_after_main_moved(repo, "merge")
 
 
 def test_merged_after_done_refuses_a_pr_touching_only_a_file_the_spec_took_in_from_main(repo, gh):
@@ -492,3 +498,34 @@ def test_merged_after_done_accepts_the_spec_pr_after_the_spec_took_in_main(repo,
     r = night(repo, "merged", str(d), "--pr", "32")
     assert r.returncode == 0, r.stdout + r.stderr
     assert "unreviewed" not in state(d)["merges"][0]
+
+
+def test_merged_after_done_refuses_a_pr_touching_only_a_file_the_spec_took_in_by_rebase(repo, gh):
+    """R1: spec のブランチが rebase で載せ替えた既定のブランチの変更（x.js）は、この spec が変えたファイルに数えない
+    （handoff が統合先に入る前に記録する）。x.js だけを変える別の PR は断る。"""
+    d = done_after_main_moved(repo, "rebase")
+    commit_file(repo, "x.js", "export const x = 3\n", "another spec changes x.js")
+    gh.answers("pr view", [merged_after(repo, d, files=["x.js"])])
+    r = night(repo, "merged", str(d), "--pr", "33")
+    assert r.returncode == 1 and "x.js" in r.stdout and "後に積んだ別の spec の PR でないかを確かめる" in r.stdout
+    assert not state(d).get("merges")
+
+
+def test_merged_after_done_accepts_the_spec_pr_after_the_spec_rebased_onto_main(repo, gh):
+    """R1: 既定のブランチの上に rebase で載せ替えた spec 自身の PR は、印を付けずに記録する。"""
+    d = done_after_main_moved(repo, "rebase")
+    gh.answers("pr view", [merged_after(repo, d, files=["core.js", "ui.js", "core.test.js"])])
+    r = night(repo, "merged", str(d), "--pr", "34")
+    assert r.returncode == 0, r.stdout + r.stderr
+    assert "unreviewed" not in state(d)["merges"][0]
+
+
+def test_merged_after_done_refuses_a_spec_without_the_record_of_its_files(repo, gh):
+    """R1: handoff が、この spec が変えたファイルを評価役の commit で記録していない spec（この版より前に done にした）は、
+    見分けられないと言って断る。"""
+    d = done_spec(repo)
+    put(d, handoffs=[{k: v for k, v in h.items() if k != "files"} for h in state(d)["handoffs"]])
+    gh.answers("pr view", [merged_after(repo, d)])
+    r = night(repo, "merged", str(d), "--pr", "7")
+    assert r.returncode == 1 and "記録が無い" in r.stdout
+    assert not state(d).get("merges")
