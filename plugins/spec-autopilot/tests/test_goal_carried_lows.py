@@ -69,7 +69,7 @@ def write_state(d, **changes):
 
 
 def test_goal_record_waits_for_the_lock_of_the_spec_directory_and_keeps_what_the_lock_holder_wrote(repo):
-    """R2: goal --satisfied が親のロックを持つ間、record は書かず、外れた後に読み直した state.json に goal だけを当てる。"""
+    """R1: goal --satisfied が親のロックを持つ間、record は書かず、外れた後に読み直した state.json に goal だけを当てる（別のキーは残る）。"""
     parent = parent_goal(repo)
     fd = os.open(parent, os.O_RDONLY)
     fcntl.flock(fd, fcntl.LOCK_EX)
@@ -78,17 +78,26 @@ def test_goal_record_waits_for_the_lock_of_the_spec_directory_and_keeps_what_the
         t.start()
         time.sleep(0.3)
         assert state(parent)["goal"]["by"] == "目的 OK" and t.is_alive()  # ロックが外れるまで書かない
-        write_state(parent, phase="done", satisfied_elsewhere=[{"req": "R2", "by": "PR 1", "at": 1.0}])  # ロックを持つ goal --satisfied が書く分
+        write_state(parent, other_key={"kept": True})  # ロックを持つ側が書く分
     finally:
         os.close(fd)
     t.join(5)
     s = state(parent)
     assert not t.is_alive() and s["goal"]["by"] == "再承認" and s["goal"]["scope_sha256"] == "sha-new"
-    assert s["phase"] == "done" and s["satisfied_elsewhere"][0]["by"] == "PR 1"
+    assert s["phase"] == "discovery" and s["other_key"] == {"kept": True}
+
+
+def test_goal_record_does_not_write_the_goal_when_the_phase_read_inside_the_lock_is_done(repo):
+    """R1: ロックの中で読み直した phase が discovery でなければ、record は goal を書き直さず False を返す。"""
+    parent = parent_goal(repo)
+    write_state(parent, phase="done", satisfied_elsewhere=[{"req": "R2", "by": "PR 1", "at": 1.0}])
+    assert goal.record(parent, "再承認", "sha-new") is False
+    s = state(parent)
+    assert s["goal"]["by"] == "目的 OK" and s["phase"] == "done" and s["satisfied_elsewhere"][0]["by"] == "PR 1"
 
 
 def test_approve_goal_cli_waits_for_the_lock_of_the_spec_directory_and_keeps_the_done_the_lock_holder_wrote(repo):
-    """R2 の入口: ロックを持つ間に approve --goal を打つと、phase を読んだ後 record のロック待ちに入る。外れた後も done と satisfied_elsewhere を消さない。"""
+    """R1 の入口: ロックを持つ間に approve --goal を打つと、phase を読んだ後 record のロック待ちに入る。ロックの中で done になったら rc 1 で断り、goal を書き直さず done と satisfied_elsewhere を残す。"""
     parent = parent_goal(repo)
     user_says(repo, prompt="再承認")
     goals = goal.goals_file("s1")
@@ -111,8 +120,8 @@ def test_approve_goal_cli_waits_for_the_lock_of_the_spec_directory_and_keeps_the
     t.join(15)
     (r,) = result
     s = state(parent)
-    assert r.returncode == 0, out(r)
-    assert s["phase"] == "done" and s["satisfied_elsewhere"][0]["by"] == "PR 1" and s["goal"]["by"] == "再承認"
+    assert r.returncode == 1 and "discovery" in out(r) and "phase=done" in out(r), out(r)
+    assert s["phase"] == "done" and s["satisfied_elsewhere"][0]["by"] == "PR 1" and s["goal"]["by"] == "目的 OK"
 
 
 @pytest.mark.parametrize("at", NOT_READABLE, ids=IDS)
@@ -162,3 +171,20 @@ def test_question_kinds_check_fails_for_a_swapped_or_added_kind():
     text = kind_copies()["return.md"]
     assert not kinds_match(tuple(reversed(stop.QUESTION_KINDS)), text)
     assert not kinds_match((*stop.QUESTION_KINDS, "新しい種類"), text)
+
+
+def test_stop_pushback_writes_the_question_kinds_from_stop_question_kinds(repo, tmp_path, monkeypatch):
+    """R2: 問いの形の不足で押し返す文の値は stop.QUESTION_KINDS から組む（差し替えると文の値も変わり、元の値は出ない）。"""
+    from types import SimpleNamespace
+
+    from test_goal_stop import human_row, write_transcript
+    from test_question_shape import ASK, reply
+
+    record_file = tmp_path / "s1.json"
+    record_file.write_text("[]", encoding="utf-8")
+    autopilot = SimpleNamespace(session_file=lambda sid: record_file)
+    payload = {"session_id": "s1", "transcript_path": str(write_transcript(tmp_path, human_row(), reply(ASK)))}
+    monkeypatch.setattr(stop, "QUESTION_KINDS", ("甲の種類", "乙の種類", "丙の種類"))
+    text = stop.question_demand(autopilot, payload)
+    assert text and "甲の種類・乙の種類・丙の種類" in text and "「甲の種類」「乙の種類」「丙の種類」" in text, text
+    assert "人しか知らない事実" not in text
