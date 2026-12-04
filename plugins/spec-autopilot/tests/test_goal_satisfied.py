@@ -116,6 +116,8 @@ def test_goal_satisfied_without_by_stops_on_the_arguments(repo):
     assert (parent / "state.json").read_bytes() == before
 
 
+# #247 の low の直し。範囲: goal の --by だけを引数の誤りで止める・goal.at の OverflowError を読めないとみなす・child_errors の変数名。
+# 想定する脅威: 事故（手で壊した state.json・打ち間違えた引数）だけ。やらないこと: 門の基準（goal.at）と goal.remaining の判定を変えない。
 def test_goal_by_without_satisfied_stops_on_the_arguments(repo):
     """--satisfied の無い --by は、黙って捨てずに引数の誤りで止める。"""
     parent, _ = family(repo, [("done", "R1"), ("queued", "R2")])
