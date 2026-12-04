@@ -4,6 +4,8 @@ import subprocess
 import sys
 from pathlib import Path
 
+import pytest
+
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
 import overnight  # noqa: E402
 import stages  # noqa: E402
@@ -239,7 +241,15 @@ def dirty_submodule(tmp_path):
     (tmp_path / "sub/a.txt").write_text("changed\n", encoding="utf-8")
 
 
-def test_the_spec_commit_ignores_a_dirty_worktree_inside_a_submodule(tmp_path):
+@pytest.fixture
+def git_identity(monkeypatch):
+    """CI の runner には git の identity が無い。製品コードの git commit（-c の指定なし）が通るよう環境変数で与える。"""
+    for k in ("AUTHOR", "COMMITTER"):
+        monkeypatch.setenv(f"GIT_{k}_NAME", "t")
+        monkeypatch.setenv(f"GIT_{k}_EMAIL", "t@example.com")
+
+
+def test_the_spec_commit_ignores_a_dirty_worktree_inside_a_submodule(tmp_path, git_identity):
     """R1: submodule の中の未追跡・追跡済みの変更があっても、docs/specs の変更は 1 つの commit になる。"""
     import lineup
     spec_repo(tmp_path)
@@ -251,7 +261,7 @@ def test_the_spec_commit_ignores_a_dirty_worktree_inside_a_submodule(tmp_path):
     assert changed == ["docs/specs/x/spec.md"]
 
 
-def test_put_on_goes_over_a_dependency_with_a_dirty_submodule(tmp_path):
+def test_put_on_goes_over_a_dependency_with_a_dirty_submodule(tmp_path, git_identity):
     """R1: 載せ替え（put_on）が、submodule の中の汚れで落ちない。"""
     import lineup
     d = spec_repo(tmp_path)
