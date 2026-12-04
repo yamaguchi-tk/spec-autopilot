@@ -62,6 +62,7 @@ def resumed_line(phase):
 
 def asked_line(d, asked):
     # approve --by-advisor が数えるのは、prompt にこの行をちょうど 1 本持つ起動だけ（asked は advisor_approval.ASKED。この層は advisor_approval を import しない）
+    # 範囲は案内の文だけ（判定は変えない）。想定する脅威は案内どおりに起動して承認し直しが断られる事故だけ。やらないこと: approve の判定・import の層を変えない
     return f"2 本の起動の prompt に `{asked} {d}` の行を 1 本ずつ書く"
 
 
