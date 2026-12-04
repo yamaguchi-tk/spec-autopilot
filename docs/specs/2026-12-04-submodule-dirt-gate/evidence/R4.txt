@@ -1,0 +1,17 @@
+- commit: 224b4c04be43104360197a802854877391363d10
+
+$ python3 .autopilot-qa/check.py
+  R4 ok: ignore=None change=tracked: before=['f0ce0a509e7a577fdea7ba118ed0a161e09e6546', []] after=['f0ce0a509e7a577fdea7ba118ed0a161e09e6546', [' M sub']]
+  R4 ok: ignore=None change=moved: before=['4fbdcecd3e266652122c1aaeb3ecd0bf009efc30', []] after=['4fbdcecd3e266652122c1aaeb3ecd0bf009efc30', [' M sub']]
+  R4 ok: ignore=None change=staged: before=['dc464cff079d612223dc50586b371504392a06aa', []] after=['dc464cff079d612223dc50586b371504392a06aa', ['M  sub']]
+  R4 ok: ignore=None change=nested-tracked: before=['2cfc421368efbb0caa7b7e4aba47f78b8652f7a2', []] after=['2cfc421368efbb0caa7b7e4aba47f78b8652f7a2', [' M sub']]
+  R4 ok: ignore=all change=tracked: before=['a27701a72530703382e7b23e32ef62adc34a8e39', []] after=['a27701a72530703382e7b23e32ef62adc34a8e39', [' M sub']]
+  R4 ok: ignore=all change=moved: before=['507e9285daaeab6659991543a4437495a956f1d2', []] after=['507e9285daaeab6659991543a4437495a956f1d2', [' M sub']]
+  R4 ok: ignore=all change=staged: before=['8a819800019d12b51110d54003da525e808c410c', []] after=['8a819800019d12b51110d54003da525e808c410c', [' M sub']]
+  R4 ok: ignore=all change=nested-tracked: before=['7d7837d2d0599182846429b17ef5358dc720457d', []] after=['7d7837d2d0599182846429b17ef5358dc720457d', [' M sub']]
+  R4 ok: ignore=dirty change=tracked: before=['3b5c926aa1c3858553e29a98e5bede0c0c6f82bc', []] after=['3b5c926aa1c3858553e29a98e5bede0c0c6f82bc', [' M sub']]
+  R4 ok: ignore=dirty change=moved: before=['17c6cdcd41fed84910d675c7aa4733b97bd38ced', []] after=['17c6cdcd41fed84910d675c7aa4733b97bd38ced', [' M sub']]
+  R4 ok: ignore=dirty change=staged: before=['914576c429e4506f41cd5329bb91970f8ab62443', []] after=['914576c429e4506f41cd5329bb91970f8ab62443', ['M  sub']]
+  R4 ok: ignore=dirty change=nested-tracked: before=['b6686f37b3533487f8bb1b8ad7bb3123f359426c', []] after=['b6686f37b3533487f8bb1b8ad7bb3123f359426c', [' M sub']]
+R4 pass
+(終了コード 0)

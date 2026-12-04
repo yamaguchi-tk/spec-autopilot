@@ -1,0 +1,19 @@
+- commit: 224b4c04be43104360197a802854877391363d10
+
+$ python3 .autopilot-qa/check.py
+  R3 ok: (base は変わる) ignore=None nested=False base: before=['a4e1f197163c5856e174e2e027bf9f2f132f1013', []] after=['a4e1f197163c5856e174e2e027bf9f2f132f1013', [' M sub']]
+  R3 ok: ignore=None nested=False tip: before=['35605e6b4f96bc25083286cbc63342a9d91bd960', []] after=['35605e6b4f96bc25083286cbc63342a9d91bd960', []]
+  R3 ok: (base は変わる) ignore=None nested=True base: before=['e7087abbbaa4268336d0339e31689446e3769207', []] after=['e7087abbbaa4268336d0339e31689446e3769207', [' M sub']]
+  R3 ok: ignore=None nested=True tip: before=['fd4da53d903bca7aaca37d71ce00ca1071d632f5', []] after=['fd4da53d903bca7aaca37d71ce00ca1071d632f5', []]
+  R3 ok: (base は変わる) ignore=all nested=False base: before=['adbec187af22b79d8ad5cb407b37eedee97dbbc9', []] after=['adbec187af22b79d8ad5cb407b37eedee97dbbc9', [' M sub']]
+  R3 ok: ignore=all nested=False tip: before=['df8c3fb380287aece19d17d6f467521b59d034a4', []] after=['df8c3fb380287aece19d17d6f467521b59d034a4', []]
+  R3 ok: (base は変わる) ignore=all nested=True base: before=['50d22ec5e8ee4cffb2d1f5d927bea5115c1a2a86', []] after=['50d22ec5e8ee4cffb2d1f5d927bea5115c1a2a86', [' M sub']]
+  R3 ok: ignore=all nested=True tip: before=['59986f0895da1c6995e48dffc2eda72975319a59', []] after=['59986f0895da1c6995e48dffc2eda72975319a59', []]
+  R3 ok: (base は変わる) ignore=untracked nested=False base: before=['a1b7013016587dbebb69f0919e825307c8ffdefa', []] after=['a1b7013016587dbebb69f0919e825307c8ffdefa', [' M sub']]
+  R3 ok: ignore=untracked nested=False tip: before=['aa8dc42e515a883ae468a95d2f069ed018b0a3b7', []] after=['aa8dc42e515a883ae468a95d2f069ed018b0a3b7', []]
+  R3 ok: (base は変わる) ignore=untracked nested=True base: before=['14451bde2a0dba4497ed8db054402199e6f6400a', []] after=['14451bde2a0dba4497ed8db054402199e6f6400a', [' M sub']]
+  R3 ok: ignore=untracked nested=True tip: before=['7137fdc08173d09b733b572d3397ea1a918085c7', []] after=['7137fdc08173d09b733b572d3397ea1a918085c7', []]
+  R3 ok: (base は足さない) attach base: sub/build.out made=True regression=None
+  R3 ok: attach tip: sub/build.out made=True regression={'sha': 'd2d0fecd9de02b9cca1016dbba0e28b052a33e81', 'command': '/opt/homebrew/opt/python@3.14/bin/python3.14 -c "open(\'sub/build.out\', \'w\').close()"', 'exit': 0, 'passed': 0, 'failed': 0, 'error': 0}
+R3 pass
+(終了コード 0)

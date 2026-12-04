@@ -966,11 +966,17 @@ def exclude_check_scripts(root):
 
 
 def cmd_lint(a):
+    """lint の CLI。state.json の無いディレクトリ（Issue 306）は、lint・goal とも enter に投げ返して state.missing_line の 1 行にする。
+    範囲: lint と goal の、state.json の無いディレクトリでの FileNotFoundError・NotADirectoryError の文だけ。権限の誤りと state.json のあるディレクトリの文は変えない
+    想定する脅威: 事故（spec を init していない作業ツリーやパスの打ち間違いに打つ）だけ
+    やらないこと: 通す・止めるの判定と終了コードを変えること"""
     __import__("goal").refuse_mix(a)  # approve --goal と同じく --queue と一緒には使えない
     try:
         errors, warnings = lint(Path(a.dir), at_approve=a.goal, preflight=True, goal=a.goal, ahead=ahead_minutes(Path(a.dir)) if a.queue else 0)
         errors += consent.refusals(Path(a.dir), goal=True) if a.goal else []  # approve --goal が人の発言のほかで断る検査（依る spec・phase・ADR 行）
     except OSError as e:  # spec.md や state.json を開けない（読み取り権が無い）。traceback にせず、lint を通せないと返す
+        if isinstance(e, (FileNotFoundError, NotADirectoryError)) and not os.path.lexists(os.path.join(a.dir, "state.json")):
+            raise  # state.json の無いディレクトリは、enter が state.missing_line の 1 行にする（Issue 306）
         return report([f"spec.md を読めない（{type(e).__name__}）。{a.dir} の権限を確かめる"], [], "")
     code = report(errors, warnings, "lint: OK")
     if not errors:
@@ -1202,7 +1208,7 @@ def cmd_block(a):
     save_state(d, s)
     release(d)
     __import__("runlog").record(d, s, "block", s["blocked"]["at"], top_end=wait_at or s["blocked"]["at"])
-    print(f"blocked: {a.req}。{outside.block_guidance(s, d, scope_of(d), reply_needed(s, d))}")
+    print(f"blocked: {a.req}。{outside.block_guidance(s, d, scope_of(d), reply_needed(s, d), __import__('advisor_approval').ASKED)}")
     morning.notify(d)
     return 0
 
@@ -1277,7 +1283,7 @@ def status(d):
     if phase != "blocked":
         lines.append(handbook.follow(d, s))
     elif (d / "spec.md").is_file():
-        lines.append(outside.status_line(s, d, scope_of(d), reply_needed(s, d)))
+        lines.append(outside.status_line(s, d, scope_of(d), reply_needed(s, d), __import__('advisor_approval').ASKED))
     else:  # 子のブランチの外へ切り替えた後。spec.md を読む判定は使えないので、state.json の記録だけで案内する
         lines.append(outside.detached_line(s, d))
     return lines + goal.handoff_lines(d) + [handbook.next_line(d, s)]
