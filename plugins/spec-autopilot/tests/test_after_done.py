@@ -549,5 +549,5 @@ def test_merged_after_done_refuses_a_pr_with_only_files_taken_in_from_main_in_a_
     d = done_spec(repo, d)
     gh.answers("pr view", [merged_after(repo, d, files=["other.js"])])
     r = night(repo, "merged", str(d), "--pr", "31")
-    assert r.returncode == 1 and "1 つも無い" in r.stdout, r.stdout + r.stderr
+    assert r.returncode == 1 and "other.js" in r.stdout and "後に積んだ別の spec の PR でないかを確かめる" in r.stdout, r.stdout + r.stderr
     assert not state(d).get("merges")
