@@ -1,0 +1,9 @@
+- commit: b15a7c4a
+cmd: state.json の regression（b15a7c4ae4160d4a6d2eae4d92e5277868003381）を tip と照合して回帰テストを省いた（test_rollback.py 119 passed・failed 0・error 0）
+$ python3 -m pytest plugins/spec-autopilot/tests/test_rollback.py::test_an_unreadable_await_row_still_lets_the_rollback_run_to_the_end plugins/spec-autopilot/tests/test_rollback.py::test_with_an_unreadable_await_row_qa_takes_only_evidence_newer_than_the_record_file -v -p no:cacheprovider
+plugins/spec-autopilot/tests/test_rollback.py::test_an_unreadable_await_row_still_lets_the_rollback_run_to_the_end PASSED [ 50%]
+plugins/spec-autopilot/tests/test_rollback.py::test_with_an_unreadable_await_row_qa_takes_only_evidence_newer_than_the_record_file PASSED [100%]
+============================== 2 passed in 7.79s ===============================
+$ git diff f9811664..b15a7c4a -- plugins/spec-autopilot/tests/test_rollback.py | grep '^+.*assert'
++    assert r.returncode == 1 and "最後に終わったデプロイの待ち" in r.stderr
++    assert r.returncode == 1 and "最後に終わったデプロイの待ち" in r.stderr

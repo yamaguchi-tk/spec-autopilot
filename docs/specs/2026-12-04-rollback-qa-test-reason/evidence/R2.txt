@@ -1,0 +1,16 @@
+- commit: b15a7c4a
+変異 .autopilot-qa/mut-R2-1.patch: overnight.py:737 の `if not deployed or f.stat().st_mtime <= max(deployed):` を `if not deployed:` にする（時刻の比べを外す）。当てた後に git apply -R で戻し、git diff --quiet HEAD で戻ったことを確かめた
+$ bash .autopilot-qa/mut-R2.sh
+--- summary
+--- before
+2 passed in 7.57s
+--- mutated
+E       AssertionError: assert (0 == 1)
+E       AssertionError: assert (0 == 1)
+FAILED plugins/spec-autopilot/tests/test_rollback.py::test_an_unreadable_await_row_still_lets_the_rollback_run_to_the_end
+FAILED plugins/spec-autopilot/tests/test_rollback.py::test_with_an_unreadable_await_row_qa_takes_only_evidence_newer_than_the_record_file
+2 failed in 5.89s
+R2 pass
+--- reverted
+$ git status --short
+（出力なし）
