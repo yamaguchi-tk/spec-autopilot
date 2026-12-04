@@ -75,14 +75,20 @@ SPECS_DIR = "docs/specs/"
 def commit_spec_changes(root):
     """載せ替えの前に、追跡済みのファイルの変更が全部 docs/specs の下なら、それだけを 1 つの commit にする（未追跡のファイルは入れない）。
     外にも変更があるときは何もしない（rebase が今のとおり失敗する）。commit できなければ誤りの文、それ以外は None。--no-verify は使わない。
-    submodule の中の作業ツリーの汚れは数えない（rebase は落ちない）。submodule の指す commit の変更は数える（=dirty は gitlink の変更を出す）。"""
+    submodule の中の作業ツリーの汚れは数えない（rebase は落ちない）。submodule の指す commit の変更は数える（=dirty は gitlink の変更を出す）。
+    範囲: commit できないときの誤りの文に失敗した git のサブコマンドと終了コードを足し、git の stderr を標準エラーに出す（Issue 249 の診断）
+    想定する脅威: 事故（index.lock の取り合い・hook・identity の無い環境）だけ
+    やらないこと: 通す・止めるの判定、git の stderr を state に残すこと（手元のパスを含みうる）"""
     out = git(root, "diff", *stages.GATE_DIFF, "--ignore-submodules=dirty", "--name-only", "-z", "HEAD")
     paths = [x for x in out.stdout.split("\0") if x] if out.returncode == 0 else []
     if not paths or not all(x.startswith(SPECS_DIR) for x in paths):
         return None
-    if git(root, "add", "-u", "--", SPECS_DIR).returncode != 0 or git(root, "commit", "-q", "-m", "spec: 載せ替えの前に docs/specs の変更を commit する").returncode != 0:
-        git(root, "reset", "-q")  # 積んだ index を戻す（作業ツリーの変更は残す）
-        return "載せ替えの前に docs/specs の変更を commit できない"
+    for args in (("add", "-u", "--", SPECS_DIR), ("commit", "-q", "-m", "spec: 載せ替えの前に docs/specs の変更を commit する")):
+        out = git(root, *args)
+        if out.returncode != 0:
+            git(root, "reset", "-q")  # 積んだ index を戻す（作業ツリーの変更は残す）
+            print((out.stderr or out.stdout).strip()[:200], file=sys.stderr)  # 失敗の理由の診断（Issue 249）。手元のパスを含みうるので、state には残さない
+            return f"載せ替えの前に docs/specs の変更を commit できない（git {args[0]} の終了コード {out.returncode}）"
     return None
 
 

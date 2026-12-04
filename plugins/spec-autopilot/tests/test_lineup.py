@@ -525,7 +525,7 @@ def test_next_commits_the_uncommitted_change_under_docs_specs_and_puts_the_spec_
     (other / "spec.md").write_text("# other\n", encoding="utf-8")
     r = line(repo, "next")
     assert r.returncode == 0, r.stdout + r.stderr
-    assert state(b)["phase"] == "building" and state(b)["start"] == tip, state(b).get("blocked")
+    assert state(b)["phase"] == "building" and state(b)["start"] == tip, (state(b).get("blocked"), r.stderr)  # Issue 249: 落ちたら git の stderr も出す
     assert subprocess.run(["git", "merge-base", "--is-ancestor", tip, "HEAD"], cwd=wb).returncode == 0
     commits = subprocess.run(["git", "rev-list", f"{tip}..HEAD"], cwd=wb, capture_output=True, text=True).stdout.split()
     rel = f"docs/specs/{b.name}/tasks.md"
