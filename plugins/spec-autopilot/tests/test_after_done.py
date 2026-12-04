@@ -529,3 +529,25 @@ def test_merged_after_done_refuses_a_spec_without_the_record_of_its_files(repo, 
     r = night(repo, "merged", str(d), "--pr", "7")
     assert r.returncode == 1 and "記録が無い" in r.stdout
     assert not state(d).get("merges")
+
+
+def test_merged_after_done_refuses_a_pr_with_only_files_taken_in_from_main_in_a_repo_without_a_start(repo, gh):
+    """起点（start）の無い新しい repo でも、既定のブランチから取り込んだファイルはこの spec のファイルに数えず、
+    取り込んだファイルだけを変える別の spec の PR を断る。"""
+    origin = repo.parent / "origin.git"
+    subprocess.run(["git", "init", "-q", "--bare", str(origin)], check=True)
+    d = approved(repo)
+    assert not state(d).get("start")
+    me = git_out(repo, "symbolic-ref", "--short", "HEAD")
+    git_out(repo, "checkout", "-q", "--orphan", "other")
+    commit_file(repo, "other.js", "export const other = 1\n", "another spec merged first")
+    git_out(repo, "remote", "add", "origin", str(origin))
+    git_out(repo, "push", "-q", "origin", "other:refs/heads/main")
+    git_out(repo, "fetch", "-q", "origin")
+    git_out(repo, "symbolic-ref", "refs/remotes/origin/HEAD", "refs/remotes/origin/main")
+    git_out(repo, "checkout", "-q", "-B", me, "origin/main")  # spec のブランチが既定のブランチを取り込んだ形
+    d = done_spec(repo, d)
+    gh.answers("pr view", [merged_after(repo, d, files=["other.js"])])
+    r = night(repo, "merged", str(d), "--pr", "31")
+    assert r.returncode == 1 and "1 つも無い" in r.stdout, r.stdout + r.stderr
+    assert not state(d).get("merges")
