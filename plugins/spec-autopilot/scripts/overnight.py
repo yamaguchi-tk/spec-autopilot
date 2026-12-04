@@ -549,11 +549,17 @@ def changed_files(root, start, tip):
 
 
 def on_default_branch(root, start, ref):
-    """origin/HEAD が今のブランチと同じ名前のブランチを指し、その commit が起点の祖先でない（spec の commit を含む）。
-    今のブランチの upstream では比べない（origin/main から切ったブランチは origin/main を追うので、取り込みの形と見分けられない）。"""
+    """origin/HEAD が今のブランチと同じ名前のブランチを指し、起点からこのブランチの first-parent の線にある commit（spec の commit）の
+    どれかが origin/HEAD に入っている。起点の無い repo は名前の一致だけで止める。
+    今のブランチの upstream では比べない（origin/main から切ったブランチは origin/main を追うので、取り込みの形と見分けられない）。
+    起点の後に origin/HEAD が進んだだけ・merge で取り込んだだけの形（spec の commit は origin/HEAD に入らない）は止めない。"""
     branch = autopilot.git_out(root, "symbolic-ref", "--short", "HEAD")
     target = autopilot.git_out(root, "symbolic-ref", "refs/remotes/origin/HEAD")
-    return bool(branch) and target == f"refs/remotes/origin/{branch}" and not (start and contains(root, ref, start))
+    if not branch or target != f"refs/remotes/origin/{branch}":
+        return False
+    if not start:
+        return True
+    return any(contains(root, c, ref) for c in stages.git_lines(root, "rev-list", "--first-parent", f"{start}..HEAD"))
 
 
 def open_dispatch_errors(root, dispatch, now):
