@@ -629,8 +629,9 @@ def pr_file_verdict(d, s, pr, v, reviewed):
         return f"PR {pr} が変えたファイルの全部を読めない（gh は 100 件で切る）ので、この spec の PR かを見分けられない。記録しない", False
     paths = [f["path"] for f in files]
     try:
-        # main_only は spec が統合先に入った後（マージ・fetch の後）に spec 自身のファイルも外すので使わない。取り込みの merge commit は数えない
-        mine = set(stages.git_lines(root, "log", "--no-merges", "--format=", "--name-only", *stages.GATE_DIFF, f"{start}..{reviewed}" if start else reviewed))
+        # main_only は spec が統合先に入った後（マージ・fetch の後）に spec 自身のファイルも外すので使わない。
+        # 取り込みの merge commit とその第 2 親の側（取り込んだ既定のブランチの commit）は数えない（--first-parent）
+        mine = set(stages.git_lines(root, "log", "--first-parent", "--no-merges", "--format=", "--name-only", *stages.GATE_DIFF, f"{start}..{reviewed}" if start else reviewed))
     except RuntimeError as e:
         return f"この spec が変えたファイルを git で引けない（{e}）", False
     extra = sorted(p for p in paths if stages.is_code(p) and p not in mine)
