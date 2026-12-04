@@ -123,7 +123,8 @@ def test_asking_range_sentence_lives_only_in_asking_md_and_a2_and_return_point_t
     prepare = _ref("stages", "prepare-a.md")
     assert "2. 問いは 1 回に 1 つ。人に問う範囲は原則の `references/principles/asking.md` に従う。それ以外の迷いは、4 のとおり価値観で決める。" in prepare
     ret = _ref("stages", "return.md")
-    assert "この 1 通で人に問うのは、原則の `references/principles/asking.md` の範囲に当たる点だけにする。それ以外の迷いは、人に問わず、" in ret
+    assert "この 1 通で人に問うのは、原則の `references/principles/asking.md` の範囲に当たる点だけにする。それ以外の迷いは、SessionStart の相談役の規則で決める。" in ret
+    assert "人に問わず" not in ret  # 規則は、反証ありで自走していないときは人に問う
 
 
 def test_no_confirmation_sentence_lives_only_in_no_waiting_md_and_c_build_points_to_it():
