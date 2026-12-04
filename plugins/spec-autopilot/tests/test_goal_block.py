@@ -363,9 +363,10 @@ def test_commands_on_a_file_path_end_in_one_line_without_traceback(repo, tmp_pat
     assert f.read_text(encoding="utf-8") == "# x\n"
 
 
+@pytest.mark.parametrize("exc", [FileNotFoundError, NotADirectoryError])
 @pytest.mark.parametrize("make_dir", [True, False], ids=["state.json のある dir", "dir を取らない"])
-def test_enter_reraises_file_not_found_outside_a_dir_without_state_json(tmp_path, make_dir):
-    """state.json のあるディレクトリと、ディレクトリを取らないサブコマンドの FileNotFoundError は、1 行にせずそのまま投げる。"""
+def test_enter_reraises_file_not_found_outside_a_dir_without_state_json(tmp_path, make_dir, exc):
+    """state.json のあるディレクトリと、ディレクトリを取らないサブコマンドの FileNotFoundError・NotADirectoryError は、1 行にせずそのまま投げる。"""
     import argparse
     import state as st
     if make_dir:
@@ -374,6 +375,6 @@ def test_enter_reraises_file_not_found_outside_a_dir_without_state_json(tmp_path
     a = argparse.Namespace(cmd="x", **({"dir": str(tmp_path)} if make_dir else {}))
 
     def boom(_):
-        raise FileNotFoundError(2, "No such file or directory", str(tmp_path / "other.txt"))
-    with pytest.raises(FileNotFoundError):
+        raise exc(2, "No such file or directory", str(tmp_path / "other.txt"))
+    with pytest.raises(exc):
         st.enter(boom, a)

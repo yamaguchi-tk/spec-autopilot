@@ -30,14 +30,14 @@ def enter(fn, a, detached_ok=False):
     """CLI の main がサブコマンド fn を呼ぶ入口。spec のディレクトリ（a.dir）の誤りは 1 行の ERROR にして終わる（traceback にしない）。
     spec.md の無い spec のディレクトリは、spec.md 無しで動くと確かめたサブコマンド（detached_ok）のほかを断る。読めない spec のディレクトリ（chmod 0）は権限の 1 行にする（Issue 195）。
     state.json の無いディレクトリとファイルのパス（Issue 298）は、範囲: サブコマンドが FileNotFoundError か NotADirectoryError で落ちたときだけ 1 行にする（前もって断らない）。
-    想定する脅威: 人や agent のパスの打ち間違い（事故）だけ。やらないこと: サブコマンドごとの判定・state.json のあるディレクトリの FileNotFoundError を変えない。"""
+    想定する脅威: 人や agent のパスの打ち間違い（事故）だけ。やらないこと: サブコマンドごとの判定・state.json のあるディレクトリの FileNotFoundError・NotADirectoryError を変えない。"""
     if not detached_ok and (e := detached_error(getattr(a, "dir", None), a.cmd)):
         sys.exit(e)
     try:
         return fn(a)
     except PermissionError as e:
         sys.exit(f"ERROR: {e.filename or type(e).__name__} に権限が無い（{e.strerror or e}）")
-    except (FileNotFoundError, NotADirectoryError):  # state.json の無いディレクトリかファイルのパス（打ち間違いなど。Issue 298）。spec のディレクトリで無いファイルはそのまま投げる
+    except (FileNotFoundError, NotADirectoryError):  # state.json の無いディレクトリかファイルのパス（打ち間違いなど。Issue 298）。dir を取らないサブコマンドと、state.json のあるディレクトリではそのまま投げる
         d = getattr(a, "dir", None)
         if d is None or os.path.lexists(os.path.join(d, "state.json")):
             raise
