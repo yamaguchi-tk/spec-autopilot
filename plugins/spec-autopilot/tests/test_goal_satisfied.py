@@ -139,3 +139,44 @@ def test_main_passes_satisfied_and_by_to_goal_cmd(monkeypatch):
     assert seen[0].satisfied == ["R1", "R2"] and seen[0].by == "PR 1"
     assert autopilot.main(["goal", "no-such-dir"]) == 0
     assert seen[1].satisfied is None and seen[1].by is None
+
+
+def set_goal_at(parent, *drop_or_set):
+    """親の state.json の goal.at を消す（引数なし）か、渡した値に差し替える（NaN も書ける）。"""
+    s = state(parent)
+    s["goal"].pop("at")
+    if drop_or_set:
+        s["goal"]["at"] = drop_or_set[0]
+    (parent / "state.json").write_text(__import__("json").dumps(s, ensure_ascii=False), encoding="utf-8")
+
+
+UNREADABLE_AT = [(), (None,), ("abc",), ("123",), (True,), ([1],), (float("nan"),), (float("inf"),)]
+
+
+@pytest.mark.parametrize("at", UNREADABLE_AT, ids=["missing", "null", "text", "numeric-text", "bool", "list", "nan", "inf"])
+def test_goal_satisfied_refuses_a_parent_whose_goal_at_is_unreadable_even_after_a_human_prompt(repo, at):
+    """R3: goal.at が読めない親は、前の発言（承認の前のもの）を「承認の後の発言」に数えさせず、--satisfied を断る。"""
+    parent, _ = family(repo, [("done", "R1"), ("queued", "R2")])
+    set_goal_at(parent, *at)
+    before = (parent / "state.json").read_bytes()
+    r = run(repo, "goal", str(parent), "--satisfied", "R2", "--by", "PR 1")
+    assert r.returncode != 0 and "goal.at" in r.stdout + r.stderr
+    r = decided(repo, parent, "--satisfied", "R2", "--by", "PR 1")
+    assert r.returncode != 0 and "goal.at" in r.stdout + r.stderr
+    assert (parent / "state.json").read_bytes() == before and state(parent)["phase"] == "discovery" and rows() == []
+
+
+def test_goal_without_satisfied_still_works_when_goal_at_is_missing(repo):
+    parent, _ = family(repo, [("done", "R1"), ("done", "R2")])
+    set_goal_at(parent)
+    r = run(repo, "goal", str(parent))
+    assert r.returncode == 0, r.stdout + r.stderr
+    assert state(parent)["phase"] == "done"
+
+
+def test_goal_satisfied_refuses_a_relative_parent_path_without_a_human_prompt(repo):
+    parent, _ = family(repo, [("done", "R1"), ("queued", "R2")])
+    before = (parent / "state.json").read_bytes()
+    r = run(repo, "goal", str(parent.relative_to(repo)), "--satisfied", "R2", "--by", "PR 1")
+    assert r.returncode != 0 and "人の発言" in r.stdout + r.stderr
+    assert (parent / "state.json").read_bytes() == before and state(parent)["phase"] == "discovery" and rows() == []

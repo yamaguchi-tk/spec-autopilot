@@ -10,6 +10,7 @@
 """
 import fcntl
 import json
+import math
 import os
 import re
 import sys
@@ -44,10 +45,17 @@ def record(d, by, scope, reqs=None):
     save_state(d, s)
 
 
+def goal_at(g):
+    """goal の記録の at（目的の承認の時刻）。数（bool・nan・inf を除く）でなければ None。"""
+    at = g.get("at") if isinstance(g, dict) else None
+    return float(at) if isinstance(at, (int, float)) and not isinstance(at, bool) and math.isfinite(at) else None
+
+
 def approved_at(d):
-    """親 d の目的の承認の時刻（state.json の goal の at）。読めない・目的でなければ None。goal --satisfied の人の発言の門が使う。"""
+    """親 d の目的の承認の時刻（state.json の goal の at）。読めない・目的でなければ None。goal --satisfied の人の発言の門が使う。
+    goal が dict で at だけが読めないときも None を返すが、その親は goal.cmd が --satisfied を断る（0 時として門を当てると、承認の前の発言が通ってしまう）。"""
     try:
-        return float(load_state(d)["goal"]["at"])
+        return goal_at(load_state(d)["goal"])
     except (OSError, ValueError, KeyError, TypeError):
         return None
 
@@ -321,6 +329,8 @@ def cmd(a):
             return report([f"{d.name} は目的として承認されていない（`approve --goal` の記録が無い）"], [], "")
         if s.get("phase") == "done":
             return report([], [], "goal: 親はすでに done")
+        if getattr(a, "satisfied", None) and goal_at(g) is None:  # 人の発言の門は at を基準にする。読めない親には当てられないので断る
+            return report([f"{d.name} の目的の承認の時刻（state.json の goal.at）が読めない。`approve --goal` を人の発言の後でやり直す"], [], "")
         table, ids, unreadable = cover(d)
         if not ids:
             return report([f"{d.name} の `## 要件` が読めない"], [], "")
