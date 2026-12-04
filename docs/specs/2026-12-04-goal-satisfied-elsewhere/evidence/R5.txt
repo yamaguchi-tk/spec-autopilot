@@ -1,0 +1,5 @@
+- commit: 6821b9b2
+
+$ python3 -m pytest plugins/spec-autopilot/tests/test_goal_satisfied.py -v -p no:xdist
+plugins/spec-autopilot/tests/test_goal_satisfied.py::test_goal_without_satisfied_points_to_the_satisfied_path_when_a_child_is_not_done PASSED
+============================= 12 passed in 17.68s ==============================

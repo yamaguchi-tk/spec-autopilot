@@ -1,0 +1,16 @@
+- commit: 6821b9b2
+
+$ python3 -m pytest plugins/spec-autopilot/tests/test_goal_satisfied.py -v -p no:xdist
+plugins/spec-autopilot/tests/test_goal_satisfied.py::test_goal_satisfied_refuses_a_requirement_the_parent_does_not_have PASSED
+plugins/spec-autopilot/tests/test_goal_satisfied.py::test_goal_satisfied_without_by_stops_on_the_arguments PASSED
+============================= 12 passed in 17.68s ==============================
+
+$ bash .autopilot-qa/mut.sh R4-1 plugins/spec-autopilot/scripts/goal.py plugins/spec-autopilot/tests/test_goal_satisfied.py::test_goal_satisfied_refuses_a_requirement_the_parent_does_not_have
+E       AssertionError: assert (0 == 1)
+1 failed in 1.81s
+R4-1: exit=1
+
+$ bash .autopilot-qa/mut.sh R4-2 plugins/spec-autopilot/scripts/autopilot.py plugins/spec-autopilot/tests/test_goal_satisfied.py::test_goal_satisfied_without_by_stops_on_the_arguments
+E       AssertionError: assert (1 == 2)
+1 failed in 1.79s
+R4-2: exit=1
