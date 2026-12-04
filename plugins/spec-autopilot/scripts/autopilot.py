@@ -53,7 +53,7 @@ import stages  # noqa: E402
 from stages import (  # noqa: E402（deploy.py・stages.py が autopilot に依らないよう下の層に移した名前。テストは autopilot.<名前> で使い続ける）
     COMMENT_BLOCK, MAX_REWORKS, QA_ROW, SPEC_FILES, TASK, classify, git_lines, repo_root, try_git, requirement_lines, requirements, section, stated_size,
 )
-from light_rules import errors as light_errors, reapproval_errors  # noqa: E402（light.py の判定を下の層に出した。light.py は autopilot.py の上に立つ入口）
+from light_rules import EMPTY_TREE, errors as light_errors, reapproval_errors  # noqa: E402（light.py の判定を下の層に出した。light.py は autopilot.py の上に立つ入口）
 import outside  # noqa: E402（外の原因の block から resume で戻す判定と案内。building・stages だけに依る下の層）
 import morning  # noqa: E402（overnight.py から出した朝の報告と通知。deploy・transcript・stages・state だけを import する下の層。`from morning import report` は out.report とぶつかるので使わない）
 import review_rules  # noqa: E402（overnight.py から出した review の前提の判定。stages・deploy だけを import する下の層）
@@ -366,13 +366,13 @@ def git_out(root, *args):
 
 def main_only(root, start, tip):
     """統合先（origin/HEAD）だけが変え、今の中身（tip か作業ツリー）が統合先と同じファイルの集合。統合先を取り込んだ・載せ替えた分を数えないために使う。
-    統合先を引けないときは空（init の時点からの差分を全部数える側に倒す）。この branch がもう統合先に入った後は自分の変更も外れるが、
+    統合先を引けないときは空（init の時点からの差分を全部数える側に倒す）。start が無い（init の時点に commit の無い新しい repo）ときは空の木を起点にする。この branch がもう統合先に入った後は自分の変更も外れるが、
     それは手順の外（マージ済みの PR の直しは CLI init で新しい spec にする）で、早送りの取り込みと見分けられない（見分けずに承認の門を止める側に置く）。"""
     here = tip or "HEAD"
     ref = git_out(root, "rev-parse", "--verify", "--quiet", "refs/remotes/origin/HEAD^{commit}")
     if not ref:
         return set()
-    base0 = git_out(root, "merge-base", start, ref)  # 統合先の線の上で、init の時点より前の点（stacked なら前の spec の分岐点）
+    base0 = git_out(root, "merge-base", start, ref) if start else EMPTY_TREE  # 統合先の線の上で、init の時点より前の点（stacked なら前の spec の分岐点）
     if not base0:
         return set()
     out = set()

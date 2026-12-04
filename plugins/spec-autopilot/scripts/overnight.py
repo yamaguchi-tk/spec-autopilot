@@ -528,7 +528,7 @@ def changed_files(root, start, tip):
     既定のブランチだけが変えたファイル（autopilot.main_only）を除く。main_only は spec が統合先に入った後は spec 自身も外し、
     マージの後は履歴の形から spec の commit と取り込んだ commit を見分けられないので、統合先に入る前の handoff で引いて残す。"""
     changed = set(stages.git_lines(root, "diff", "--name-only", *stages.GATE_DIFF, start or EMPTY_TREE, tip))
-    return sorted(changed - autopilot.main_only(root, start, tip)) if start else sorted(changed)
+    return sorted(changed - autopilot.main_only(root, start, tip))
 
 
 def open_dispatch_errors(root, dispatch, now):
