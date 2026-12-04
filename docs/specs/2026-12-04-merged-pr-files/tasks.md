@@ -6,3 +6,5 @@
   - メモ: 否定された仮説から足したコードは戻す
 - [x] T3: 同じ種類の箇所を洗い出し、同じ直しを当てる（当てないなら理由をメモに書く） [R1]
   - メモ: 同じ種類の箇所は無い。ready_pr（overnight.py の ready の門）はマージ前に head が評価役の commit と同じかを見る別の判定で、rollback_error は spec のマージを戻した PR かを見る別の判定なので当てない
+- [ ] T4: この spec が変えたファイルを main_only でなく merge 以外の commit から引き、マージ・fetch の後の merged を受ける [R1]
+  - メモ: 評価役の high（既存の repo でマージ・fetch の後に正しい PR を R1 で断る）。ADR の「実装で変えたこと」
