@@ -1,0 +1,5 @@
+- commit: 611037bbb979e4e0bca3a40daadb521f75fa5ad4
+cmd: state.json の regression（611037bbb979e4e0bca3a40daadb521f75fa5ad4）を tip と照合して回帰テストを省いた
+$ .venv/bin/python3 -m pytest plugins/spec-autopilot/tests/test_overnight.py::test_qa_refuses_evidence_from_before_the_deploy plugins/spec-autopilot/tests/test_merge_qa.py -q
+............                                                             [100%]
+12 passed in 24.03s
