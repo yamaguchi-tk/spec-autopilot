@@ -116,14 +116,14 @@ def test_goal_satisfied_without_by_stops_on_the_arguments(repo):
     assert (parent / "state.json").read_bytes() == before
 
 
-# #247 の low の直し。範囲: goal の --by だけを引数の誤りで止める・goal.at の OverflowError を読めないとみなす・child_errors の変数名。
+# #247 の low の直し。範囲: goal の --by だけを引数の誤りで止める・goal.at の OverflowError を読めないとみなす・child_errors の否を数える起点を goal_at で読む（読めない at は 0 から全部数える）・--satisfied は門が使った goal.at とロックの中の goal.at が同じときだけ通す。
 # 想定する脅威: 事故（手で壊した state.json・打ち間違えた引数）だけ。やらないこと: 門の基準（goal.at）と goal.remaining の判定を変えない。
 def test_goal_by_without_satisfied_stops_on_the_arguments(repo):
     """--satisfied の無い --by は、黙って捨てずに引数の誤りで止める。"""
     parent, _ = family(repo, [("done", "R1"), ("queued", "R2")])
     before = (parent / "state.json").read_bytes()
     r = decided(repo, parent, "--by", "PR 1")
-    assert r.returncode == 2 and "--satisfied" in r.stderr
+    assert r.returncode == 2 and "--by は --satisfied と一緒に使う" in r.stderr
     assert (parent / "state.json").read_bytes() == before and rows() == []
 
 
@@ -191,3 +191,27 @@ def test_goal_satisfied_refuses_a_relative_parent_path_without_a_human_prompt(re
     r = run(repo, "goal", str(parent.relative_to(repo)), "--satisfied", "R2", "--by", "PR 1")
     assert r.returncode != 0 and "人の発言" in r.stdout + r.stderr
     assert (parent / "state.json").read_bytes() == before and state(parent)["phase"] == "discovery" and rows() == []
+
+
+def test_goal_satisfied_refuses_when_the_goal_at_differs_from_the_one_the_gate_used(repo):
+    """門（main）が使った目的の承認の時刻と、ロックの中で読んだ goal.at が違えば（間に approve --goal が書いた）、--satisfied を断る。"""
+    parent, _ = family(repo, [("done", "R1"), ("queued", "R2")])
+    at = state(parent)["goal"]["at"]
+    before = (parent / "state.json").read_bytes()
+    ns = __import__("argparse").Namespace
+    for gate_at in (None, at - 1):
+        assert goal.cmd(ns(dir=str(parent), satisfied=["R2"], by="PR 1", gate_at=gate_at)) != 0
+        assert (parent / "state.json").read_bytes() == before and rows() == []
+    assert goal.cmd(ns(dir=str(parent), satisfied=["R2"], by="PR 1", gate_at=at)) == 0
+    assert state(parent)["phase"] == "done"
+
+
+def test_main_gives_goal_cmd_the_goal_at_the_gate_used(repo, monkeypatch):
+    parent, _ = family(repo, [("done", "R1"), ("queued", "R2")])
+    user_says(repo, prompt="R2 は PR 1 で満たした")
+    seen = []
+    monkeypatch.setattr(goal, "cmd", lambda a: seen.append(a) or 0)
+    monkeypatch.chdir(repo)
+    monkeypatch.setenv("CLAUDE_CODE_SESSION_ID", "s1")
+    assert autopilot.main(["goal", str(parent), "--satisfied", "R2", "--by", "PR 1"]) == 0
+    assert seen[0].gate_at == state(parent)["goal"]["at"]
