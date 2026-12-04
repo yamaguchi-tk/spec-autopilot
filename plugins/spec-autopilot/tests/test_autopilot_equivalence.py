@@ -63,7 +63,7 @@ NEW_REPO_SPECS = {
     "unknown_scope": swap("- 範囲: PR まで", "- 範囲: 謎"),
     "model_section_unreadable": lambda t: t + "\n## モデル\n- 実装: nothing\n",
     "method_table_missing": swap("| R2 | 盤面の状態を作り直す関数を Enter に結ぶ | 全部 |\n", ""),
-    "after_spec_declared": swap("- playbook: feature", "- playbook: feature\n- 依る spec: 2026-01-01-other"),
+    "after_spec_declared": lambda t: swap("- 大きさ: S", "- 大きさ: M")(swap("- playbook: feature", "- playbook: feature\n- 依る spec: 2026-01-01-other")(t)),  # 依る spec のある S は R1 の ERROR で写しと食い違うので M にする
 }
 LINT_OPTIONS = {
     "default": {},
@@ -91,7 +91,7 @@ def set_phase(d, phase):
 @pytest.mark.parametrize("phase", ["discovery", "queued", "building"])
 def test_lint_with_an_after_spec_reads_the_phase_the_same(repo, phase):
     d = init_spec(repo)
-    (d / "spec.md").write_text(GOOD_SPEC.replace("- playbook: feature", "- playbook: feature\n- 依る spec: 2026-01-01-other"), encoding="utf-8")
+    (d / "spec.md").write_text(GOOD_SPEC.replace("- 大きさ: S", "- 大きさ: M").replace("- playbook: feature", "- playbook: feature\n- 依る spec: 2026-01-01-other"), encoding="utf-8")
     set_phase(d, phase)
     same(autopilot.lint, autopilot_before.lint, d)
     same(autopilot.lint, autopilot_before.lint, d, base=None, at_approve=True)

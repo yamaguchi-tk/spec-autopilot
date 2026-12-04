@@ -431,6 +431,7 @@ def counted_size(d, text, tip=None):
 
 
 # L の ERROR の文。範囲: 文だけを変え、出す条件は変えない。想定する脅威: なし（案内の文）。やらないこと: 目的の spec の道で ERROR を消すこと
+DEPENDENT_SMALL = "依る spec のある spec は、承認の時点で S の試作を作れない。大きさを M 以上にする"
 SPLIT_L = "大きさ L の spec は 1 本のまま合意しない。呼び出しの関係でまとまるファイルの塊ごとに spec を分け、それぞれを S か M にする"
 GOAL_WAY = ("。目的の spec にするなら、ほかの ERROR を 0 にし、/autopilot の A の 3 の L の項のとおり照合役を回して 1 本のまま示し、"
             "`approve <dir> --by \"<返事の要約>\" --goal` で承認する（子へ分けるのは承認の後）")  # --goal を案内する spec（申告 L・discovery で、依る spec も親 spec も無い。子は --queue --by-advisor で承認する）にだけ足す
@@ -590,6 +591,7 @@ def lint(d, at_approve=False, preflight=False, base=None, ahead=0, goal=False):
     errors += ([size_err] if size_err else []) + __import__("playbooks").lint(constraints)
     first_agreement = load_state(d).get("phase") in ("discovery", "queued") and not goal  # L を止めるのは初回の合意だけ。目的の spec（--goal）は止めない
     goal_way = _goal_way(d, stated)
+    errors += [DEPENDENT_SMALL] if first_agreement and stated == "S" and after_name(d) else []  # 前の spec の変更が載っていない木には試作を作れない
     if not is_new_repo(load_state(d)):
         more_err, more_warn = _existing_repo_lint(d, text, stated, size_err, (base, first_agreement, at_approve, goal_way))
         errors += more_err
@@ -1015,9 +1017,6 @@ def queue_lint(d):
     errors, warnings = lint(d, at_approve=True, base=False, ahead=extra)
     if not dependency_dirs(d, name, session_of(d)):
         errors.append(f"依る spec {name} がこのセッションの記録に無い。依る spec を先に承認する")
-    text = COMMENT_BLOCK.sub("", section((d / "spec.md").read_text(encoding="utf-8"), "制約") or "")
-    if stated_size(text)[0] == "S":
-        errors.append("依る spec のある spec は、承認の時点で S の試作を作れない。大きさを M 以上にする")
     return errors, warnings
 
 

@@ -144,6 +144,34 @@ def test_queue_refuses_a_small_spec_that_depends_on_another(repo):
     assert r.returncode == 1 and "M 以上" in r.stdout and state(b)["phase"] == "discovery"
 
 
+DEPENDENT_SMALL = "依る spec のある spec は、承認の時点で S の試作を作れない。大きさを M 以上にする"
+
+
+def test_lint_queue_errors_for_a_small_spec_that_depends_on_another(repo):
+    a = spec(repo, "a")
+    queue(repo, a)
+    b = spec(repo, "b", after=a, size="S")
+    r = run(repo, "lint", str(b), "--queue")
+    assert r.returncode == 1 and DEPENDENT_SMALL in r.stdout + r.stderr
+
+
+def test_lint_queue_does_not_give_the_dependent_small_error_for_a_medium_spec(repo):
+    a = spec(repo, "a")
+    queue(repo, a)
+    b = spec(repo, "b", after=a, size="M")
+    r = run(repo, "lint", str(b), "--queue")
+    assert DEPENDENT_SMALL not in r.stdout + r.stderr
+
+
+def test_approve_queue_gives_the_dependent_small_error_once(repo):
+    a = spec(repo, "a")
+    queue(repo, a)
+    b = spec(repo, "b", after=a, size="S")
+    user_says(repo)
+    r = run(repo, "approve", str(b), "--by", "OK", "--queue")
+    assert r.returncode == 1 and (r.stdout + r.stderr).count(DEPENDENT_SMALL) == 1
+
+
 def test_queue_measures_the_sso_session_with_the_budgets_queued_before(repo, tmp_path, monkeypatch):
     aws_home(tmp_path, monkeypatch, 100)  # 1 本は 30 分 + マージ後 30 分で入るが、2 本目は 120 分で入らない
     text = scoped(FULL, **{"AWS の profile": "dev"})
