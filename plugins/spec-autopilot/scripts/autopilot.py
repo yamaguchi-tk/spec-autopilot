@@ -60,7 +60,7 @@ import morning  # noqa: E402（overnight.py から出した朝の報告と通知
 import review_rules  # noqa: E402（overnight.py から出した review の前提の判定。stages・deploy だけを import する下の層）
 from out import refuse, report  # noqa: E402（goal.py が autopilot に依らないよう下の層に移した名前。テストは autopilot.<名前> で使い続ける）
 from session import open_record, record_spec, recorded_specs, release, session_file  # noqa: E402
-from state import approver_line, enter, load_state, save_state  # noqa: E402
+from state import approver_line, enter, load_state, missing_line, save_state  # noqa: E402
 from transcript import _iso_epoch, anomaly_line, cmd_anomalies, done_anomalies, done_usage, transcript_lines, usage_line  # noqa: E402
 
 TEMPLATES = Path(__file__).resolve().parents[1] / "templates"
@@ -1294,7 +1294,7 @@ def cmd_status(a):
     try:
         (d / "state.json").stat()  # is_file は権限の誤りも False にして「無い」と案内してしまうので、無いときだけを拾う
     except (FileNotFoundError, NotADirectoryError):
-        sys.exit(f"ERROR: {d / 'state.json'} が無い（spec のディレクトリのパスを確かめる）")
+        sys.exit(missing_line(str(d)))
     print("\n".join(status(d)))
     return 0
 

@@ -26,22 +26,30 @@ def detached_error(d, cmd):
     return f"ERROR: {os.path.join(d, 'spec.md')} が作業ツリーに無い（この spec のブランチでだけ追われている）。{cmd} はこの spec のブランチへ切り替えてから打つ"
 
 
+def missing_line(d):
+    """state.json の無い d に打ったときの 1 行。spec.md があれば spec を走らせていない作業ツリー（state.json は git が追わない）、無ければパスの打ち間違いと案内する。"""
+    path = os.path.join(d, "state.json")
+    if os.path.isfile(os.path.join(d, "spec.md")):
+        return f"ERROR: {path} がこの作業ツリーに無い（spec を init した作業ツリーで打つ。state.json は git が追わない）"
+    return f"ERROR: {path} が無い（spec のディレクトリのパスを確かめる）"
+
+
 def enter(fn, a, detached_ok=False):
     """CLI の main がサブコマンド fn を呼ぶ入口。spec のディレクトリ（a.dir）の誤りは 1 行の ERROR にして終わる（traceback にしない）。
     spec.md の無い spec のディレクトリは、spec.md 無しで動くと確かめたサブコマンド（detached_ok）のほかを断る。読めない spec のディレクトリ（chmod 0）は権限の 1 行にする（Issue 195）。
-    state.json の無いディレクトリ（Issue 298）は、範囲: サブコマンドが FileNotFoundError で落ちたときだけ 1 行にする（前もって断らない）。
-    想定する脅威: 人や agent のパスの打ち間違い（事故）だけ。やらないこと: サブコマンドごとの判定・state.json のあるディレクトリの FileNotFoundError を変えない。"""
+    state.json の無いディレクトリとファイルのパス（Issue 298）は、範囲: サブコマンドが FileNotFoundError か NotADirectoryError で落ちたときだけ 1 行にする（前もって断らない）。
+    想定する脅威: 人や agent のパスの打ち間違い（事故）だけ。やらないこと: サブコマンドごとの判定・state.json のあるディレクトリの FileNotFoundError・NotADirectoryError を変えない。"""
     if not detached_ok and (e := detached_error(getattr(a, "dir", None), a.cmd)):
         sys.exit(e)
     try:
         return fn(a)
     except PermissionError as e:
         sys.exit(f"ERROR: {e.filename or type(e).__name__} に権限が無い（{e.strerror or e}）")
-    except FileNotFoundError:  # state.json の無いディレクトリ（打ち間違いのパスなど。Issue 298）。spec のディレクトリで無いファイルはそのまま投げる
+    except (FileNotFoundError, NotADirectoryError):  # state.json の無いディレクトリかファイルのパス（打ち間違いなど。Issue 298）。dir を取らないサブコマンドと、state.json のあるディレクトリではそのまま投げる
         d = getattr(a, "dir", None)
         if d is None or os.path.lexists(os.path.join(d, "state.json")):
             raise
-        sys.exit(f"ERROR: {os.path.join(d, 'state.json')} が無い（spec のディレクトリのパスを確かめる）")
+        sys.exit(missing_line(d))
 
 
 def load_state(d):

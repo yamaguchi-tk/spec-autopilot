@@ -1,5 +1,6 @@
 """目的の spec で、親・子の spec.md が作業ツリーに無くなった後（既定のブランチへ切り替えた後）も、goal の記録で判定が続くこと（#290・#292）。
 spec.md は子のブランチでだけ追われる。切り替えは spec.md を消すことで再現する（state.json は git が追わないので残る）。"""
+import errno
 import json
 import os
 import shutil
@@ -277,7 +278,8 @@ def test_lineup_hold_refuses_a_spec_dir_without_spec_md_in_one_line_without_chan
 
 
 SCRIPTS = Path(__file__).resolve().parent.parent / "scripts"
-LOCKED_COMMANDS = [("overnight.py", *c) for c in NIGHT_COMMANDS if c[0] != "raise"] + [("light.py", "approve", "--source", "x"), ("lineup.py", "hold", "--pr", "1")]
+RAISE_COMMAND = ("raise", "--role", "review", "--reason", __import__("ladder").REVIEW_REASON)  # NIGHT_COMMANDS の --reason x は引数の検査で先に断られ、入口の分岐を通らない
+LOCKED_COMMANDS = [("overnight.py", *c) for c in NIGHT_COMMANDS if c[0] != "raise"] + [("overnight.py", *RAISE_COMMAND), ("light.py", "approve", "--source", "x"), ("lineup.py", "hold", "--pr", "1")]
 
 
 @pytest.mark.skipif(hasattr(os, "geteuid") and os.geteuid() == 0, reason="root は権限の誤りにならない")
@@ -326,17 +328,72 @@ def test_stop_does_not_demand_the_requirement_of_the_child_the_advisor_refused_a
 
 
 MISSING_COMMANDS = [("autopilot.py", *c) for c in DETACHED_COMMANDS] + [("overnight.py", *c) for c in NIGHT_COMMANDS if c[0] != "raise"] + [
+    ("overnight.py", *RAISE_COMMAND),
     ("light.py", "approve", "--source", "x"), ("lineup.py", "hold", "--pr", "1")]
+OWN_ERROR = {("autopilot.py", "lint"), ("autopilot.py", "size")}  # 前から自分の ERROR を 1 行で出すサブコマンド
+
+
+def run_cli(repo, cmd, path):
+    env = {**os.environ, "CLAUDE_CODE_SESSION_ID": "s1"}
+    return subprocess.run([sys.executable, str(CLI.parent / cmd[0]), cmd[1], str(path), *cmd[2:]], cwd=repo, capture_output=True, text=True, env=env, timeout=60)
+
+
+def assert_missing_line(r, cmd):
+    lines = (r.stdout + r.stderr).splitlines()
+    assert r.returncode != 0 and "Traceback" not in r.stdout + r.stderr, out(r)
+    assert len(lines) == 1 and lines[0].startswith("ERROR: "), out(r)
+    if cmd[:2] not in OWN_ERROR:
+        assert "state.json が無い" in r.stderr, out(r)
 
 
 @pytest.mark.parametrize("cmd", MISSING_COMMANDS, ids=[f"{c[0]}-{c[1]}" for c in MISSING_COMMANDS])
 def test_commands_on_a_dir_without_state_json_end_in_one_line_without_traceback(repo, tmp_path, cmd):
-    """state.json の無いディレクトリ（打ち間違いのパスなど。Issue 298）には、どの CLI も state.json が無いことを 1 行の ERROR で出して終わり、ディレクトリに何も書かない。"""
+    """state.json の無いディレクトリ（打ち間違いのパスなど。Issue 298）には、どの CLI も 1 行の ERROR で終わり、ディレクトリに何も書かない。
+    lint・size は前から自分の ERROR を出し、ほかは state.json が無いことを出す。"""
     d = tmp_path / "missing"
     d.mkdir()
-    env = {**os.environ, "CLAUDE_CODE_SESSION_ID": "s1"}
-    r = subprocess.run([sys.executable, str(CLI.parent / cmd[0]), cmd[1], str(d), *cmd[2:]], cwd=repo, capture_output=True, text=True, env=env, timeout=60)
+    assert_missing_line(run_cli(repo, cmd, d), cmd)
+    assert list(d.iterdir()) == []
+
+
+@pytest.mark.parametrize("cmd", MISSING_COMMANDS, ids=[f"{c[0]}-{c[1]}" for c in MISSING_COMMANDS])
+def test_commands_on_a_file_path_end_in_one_line_without_traceback(repo, tmp_path, cmd):
+    """ディレクトリの代わりにファイル（spec.md など）を渡しても、どの CLI も 1 行の ERROR で終わり、ファイルを変えない。"""
+    f = tmp_path / "spec.md"
+    f.write_text("# x\n", encoding="utf-8")
+    assert_missing_line(run_cli(repo, cmd, f), cmd)
+    assert f.read_text(encoding="utf-8") == "# x\n"
+
+
+@pytest.mark.parametrize("exc", [FileNotFoundError, NotADirectoryError])
+@pytest.mark.parametrize("make_dir", [True, False], ids=["state.json のある dir", "dir を取らない"])
+def test_enter_reraises_missing_path_errors_outside_a_dir_without_state_json(tmp_path, make_dir, exc):
+    """state.json のあるディレクトリと、ディレクトリを取らないサブコマンドの FileNotFoundError・NotADirectoryError は、1 行にせずそのまま投げる。"""
+    import argparse
+    import state as st
+    if make_dir:
+        (tmp_path / "state.json").write_text("{}\n", encoding="utf-8")
+        (tmp_path / "spec.md").write_text("# x\n", encoding="utf-8")
+    a = argparse.Namespace(cmd="x", **({"dir": str(tmp_path)} if make_dir else {}))
+
+    def boom(_):
+        code = errno.ENOENT if exc is FileNotFoundError else errno.ENOTDIR
+        raise exc(code, os.strerror(code), str(tmp_path / "other.txt"))
+    with pytest.raises(exc):
+        st.enter(boom, a)
+
+
+OTHER_TREE_COMMANDS = [c for c in MISSING_COMMANDS if c[:2] not in OWN_ERROR | {("autopilot.py", "block")}]  # block は state.json より先に spec.md の要件を見て自分の 1 行で断る
+
+
+@pytest.mark.parametrize("cmd", OTHER_TREE_COMMANDS, ids=[f"{c[0]}-{c[1]}" for c in OTHER_TREE_COMMANDS])
+def test_commands_on_a_spec_dir_of_another_worktree_name_the_worktree_not_the_path(repo, tmp_path, cmd):
+    """spec.md はあるが state.json は無い spec のディレクトリ（spec を init していない作業ツリー）では、パスの打ち間違いではなく作業ツリーを案内する。"""
+    d = tmp_path / "other-worktree"
+    d.mkdir()
+    (d / "spec.md").write_text("# x\n", encoding="utf-8")
+    r = run_cli(repo, cmd, d)
     lines = (r.stdout + r.stderr).splitlines()
     assert r.returncode != 0 and "Traceback" not in r.stdout + r.stderr, out(r)
-    assert len(lines) == 1 and lines[0].startswith("ERROR: "), out(r)  # lint・size は前から自分の ERROR を 1 行で出す。ほかは state.json が無いことを出す
-    assert list(d.iterdir()) == []
+    assert len(lines) == 1 and "がこの作業ツリーに無い" in r.stderr and "パスを確かめる" not in r.stderr, out(r)
+    assert sorted(p.name for p in d.iterdir()) == ["spec.md"]
