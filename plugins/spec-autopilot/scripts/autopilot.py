@@ -1202,7 +1202,7 @@ def cmd_block(a):
     save_state(d, s)
     release(d)
     __import__("runlog").record(d, s, "block", s["blocked"]["at"], top_end=wait_at or s["blocked"]["at"])
-    print(f"blocked: {a.req}。{outside.block_guidance(s, d, scope_of(d), reply_needed(s, d), __import__("advisor_approval").ASKED)}")
+    print(f"blocked: {a.req}。{outside.block_guidance(s, d, scope_of(d), reply_needed(s, d), __import__('advisor_approval').ASKED)}")
     morning.notify(d)
     return 0
 
@@ -1277,7 +1277,7 @@ def status(d):
     if phase != "blocked":
         lines.append(handbook.follow(d, s))
     elif (d / "spec.md").is_file():
-        lines.append(outside.status_line(s, d, scope_of(d), reply_needed(s, d), __import__("advisor_approval").ASKED))
+        lines.append(outside.status_line(s, d, scope_of(d), reply_needed(s, d), __import__('advisor_approval').ASKED))
     else:  # 子のブランチの外へ切り替えた後。spec.md を読む判定は使えないので、state.json の記録だけで案内する
         lines.append(outside.detached_line(s, d))
     return lines + goal.handoff_lines(d) + [handbook.next_line(d, s)]

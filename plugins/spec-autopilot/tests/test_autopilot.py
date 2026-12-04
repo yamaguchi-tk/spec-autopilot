@@ -922,7 +922,7 @@ def test_blocked_status_line_shows_reapproval_then_waiting_for_the_human(repo):
 
 
 def test_reapproval_guidance_says_to_write_the_spec_dir_line_in_the_advisor_prompts(repo):
-    # approve --by-advisor は prompt に advisor_approval.ASKED の行を持つ起動だけを数える（Issue #244）
+    # approve --by-advisor は、役ごとの最後の起動の prompt に advisor_approval.ASKED の行を求める（Issue #244）
     sys.path.insert(0, str(PLUGIN / "scripts"))
     from advisor_approval import ASKED
     d, r = blocked_for_reapproval(repo)
