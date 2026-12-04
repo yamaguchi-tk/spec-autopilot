@@ -1,0 +1,40 @@
+- commit: 954a3a5d5864de340e111fb6e29c46e68788d628
+
+$ /usr/bin/python3 --version
+Python 3.9.6
+
+$ python3 .autopilot-qa/check.py   （job の run の行を workflow から読み、python3 を /usr/bin/python3 に替えて、tip と写しで回す。__pycache__ は PYTHONPYCACHEPREFIX=.autopilot-qa/pycache に逃がす）
+py39: Python 3.9.6
+job run: python3 -m compileall -q plugins/spec-autopilot/scripts plugins/spec-autopilot/hooks python-version: 3.9
+R1 pass   （/usr/bin/python3 の版が job の python-version 3.9 と同じ）
+R1 pass   （tip の scripts・hooks: rc=0）
+  File "plugins/spec-autopilot/scripts/qa_bad.py", line 1
+    x = f"{__import__("os").sep}"
+SyntaxError: f-string: unmatched '('
+  scripts の新しいファイル: rc=1
+R1 pass
+  File "plugins/spec-autopilot/hooks/qa_bad.py", line 1
+SyntaxError: f-string: unmatched '('
+  hooks の新しいファイル: rc=1
+R1 pass
+  File "plugins/spec-autopilot/scripts/qa_sub/deeper/qa_bad.py", line 1
+SyntaxError: f-string: unmatched '('
+  scripts の下の深い階層: rc=1
+R1 pass
+SyntaxError: f-string: unmatched '('
+  3da777cf の autopilot.py: rc=1
+R1 pass
+exit=0
+
+$ python3 -m pytest plugins/spec-autopilot/tests/test_ci_workflow.py -q
+10 passed
+
+$ gh api repos/actions/python-versions/contents/versions-manifest.json -H "Accept: application/vnd.github.raw"   （3.9 の stable の linux の配布を抜き出した）
+3.9.25 [('linux', '22.04', 'arm64'), ('linux', '22.04', 'x64'), ('linux', '24.04', 'arm64'), ('linux', '24.04', 'x64')]
+
+$ gh api repos/actions/setup-python/git/ref/tags/v7 --jq .object.sha
+6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
+
+$ gh pr list --head claude/python-lower-bound --json number,headRefOid,state
+[]
+（PR がまだ無いので、PR の CI の 3.9 の job の success は未観察）
