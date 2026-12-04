@@ -1,0 +1,12 @@
+- commit: 9db1f9454c001f95a1382fb8d2a7833155186836
+
+$ python3 -m pytest plugins/spec-autopilot/tests/test_stale_waiting.py -q -n auto -p no:cacheprovider
+7 passed in 69.72s (0:01:09)
+
+$ (mut-R3-2: clear_waits_on の「v == str(d.resolve())」の条件を外して) python3 -m pytest plugins/spec-autopilot/tests/test_stale_waiting.py -q -n auto -p no:cacheprovider
+E       assert (False)
+FAILED test_stale_waiting.py::test_approve_by_advisor_clears_the_waiting_on_of_the_spec_waiting_for_the_dependency
+FAILED test_stale_waiting.py::test_resume_of_an_outside_block_clears_the_waiting_on_of_the_spec_waiting_for_the_dependency
+FAILED test_stale_waiting.py::test_approving_a_blocked_dependency_again_clears_the_waiting_on_of_the_spec_waiting_for_it[queue_flag0-s1] ほか 3 件
+6 failed, 1 passed in 30.07s
+（戻した後の git diff --quiet HEAD -- waits.py が通った）

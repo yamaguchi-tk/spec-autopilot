@@ -165,8 +165,8 @@ def test_evidence_and_size_note_are_folded_into_autopilot():
     assert {"evidence_items", "size_notes"} <= names
 
 
-def test_autopilot_imports_twenty_two_scripts_modules():  # 名前は他の spec の影響範囲が名指しするので変えない（数は undecided を足して 23）
-    assert len(imported(tree("autopilot.py")) & MODULES) == 23
+def test_autopilot_imports_twenty_two_scripts_modules():  # 名前は他の spec の影響範囲が名指しするので変えない（数は undecided を足して 23、waits を足して 24）
+    assert len(imported(tree("autopilot.py")) & MODULES) == 24
 
 
 def test_outside_imports_only_building_and_never_autopilot():
@@ -327,10 +327,10 @@ def test_after_and_building_import_no_upper_module_even_inside_functions():
 
 
 def test_after_and_building_define_the_moved_names_and_lineup_and_autopilot_import_them():
-    moved = {"after": {"after_name", "AFTER", "NEXT", "pairs_file", "pairs"}, "building": {"head_and_body", "sha", "begin"}}
+    moved = {"after": {"after_name", "AFTER", "NEXT", "pairs_file", "pairs", "remember"}, "building": {"head_and_body", "sha", "begin"}}
     for name, names in moved.items():
         assert names <= defined_in(name), name
-    assert {"queue_lint", "enqueue", "queue_minutes", "session_of", "remember"} <= defined_in("autopilot")
+    assert {"queue_lint", "enqueue", "queue_minutes", "session_of"} <= defined_in("autopilot")
     lineup_imports = {(n.module, a.name) for n in tree("lineup.py").body if isinstance(n, ast.ImportFrom) for a in n.names}
     assert {("after", "pairs"), ("after", "after_name"), ("after", "NEXT"), ("building", "begin")} <= lineup_imports
     autopilot_imports = {(n.module, a.name) for n in tree("autopilot.py").body if isinstance(n, ast.ImportFrom) for a in n.names}

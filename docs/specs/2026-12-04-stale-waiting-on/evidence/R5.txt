@@ -1,0 +1,19 @@
+- commit: 9db1f9454c001f95a1382fb8d2a7833155186836
+
+$ python3 -m pytest plugins/spec-autopilot/tests/ -q -n auto -p no:cacheprovider
+3534 passed in 654.17s (0:10:54)
+
+$ git diff --stat d4901812..9dd0e05b -- plugins/spec-autopilot/tests
+ plugins/spec-autopilot/tests/test_import_layers.py | 8 ++++----
+ 1 file changed, 4 insertions(+), 4 deletions(-)
+
+$ git diff d4901812..9db1f945 -- plugins/spec-autopilot/tests/test_import_layers.py （変わった 4 行の組）
+-def test_autopilot_imports_twenty_two_scripts_modules():  # ...（数は undecided を足して 23）
+-    assert len(imported(tree("autopilot.py")) & MODULES) == 23
++def test_autopilot_imports_twenty_two_scripts_modules():  # ...（数は undecided を足して 23、waits を足して 24）
++    assert len(imported(tree("autopilot.py")) & MODULES) == 24
+-    moved = {"after": {"after_name", "AFTER", "NEXT", "pairs_file", "pairs"}, ...}
++    moved = {"after": {"after_name", "AFTER", "NEXT", "pairs_file", "pairs", "remember"}, ...}
+-    assert {"queue_lint", "enqueue", "queue_minutes", "session_of", "remember"} <= defined_in("autopilot")
++    assert {"queue_lint", "enqueue", "queue_minutes", "session_of"} <= defined_in("autopilot")
+（remember の置き場の 2 行と、ADR の「承認の後の人の決定」の 23→24 だけ。ほかの既存テストの差分は無い）
