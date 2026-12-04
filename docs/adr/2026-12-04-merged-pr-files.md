@@ -1,7 +1,7 @@
 # ADR: done の後の merged は、head の形ではなく PR が変えたファイルでこの spec の PR かを見分ける
 
 - 日付: 2026-12-04
-- 状態: Accepted
+- 状態: Superseded（docs/adr/2026-12-04-merged-pr-files-at-handoff.md）
 - spec: docs/specs/2026-12-04-merged-pr-files
 
 ## Context
