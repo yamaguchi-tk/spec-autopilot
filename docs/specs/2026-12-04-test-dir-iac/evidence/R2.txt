@@ -1,0 +1,22 @@
+- commit: 4f6ed1348f431e2e0730be3546b86ce7eb5b58ef
+cmd: state.json の regression（4f6ed134）を tip と照合して回帰テストを省いた
+$ python3 -m pytest plugins/spec-autopilot/tests/test_test_dir_iac.py -q -n auto -rA -k "not_a_test or not_only_tests or re_review or unreviewed"
+PASSED plugins/spec-autopilot/tests/test_test_dir_iac.py::test_a_file_in_a_test_named_directory_is_not_a_test[tests/conftest.py]
+PASSED plugins/spec-autopilot/tests/test_test_dir_iac.py::test_a_test_file_changed_together_with_code_is_not_only_tests
+PASSED plugins/spec-autopilot/tests/test_test_dir_iac.py::test_a_file_in_a_test_named_directory_is_not_a_test[envs/test/main.tf]
+PASSED plugins/spec-autopilot/tests/test_test_dir_iac.py::test_a_file_in_a_test_named_directory_is_not_a_test[envs/test/backend.tfbackend]
+PASSED plugins/spec-autopilot/tests/test_test_dir_iac.py::test_ready_asks_for_a_re_review_only_after_a_non_test_file_changes[envs/test/main.tf-True]
+PASSED plugins/spec-autopilot/tests/test_test_dir_iac.py::test_ready_asks_for_a_re_review_only_after_a_non_test_file_changes[tests/main.tftest.hcl-False]
+PASSED plugins/spec-autopilot/tests/test_test_dir_iac.py::test_check_asks_for_a_re_review_only_after_a_non_test_file_changes[tests/main.tftest.hcl-False]
+PASSED plugins/spec-autopilot/tests/test_test_dir_iac.py::test_check_asks_for_a_re_review_only_after_a_non_test_file_changes[envs/test/main.tf-True]
+PASSED plugins/spec-autopilot/tests/test_test_dir_iac.py::test_merged_marks_unreviewed_only_after_a_non_test_file_changes[envs/test/backend.tfbackend-True]
+PASSED plugins/spec-autopilot/tests/test_test_dir_iac.py::test_merged_marks_unreviewed_only_after_a_non_test_file_changes[x.spec.ts-False]
+(上の 10 件。lint の 2 件は R3)
+$ python3 .autopilot-qa/check.py
+R1 pass
+R2 pass
+R3 pass
+note: is_code(docker-compose.test.yml) = False
+note: is_code(config/database.test.yml) = False
+note: is_code(envs/test_env.tfvars) = False
+note: is_code(envs/test/app.test.tfvars) = False
