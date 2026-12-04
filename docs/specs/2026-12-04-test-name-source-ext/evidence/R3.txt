@@ -1,0 +1,15 @@
+- commit: d8a66bb9174b71697d3ab46ea29f2f0c524f1cbf
+
+$ python3 .autopilot-qa/check.py
+  R3: autopilot.counted を 92 件で is_code と照合した
+R1 pass
+R2 pass
+R3 pass
+
+$ python3 -m pytest plugins/spec-autopilot/tests/test_test_name_source_ext.py -v -n auto
+PASSED plugins/spec-autopilot/tests/test_test_name_source_ext.py::test_lint_counts_a_test_named_config_but_not_a_test_code_file[docker-compose.test.yml-変える 2・]
+PASSED plugins/spec-autopilot/tests/test_test_name_source_ext.py::test_lint_counts_a_test_named_config_but_not_a_test_code_file[test_a.py-変える 1・]
+============================== 29 passed in 5.53s ==============================
+
+$ git apply .autopilot-qa/mut-R1-2.patch && python3 -m pytest plugins/spec-autopilot/tests/test_test_name_source_ext.py -q -n auto   （変異の後に git apply -R で戻した）
+FAILED ...::test_lint_counts_a_test_named_config_but_not_a_test_code_file[docker-compose.test.yml-変える 2・] (AssertionError: NOTE: 数えた大きさ S（変える 1・呼び出し元 1・別の実装 0）)
