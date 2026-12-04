@@ -1,8 +1,9 @@
 """難しい実装で段（モデルと effort）を上げる梯子。段ごとに agent の定義を分ける
 （Agent の起動の model は別名しか受けず、`sonnet` は Sonnet 5.5 ではなく Sonnet 5 に解決されるため）。
 
-段は安い順。effort を先に上げ、それでも足りなければモデルを上げる（Opus は Sonnet の約 9 倍の費用）。
+実装役の段は Sonnet high → Opus medium → Opus xhigh の順に上げる（RUNGS["impl"]。Opus は Sonnet の約 9 倍の費用）。
 Opus xhigh で 2 回落ちたら、Fable を 1 回だけ試す。Fable でも落ちたら、その要件を park に積む。
+評価役の段は Opus high → Opus xhigh → Fable の順に、1 回で 1 段上げる（RUNGS["review"]）。
 
 手元の設定は SPEC_AUTOPILOT_HOME（無ければ ~/.claude/spec-autopilot）の models.md に、spec の `## モデル` と同じ形の行で置く。
 `ladder.py setup`・`show` で書く・見る。init が spec.md を作るときに、実装・評価の行を `## モデル` に写す（梯子は spec の節だけを読む）。

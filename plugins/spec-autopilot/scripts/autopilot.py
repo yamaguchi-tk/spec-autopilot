@@ -30,7 +30,6 @@ approve と resume は、その時刻が spec.md（block・done の後はその�
 """
 import argparse
 import datetime
-import fcntl
 import functools
 import glob
 import hashlib
@@ -43,7 +42,7 @@ import time
 from pathlib import Path
 
 import consent  # noqa: E402
-from after import NEXT, after_name, pairs, pairs_file  # noqa: E402（lineup.py から出した下の層）
+from after import NEXT, after_name, remember  # noqa: E402（lineup.py から出した下の層。remember は対の記録を読む pairs と同じ after.py）
 from building import begin, head_and_body, sha  # noqa: E402（同上。light.py・lineup.py も使う）
 from consent import ADR_LINE, ADR_NUMBER, adr_error  # noqa: E402
 import goal  # noqa: E402
@@ -59,8 +58,9 @@ import outside  # noqa: E402（外の原因の block から resume で戻す判�
 import morning  # noqa: E402（overnight.py から出した朝の報告と通知。deploy・transcript・stages・state だけを import する下の層。`from morning import report` は out.report とぶつかるので使わない）
 import review_rules  # noqa: E402（overnight.py から出した review の前提の判定。stages・deploy だけを import する下の層）
 from out import refuse, report  # noqa: E402（goal.py が autopilot に依らないよう下の層に移した名前。テストは autopilot.<名前> で使い続ける）
-from session import open_record, record_spec, recorded_specs, release, session_file  # noqa: E402
+from session import open_record, recorded_specs, release, session_file  # noqa: E402
 from state import approver_line, enter, load_state, missing_line, save_state  # noqa: E402
+from waits import take_over  # noqa: E402（自走を引き受けるセッションの記録。light.py は waits.take_over で使う）
 from transcript import _iso_epoch, anomaly_line, cmd_anomalies, done_anomalies, done_usage, transcript_lines, usage_line  # noqa: E402
 
 TEMPLATES = Path(__file__).resolve().parents[1] / "templates"
@@ -256,16 +256,6 @@ def require_user_after(d, since, what):
     if (max(said) if trusted else said[0]) <= since:
         sys.exit(f"{what}の後に人の発言が記録されていない（届いたのは知らせ・subagent の報告だけ）。人に示して返事を受けてから実行する")
     return session
-
-
-def take_over(d, session, what):
-    """自走を引き受けるセッションの記録に spec を足す。足せなければ state を変えずに止める（記録の無い自走は Stop hook が止めない）。"""
-    try:
-        ok = record_spec(d, session)
-    except OSError as e:
-        sys.exit(f"このセッションの spec の記録を書けない（{type(e).__name__}）ので{what}しない")
-    if not ok:
-        sys.exit(f"{what}したセッションが分からない（CLAUDE_CODE_SESSION_ID も発言の記録の session_id も無い）ので{what}しない")
 
 
 def counted(path):
@@ -966,11 +956,17 @@ def exclude_check_scripts(root):
 
 
 def cmd_lint(a):
+    """lint の CLI。state.json の無いディレクトリ（Issue 306）は、lint・goal とも enter に投げ返して state.missing_line の 1 行にする。
+    範囲: lint と goal の、state.json の無いディレクトリでの FileNotFoundError・NotADirectoryError の文だけ。権限の誤りと state.json のあるディレクトリの文は変えない
+    想定する脅威: 事故（spec を init していない作業ツリーやパスの打ち間違いに打つ）だけ
+    やらないこと: 通す・止めるの判定と終了コードを変えること"""
     __import__("goal").refuse_mix(a)  # approve --goal と同じく --queue と一緒には使えない
     try:
         errors, warnings = lint(Path(a.dir), at_approve=a.goal, preflight=True, goal=a.goal, ahead=ahead_minutes(Path(a.dir)) if a.queue else 0)
         errors += consent.refusals(Path(a.dir), goal=True) if a.goal else []  # approve --goal が人の発言のほかで断る検査（依る spec・phase・ADR 行）
     except OSError as e:  # spec.md や state.json を開けない（読み取り権が無い）。traceback にせず、lint を通せないと返す
+        if isinstance(e, (FileNotFoundError, NotADirectoryError)) and not os.path.lexists(os.path.join(a.dir, "state.json")):
+            raise  # state.json の無いディレクトリは、enter が state.missing_line の 1 行にする（Issue 306）
         return report([f"spec.md を読めない（{type(e).__name__}）。{a.dir} の権限を確かめる"], [], "")
     code = report(errors, warnings, "lint: OK")
     if not errors:
@@ -1023,26 +1019,6 @@ def queue_lint(d):
     if stated_size(text)[0] == "S":
         errors.append("依る spec のある spec は、承認の時点で S の試作を作れない。大きさを M 以上にする")
     return errors, warnings
-
-
-def remember(d, dep):
-    """後の spec d と依る spec dep の対を足す。ほかのプロセスが足した対を残すため、ロックの中で読み直して足す。
-    壊れていた中身は別の名前に退避し、NOTE を出して空から続ける。"""
-    f = pairs_file()
-    f.parent.mkdir(parents=True, exist_ok=True)
-    with open(f.with_name(f.name + ".lock"), "w") as lock:
-        fcntl.flock(lock, fcntl.LOCK_EX)
-        try:
-            cur = pairs()
-        except (OSError, ValueError) as e:
-            kept = f.with_name(f"{f.name}.broken-{time.time_ns()}")
-            f.replace(kept)
-            print(f"NOTE: {f.name} が読めない（{type(e).__name__}）。元の中身は {kept.name} に残し、空から続ける")
-            cur = {}
-        cur[str(d.resolve())] = str(dep.resolve())
-        tmp = f.with_name(f"{f.name}.{os.getpid()}.tmp")
-        tmp.write_text(json.dumps(cur, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
-        tmp.replace(f)
 
 
 def enqueue(d, s, by, session, warnings):
@@ -1202,7 +1178,7 @@ def cmd_block(a):
     save_state(d, s)
     release(d)
     __import__("runlog").record(d, s, "block", s["blocked"]["at"], top_end=wait_at or s["blocked"]["at"])
-    print(f"blocked: {a.req}。{outside.block_guidance(s, d, scope_of(d), reply_needed(s, d))}")
+    print(f"blocked: {a.req}。{outside.block_guidance(s, d, scope_of(d), reply_needed(s, d), __import__('advisor_approval').ASKED)}")
     morning.notify(d)
     return 0
 
@@ -1277,7 +1253,7 @@ def status(d):
     if phase != "blocked":
         lines.append(handbook.follow(d, s))
     elif (d / "spec.md").is_file():
-        lines.append(outside.status_line(s, d, scope_of(d), reply_needed(s, d)))
+        lines.append(outside.status_line(s, d, scope_of(d), reply_needed(s, d), __import__('advisor_approval').ASKED))
     else:  # 子のブランチの外へ切り替えた後。spec.md を読む判定は使えないので、state.json の記録だけで案内する
         lines.append(outside.detached_line(s, d))
     return lines + goal.handoff_lines(d) + [handbook.next_line(d, s)]

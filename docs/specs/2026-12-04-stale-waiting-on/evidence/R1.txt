@@ -1,0 +1,15 @@
+- commit: 9058fa0d93358764c169f3c1d68cf2a15a71bb4d
+$ python3 .autopilot-qa/check.py && python3 -m pytest plugins/spec-autopilot/tests/test_stale_waiting.py -q -n auto
+..METRIC autopilot.py 行数: base 1511 -> tip 1481
+METRIC after.py 行数: base 33 -> tip 56
+METRIC waits.py 行数: base 0 -> tip 37
+METRIC pairs_file() を呼ぶファイル数: base 2 -> tip 1
+METRIC 移した 2 関数の分岐の数: base 6 -> tip 6
+METRIC 4 ファイルの分岐の合計: base 505 -> tip 513
+METRIC autopilot.py の scripts の import 数: base 18 -> tip 19
+METRIC light.py の scripts の import 数: base 8 -> tip 9
+METRIC after.py の scripts の import 数: base 1 -> tip 1
+R1 pass (test_R1_unreadable_pairs_is_not_silent)
+R1 pass (test_R1_reapprove_in_other_session_via_cli)
+R4 pass (test_R4_metrics)
+15 passed in 8.17s

@@ -1,0 +1,13 @@
+- commit: 4f6ed1348f431e2e0730be3546b86ce7eb5b58ef
+$ python3 -m pytest plugins/spec-autopilot/tests/test_test_dir_iac.py -q -n auto -rA -k lint_counts
+PASSED plugins/spec-autopilot/tests/test_test_dir_iac.py::test_lint_counts_a_helper_in_tests_but_not_a_test_file[helper.py-\u5909\u3048\u308b 2\u30fb]
+PASSED plugins/spec-autopilot/tests/test_test_dir_iac.py::test_lint_counts_a_helper_in_tests_but_not_a_test_file[test_a.py-\u5909\u3048\u308b 1\u30fb]
+2 passed in 14.43s
+$ python3 .autopilot-qa/check.py
+R1 pass
+R2 pass
+R3 pass
+note: is_code(docker-compose.test.yml) = False
+note: is_code(config/database.test.yml) = False
+note: is_code(envs/test_env.tfvars) = False
+note: is_code(envs/test/app.test.tfvars) = False

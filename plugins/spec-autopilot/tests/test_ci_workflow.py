@@ -82,3 +82,37 @@ def test_workflow_passes_shard_env_with_denominator_equal_to_matrix_size_to_the_
     m = re.fullmatch(r"\$\{\{\s*matrix\.shard\s*\}\}/(\d+)", env.group(1))
     assert m, env.group(1)
     assert int(m.group(1)) == len(_matrix_shards())
+
+
+README = (REPO / "plugins" / "spec-autopilot" / "README.md").read_text(encoding="utf-8")
+
+
+def _readme_python_floor():
+    m = re.search(r"^- Python (\d+\.\d+) 以上が要ります", README, re.M)
+    assert m, "README の前提と制限に「Python <版> 以上が要ります」の行が無い"
+    return m.group(1)
+
+
+def _compile_job():
+    """compileall を回す job（3.9 の compile の job）の本文を返す。"""
+    jobs = WORKFLOW.split("\njobs:\n", 1)[1]
+    blocks = re.split(r"^  (?=[A-Za-z0-9_-]+:\s*$)", jobs, flags=re.M)
+    found = [b for b in blocks if "compileall" in b]
+    assert len(found) == 1, "compileall を回す job が 1 本ではない"
+    return found[0]
+
+
+def test_workflow_compile_job_python_version_equals_readme_floor_and_runs_on_ubuntu_24_04():
+    job = _compile_job()
+    version = re.search(r'python-version:\s*"?([\d.]+)"?', job)
+    assert version and version.group(1) == _readme_python_floor() == "3.9"
+    assert re.search(r"^\s*runs-on:\s*ubuntu-24\.04\s*$", job, re.M)
+    assert "pip install" not in job
+
+
+def test_workflow_compile_job_passes_scripts_and_hooks_to_compileall():
+    runs = [r for r in _run_lines(_compile_job()) if "compileall" in r]
+    assert len(runs) == 1
+    assert runs[0].startswith("python3 -m compileall")
+    assert "plugins/spec-autopilot/scripts" in runs[0].split()
+    assert "plugins/spec-autopilot/hooks" in runs[0].split()

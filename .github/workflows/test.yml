@@ -35,3 +35,16 @@ jobs:
         env:
           SPEC_AUTOPILOT_TEST_SHARD: ${{ matrix.shard }}/4
         run: python3 -m pytest plugins/spec-autopilot/tests/ -q -n auto
+
+  python-lower-bound:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.9"
+
+      - name: Compile scripts and hooks with the lowest supported Python
+        run: python3 -m compileall -q plugins/spec-autopilot/scripts plugins/spec-autopilot/hooks

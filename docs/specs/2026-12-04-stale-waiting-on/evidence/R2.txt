@@ -1,0 +1,9 @@
+- commit: 9db1f9454c001f95a1382fb8d2a7833155186836
+
+$ python3 -m pytest plugins/spec-autopilot/tests/test_lineup.py plugins/spec-autopilot/tests/test_outside_resume.py plugins/spec-autopilot/tests/test_light.py plugins/spec-autopilot/tests/test_handbook.py plugins/spec-autopilot/tests/test_import_layers.py plugins/spec-autopilot/tests/test_stale_waiting.py -q -n auto
+304 passed in 99.69s (0:01:39)
+
+$ (mut-R1-1: waits.take_over の clear_waits_on(d) を pass に替えて) python3 -m pytest plugins/spec-autopilot/tests/test_stale_waiting.py -q -n auto
+FAILED test_stale_waiting.py::test_resume_of_an_outside_block_clears_the_waiting_on_of_the_spec_waiting_for_the_dependency
+E       assert 'waiting_on' not in {'phase': 'queued', 'slug': 'b', ...}
+（戻した後の git diff --quiet HEAD -- waits.py が通った）

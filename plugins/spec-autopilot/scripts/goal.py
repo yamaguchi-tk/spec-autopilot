@@ -287,6 +287,8 @@ def cmd(a):
         try:
             s = load_state(d)
         except (OSError, ValueError) as e:
+            if isinstance(e, FileNotFoundError) and not os.path.lexists(d / "state.json"):
+                raise  # state.json の無いディレクトリは、enter が state.missing_line の 1 行にする（Issue 306）
             return report([f"{d.name} の state.json が読めない（{type(e).__name__}）"], [], "")
         g = s.get("goal")
         if not isinstance(g, dict):

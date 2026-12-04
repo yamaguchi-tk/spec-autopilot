@@ -1,8 +1,8 @@
-"""小さい不具合の再現（Issue 195・202・206）。
+"""小さい不具合の再現（Issue 195・202・206・216）。
 
 範囲: autopilot.py の CLI が権限の誤りを 1 行で終えること、lineup.put_on の fetch に --no-prune を付けること、
       overnight.py の await が await.json を一時ファイルから置き換えて作り、書けない・置き換えられない OSError のときは
-      一時ファイルを消して上げ直すこと。判定（通す・止める）は変えない
+      一時ファイルを消して上げ直すこと（state.save_state の state.json も同じ。Issue 216）。判定（通す・止める）は変えない
 想定する脅威: 事故（権限の誤り・git の設定・同時に読むプロセス）だけ
 やらないこと: CLI の文としての、権限の誤り以外の OSError の扱い、put_on 以外の fetch、await.json を読む側の変更"""
 import errno
@@ -113,3 +113,26 @@ def test_cli_permission_error_line(monkeypatch, err, shown):
     with pytest.raises(SystemExit) as e:
         autopilot.main(["status", "x"])
     assert e.value.code == f"ERROR: {shown}"
+
+
+@pytest.mark.parametrize("where", ["write", "replace"])
+def test_save_state_leaves_no_temporary_file_when_writing_fails(tmp_path, monkeypatch, where):
+    """Issue 216: state.save_state も、書き込みの途中か置き換えで OSError になったら一時ファイルを消してから上げ直す（ladder.py・await と同じ形）。"""
+    import state
+    d = tmp_path / "spec"
+    d.mkdir()
+    if where == "write":
+        real = Path.write_text
+
+        def partial(self, text, *a, **k):  # 一時ファイルを途中まで書いてから落ちる
+            real(self, text[:5], *a, **k)
+            raise OSError(errno.ENOSPC, "No space left on device", str(self))
+        monkeypatch.setattr(Path, "write_text", partial)
+    else:
+        def fail(src, dst):
+            raise OSError(errno.ENOSPC, "No space left on device", str(dst))
+        monkeypatch.setattr(state.os, "replace", fail)
+    with pytest.raises(OSError) as e:
+        state.save_state(d, {"phase": "building"})
+    assert e.value.errno == errno.ENOSPC
+    assert list(d.iterdir()) == []
