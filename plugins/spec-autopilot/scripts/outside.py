@@ -60,22 +60,28 @@ def resumed_line(phase):
     return "resume: 自走に戻る" if phase == "building" else "resume: wait に戻る（人の返事を受けてから、もう一度 resume で戻る）"
 
 
-def block_guidance(s, d, scope, needs_reply):
-    """block の出力の「次にやること」。戻せる外の原因の block は resume を示し、それ以外は承認し直し（needs_reply は相談役で承認し直せず人の返事が要る形か）。"""
+def asked_line(d, asked):
+    # approve --by-advisor は、役ごとの最後の起動の prompt に、行の先頭がこの形の行をちょうど 1 本求める（advisor_approval.reply_errors。asked は advisor_approval.ASKED。この層は advisor_approval を import しない）
+    # 範囲は案内の文だけ（判定は変えない）。想定する脅威は案内どおりに起動して承認し直しが断られる事故だけ。やらないこと: approve の判定・import の層を変えない
+    return f"2 本の起動の prompt に、行の先頭が `{asked} {d}` の行を 1 本ずつ書く"
+
+
+def block_guidance(s, d, scope, needs_reply, asked):
+    """block の出力の「次にやること」。戻せる外の原因の block は resume を示し、それ以外は承認し直し（needs_reply は相談役で承認し直せず人の返事が要る形か、asked は相談役の prompt に書く行の頭）。"""
     if not refusals(s, d, scope):
         return resume_note(d)
     if not needs_reply:
-        return "人に示す前に、spec を直し、fable-advisor → advice-checker を起動して `approve --by-advisor` で承認し直すのを試す（数えられるのは spec を直した後に起動した相談役だけ）。通らなければ `lineup.py next` で次に進み、人に 1 通で示す"
+        return f"人に示す前に、spec を直し、fable-advisor → advice-checker を起動して `approve --by-advisor` で承認し直すのを試す（{asked_line(d, asked)}。数えられるのは spec を直した後に起動した相談役だけ）。通らなければ `lineup.py next` で次に進み、人に 1 通で示す"
     return "人に 1 通で示して返事を待つ（この spec は相談役で承認し直せない）"
 
 
-def status_line(s, d, scope, needs_reply):
+def status_line(s, d, scope, needs_reply, asked):
     """status の blocked の行。block の出力と同じ向き（戻せるなら resume、それ以外は承認し直し）。"""
     b = s.get("blocked") or {}
     if not refusals(s, d, scope):
         guide = resume_note(d)
     elif not needs_reply:
-        guide = "まず spec を直して approve --by-advisor の承認し直しを試し、通らなければ人に 1 通で示して人の返事を待ち、/autopilot の「人に戻るとき」の手順に従う"
+        guide = f"まず spec を直して approve --by-advisor の承認し直しを試し（{asked_line(d, asked)}）、通らなければ人に 1 通で示して人の返事を待ち、/autopilot の「人に戻るとき」の手順に従う"
     else:
         guide = "人の返事を待ち、返事を受けたら /autopilot の「人に戻るとき」の手順に従う"
     return f"人に戻した: {b.get('req')}（{b.get('reason')}）。{guide}"

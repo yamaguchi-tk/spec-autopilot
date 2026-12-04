@@ -921,6 +921,16 @@ def test_blocked_status_line_shows_reapproval_then_waiting_for_the_human(repo):
     assert lines[0].index("--by-advisor") < lines[0].index("人の返事")
 
 
+def test_reapproval_guidance_says_to_write_the_spec_dir_line_in_the_advisor_prompts(repo):
+    # approve --by-advisor は、役ごとの最後の起動の prompt に advisor_approval.ASKED の行を求める（Issue #244）
+    sys.path.insert(0, str(PLUGIN / "scripts"))
+    from advisor_approval import ASKED
+    d, r = blocked_for_reapproval(repo)
+    assert f"`{ASKED} {d}`" in r.stdout
+    st = [line for line in run(repo, "status", str(d)).stdout.splitlines() if "--by-advisor" in line]
+    assert len(st) == 1 and f"`{ASKED} {d}`" in st[0]
+
+
 def test_block_and_status_skip_reapproval_when_the_scope_record_is_missing(repo):
     d, r = blocked_for_reapproval(repo, forget_scope=True)
     assert "--by-advisor" not in r.stdout and "人に 1 通" in r.stdout
