@@ -1,0 +1,16 @@
+- commit: 12197716
+
+$ git rev-parse HEAD
+12197716d9c9ad5da01641e3a7261b68befdcb0f
+$ .venv/bin/python3 -m pytest plugins/spec-autopilot/tests/test_context_budget.py plugins/spec-autopilot/tests/test_spec_autopilot_wiring.py plugins/spec-autopilot/tests/test_advisor_approval.py -q
+........................................................................ [ 62%]
+............................................                             [100%]
+116 passed in 138.14s (0:02:18)
+$ .venv/bin/python3 -c "print(len(open('plugins/spec-autopilot/references/stages/return.md').read()))"
+4424
+$ grep -n 'return.md' plugins/spec-autopilot/tests/context-budget.json
+44:  "plugins/spec-autopilot/references/stages/return.md": 4425,
+$ git diff 387ecf22..12197716 -- plugins/spec-autopilot/tests/context-budget.json | wc -l
+0
+$ for s in '価値観で案が 1 つに絞れたら' '反証（判定と根拠）と自分の案' '根拠に repo の事実があるときだけ advice-checker 1 本' '反証なしなら進む'; do git grep -l -F "$s" -- plugins/spec-autopilot/tests; done
+（出力なし: 差分で消した文を期待値にしたテストは無い）
