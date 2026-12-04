@@ -38,7 +38,8 @@ RELAX = re.compile(r"^- 緩めた案:[ \t]*(R\d+)（([^。）]+)。得るもの:
 NEEDS = {DEPLOYED: "手元でできない理由", STAND_IN: "代役の理由"}
 
 # autopilot.py と deploy.py が借りる spec の文の読み取りと repo の場所（下の層に置き、autopilot.py に依らない）
-TEST_PATH = re.compile(r"(^|/)test_[^/]*$|_test\.[^/]+$|\.(test|spec)\.[^/]+$|\.tftest\.(hcl|json)$")  # ファイル名がテストの形のものだけ（test という名前のディレクトリの IaC・設定・補助は数える）
+TEST_EXT = r"(?:py|go|rb|jsx?|tsx?|mjs|cjs|mts|cts|java|kt|scala|swift|rs|cs|php|exs?)"  # テストのコードの拡張子。一覧に無いものはコードに数える（止める側に倒れる）
+TEST_PATH = re.compile(rf"(^|/)test_[^/]*\.{TEST_EXT}$|_test\.{TEST_EXT}$|\.(test|spec)\.{TEST_EXT}$|\.tftest\.(hcl|json)$")  # ファイル名がテストの形で、拡張子がテストのコードのものだけ（test という名前のディレクトリの IaC・設定・補助と、名前だけテストの形の設定・データは数える）
 NOT_CODE = re.compile(r"(^|/)docs/|^\.autopilot-qa/")  # テストと docs/ の下は数えない。.md は docs/ の外なら数える（skill・agent など .md が本体の repo があるため）
 
 
