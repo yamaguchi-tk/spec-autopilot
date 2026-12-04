@@ -1,0 +1,15 @@
+- commit: e347eb11
+
+$ python3 -m pytest plugins/spec-autopilot/tests/test_goal_block.py::test_goal_command_counts_the_child_the_advisor_refused_as_the_owner_of_its_requirement_after_its_spec_md_is_gone plugins/spec-autopilot/tests/test_goal_block.py::test_stop_does_not_demand_the_requirement_of_the_child_the_advisor_refused_after_its_spec_md_is_gone -q
+2 passed in 11.78s
+
+（base 相当: autopilot.py の goal.remember_parent(d, s) の呼び出しを pass にする .autopilot-qa/mut-R3-1.patch を当てて同じ 2 本を回し、git apply -R で戻した）
+$ git apply .autopilot-qa/mut-R3-1.patch && python3 -m pytest <同じ 2 本> -q
+E       AssertionError: R1: 子なし
+E       assert ('R1: 2026-12-04-c1（discovery）' in 'R1: 子なし\nR2: 2026-12-04-c2（done）\nERROR: R1 を `- 親の要件:` に挙げた子が無い（子の無い要件）\n')
+E       AssertionError: assert 'block' != 'block'
+FAILED plugins/spec-autopilot/tests/test_goal_block.py::test_goal_command_counts_the_child_the_advisor_refused_as_the_owner_of_its_requirement_after_its_spec_md_is_gone
+FAILED plugins/spec-autopilot/tests/test_goal_block.py::test_stop_does_not_demand_the_requirement_of_the_child_the_advisor_refused_after_its_spec_md_is_gone
+2 failed in 5.01s
+$ git apply -R .autopilot-qa/mut-R3-1.patch && git diff --quiet HEAD && echo clean
+clean

@@ -1,0 +1,12 @@
+- commit: e347eb11
+
+$ python3 .autopilot-qa/check.py   （chmod 0 の dir に overnight.py の 14 サブコマンド〔raise を含む〕・light.py approve・lineup.py hold を python3.12・3.13・3.14 で、tip と base の scripts で打つ。<wt> は worktree）
+$ python3.12 light.py approve <chmod 0 の dir>  tip: rc=1 ok=True stderr='ERROR: <wt>/.autopilot-qa/work/locked/state.json に権限が無い（Permission denied）'  base traceback=True
+$ python3.13 overnight.py raise <chmod 0 の dir>  tip: rc=1 ok=True stderr='ERROR: <wt>/.autopilot-qa/work/locked/state.json に権限が無い（Permission denied）'  base traceback=True
+$ python3.14 lineup.py hold <chmod 0 の dir>  tip: rc=1 ok=True stderr='ERROR: <wt>/.autopilot-qa/work/locked/state.json に権限が無い（Permission denied）'  base traceback=True
+（ほか 45 本も tip は ok=True: rc!=0・Traceback 無し・stderr が 1 行で "ERROR: " で始まり「権限が無い」を含む）
+  base の traceback の数: 48 / 48
+R2 pass
+
+$ python3 -m pytest plugins/spec-autopilot/tests/test_goal_block.py -q -k "applied or light_approve or lineup_hold or unreadable or refused"
+12 passed, 37 deselected in 23.84s

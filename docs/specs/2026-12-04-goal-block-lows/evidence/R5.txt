@@ -1,0 +1,6 @@
+- commit: e347eb11
+
+$ python3 -m pytest plugins/spec-autopilot/tests/test_goal_block.py --collect-only -q | grep applied
+plugins/spec-autopilot/tests/test_goal_block.py::test_overnight_commands_refuse_in_one_line_without_changing_state_after_the_child_spec_md_is_gone[applied]
+$ python3 -m pytest plugins/spec-autopilot/tests/test_goal_block.py -q -k "applied or light_approve or lineup_hold or unreadable or refused"
+12 passed, 37 deselected in 23.84s
