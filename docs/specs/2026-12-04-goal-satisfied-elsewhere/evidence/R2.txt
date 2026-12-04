@@ -1,0 +1,7 @@
+- commit: 6821b9b2
+
+$ python3 -m pytest plugins/spec-autopilot/tests/test_goal_satisfied.py -v -p no:xdist
+plugins/spec-autopilot/tests/test_goal_satisfied.py::test_goal_satisfied_still_refuses_the_other_requirements_and_leaves_the_session_record PASSED
+plugins/spec-autopilot/tests/test_goal_satisfied.py::test_goal_satisfied_withdraws_the_not_done_child_from_the_session_record_and_keeps_its_files PASSED
+plugins/spec-autopilot/tests/test_goal_satisfied.py::test_goal_satisfied_withdraws_a_child_that_takes_only_satisfied_requirements_and_keeps_the_done_one PASSED
+============================= 12 passed in 17.68s ==============================

@@ -1434,8 +1434,12 @@ def main(argv=None):
     p = argparse.ArgumentParser(prog="autopilot.py")
     sub = p.add_subparsers(dest="cmd", required=True)
     sub.add_parser("init").add_argument("slug")
-    for name in ("done", "status", "goal"):  # goal: 目的の spec の受け持ちの表と親の done（goal.py の cmd）
+    for name in ("done", "status"):
         sub.add_parser(name).add_argument("dir")
+    gp = sub.add_parser("goal")  # 目的の spec の受け持ちの表と親の done（goal.py の cmd）
+    gp.add_argument("dir")
+    gp.add_argument("--satisfied", action="append")  # 人が別の PR で満たしたと決めた親の要件（何本でも）
+    gp.add_argument("--by")
     lp = sub.add_parser("lint")
     lp.add_argument("dir")
     lp.add_argument("--queue", action="store_true")  # approve --queue と同じく、前に並ぶ spec の分を足して夜通しの前提を見る
@@ -1478,6 +1482,10 @@ def main(argv=None):
     sub.add_parser("active")
     sub.add_parser("anomalies").add_argument("paths", nargs="+")
     a = p.parse_args(argv)
+    if a.cmd == "goal" and a.satisfied:
+        a.by or gp.error("--satisfied には --by \"<どこで満たしたか>\" が要る")
+        if (at := goal.approved_at(Path(a.dir))) is not None:  # 親が読めない・目的でなければ門を当てず、goal.cmd が断る
+            require_user_after(Path(a.dir), at, "目的の承認")
     cmds = {"init": cmd_init, "lint": cmd_lint, "done": cmd_done, "status": cmd_status, "goal": goal.cmd, "check": cmd_check,  # main が呼ばれたときに名前で引く（テストの差し替えが効く）
             "approve": cmd_approve, "block": cmd_block, "wait": cmd_wait, "resume": cmd_resume, "adopt": cmd_adopt, "fail": cmd_fail,
             "review": cmd_review, "rework": cmd_rework, "size": cmd_size, "active": cmd_active, "anomalies": cmd_anomalies}

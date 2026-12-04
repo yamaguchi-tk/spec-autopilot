@@ -1,0 +1,15 @@
+- commit: 6821b9b2
+
+cmd: state.json の regression（6821b9b2）を tip と照合して回帰テストを省いた（exit 0・passed 317・failed 0・error 0）
+
+$ python3 -m pytest plugins/spec-autopilot/tests/test_goal_satisfied.py -v -p no:xdist
+plugins/spec-autopilot/tests/test_goal_satisfied.py::test_goal_satisfied_marks_the_parent_done_and_records_the_pr PASSED
+plugins/spec-autopilot/tests/test_goal_satisfied.py::test_goal_satisfied_accepts_a_requirement_no_child_takes PASSED
+plugins/spec-autopilot/tests/test_goal_satisfied.py::test_goal_satisfied_takes_several_requirements_and_masks_the_local_path_in_by PASSED
+plugins/spec-autopilot/tests/test_goal_satisfied.py::test_two_satisfied_goal_calls_at_once_write_one_done_row PASSED
+plugins/spec-autopilot/tests/test_goal_satisfied.py::test_main_passes_satisfied_and_by_to_goal_cmd PASSED
+============================= 12 passed in 17.68s ==============================
+
+$ python3 .autopilot-qa/check.py
+R1 pass
+（子の無い親に --satisfied R1 --satisfied R2 --satisfied R1 --by "PR 9" → exit 0、phase=done、satisfied_elsewhere の req は [R1, R2]、表に「別の PR で満たした（PR 9）」が 2 行）

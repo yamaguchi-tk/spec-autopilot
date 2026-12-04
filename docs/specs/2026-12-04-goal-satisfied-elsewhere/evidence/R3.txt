@@ -1,0 +1,28 @@
+- commit: c04b847285b4ea9004214ac28b0f566b2b260b8f
+
+$ python3 -m pytest plugins/spec-autopilot/tests/test_goal_satisfied.py::test_goal_satisfied_refuses_without_a_human_prompt_after_the_goal_approval plugins/spec-autopilot/tests/test_goal_satisfied.py::test_goal_satisfied_refuses_a_parent_whose_goal_at_is_unreadable_even_after_a_human_prompt plugins/spec-autopilot/tests/test_goal_satisfied.py::test_goal_satisfied_refuses_a_relative_parent_path_without_a_human_prompt -q -p no:xdist
+10 passed in 14.01s
+
+$ python3 -m pytest plugins/spec-autopilot/tests/test_goal_satisfied.py -q -n auto
+22 passed in 6.49s
+
+$ python3 .autopilot-qa/check.py
+R3 pass
+R3 pass
+R1 pass
+R3 pass
+INFO --by だけ: exit=0 phase=done satisfied_elsewhere=False
+(exit 0)
+
+$ bash .autopilot-qa/mut2.sh R3-2 plugins/spec-autopilot/scripts/goal.py plugins/spec-autopilot/tests/test_goal_satisfied.py::test_goal_satisfied_refuses_a_parent_whose_goal_at_is_unreadable_even_after_a_human_prompt
+>       assert r.returncode != 0 and "goal.at" in r.stdout + r.stderr
+E       AssertionError: assert (0 != 0)
+plugins/spec-autopilot/tests/test_goal_satisfied.py:163: AssertionError
+R3-2: exit=1
+（変異 mut-R3-2: goal.cmd の goal.at の断りを `if False and ...` で外す → assert で落ちた。戻して印も消えた）
+
+$ python3 .autopilot-qa/check_r3_at.py
+R3 fail: goal.at=100000…（401 桁）→ 期待: 止まり Traceback なし / 実際: exit=1 phase=discovery 末尾=['OverflowError: int too large to convert to float']
+R3 fail: goal.at=-10000…（402 桁）→ 期待: 止まり Traceback なし / 実際: exit=1 phase=discovery 末尾=['OverflowError: int too large to convert to float']
+R3 pass
+（float にできない桁の整数の at は Traceback で止まるが、書き込まず phase は discovery のまま。R3 の「何も書かずに止まる」は守る。low）
