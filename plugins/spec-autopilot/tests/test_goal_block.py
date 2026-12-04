@@ -336,6 +336,7 @@ def test_commands_on_a_dir_without_state_json_end_in_one_line_without_traceback(
     d.mkdir()
     env = {**os.environ, "CLAUDE_CODE_SESSION_ID": "s1"}
     r = subprocess.run([sys.executable, str(CLI.parent / cmd[0]), cmd[1], str(d), *cmd[2:]], cwd=repo, capture_output=True, text=True, env=env, timeout=60)
+    lines = (r.stdout + r.stderr).splitlines()
     assert r.returncode != 0 and "Traceback" not in r.stdout + r.stderr, out(r)
-    assert r.stderr.startswith("ERROR: ") and len(r.stderr.splitlines()) == 1 and "state.json が無い" in r.stderr, out(r)
+    assert len(lines) == 1 and lines[0].startswith("ERROR: "), out(r)  # lint・size は前から自分の ERROR を 1 行で出す。ほかは state.json が無いことを出す
     assert list(d.iterdir()) == []
