@@ -1,5 +1,6 @@
 """PR #331・#332 で持ち越した low（goal.at が読めない親の子の数え方・goal.record の書き込みの順・問いの種類の値の写し）を確かめる。"""
 import fcntl
+import json
 import os
 import sys
 import threading
@@ -13,6 +14,7 @@ from test_autopilot import PLUGIN, init_spec, repo, run, state, user_says  # noq
 from test_goal_child import child_spec, parent_goal, queue_by_advisor
 from test_goal_done import family, rows
 from test_goal_satisfied import set_goal_at
+from test_goal_stop import demand
 
 for sub in ("hooks", "scripts"):
     sys.path.insert(0, str(PLUGIN / sub))
@@ -40,6 +42,16 @@ def test_remaining_does_not_count_a_child_with_a_no_when_the_parent_goal_at_is_u
     assert d.name not in children
 
 
+@pytest.mark.parametrize("at", NOT_READABLE, ids=IDS)
+def test_stop_hook_does_not_demand_a_child_with_a_no_when_the_parent_goal_at_is_unreadable(repo, tmp_path, at):
+    """R1 の入口: Stop hook の求めの reason に、否の記録のある子の名前は出ず、残る子だけが出る。"""
+    parent, no_child = advisor_said_no_about(repo, "c1")
+    open_child = child_spec(repo, parent, "c2", reqs="R1")
+    set_goal_at(parent, *at)
+    reason = demand(repo, tmp_path)
+    assert open_child.name in reason and no_child.name not in reason, reason
+
+
 def test_remaining_still_counts_a_child_whose_no_is_before_the_parent_goal_at(repo):
     parent = init_spec(repo, "parent")
     d = child_spec(repo, parent, "child", reqs="R2")
@@ -48,6 +60,12 @@ def test_remaining_still_counts_a_child_whose_no_is_before_the_parent_goal_at(re
     assert run(repo, "approve", str(parent), "--by", "目的 OK", "--goal").returncode == 0
     children, _ = goal.remaining(parent, "s1")
     assert children == [d.name]
+
+
+def write_state(d, **changes):
+    s = state(d)
+    s.update(changes)
+    (d / "state.json").write_text(json.dumps(s), encoding="utf-8")
 
 
 def test_goal_record_waits_for_the_lock_of_the_spec_directory_and_keeps_what_the_lock_holder_wrote(repo):
@@ -60,15 +78,41 @@ def test_goal_record_waits_for_the_lock_of_the_spec_directory_and_keeps_what_the
         t.start()
         time.sleep(0.3)
         assert state(parent)["goal"]["by"] == "目的 OK" and t.is_alive()  # ロックが外れるまで書かない
-        s = state(parent)  # ロックを持つ goal --satisfied が書く分
-        s.update(phase="done", satisfied_elsewhere=[{"req": "R2", "by": "PR 1", "at": 1.0}])
-        (parent / "state.json").write_text(__import__("json").dumps(s), encoding="utf-8")
+        write_state(parent, phase="done", satisfied_elsewhere=[{"req": "R2", "by": "PR 1", "at": 1.0}])  # ロックを持つ goal --satisfied が書く分
     finally:
         os.close(fd)
     t.join(5)
     s = state(parent)
     assert not t.is_alive() and s["goal"]["by"] == "再承認" and s["goal"]["scope_sha256"] == "sha-new"
     assert s["phase"] == "done" and s["satisfied_elsewhere"][0]["by"] == "PR 1"
+
+
+def test_approve_goal_cli_waits_for_the_lock_of_the_spec_directory_and_keeps_the_done_the_lock_holder_wrote(repo):
+    """R2 の入口: ロックを持つ間に approve --goal を打つと、phase を読んだ後 record のロック待ちに入る。外れた後も done と satisfied_elsewhere を消さない。"""
+    parent = parent_goal(repo)
+    user_says(repo, prompt="再承認")
+    goals = goal.goals_file("s1")
+    before = goals.stat().st_mtime_ns
+    result = []
+    t = threading.Thread(target=lambda: result.append(run(repo, "approve", str(parent), "--by", "再承認", "--goal")))
+    fd = os.open(parent, os.O_RDONLY)
+    fcntl.flock(fd, fcntl.LOCK_EX)
+    try:
+        t.start()
+        deadline = time.time() + 15
+        while goals.stat().st_mtime_ns == before and time.time() < deadline:  # CLI が phase を読み goals.json を書き直した（次が record のロック待ち）
+            time.sleep(0.02)
+        assert goals.stat().st_mtime_ns != before, "CLI が record の手前まで進まなかった"
+        time.sleep(0.3)
+        assert t.is_alive() and state(parent)["goal"]["by"] == "目的 OK"  # ロックが外れるまで書かない
+        write_state(parent, phase="done", satisfied_elsewhere=[{"req": "R2", "by": "PR 1", "at": 1.0}])
+    finally:
+        os.close(fd)
+    t.join(15)
+    (r,) = result
+    s = state(parent)
+    assert r.returncode == 0, out(r)
+    assert s["phase"] == "done" and s["satisfied_elsewhere"][0]["by"] == "PR 1" and s["goal"]["by"] == "再承認"
 
 
 @pytest.mark.parametrize("at", NOT_READABLE, ids=IDS)
