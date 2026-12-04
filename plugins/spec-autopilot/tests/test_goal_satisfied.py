@@ -116,6 +116,15 @@ def test_goal_satisfied_without_by_stops_on_the_arguments(repo):
     assert (parent / "state.json").read_bytes() == before
 
 
+def test_goal_by_without_satisfied_stops_on_the_arguments(repo):
+    """--satisfied の無い --by は、黙って捨てずに引数の誤りで止める。"""
+    parent, _ = family(repo, [("done", "R1"), ("queued", "R2")])
+    before = (parent / "state.json").read_bytes()
+    r = decided(repo, parent, "--by", "PR 1")
+    assert r.returncode == 2 and "--satisfied" in r.stderr
+    assert (parent / "state.json").read_bytes() == before and rows() == []
+
+
 def test_goal_without_satisfied_points_to_the_satisfied_path_when_a_child_is_not_done(repo):
     parent, _ = family(repo, [("done", "R1"), ("queued", "R2")])
     r = run(repo, "goal", str(parent))
@@ -150,10 +159,10 @@ def set_goal_at(parent, *drop_or_set):
     (parent / "state.json").write_text(__import__("json").dumps(s, ensure_ascii=False), encoding="utf-8")
 
 
-UNREADABLE_AT = [(), (None,), ("abc",), ("123",), (True,), ([1],), (float("nan"),), (float("inf"),)]
+UNREADABLE_AT = [(), (None,), ("abc",), ("123",), (True,), ([1],), (float("nan"),), (float("inf"),), (10 ** 400,), (-(10 ** 402),)]
 
 
-@pytest.mark.parametrize("at", UNREADABLE_AT, ids=["missing", "null", "text", "numeric-text", "bool", "list", "nan", "inf"])
+@pytest.mark.parametrize("at", UNREADABLE_AT, ids=["missing", "null", "text", "numeric-text", "bool", "list", "nan", "inf", "huge-int", "huge-negative-int"])
 def test_goal_satisfied_refuses_a_parent_whose_goal_at_is_unreadable_even_after_a_human_prompt(repo, at):
     """R3: goal.at が読めない親は、前の発言（承認の前のもの）を「承認の後の発言」に数えさせず、--satisfied を断る。"""
     parent, _ = family(repo, [("done", "R1"), ("queued", "R2")])
