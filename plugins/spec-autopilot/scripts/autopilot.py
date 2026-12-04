@@ -30,7 +30,6 @@ approve と resume は、その時刻が spec.md（block・done の後はその�
 """
 import argparse
 import datetime
-import fcntl
 import functools
 import glob
 import hashlib
@@ -43,7 +42,7 @@ import time
 from pathlib import Path
 
 import consent  # noqa: E402
-from after import NEXT, after_name, pairs, pairs_file  # noqa: E402（lineup.py から出した下の層）
+from after import NEXT, after_name, remember  # noqa: E402（lineup.py から出した下の層。remember は対の記録を読む pairs と同じ after.py）
 from building import begin, head_and_body, sha  # noqa: E402（同上。light.py・lineup.py も使う）
 from consent import ADR_LINE, ADR_NUMBER, adr_error  # noqa: E402
 import goal  # noqa: E402
@@ -59,8 +58,9 @@ import outside  # noqa: E402（外の原因の block から resume で戻す判�
 import morning  # noqa: E402（overnight.py から出した朝の報告と通知。deploy・transcript・stages・state だけを import する下の層。`from morning import report` は out.report とぶつかるので使わない）
 import review_rules  # noqa: E402（overnight.py から出した review の前提の判定。stages・deploy だけを import する下の層）
 from out import refuse, report  # noqa: E402（goal.py が autopilot に依らないよう下の層に移した名前。テストは autopilot.<名前> で使い続ける）
-from session import open_record, record_spec, recorded_specs, release, session_file  # noqa: E402
+from session import open_record, recorded_specs, release, session_file  # noqa: E402
 from state import approver_line, enter, load_state, missing_line, save_state  # noqa: E402
+from waits import take_over  # noqa: E402（自走を引き受けるセッションの記録。light.py は waits.take_over で使う）
 from transcript import _iso_epoch, anomaly_line, cmd_anomalies, done_anomalies, done_usage, transcript_lines, usage_line  # noqa: E402
 
 TEMPLATES = Path(__file__).resolve().parents[1] / "templates"
@@ -256,16 +256,6 @@ def require_user_after(d, since, what):
     if (max(said) if trusted else said[0]) <= since:
         sys.exit(f"{what}の後に人の発言が記録されていない（届いたのは知らせ・subagent の報告だけ）。人に示して返事を受けてから実行する")
     return session
-
-
-def take_over(d, session, what):
-    """自走を引き受けるセッションの記録に spec を足す。足せなければ state を変えずに止める（記録の無い自走は Stop hook が止めない）。"""
-    try:
-        ok = record_spec(d, session)
-    except OSError as e:
-        sys.exit(f"このセッションの spec の記録を書けない（{type(e).__name__}）ので{what}しない")
-    if not ok:
-        sys.exit(f"{what}したセッションが分からない（CLAUDE_CODE_SESSION_ID も発言の記録の session_id も無い）ので{what}しない")
 
 
 def counted(path):
@@ -1023,26 +1013,6 @@ def queue_lint(d):
     if stated_size(text)[0] == "S":
         errors.append("依る spec のある spec は、承認の時点で S の試作を作れない。大きさを M 以上にする")
     return errors, warnings
-
-
-def remember(d, dep):
-    """後の spec d と依る spec dep の対を足す。ほかのプロセスが足した対を残すため、ロックの中で読み直して足す。
-    壊れていた中身は別の名前に退避し、NOTE を出して空から続ける。"""
-    f = pairs_file()
-    f.parent.mkdir(parents=True, exist_ok=True)
-    with open(f.with_name(f.name + ".lock"), "w") as lock:
-        fcntl.flock(lock, fcntl.LOCK_EX)
-        try:
-            cur = pairs()
-        except (OSError, ValueError) as e:
-            kept = f.with_name(f"{f.name}.broken-{time.time_ns()}")
-            f.replace(kept)
-            print(f"NOTE: {f.name} が読めない（{type(e).__name__}）。元の中身は {kept.name} に残し、空から続ける")
-            cur = {}
-        cur[str(d.resolve())] = str(dep.resolve())
-        tmp = f.with_name(f"{f.name}.{os.getpid()}.tmp")
-        tmp.write_text(json.dumps(cur, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
-        tmp.replace(f)
 
 
 def enqueue(d, s, by, session, warnings):

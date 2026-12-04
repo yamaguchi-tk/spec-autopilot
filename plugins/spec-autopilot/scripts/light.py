@@ -34,6 +34,7 @@ import consent  # noqa: E402
 import out  # noqa: E402
 import stages  # noqa: E402
 import state  # noqa: E402
+import waits  # noqa: E402
 from light_rules import EMPTY_TREE, command_errors, hits, size_errors, size_of  # noqa: E402
 
 
@@ -82,7 +83,7 @@ def cmd_approve(a):
     budget = lineup.begin(d, s, advisor_approval.BY_PREFIX + by if size == "M" else by, "discovery")
     s.update(light=True, light_base=base)
     advisor_approval.record_approval(s, text, ap.scope_sha(stages.section(text, "自走の範囲")), [])  # 次の --by-advisor が「最後の承認のときの節と満たすかの列」と突き合わせる控え
-    ap.take_over(d, os.environ.get("CLAUDE_CODE_SESSION_ID"), "軽量フローの承認")
+    waits.take_over(d, os.environ.get("CLAUDE_CODE_SESSION_ID"), "軽量フローの承認")
     state.save_state(d, s)
     out.report([], warnings, f"approved（軽量フロー）: 予算 {budget} 分")
     return 0
