@@ -323,3 +323,19 @@ def test_goal_command_counts_the_child_the_advisor_refused_as_the_owner_of_its_r
 def test_stop_does_not_demand_the_requirement_of_the_child_the_advisor_refused_after_its_spec_md_is_gone(repo, tmp_path):
     refused_child_left_behind(repo)
     assert stop(repo, tmp_path, human_row()).get("decision") != "block"
+
+
+MISSING_COMMANDS = [("autopilot.py", *c) for c in DETACHED_COMMANDS] + [("overnight.py", *c) for c in NIGHT_COMMANDS if c[0] != "raise"] + [
+    ("light.py", "approve", "--source", "x"), ("lineup.py", "hold", "--pr", "1")]
+
+
+@pytest.mark.parametrize("cmd", MISSING_COMMANDS, ids=[f"{c[0]}-{c[1]}" for c in MISSING_COMMANDS])
+def test_commands_on_a_dir_without_state_json_end_in_one_line_without_traceback(repo, tmp_path, cmd):
+    """state.json の無いディレクトリ（打ち間違いのパスなど。Issue 298）には、どの CLI も state.json が無いことを 1 行の ERROR で出して終わり、ディレクトリに何も書かない。"""
+    d = tmp_path / "missing"
+    d.mkdir()
+    env = {**os.environ, "CLAUDE_CODE_SESSION_ID": "s1"}
+    r = subprocess.run([sys.executable, str(CLI.parent / cmd[0]), cmd[1], str(d), *cmd[2:]], cwd=repo, capture_output=True, text=True, env=env, timeout=60)
+    assert r.returncode != 0 and "Traceback" not in r.stdout + r.stderr, out(r)
+    assert r.stderr.startswith("ERROR: ") and len(r.stderr.splitlines()) == 1 and "state.json が無い" in r.stderr, out(r)
+    assert list(d.iterdir()) == []
