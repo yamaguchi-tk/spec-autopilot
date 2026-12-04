@@ -1,0 +1,13 @@
+- commit: e347eb11
+
+$ python3 .autopilot-qa/check.py   （state.json だけの dir に base と tip の scripts で light.py approve・lineup.py hold を打つ。<wt> は worktree）
+$ light.py approve <state.json だけの dir> --source x
+  base: rc=1 traceback=True last=FileNotFoundError: [Errno 2] No such file or directory: '<wt>/.autopilot-qa/work/lone-approve/spec.md'
+  tip:  rc=1 stderr='ERROR: <wt>/.autopilot-qa/work/lone-approve/spec.md が作業ツリーに無い（この spec のブランチでだけ追われている）。approve はこの spec のブランチへ切り替えてから打つ' state不変=True
+$ lineup.py hold <state.json だけの dir> --pr 1
+  base: rc=1 traceback=True last=FileNotFoundError: [Errno 2] No such file or directory: '<wt>/.autopilot-qa/work/lone-hold/spec.md'
+  tip:  rc=1 stderr='ERROR: <wt>/.autopilot-qa/work/lone-hold/spec.md が作業ツリーに無い（この spec のブランチでだけ追われている）。hold はこの spec のブランチへ切り替えてから打つ' state不変=True
+R1 pass
+
+$ python3 -m pytest plugins/spec-autopilot/tests/test_goal_block.py -q -k "applied or light_approve or lineup_hold or unreadable or refused"
+12 passed, 37 deselected in 23.84s

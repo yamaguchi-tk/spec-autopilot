@@ -1,6 +1,7 @@
 """state.json の読み書き。autopilot.py・goal.py が使う（stages.py のほかの scripts を import しない下の層）。"""
 import json
 import os
+import sys
 import time
 
 ADVISOR_MARK = "相談役（"  # advisor_approval.BY_PREFIX の頭（approved_by が相談役の承認か見分ける。テストが BY_PREFIX と突き合わせる）
@@ -23,6 +24,17 @@ def detached_error(d, cmd):
     if d is None or not os.path.isfile(os.path.join(d, "state.json")) or os.path.isfile(os.path.join(d, "spec.md")):
         return None
     return f"ERROR: {os.path.join(d, 'spec.md')} が作業ツリーに無い（この spec のブランチでだけ追われている）。{cmd} はこの spec のブランチへ切り替えてから打つ"
+
+
+def enter(fn, a, detached_ok=False):
+    """CLI の main がサブコマンド fn を呼ぶ入口。spec のディレクトリ（a.dir）の誤りは 1 行の ERROR にして終わる（traceback にしない）。
+    spec.md の無い spec のディレクトリは、spec.md 無しで動くと確かめたサブコマンド（detached_ok）のほかを断る。読めない spec のディレクトリ（chmod 0）は権限の 1 行にする（Issue 195）。"""
+    if not detached_ok and (e := detached_error(getattr(a, "dir", None), a.cmd)):
+        sys.exit(e)
+    try:
+        return fn(a)
+    except PermissionError as e:
+        sys.exit(f"ERROR: {e.filename or type(e).__name__} に権限が無い（{e.strerror or e}）")
 
 
 def load_state(d):

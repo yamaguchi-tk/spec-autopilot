@@ -60,7 +60,7 @@ import morning  # noqa: E402（overnight.py から出した朝の報告と通知
 import review_rules  # noqa: E402（overnight.py から出した review の前提の判定。stages・deploy だけを import する下の層）
 from out import refuse, report  # noqa: E402（goal.py が autopilot に依らないよう下の層に移した名前。テストは autopilot.<名前> で使い続ける）
 from session import open_record, record_spec, recorded_specs, release, session_file  # noqa: E402
-from state import approver_line, detached_error, load_state, save_state  # noqa: E402
+from state import approver_line, enter, load_state, save_state  # noqa: E402
 from transcript import _iso_epoch, anomaly_line, cmd_anomalies, done_anomalies, done_usage, transcript_lines, usage_line  # noqa: E402
 
 TEMPLATES = Path(__file__).resolve().parents[1] / "templates"
@@ -1116,6 +1116,8 @@ def cmd_approve(a):
     session = os.environ.get("CLAUDE_CODE_SESSION_ID") if a.by_advisor else require_user_after(d, since, what)
     errors, excused = (goal.child_errors(d, scope, session, since) if child else advisor_approval.reply_errors(session, since, d)) if a.by_advisor else ([], [])
     if errors:
+        if child:
+            goal.remember_parent(d, s)  # 断った子も、spec.md が追われないブランチへ切り替えた後に親の要件の受け持ちから落ちないよう、親のつながりを残す
         return report(errors, warnings, "")
     by = stages.masked(d, a.by)  # 承認の要約の手元のパスは伏せる（印は伏せる文の外）
     by = advisor_approval.BY_PREFIX + by if a.by_advisor else by
@@ -1503,13 +1505,7 @@ def main(argv=None):
     cmds = {"init": cmd_init, "lint": cmd_lint, "done": cmd_done, "status": cmd_status, "goal": goal.cmd, "check": cmd_check,  # main が呼ばれたときに名前で引く（テストの差し替えが効く）
             "approve": cmd_approve, "block": cmd_block, "wait": cmd_wait, "resume": cmd_resume, "adopt": cmd_adopt, "fail": cmd_fail,
             "review": cmd_review, "rework": cmd_rework, "size": cmd_size, "active": cmd_active, "anomalies": cmd_anomalies}
-    if a.cmd not in ("status", "goal") and (e := detached_error(getattr(a, "dir", None), a.cmd)):  # spec.md の無い spec は、spec.md 無しで動くと確かめた status・goal のほかを既定で断る
-        sys.exit(e)
-    try:
-        return cmds[a.cmd](a)
-    except PermissionError as e:  # 読めない spec のディレクトリ（chmod 0）で traceback にしない（Issue 195）
-        sys.exit(f"ERROR: {e.filename or type(e).__name__} に権限が無い（{e.strerror or e}）")
-
+    return enter(cmds[a.cmd], a, detached_ok=a.cmd in ("status", "goal"))  # spec.md の無い spec は、spec.md 無しで動くと確かめた status・goal のほかを既定で断る
 
 if __name__ == "__main__":
     sys.exit(main())

@@ -323,7 +323,7 @@ def main(argv=None):
     h.add_argument("dir")
     h.add_argument("--pr", type=int, required=True)
     a = p.parse_args(argv)
-    return {"next": cmd_next, "hold": cmd_hold}[a.cmd](a)
+    return state.enter({"next": cmd_next, "hold": cmd_hold}[a.cmd], a)  # next は spec のディレクトリを取らない（a.dir が無ければ断らない）
 
 
 if __name__ == "__main__":

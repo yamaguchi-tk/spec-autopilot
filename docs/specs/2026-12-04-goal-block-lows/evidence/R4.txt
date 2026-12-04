@@ -1,0 +1,10 @@
+- commit: e347eb11
+
+$ grep -n "lineup.py" docs/adr/2026-12-04-goal-block-continue-detached.md
+25:spec.md の無い spec のディレクトリには、autopilot.py の status・goal のほかは、どのサブコマンドも 1 行の ERROR で断る。overnight.py・light.py・lineup.py の hold も同じ（hold は spec のディレクトリを 1 つ受け取り、spec.md の無いディレクトリを 1 行で断る）。lineup.py の next は spec のディレクトリを受け取らないので断らず、spec.md の無い子を前の巡のまま扱う。権限の無い spec のディレクトリ（chmod 0）は、4 つの CLI とも権限の 1 行で終える。
+$ grep -c "入口でない" docs/adr/2026-12-04-goal-block-continue-detached.md
+0
+
+（挙動との突き合わせ: hold は evidence/R1.txt のとおり spec.md の無い dir を 1 行で断る。next は下のテストで spec.md の無い blocked の子を残して次の子に着手する）
+$ python3 -m pytest plugins/spec-autopilot/tests/test_goal_block.py::test_lineup_next_starts_the_queued_second_child_and_leaves_the_blocked_child_after_their_spec_md_is_gone plugins/spec-autopilot/tests/test_goal_block.py::test_lineup_hold_refuses_a_spec_dir_without_spec_md_in_one_line_without_changing_state -q
+（全量の実行 evidence/R6.txt に含まれ、3393 passed）

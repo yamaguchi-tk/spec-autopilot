@@ -160,6 +160,15 @@ def parent_record(d):
     return {"spec": names[0], "reqs": reqs}
 
 
+def remember_parent(d, s):
+    """断った子 d の spec.md が親（1 行）と親の要件（`R1、R2` の形）を読める形なら、state.json に parent を残す。読めない形なら何も書かない。"""
+    names, reqs_lines = parent_lines(d)
+    name, reqs = parent_name(names), parse_reqs(reqs_lines[0]) if len(reqs_lines) == 1 else None
+    if name and name != d.name and reqs:
+        s["parent"] = {"spec": name, "reqs": reqs}
+        save_state(d, s)
+
+
 def last_sibling_queued_at(d, name):
     """同じ親（`- 親 spec: name`）のほかの子のうち、最後に --queue で承認した時刻。無ければ 0。
     先の子のための相談の記録で、相談していない後の子が通らないように、相談の記録を数え始める時刻に使う。"""
