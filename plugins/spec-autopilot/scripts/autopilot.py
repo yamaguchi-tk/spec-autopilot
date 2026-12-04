@@ -366,7 +366,7 @@ def git_out(root, *args):
 
 def main_only(root, start, tip):
     """統合先（origin/HEAD）だけが変え、今の中身（tip か作業ツリー）が統合先と同じファイルの集合。統合先を取り込んだ・載せ替えた分を数えないために使う。
-    統合先を引けないときは空（init の時点からの差分を全部数える側に倒す）。start が無い（init の時点に commit の無い新しい repo）ときは空の木を起点にする。この branch がもう統合先に入った後は自分の変更も外れるが、
+    統合先を引けないときは空（init の時点からの差分を全部数える側に倒す）。start が無い（init の時点で docs/specs・docs/adr の外を追っていない repo）ときは空の木を起点にする。この branch がもう統合先に入った後は自分の変更も外れるが、
     それは手順の外（マージ済みの PR の直しは CLI init で新しい spec にする）で、早送りの取り込みと見分けられない（見分けずに承認の門を止める側に置く）。"""
     here = tip or "HEAD"
     ref = git_out(root, "rev-parse", "--verify", "--quiet", "refs/remotes/origin/HEAD^{commit}")

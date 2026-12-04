@@ -530,8 +530,11 @@ def changed_files(root, start, tip):
 
     範囲: 起点の無い新しい repo でも、取り込んだ既定のブランチだけが変えたファイルを除く（main_only が空の木を起点にする）
     想定する脅威: 事故（取り込んだファイルを spec のファイルに数え、別の spec の PR をこの spec のマージとして記録する）だけ
-    やらないこと: 起点のある repo の除き方と、lint の大きさの数え方（start が要る）を変えること
+    やらないこと: 起点のある repo の除き方と、lint の大きさの数え方（start が要る）を変えること。origin の remote が無い repo は今のまま通す
     """
+    if autopilot.git_out(root, "remote", "get-url", "origin") and not autopilot.git_out(root, "rev-parse", "--verify", "--quiet", "refs/remotes/origin/HEAD^{commit}"):
+        raise RuntimeError("origin の既定のブランチ（refs/remotes/origin/HEAD）を引けず、取り込んだファイルを見分けられない。"
+                           "git remote set-head origin --auto を打ってから handoff し直す")
     changed = set(stages.git_lines(root, "diff", "--name-only", *stages.GATE_DIFF, start or EMPTY_TREE, tip))
     return sorted(changed - autopilot.main_only(root, start, tip))
 
