@@ -73,9 +73,10 @@ def test_main_dispatches_each_subcommand_like_before(monkeypatch, name):
     now_calls_seen = list(now_calls)
     spy(monkeypatch, was_calls)
     assert outcome(before.main, ARGVS[name]) == got
-    # lint の `--goal`・`--queue`、block の `--outside`（どれも False が既定）は意図して足した引数。前の main には無いので、比べるときは外す
+    # lint の `--goal`・`--queue`、block の `--outside`（どれも False が既定）と、goal の `--satisfied`・`--by`（None が既定）は意図して足した引数。前の main には無いので、比べるときは外す
     assert was_calls == [
-        (n, {k: v for k, v in a.items() if not (v is False and (n == "cmd_lint" and k in ("goal", "queue") or n == "cmd_block" and k == "outside"))})
+        (n, {k: v for k, v in a.items() if not (v is False and (n == "cmd_lint" and k in ("goal", "queue") or n == "cmd_block" and k == "outside")
+                                                  or v is None and n == "goal.cmd" and k in ("satisfied", "by"))})
         for n, a in now_calls_seen
     ]
     assert (len(now_calls_seen) == 1) == (got[0] == "return")

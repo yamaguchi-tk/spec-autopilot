@@ -21,6 +21,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import advisor_approval  # noqa: E402
 from out import refuse, report  # noqa: E402
 from session import release, session_file  # noqa: E402
+import stages  # noqa: E402
 from stages import COMMENT_BLOCK, REQ, repo_root, section, try_git  # noqa: E402
 from state import load_state, save_state  # noqa: E402
 
@@ -41,6 +42,14 @@ def record(d, by, scope, reqs=None):
     s = load_state(d)
     s["goal"] = {"at": time.time(), "by": by, "scope_sha256": scope, **({"reqs": reqs} if reqs else {})}
     save_state(d, s)
+
+
+def approved_at(d):
+    """親 d の目的の承認の時刻（state.json の goal の at）。読めない・目的でなければ None。goal --satisfied の人の発言の門が使う。"""
+    try:
+        return float(load_state(d)["goal"]["at"])
+    except (OSError, ValueError, KeyError, TypeError):
+        return None
 
 
 def refuse_mix(a):
@@ -272,8 +281,25 @@ def remaining(parent, session):
             [r for r in ids if r not in table])
 
 
+SATISFIED_WAY = ("人が別の PR で満たしたと決めた要件があれば、人に示して返事を受けてから、"
+                 "`--satisfied R<n> --by \"<どこで満たしたか>\"` を付けて打ち直す（親は done になり、その要件だけを受け持つ done でない子は取り下げる）")
+
+
+def withdraw_children(d, table, ids, satisfied):
+    """親 d の、受け持つ親の要件が全部 satisfied に挙がった done でない子を、このセッションの記録から外し、名前のリストを返す（spec・state.json は消さない）。"""
+    covers = {}
+    for r in ids:
+        for n, p in table.get(r, []):
+            covers.setdefault(n, [p, set()])[1].add(r)
+    names = sorted(n for n, (p, rs) in covers.items() if p != "done" and rs <= set(satisfied))
+    for n in names:
+        release(d.parent / n)
+    return names
+
+
 def cmd(a):
-    """goal <親>。受け持ちの表を出し、親の要件が全部どれかの子に挙がり、挙げた子が全部 done なら親を done にする。
+    """goal <親> [--satisfied R<n>].. [--by 文]。受け持ちの表を出し、親の要件が全部どれかの子に挙がり、挙げた子が全部 done なら親を done にする。
+    --satisfied の要件は、人が別の PR で満たしたと決めたものとして子の判定から外し、親に satisfied_elsewhere を残し、その要件だけを受け持つ done でない子を取り下げる。
     判定と書き込みは spec のディレクトリに掛けたロックの中で、その時点の子と親の記録から求める（同時の呼び出しで done の行を 2 つ書かない）。"""
     d = Path(a.dir)
     if not d.is_dir():
@@ -298,28 +324,41 @@ def cmd(a):
         table, ids, unreadable = cover(d)
         if not ids:
             return report([f"{d.name} の `## 要件` が読めない"], [], "")
+        satisfied = list(dict.fromkeys(getattr(a, "satisfied", None) or []))
+        if unknown := [r for r in satisfied if r not in ids]:
+            return report([f"{'、'.join(unknown)} は {d.name} の `## 要件` に無い（--satisfied は親の要件の番号を渡す）"], [], "")
+        by = stages.masked(d, a.by) if satisfied else ""
         errors = [f"{n} が読めない（{t}）" for n, t in unreadable]
         for r in ids:
-            print(f"{r}: " + ("、".join(f"{n}（{p}）" for n, p in table.get(r, [])) or "子なし"))
-            if r not in table:
+            row = [f"{n}（{p}）" for n, p in table.get(r, [])] + ([f"別の PR で満たした（{by}）"] if r in satisfied else [])
+            print(f"{r}: " + ("、".join(row) or "子なし"))
+            if r not in table and r not in satisfied:
                 errors.append(f"{r} を `- 親の要件:` に挙げた子が無い（子の無い要件）")
-        errors += [f"{n} が done でない（phase={p}。{r} の子）" for r in ids for n, p in table.get(r, []) if p != "done"]
+        errors += [f"{n} が done でない（phase={p}。{r} の子）" for r in ids if r not in satisfied for n, p in table.get(r, []) if p != "done"]
+        if any(r not in satisfied and (r not in table or any(p != "done" for _, p in table[r])) for r in ids):
+            errors.append(SATISFIED_WAY)
         errors = list(dict.fromkeys(errors))
         if not errors and s.get("phase") != "discovery":
             errors.append(f"目的の spec は discovery のときだけ done にする（phase={s.get('phase')}）")
         if errors:
             return report(errors, [], "")
         s.update(phase="done", done_at=time.time())
+        if satisfied:
+            s["satisfied_elsewhere"] = [{"req": r, "by": by, "at": s["done_at"]} for r in satisfied]
         save_state(d, s)
     finally:
         os.close(fd)
     release(d)
+    withdrawn = withdraw_children(d, table, ids, satisfied)
     __import__("runlog").record(d, {**s, "approved_at": g.get("at")}, "done", s["done_at"])  # 親に approved_at は無いので、目的の承認の時刻から数える
     try:
         (d / HANDOFF).unlink(missing_ok=True)  # 区切りのメモの後始末
     except OSError as e:
         print(f"NOTE: 区切りのメモ {d / HANDOFF} を消せなかった（{type(e).__name__}）。手で消す")
-    print(f"goal: {d.name} を done にした（要件 {len(ids)} 件を、子が全部 done で受け持った）")
+    if withdrawn:
+        print(f"goal: 取り下げた子（このセッションの記録から外した。spec・state.json は残す）: {'、'.join(withdrawn)}")
+    print(f"goal: {d.name} を done にした（要件 {len(ids)} 件のうち、{len(satisfied)} 件は別の PR で満たし、残りは子が全部 done で受け持った）" if satisfied
+          else f"goal: {d.name} を done にした（要件 {len(ids)} 件を、子が全部 done で受け持った）")
     return 0
 
 
