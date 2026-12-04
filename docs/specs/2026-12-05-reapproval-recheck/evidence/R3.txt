@@ -1,0 +1,20 @@
+- commit: c311721ff512b9e981e67d913f34864a41ab749e
+$ python3 .autopilot-qa/check.py plugins/spec-autopilot tip
+  R3 外の commit の後: 評価役 deny 「評価役を起動できない: <work>/16/repo/docs/specs/2026-12-05-game: 確かめ直しの巡が閉じた: 承認の後に、spec の置き場の外のファイルが変わったか、git で比べられない。overnight.py dispatch から実装役に進める（または承認し直す）。review を記録できない状態では評価役を起動しない。overnight.py handoff <dir> --task T<n> を打ち直してから起動する」
+  R3 外の commit の後: review rc 1 「確かめ直しの巡が閉じた: 承認の後に、spec の置き場の外のファイルが変わったか、git で比べられない。overnight.py dispatch から実装役に進める（または承認し直す）」 reviews 0
+  R3 その後 dispatch・handoff を通すと: 評価役 通った、review rc 0
+  R3 dispatch の後（rc 0）: 評価役 deny 「評価役を起動できない: <work>/17/repo/docs/specs/2026-12-05-g」 / review rc 1 「最後の dispatch を、今の HEAD（5b1b1238）で overnight.py handoff が閉じていない。実装役の報告を確かめてから評価役に進む」
+  R3 commit していないコード: 評価役 deny 「評価役を起動できない: <work>/18/repo/docs/specs/2026-12-05-g」 / review rc 1
+  R3 dispatch の無い巡の実装役の起動: deny 「実装役を起動できない: <work>/19/repo/docs/specs/2026-12-05-g」
+R3 pass
+$ python3 .autopilot-qa/check.py .autopilot-qa/base/plugins/spec-autopilot base   （base 6851c765 を git archive で写したもの）
+  R3 外の commit の後: 評価役 deny 「評価役を起動できない: <work>/13/repo/docs/specs/2026-12-05-game: 最後の dispatch を、今の HEAD（43f50a2f）で 」
+  R3 外の commit の後: review rc 1 「最後の dispatch を、今の HEAD（43f50a2f）で overnight.py handoff が閉じていない。実装役の報告を確かめてから評価役に進む」 reviews 0
+  R3 dispatch の後（rc 0）: 評価役 deny 「評価役を起動できない: <work>/14/repo/docs/specs/2026-12-05-」 / review rc 1 「最後の dispatch を、今の HEAD（5a03f6e8）で overnight.py handoff が閉じていない。実装役の報告を確かめてから評価役に進む」
+  R3 commit していないコード: 評価役 deny 「評価役を起動できない: <work>/15/repo/docs/specs/2026-12-05-」 / review rc 1
+  R3 dispatch の無い巡の実装役の起動: deny 「実装役を起動できない: <work>/16/repo/docs/specs/2026-12-05-」
+R3 base-ok
+$ git apply .autopilot-qa/mut-R3-1.patch（review_rules.rechecking の same_outside_as を return True に）して python3 -m pytest plugins/spec-autopilot/tests/test_carry.py::test_recheck_round_stops_the_reviewer_and_review_after_a_commit_outside_the_spec_and_says_the_round_closed -q、git apply -R で戻した
+変異の前: 1 passed
+変異の後: AssertionError: None（plugins/spec-autopilot/tests/test_agent_gate.py:40 の denial）/ 1 failed
+戻した後: git diff --quiet HEAD -- plugins/spec-autopilot/scripts/review_rules.py が通り、印を消した
