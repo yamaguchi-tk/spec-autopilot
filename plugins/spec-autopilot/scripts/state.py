@@ -35,6 +35,11 @@ def enter(fn, a, detached_ok=False):
         return fn(a)
     except PermissionError as e:
         sys.exit(f"ERROR: {e.filename or type(e).__name__} に権限が無い（{e.strerror or e}）")
+    except FileNotFoundError:  # state.json の無いディレクトリ（打ち間違いのパスなど。Issue 298）。spec のディレクトリで無いファイルはそのまま投げる
+        d = getattr(a, "dir", None)
+        if d is None or os.path.lexists(os.path.join(d, "state.json")):
+            raise
+        sys.exit(f"ERROR: {os.path.join(d, 'state.json')} が無い（spec のディレクトリのパスを確かめる）")
 
 
 def load_state(d):
