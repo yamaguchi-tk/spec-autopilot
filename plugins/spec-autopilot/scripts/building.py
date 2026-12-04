@@ -6,7 +6,7 @@ import time
 import carry
 import deploy
 from consent import numberless
-from stages import budgets, repo_root, section_span
+from stages import TASK, budgets, repo_root, section_span, strip_multiline_comments
 
 
 def head_and_body(text):
@@ -28,6 +28,27 @@ def sha(d):
     return hashlib.sha256((numberless(head) + body).encode("utf-8")).hexdigest()
 
 
+RECHECK_NOTE = ("確かめ直しの巡: 前の巡の dispatch は handoff で閉じていて、tasks.md は全部 [x]。dispatch を打たずに評価役を起動し、"
+                "autopilot.py review から進む（承認の後に spec の置き場の外が変わるか、dispatch を打つと、今までの handoff の要求に戻る）")
+
+
+def recheck_plan(d, s, prev):
+    """確かめ直しの巡の起点（承認の時点の HEAD。残さないなら None）。前の phase が blocked で、最後の dispatch を handoff が閉じていて、
+    tasks.md のタスクが 1 つ以上あり全部 [x] のとき（dispatch を持ち越さない呼び出しだけ。docs/adr/2026-12-05-reapproval-recheck.md）。"""
+    if prev != "blocked":
+        return None
+    n = len(s.get("dispatches") or []) - 1
+    if n < 0 or not any(h.get("dispatch") == n for h in s.get("handoffs") or []):
+        return None
+    try:
+        text = strip_multiline_comments((d / "tasks.md").read_text(encoding="utf-8"))
+    except (OSError, UnicodeDecodeError):
+        return None
+    rows = [m for m in map(TASK.match, text.splitlines()) if m]
+    tip = deploy.head(repo_root(d))
+    return {"tip": tip, "at": time.time()} if rows and tip and all(m.group(1) in "xX" for m in rows) else None
+
+
 def begin(d, s, by, prev):
     """承認した spec を自走中（building）にする。予算の時計はここから。"""
     budget, post = budgets((d / "spec.md").read_text(encoding="utf-8"))
@@ -43,9 +64,12 @@ def begin(d, s, by, prev):
         x.pop("prototype")  # 持ち越したら印を外す。次の巡の再承認では history に移す
     dispatch_kept, dispatch_note = (False, None) if keep else carry.dispatch_plan(repo_root(d), d, s, prev)  # 閉じた dispatch で spec の外が同じなら、実装役を起こさず handoff から進める
     keep = ("dispatches", "handoffs") if dispatch_kept else keep
+    recheck = None if keep else recheck_plan(d, s, prev)  # 持ち越さず、実装の済んだ spec は、dispatch なしで評価役に確かめ直させる
     for k in (*(("light", "light_base") if prev == "discovery" else ()), "size_by_user", "done_at", "applied_at", "anomalies", "anomaly_asks", "main_usage", "queued_from", "awaits_since", "outside_blocks", "wait", *(k for k in deploy.ROUND_KEYS if k not in keep)):  # 前の巡の記録は history に移した
         s.pop(k, None)
     now = time.time()
+    if recheck:
+        s["recheck"] = recheck
     s.update(phase="building", approved_at=now, approved_by=by, spec_sha256=sha(d), budget_min=budget,
              post_budget_min=post, history=history, blocked=None, paused_sec=0, reviews=[], fails={}, streak={}, reworks={})
     if kept:
@@ -54,4 +78,6 @@ def begin(d, s, by, prev):
         print(note)
     if dispatch_note:
         print(dispatch_note)
+    if recheck:
+        print(RECHECK_NOTE)
     return budget

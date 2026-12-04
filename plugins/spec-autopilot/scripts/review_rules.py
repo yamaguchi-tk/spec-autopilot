@@ -172,11 +172,26 @@ def round_cap_errors(d, s):
             f"`autopilot.py block {d} --req {highs[-1][0]} --reason \"評価役の high の巡が上限に届いた\" --evidence \"<巡ごとの high の要件と指摘>\"` で人に戻す"]
 
 
+def rechecking(root, s, now):
+    """確かめ直しの巡（承認の時点の HEAD が recheck に残っていて、この巡に dispatch が無い）で、承認の後に spec の置き場の外が変わっていない。
+    git の timeout は受けない側に倒す。"""
+    recheck = s.get("recheck")
+    if not recheck or s.get("dispatches"):
+        return False
+    try:
+        return stages.same_outside_as(root, recheck.get("tip"), now)
+    except subprocess.TimeoutExpired:
+        return False
+
+
 def review_gate(d, s):
     """review の記録の前提: 今の HEAD で handoff が通っていて、commit していないコードが無い。(誤り, HEAD)。"""
     root = repo_root(d)
     now = head(root)
-    if now is None or closed_handoff(s, now) is None:
+    if now is None or (closed_handoff(s, now) is None and not rechecking(root, s, now)):
+        if now and s.get("recheck") and not s.get("dispatches"):
+            return ("確かめ直しの巡が閉じた: 承認の後に、spec の置き場の外のファイルが変わったか、git で比べられない。"
+                    "overnight.py dispatch から実装役に進める（または承認し直す）"), now
         return (f"最後の dispatch を、今の HEAD（{(now or '無い')[:8]}）で overnight.py handoff が閉じていない。"
                 "実装役の報告を確かめてから評価役に進む"), now
     dirty = dirty_code(root)
