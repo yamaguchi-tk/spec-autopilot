@@ -389,3 +389,59 @@ def test_merged_after_done_refuses_a_merge_after_the_apply_was_recorded(repo, gh
     r = night(repo, "merged", str(d), "--pr", "8")
     assert r.returncode != 0 and "apply を記録した後" in r.stdout + r.stderr
     assert len(state(d)["merges"]) == n
+
+
+def git_out(repo, *args):
+    return subprocess.run([*GIT, *args], cwd=repo, capture_output=True, text=True, check=True).stdout.strip()
+
+
+def done_with_origin(repo):
+    """起点（start）と origin/HEAD のある既存の repo で、この spec を done にする。"""
+    origin = repo.parent / "origin.git"
+    subprocess.run(["git", "init", "-q", "--bare", str(origin)], check=True)
+    (repo / "docs" / "adr").mkdir(parents=True)
+    (repo / "docs" / "adr" / "0000-base.md").write_text("base\n", encoding="utf-8")
+    git_out(repo, "add", "-A")
+    git_out(repo, "commit", "-qm", "base")
+    b0 = git_head(repo)
+    git_out(repo, "remote", "add", "origin", str(origin))
+    git_out(repo, "push", "-q", "origin", "HEAD:refs/heads/main")
+    git_out(repo, "fetch", "-q", "origin")
+    git_out(repo, "symbolic-ref", "refs/remotes/origin/HEAD", "refs/remotes/origin/main")
+    d = done_spec(repo)
+    s = state(d)
+    s["start"] = b0
+    (d / "state.json").write_text(json.dumps(s), encoding="utf-8")
+    return d, b0
+
+
+def test_merged_after_done_accepts_the_spec_pr_before_the_origin_is_fetched(repo, gh):
+    """R1: 起点のある repo で、マージの後に origin を fetch していないこの spec の PR は記録する。"""
+    d, _ = done_with_origin(repo)
+    gh.answers("pr view", [merged_after(repo, d)])
+    r = night(repo, "merged", str(d), "--pr", "21")
+    assert r.returncode == 0, r.stdout + r.stderr
+    assert state(d)["merges"][0]["pr"] == 21
+
+
+def test_merged_after_done_accepts_the_spec_pr_after_a_merge_commit_and_fetch(repo, gh):
+    """R1: 起点のある repo で、merge commit か早送りでマージして git fetch した後（origin/HEAD が評価役の commit を含む）も、この spec の PR を記録する。"""
+    d, _ = done_with_origin(repo)
+    git_out(repo, "push", "-q", "origin", "HEAD:refs/heads/main")
+    git_out(repo, "fetch", "-q", "origin")
+    gh.answers("pr view", [merged_after(repo, d)])
+    r = night(repo, "merged", str(d), "--pr", "22")
+    assert r.returncode == 0, r.stdout + r.stderr
+    assert "unreviewed" not in state(d)["merges"][0]
+
+
+def test_merged_after_done_accepts_the_spec_pr_after_a_squash_merge_and_fetch(repo, gh):
+    """R1: 起点のある repo で、squash でマージして git fetch した後（origin/HEAD が評価役の commit と同じ木の squash commit）も、この spec の PR を記録する。"""
+    d, b0 = done_with_origin(repo)
+    squash = git_out(repo, "commit-tree", git_out(repo, "rev-parse", "HEAD^{tree}"), "-p", b0, "-m", "squash")
+    git_out(repo, "push", "-q", "origin", f"{squash}:refs/heads/main")
+    git_out(repo, "fetch", "-q", "origin")
+    gh.answers("pr view", [merged_after(repo, d)])
+    r = night(repo, "merged", str(d), "--pr", "23")
+    assert r.returncode == 0, r.stdout + r.stderr
+    assert "unreviewed" not in state(d)["merges"][0]
