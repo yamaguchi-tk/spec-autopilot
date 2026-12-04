@@ -48,7 +48,10 @@ def record(d, by, scope, reqs=None):
 def goal_at(g):
     """goal の記録の at（目的の承認の時刻）。数（bool・nan・inf を除く）でなければ None。"""
     at = g.get("at") if isinstance(g, dict) else None
-    return float(at) if isinstance(at, (int, float)) and not isinstance(at, bool) and math.isfinite(at) else None
+    try:  # float にできない桁数の整数（OverflowError）も読めないとみなす
+        return float(at) if isinstance(at, (int, float)) and not isinstance(at, bool) and math.isfinite(at) else None
+    except OverflowError:
+        return None
 
 
 def approved_at(d):

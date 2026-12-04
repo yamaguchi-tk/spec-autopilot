@@ -1481,6 +1481,8 @@ def main(argv=None):
     sub.add_parser("active")
     sub.add_parser("anomalies").add_argument("paths", nargs="+")
     a = p.parse_args(argv)
+    if a.cmd == "goal" and a.by and not a.satisfied:
+        gp.error("--by は --satisfied と一緒に使う")
     if a.cmd == "goal" and a.satisfied:
         a.by or gp.error("--satisfied には --by \"<どこで満たしたか>\" が要る")
         if (at := goal.approved_at(Path(a.dir))) is not None:  # 親が読めない・目的でなければ門を当てず、goal.cmd が断る
