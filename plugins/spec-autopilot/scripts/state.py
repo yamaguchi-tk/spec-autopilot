@@ -26,6 +26,14 @@ def detached_error(d, cmd):
     return f"ERROR: {os.path.join(d, 'spec.md')} が作業ツリーに無い（この spec のブランチでだけ追われている）。{cmd} はこの spec のブランチへ切り替えてから打つ"
 
 
+def missing_line(d):
+    """state.json の無い d に打ったときの 1 行。spec.md があれば spec を走らせていない作業ツリー（state.json は git が追わない）、無ければパスの打ち間違いと案内する。"""
+    path = os.path.join(d, "state.json")
+    if os.path.isfile(os.path.join(d, "spec.md")):
+        return f"ERROR: {path} がこの作業ツリーに無い（spec を init した作業ツリーで打つ。state.json は git が追わない）"
+    return f"ERROR: {path} が無い（spec のディレクトリのパスを確かめる）"
+
+
 def enter(fn, a, detached_ok=False):
     """CLI の main がサブコマンド fn を呼ぶ入口。spec のディレクトリ（a.dir）の誤りは 1 行の ERROR にして終わる（traceback にしない）。
     spec.md の無い spec のディレクトリは、spec.md 無しで動くと確かめたサブコマンド（detached_ok）のほかを断る。読めない spec のディレクトリ（chmod 0）は権限の 1 行にする（Issue 195）。
@@ -41,7 +49,7 @@ def enter(fn, a, detached_ok=False):
         d = getattr(a, "dir", None)
         if d is None or os.path.lexists(os.path.join(d, "state.json")):
             raise
-        sys.exit(f"ERROR: {os.path.join(d, 'state.json')} が無い（spec のディレクトリのパスを確かめる）")
+        sys.exit(missing_line(d))
 
 
 def load_state(d):
