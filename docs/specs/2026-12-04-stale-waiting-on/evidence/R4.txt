@@ -1,0 +1,23 @@
+- commit: 9db1f9454c001f95a1382fb8d2a7833155186836
+
+$ wc -l plugins/spec-autopilot/scripts/{autopilot,after,waits,light}.py; git show d4901812:plugins/spec-autopilot/scripts/autopilot.py | wc -l; git show d4901812:plugins/spec-autopilot/scripts/after.py | wc -l
+    1481 plugins/spec-autopilot/scripts/autopilot.py
+      55 plugins/spec-autopilot/scripts/after.py
+      35 plugins/spec-autopilot/scripts/waits.py
+     103 plugins/spec-autopilot/scripts/light.py
+    1511
+      33
+
+$ grep -l "pairs_file()" plugins/spec-autopilot/scripts/*.py
+plugins/spec-autopilot/scripts/after.py
+
+$ python3 .autopilot-qa/check.py   （base d4901812 と tip を同じ ast の数え方で比べる）
+METRIC after.py 行数: base 33 -> tip 55
+METRIC waits.py 行数: base 0 -> tip 35
+METRIC pairs_file() を呼ぶファイル数: base 2 -> tip 1
+METRIC 移した 2 関数の分岐の数: base 6 -> tip 6
+METRIC 4 ファイルの分岐の合計: base 505 -> tip 513
+METRIC autopilot.py の scripts の import 数: base 18 -> tip 19
+METRIC light.py の scripts の import 数: base 8 -> tip 9
+METRIC after.py の scripts の import 数: base 1 -> tip 1
+R4 pass (test_R4_metrics)
