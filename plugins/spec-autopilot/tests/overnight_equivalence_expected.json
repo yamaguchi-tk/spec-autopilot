@@ -939,6 +939,12 @@
     {
      "at": 1000.0,
      "dispatch": 0,
+     "files": [
+      "README.md",
+      "docs/specs/x/spec.md",
+      "docs/specs/x/tasks.md",
+      "src.py"
+     ],
      "tasks": [
       "T1"
      ],
@@ -1031,6 +1037,13 @@
     {
      "at": 1000.0,
      "dispatch": 0,
+     "files": [
+      "README.md",
+      "docs/specs/x/notes.md",
+      "docs/specs/x/spec.md",
+      "docs/specs/x/tasks.md",
+      "src.py"
+     ],
      "tasks": [
       "T1"
      ],
@@ -1333,6 +1346,12 @@
     {
      "at": 1000.0,
      "dispatch": 0,
+     "files": [
+      "README.md",
+      "docs/specs/x/spec.md",
+      "docs/specs/x/tasks.md",
+      "src.py"
+     ],
      "tasks": [
       "T1"
      ],
@@ -1463,6 +1482,13 @@
     {
      "at": 1000.0,
      "dispatch": 0,
+     "files": [
+      "README.md",
+      "docs/specs/x/spec.md",
+      "docs/specs/x/tasks.md",
+      "src.py",
+      "tests/t.py"
+     ],
      "tasks": [
       "T1"
      ],
@@ -1693,6 +1719,12 @@
     {
      "at": 1000.0,
      "dispatch": 0,
+     "files": [
+      "README.md",
+      "docs/specs/x/spec.md",
+      "docs/specs/x/tasks.md",
+      "src.py"
+     ],
      "tasks": [
       "T1"
      ],
@@ -1731,6 +1763,12 @@
     {
      "at": 1000.0,
      "dispatch": 0,
+     "files": [
+      "README.md",
+      "docs/specs/x/spec.md",
+      "docs/specs/x/tasks.md",
+      "src.py"
+     ],
      "tasks": [
       "T1"
      ],
@@ -1786,6 +1824,13 @@
     {
      "at": 1000.0,
      "dispatch": 1,
+     "files": [
+      "README.md",
+      "docs/specs/x/spec.md",
+      "docs/specs/x/tasks.md",
+      "src.py",
+      "src2.py"
+     ],
      "tasks": [
       "T1"
      ],
@@ -1880,6 +1925,12 @@
     {
      "at": 1000.0,
      "dispatch": 0,
+     "files": [
+      "README.md",
+      "docs/specs/x/spec.md",
+      "docs/specs/x/tasks.md",
+      "src.py"
+     ],
      "tasks": [
       "T1"
      ],
