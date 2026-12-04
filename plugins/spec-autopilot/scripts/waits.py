@@ -2,7 +2,7 @@
 import sys
 from pathlib import Path
 
-from after import pairs, pairs_file
+from after import PAIRS_NAME, pairs
 from session import record_spec
 from state import load_state, save_state
 
@@ -15,7 +15,7 @@ def clear_waits_on(d):
     try:
         later = [Path(k) for k, v in pairs().items() if v == str(d.resolve())]
     except (OSError, ValueError) as e:
-        print(f"NOTE: {pairs_file().name} が読めないので、後の spec の着手待ちの記録を消していない（{type(e).__name__}）")
+        print(f"NOTE: {PAIRS_NAME} が読めないので、後の spec の着手待ちの記録を消していない（{type(e).__name__}）")
         return
     for b in later:
         try:

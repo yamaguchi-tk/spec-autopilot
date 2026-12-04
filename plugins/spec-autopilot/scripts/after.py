@@ -11,6 +11,7 @@ from stages import COMMENT_BLOCK, section
 
 AFTER = re.compile(r"^- 依る spec:\s*(\S+)\s*$", re.M)
 NEXT = "lineup.py next"
+PAIRS_NAME = "lineup-after.json"
 
 
 def after_name(d):
@@ -18,7 +19,7 @@ def after_name(d):
 
 
 def pairs_file():
-    return Path(os.environ.get("SPEC_AUTOPILOT_HOME") or Path.home() / ".claude" / "spec-autopilot") / "lineup-after.json"
+    return Path(os.environ.get("SPEC_AUTOPILOT_HOME") or Path.home() / ".claude" / "spec-autopilot") / PAIRS_NAME
 
 
 def pairs():
