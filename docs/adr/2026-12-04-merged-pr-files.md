@@ -20,4 +20,4 @@
 - 価値観で退けた: gh api のページ送りで全部のファイルを取る（観測した失敗が無い。YAGNI）
 
 ## 実装で変えたこと
-- この spec が変えたファイルは、spec の作り方の `main_only` ではなく、`git log --no-merges --format= --name-only <start>..<評価役の sha>` で引く。`main_only` は、spec がもう統合先に入った後（人がマージして fetch した後。done の後の merged はいつもこの形）に spec 自身のファイルも外すので、正しい PR を R1 で断った（評価役の high）。取り込みの merge commit は数えない。取り込んだ既定のブランチの側の commit のファイルは数えうるが、R1・R2 が緩む側にだけ倒れ、正しい PR は断らない（`--first-parent` で除けるが、観測した失敗が無いので足さない）
+- この spec が変えたファイルは、spec の作り方の `main_only` ではなく、`git log --no-merges --format= --name-only <start>..<評価役の sha>` で引く。`main_only` は、spec がもう統合先に入った後（人がマージして fetch した後。done の後の merged はいつもこの形）に spec 自身のファイルも外すので、正しい PR を R1 で断った（評価役の high）。`--first-parent` を足して、取り込みの merge commit と、取り込んだ既定のブランチの側の commit を辿らない（足さないと、取り込んだ x.js を変える別の spec の PR を R1 で断れなかった。評価役の 2 巡目の high）
