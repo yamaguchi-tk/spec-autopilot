@@ -10,6 +10,6 @@
   - メモ: 評価役の high（既存の repo でマージ・fetch の後に正しい PR を R1 で断る）。ADR の「実装で変えたこと」
 - [x] T5: この spec が変えたファイルを引く git log に --first-parent を足し、取り込んだ既定のブランチの側の commit を数えない [R1]
   - メモ: 評価役の 2 巡目の high（取り込んだ x.js を変える別の spec の PR を R1 で断れない）
-- [ ] T6: この spec が変えたファイルを handoff で記録し、done の後の merged はその記録を読む（git log で引き直さない） [R1]
+- [x] T6: この spec が変えたファイルを handoff で記録し、done の後の merged はその記録を読む（git log で引き直さない） [R1]
   - メモ: 前提: この spec が変えたファイルをマージの後に履歴から引き直せる → 崩れた（評価役の 1〜3 巡目: main_only はマージ後に spec 自身を外し、--no-merges は merge の第 2 親を辿り、--first-parent は rebase で載せた commit を辿る）
   - メモ: docs/adr/2026-12-04-merged-pr-files-at-handoff.md

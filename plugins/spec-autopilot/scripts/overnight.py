@@ -9,7 +9,8 @@
                                                     増えた・dispatch が指した実装役が定義の model と effort で動いた・commit していないコードが無い・タスクが [x]。
                                                     閉じた後は同じ HEAD で記録済み、HEAD が動いた後は増分も起動も見ないが、閉じた後の 2 つの形は見分ける: 閉じたときの tip が読めない、
                                                     spec のファイルの外で閉じた tip と中身が違い統合先が変えたのでもないファイル〔main が書いたコード〕があれば拒む。
-                                                    rebase・統合先の merge・spec のファイルだけの変更は通す。見分けない残り: 統合先も変えたファイルへの main の書き込み。dispatch を打たない実装役の起動は hooks/agent_gate.py が止める）。review は最後の dispatch を今の HEAD で閉じた後だけ受ける
+                                                    rebase・統合先の merge・spec のファイルだけの変更は通す。見分けない残り: 統合先も変えたファイルへの main の書き込み。dispatch を打たない実装役の起動は hooks/agent_gate.py が止める）。review は最後の dispatch を今の HEAD で閉じた後だけ受ける。
+                                                    通した行には、今の HEAD でこの spec が変えたファイル（done の後の merged が読む）を残す
   overnight.py await <dir> --kind ci --pr <n>       CI を待つ（background の Bash で 1 本だけ起動する）
   overnight.py await <dir> --kind deploy   最後のマージの commit で、spec の `- デプロイの確かめ:` の workflow を全部待つ
       1 本でも失敗したら、すぐに exit 1。失敗のログが flake の型（run の 1 回目）なら exit 3 で返し、再実行は main が打つ。
@@ -56,6 +57,7 @@ from deploy import (  # noqa: E402
     PR, deploy_floor, deploy_workflows, head, no_deploy, parked_ops, scope_of,
     agent_cannot_rollback, production_errors, production_label, rollback_cmd, rollback_error,
 )
+from light_rules import EMPTY_TREE  # noqa: E402
 from morning import notify, report, task_rows  # noqa: E402（朝の報告と通知は下の層。autopilot.py も morning から呼ぶ）
 from review_rules import dirty_code, dirty_message, input_kinds, round_cap_errors  # noqa: E402
 
@@ -509,12 +511,24 @@ def cmd_handoff(a):
     elif closed[-1].get("tip") != now:  # 閉じた後に HEAD が動いた: main が書いたコードを見分ける
         errors += after_close_errors(root, closed[-1].get("tip"), now)
     errors += every_handoff_errors(d, s, a.task, got(dispatches[-1], "reqs", []), root)
+    try:
+        files = changed_files(root, s.get("start"), now)
+    except RuntimeError as e:
+        errors.append(f"この spec が変えたファイルを git で引けない（{e}）")
     if not errors:
-        row = {"tip": now, "tasks": a.task, "dispatch": n, "at": time.time()}
+        row = {"tip": now, "tasks": a.task, "dispatch": n, "at": time.time(), "files": files}
         s.setdefault("handoffs", []).append(row)
         state.save_state(d, s)
         regression.attach(d, root, now, row["at"])  # 判定は変えない。回帰テストの結果だけを、回した後に読み直した state.json の行へ足す
     return out.report(errors, [], ok_message(d))
+
+
+def changed_files(root, start, tip):
+    """この spec が tip までに変えたファイル: 起点（新しく作る repo は空の木）から tip までの差分から、取り込んだ・載せ替えた
+    既定のブランチだけが変えたファイル（autopilot.main_only）を除く。main_only は spec が統合先に入った後は spec 自身も外し、
+    マージの後は履歴の形から spec の commit と取り込んだ commit を見分けられないので、統合先に入る前の handoff で引いて残す。"""
+    changed = set(stages.git_lines(root, "diff", "--name-only", *stages.GATE_DIFF, start or EMPTY_TREE, tip))
+    return sorted(changed - autopilot.main_only(root, start, tip)) if start else sorted(changed)
 
 
 def open_dispatch_errors(root, dispatch, now):
@@ -615,11 +629,17 @@ def ready_rollback(d, s, pr):
 
 def pr_file_verdict(d, s, pr, v, reviewed):
     """done の後の merged: PR が変えたファイルで、この spec の PR かを見分ける。(断る文か None, 評価の後に code が変わったか)。
-    この spec が変えたファイルは、起点（無ければ空の木）から評価役の commit までの差分から、既定のブランチを取り込んだだけの分を除いて引く。
+    この spec が変えたファイルは、評価役の commit と同じ tip の handoffs の行に handoff が残した記録を読む（changed_files）。
     git に渡すのは sha と `--` の後のパスだけで、PR のファイル名は PR の作者が決められるので pathspec の魔法を読ませない（--literal-pathspecs）。"""
-    root, head, start = stages.repo_root(d), v.get("headRefOid"), s.get("start")
+    root, head = stages.repo_root(d), v.get("headRefOid")
     if not reviewed:
         return f"PR {pr} を見分けられない: 評価役の commit が state.json に無い", False
+    records = [h["files"] for h in got(s, "handoffs", []) if isinstance(h, dict) and h.get("tip") == reviewed
+               and isinstance(h.get("files"), list) and all(isinstance(f, str) for f in h["files"])]
+    if not records:
+        return (f"PR {pr} を見分けられない: 評価役の commit（{str(reviewed)[:12]}）で handoff が残した、この spec が変えたファイルの記録が無い"
+                "（この記録を残す版より前に handoff した spec）。記録しない"), False
+    mine = set(records[-1])
     cat = stages.try_git(root, ["cat-file", "-e", f"{head}^{{commit}}"]) if isinstance(head, str) and stages.FULL_SHA.match(head) else None
     if cat is None or cat.returncode != 0:
         return f"PR {pr} の head の commit（{str(head)[:12]}）が手元で読めない。head を fetch してから打ち直す（git fetch origin pull/{pr}/head）", False
@@ -628,12 +648,6 @@ def pr_file_verdict(d, s, pr, v, reviewed):
             or len(files) < total:
         return f"PR {pr} が変えたファイルの全部を読めない（gh は 100 件で切る）ので、この spec の PR かを見分けられない。記録しない", False
     paths = [f["path"] for f in files]
-    try:
-        # main_only は spec が統合先に入った後（マージ・fetch の後）に spec 自身のファイルも外すので使わない。
-        # 取り込みの merge commit とその第 2 親の側（取り込んだ既定のブランチの commit）は数えない（--first-parent）
-        mine = set(stages.git_lines(root, "log", "--first-parent", "--no-merges", "--format=", "--name-only", *stages.GATE_DIFF, f"{start}..{reviewed}" if start else reviewed))
-    except RuntimeError as e:
-        return f"この spec が変えたファイルを git で引けない（{e}）", False
     extra = sorted(p for p in paths if stages.is_code(p) and p not in mine)
     if extra:
         shown = ", ".join(extra[:5]) + (f" ほか {len(extra) - 5} 件" if len(extra) > 5 else "")
