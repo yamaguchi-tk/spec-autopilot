@@ -21,6 +21,13 @@
 - 道具の版は repo の aqua などで固定したものを前提にする（手元に入っている版を前提にしない）
 - `- AWS の profile:` と plan の認証を、対象のアカウントのものにする。前提に `aws sts get-caller-identity` の結果を書く
 
+## 取り込みの spec（既にある資源を Terraform に取り込む）
+
+- 合格基準は「取り込む <n>・作る 0・変える 0・消す 0」にする（import ブロックの plan の件数）。作る・変える・消すが 1 でもあれば、取り込みではなく別の変更になっている
+- `- ロールバック:` は `手順: <人が打つ戻し方>` で書く。取り込みを revert の PR で戻すと、マージで動く apply が取り込んだ本番の資源を消す。手順は、resource を消さず removed ブロック（`lifecycle { destroy = false }`）で state から外す PR にする（例: `- ロールバック: 手順: removed ブロックで state から外す PR をマージする`）
+- playbook に iac を書いた spec は、範囲が「マージまで」以上なら lint が `手順:` を求める。agent は戻したと記録せず（ready・merged の `--rollback`・rolled-back は断る）、本番が良くなければ `block --no-rollback` に手順を写して人に渡す
+- removed ブロックと import ブロックは Terraform 1.7 以上が要る。道具の版が 1.7 以上であることを「## 前提」に書く
+
 ## 自走のタスク（A の 0 で選んだらすぐ tasks.md の先頭に写す）
 
 - 種類に固有のタスクは無い。plan は評価役が QA の方向性のとおりに回す

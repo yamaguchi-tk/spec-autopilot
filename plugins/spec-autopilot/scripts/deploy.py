@@ -7,6 +7,7 @@ import time
 from pathlib import Path
 
 import carry
+import playbooks
 import stages
 from stages import COMMENT_BLOCK, MAX_REWORKS, QA_ROW, repo_root, section
 
@@ -52,10 +53,32 @@ REVERT = "revert の PR をマージし、デプロイの完了を確かめる"
 ROLLBACK_CMD = re.compile(r"^コマンド:[ \t]*(\S.*?)[ \t]*$")
 
 
+HUMAN_ROLLBACK = re.compile(r"^手順:[ \t]*(\S.*?)[ \t]*$")
+IAC = "iac"
+
+
 def rollback_cmd(text):
     """spec の `- ロールバック:` がコマンドの宣言なら、そのコマンド。revert の PR（既定の文）か読めなければ None。"""
     m = ROLLBACK_CMD.match((scope_rows(text) or {}).get("ロールバック") or "")
     return m.group(1) if m else None
+
+
+def human_rollback(text):
+    """spec の `- ロールバック:` が `手順: <人が打つ戻し方>` なら、その手順の文。それ以外は None。"""
+    m = HUMAN_ROLLBACK.match((scope_rows(text) or {}).get("ロールバック") or "")
+    return m.group(1) if m else None
+
+
+def iac_playbook(text):
+    """「## 制約」の `- playbook:` の名前（`、` で分ける）に iac がある。コメントの中の行は数えない。"""
+    body = COMMENT_BLOCK.sub("", section(text, "制約") or "")
+    return any(n.strip() == IAC for row in playbooks.LINE.findall(body) for n in row.split("、"))
+
+
+def agent_cannot_rollback(text):
+    """agent が本番を戻したと記録してはいけない spec か（ロールバックが人の手順、または playbook に iac）。
+    ready --rollback・merged --rollback・rolled-back・production_errors の戻しの文は、これだけで決める。"""
+    return human_rollback(text) is not None or iac_playbook(text)
 
 
 WORKFLOW_NAME = re.compile(r"^name:[ \t]*(.+?)[ \t]*(?:#.*)?$", re.M)  # 字下げの無い最上位の `name:` だけ
@@ -97,8 +120,8 @@ SHAPE_CHECKS = {
              lambda v: f"自走の範囲の `- 通知:` は「{'」「'.join(NOTIFY)}」のどれか（今は「{v}」）"),
     "AWS の profile": (lambda v: v != "なし" and not PROFILE.match(v),
                        lambda v: f"自走の範囲の `- AWS の profile:` は profile の名前か「なし」（今は「{v}」）"),
-    "ロールバック": (lambda v: bool(v) and v != REVERT and not ROLLBACK_CMD.match(v),
-                     lambda v: f"自走の範囲の `- ロールバック:` は「{REVERT}」か「コマンド: <1 行のコマンド>」のどちらか（今は「{v}」）"),
+    "ロールバック": (lambda v: bool(v) and v != REVERT and not ROLLBACK_CMD.match(v) and not HUMAN_ROLLBACK.match(v),
+                     lambda v: f"自走の範囲の `- ロールバック:` は「{REVERT}」か「コマンド: <1 行のコマンド>」か「手順: <人が打つ戻し方>」のどれか（今は「{v}」）"),
     "デプロイの起動": (lambda v: bool(v) and v not in (AUTO_DEPLOY, NO_DEPLOY) and not ROLLBACK_CMD.match(v),
                  lambda v: f"自走の範囲の `- デプロイの起動:` は「{AUTO_DEPLOY}」か「コマンド: <1 行のコマンド>」か「{NO_DEPLOY}」のどれか（今は「{v}」）"),
 }
@@ -154,7 +177,16 @@ def scope_lint(text, root=None):
     if rows is None:
         return [f"spec.md に「## {SCOPE_SECTION}」の節が無い（{'・'.join(SCOPE_KEYS)} の 6 行）"], []
     errors, warnings = _scope_needs(text, rows, root)
-    return _row_errors(text, rows) + _shape_errors(rows) + errors, warnings
+    return _row_errors(text, rows) + _shape_errors(rows) + _iac_errors(text, rows) + errors, warnings
+
+
+def _iac_errors(text, rows):
+    """playbook が iac で範囲がマージ以上なら、ロールバックは人が打つ手順にする（agent は IaC の本番を戻さない。Issue #291）。"""
+    value = rows.get("ロールバック")
+    if rows.get("範囲") not in (FULL, MERGE) or not value or HUMAN_ROLLBACK.match(value) or not iac_playbook(text):
+        return []
+    return [f"playbook が {IAC} で範囲が「{rows['範囲']}」なので、`- ロールバック:` は「手順: <人が打つ戻し方>」にする"
+            f"（agent は IaC の本番を戻さず、人が spec の手順で戻す。今は「{value}」）"]
 
 
 def scope_of(d):
@@ -457,21 +489,29 @@ def production_errors(d, s, done=True):
     """本番を壊れたまま・確かめないまま朝にしない。止める側（check・Stop hook・ready・block・wait）が読む唯一の述語。
     done=False（ready・block・wait の門）は、壊れたまま・戻した後の未確認・予算を過ぎた未確認・直せないデプロイ後の要件だけを言う。
     done=True（check・Stop hook）は、確かめていない本番も言う。"""
-    cmd = rollback_cmd((d / "spec.md").read_text(encoding="utf-8"))
+    text = (d / "spec.md").read_text(encoding="utf-8")
+    cmd = rollback_cmd(text)
     rollback = (f"spec の `- ロールバック:` の `{cmd}` を打ち、`$ {cmd}` の行と出力を overnight.py rolled-back で記録する" if cmd else
                 "spec のマージを戻す revert の PR を出し、overnight.py ready --rollback と merged --rollback で記録する"
                 "（戻す PR が通らなければ block --no-rollback で人に示す）")
+    human = agent_cannot_rollback(text)
+    if human:  # agent は戻さない。spec の手順を block --no-rollback に写して人に渡す
+        steps = human_rollback(text)
+        rollback = ("戻さずに、" + (f"spec の手順（{steps}）を " if steps else "") + "`block --no-rollback` の理由に写して人に渡す")
+
+    def go(lead):  # 戻しを求める文の頭。戻しを断る spec は「戻さずに」の文に替える
+        return f"{lead}、{rollback}" if human else f"{lead}ロールバック: {rollback}"
     try:
         prod = production(d, s)
     except UnreadableAwaits as e:  # 本番を確かめられない。止める側に倒し、マージの後なら先に戻させ、block で人に渡せるようにする
         if not s.get("merges") or going_back(s):
             return [f"{e}。本番を確かめられないので、block --no-rollback で理由を書いて人に示す（戻した後で smoke を回せるなら、先に qa --smoke で記録する）"]
-        return [f"{e}。本番を確かめられないので、直しより先にロールバック: {rollback}"]
+        return [f"{e}。本番を確かめられないので、{go('直しより先に')}"]
     if prod is None:
         return []
     wait = "マージした commit で、" if no_deploy(d) else "デプロイを待ち、"
     if prod == BROKEN:
-        return [f"本番が壊れたまま（smoke の fail・unknown）。直しより先にロールバック: {rollback}"]
+        return [f"本番が壊れたまま（smoke の fail・unknown）。{go('直しより先に')}"]
     if going_back(s):  # 戻した本番は、確かめれば開ける。確かめていなければ待つ
         return [] if prod == RESTORED else [
             f"ロールバックの後の本番を smoke で確かめていない（{wait}smoke を overnight.py qa --smoke で記録する。"
@@ -479,14 +519,14 @@ def production_errors(d, s, done=True):
     late = stage_failures(d, s)
     if late:
         return [f"デプロイ後の {'、'.join(late)} が作り直しを {MAX_REWORKS} 回しても通らないか、マージ後の予算を過ぎた。"
-                f"直しを続けずにロールバック: {rollback}"]
+                f"{go('直しを続けずに')}"]
     if prod == UNKNOWN:
         elapsed, budget, label = budget_view(d, s)
         if label == "マージ後" and elapsed > budget:
-            return [f"マージ後の予算 {budget:.0f} 分を過ぎたのに、本番を smoke で確かめていない。直しを続けずにロールバック: {rollback}"]
+            return [f"マージ後の予算 {budget:.0f} 分を過ぎたのに、本番を smoke で確かめていない。{go('直しを続けずに')}"]
         if done:
             return [f"本番を smoke で確かめていない（{wait}spec の変えない挙動を本番で確かめて overnight.py qa --smoke で"
-                    f"記録する。確かめられなければ --smoke unknown を記録してロールバック: {rollback}）"]
+                    f"記録する。確かめられなければ --smoke unknown を{go('記録して')}）"]
     return []
 
 
