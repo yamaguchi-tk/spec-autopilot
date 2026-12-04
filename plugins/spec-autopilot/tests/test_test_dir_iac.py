@@ -95,3 +95,17 @@ def test_lint_counts_a_helper_in_tests_but_not_a_test_file(repo, name, counted):
     d = existing_spec(repo, size="- 大きさ: M", impact=f"- 新規: tests/{name}\n")
     r = run(repo, "lint", str(d))
     assert counted in r.stdout, r.stdout
+
+
+def test_merged_marks_a_head_that_changed_a_spec_file_in_a_test_named_directory_after_the_review(repo, gh):
+    """この spec が変えた tests/helper.py（test という名前のディレクトリで、テストの形の名前でない code）を評価の後に直した head は、
+    unreviewed の印を付けて記録する。"""
+    (repo / "tests").mkdir()
+    (repo / "tests" / "helper.py").write_text("x = 1\n", encoding="utf-8")
+    d = done_spec_after(repo)
+    assert "tests/helper.py" in spec_files(repo, d)
+    _, head = change(repo, ["tests/helper.py"])
+    gh.answers("pr view", [merged_after(repo, d, head=head)])
+    r = night(repo, "merged", str(d), "--pr", "7")
+    assert r.returncode == 0, r.stdout + r.stderr
+    assert state(d)["merges"][0]["unreviewed"] is True

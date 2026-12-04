@@ -3,7 +3,7 @@ import json
 import os
 import subprocess
 
-from test_autopilot import approved, make_done, repo, run, state  # noqa: F401
+from test_autopilot import approved, implementer_ran, make_done, repo, run, state  # noqa: F401
 from test_overnight import GIT, git_head, gh, night  # noqa: F401
 from test_runlog import rows
 
@@ -529,3 +529,78 @@ def test_merged_after_done_refuses_a_spec_without_the_record_of_its_files(repo, 
     r = night(repo, "merged", str(d), "--pr", "7")
     assert r.returncode == 1 and "記録が無い" in r.stdout
     assert not state(d).get("merges")
+
+
+def branch_taking_in_main(repo, d, origin_head):
+    """起点（start）の無い新しい repo で、origin（bare）の main に other.js を push し、spec のブランチがそれを取り込んだ形にする。
+    origin_head なら refs/remotes/origin/HEAD を作り、でなければ push だけをして fetch しない（origin/HEAD が無い）。"""
+    origin = repo.parent / "origin.git"
+    subprocess.run(["git", "init", "-q", "--bare", str(origin)], check=True)
+    subprocess.run(["git", "-C", str(origin), "symbolic-ref", "HEAD", "refs/heads/main"], check=True)
+    assert not state(d).get("start")
+    me = git_out(repo, "symbolic-ref", "--short", "HEAD")
+    git_out(repo, "checkout", "-q", "--orphan", "other")
+    commit_file(repo, "other.js", "export const other = 1\n", "another spec merged first")
+    git_out(repo, "remote", "add", "origin", str(origin))
+    git_out(repo, "push", "-q", "origin", "other:refs/heads/main")
+    if origin_head:
+        git_out(repo, "fetch", "-q", "origin")
+        git_out(repo, "symbolic-ref", "refs/remotes/origin/HEAD", "refs/remotes/origin/main")
+    git_out(repo, "checkout", "-q", "-B", me, "origin/main")  # spec のブランチが既定のブランチを取り込んだ形
+
+
+def test_merged_after_done_refuses_a_pr_with_only_files_taken_in_from_main_in_a_repo_without_a_start(repo, gh):
+    """起点（start）の無い新しい repo でも、既定のブランチから取り込んだファイルはこの spec のファイルに数えず、
+    取り込んだファイルだけを変える別の spec の PR を断る。"""
+    d = approved(repo)
+    branch_taking_in_main(repo, d, origin_head=True)
+    d = done_spec(repo, d)
+    gh.answers("pr view", [merged_after(repo, d, files=["other.js"])])
+    r = night(repo, "merged", str(d), "--pr", "31")
+    assert r.returncode == 1 and "other.js" in r.stdout and "後に積んだ別の spec の PR でないかを確かめる" in r.stdout, r.stdout + r.stderr
+    assert not state(d).get("merges")
+
+
+def test_merged_after_done_accepts_the_spec_pr_in_a_repo_without_a_start_that_took_in_main(repo, gh):
+    """R3: 起点の無い repo で origin/HEAD があり、spec のブランチが既定のブランチを取り込んでいるとき、この spec が変えたファイルだけを
+    変える PR は、unreviewed の印を付けずに記録する。"""
+    d = approved(repo)
+    branch_taking_in_main(repo, d, origin_head=True)
+    d = done_spec(repo, d)
+    gh.answers("pr view", [merged_after(repo, d, files=["core.js", "ui.js", "core.test.js"])])
+    r = night(repo, "merged", str(d), "--pr", "35")
+    assert r.returncode == 0, r.stdout + r.stderr
+    assert "unreviewed" not in state(d)["merges"][0]
+
+
+def dispatched_with_commit(repo, d):
+    """T1 を dispatch し、実装役の commit（core.js）と [x] を作る。handoff はまだ打たない。"""
+    (d / "tasks.md").write_text("- [ ] T1: 規則のモジュール [R1, R2]\n", encoding="utf-8")
+    assert night(repo, "dispatch", str(d), "--task", "T1").returncode == 0
+    implementer_ran()
+    commit_file(repo, "core.js", "export const core = 1\n", "impl")
+    (d / "tasks.md").write_text("- [x] T1: 規則のモジュール [R1, R2]\n", encoding="utf-8")
+
+
+def test_handoff_stops_and_points_to_set_head_when_origin_head_is_missing(repo):
+    """R1: origin の remote があり origin/HEAD が無い repo（push だけで fetch していない）では、handoff は set-head を案内する ERROR を出して
+    終了コード 1 を返し、handoffs に行を足さない。"""
+    d = approved(repo)
+    branch_taking_in_main(repo, d, origin_head=False)
+    dispatched_with_commit(repo, d)
+    r = night(repo, "handoff", str(d), "--task", "T1")
+    assert r.returncode == 1 and "git remote set-head origin --auto" in r.stdout, r.stdout + r.stderr
+    assert not state(d).get("handoffs")
+
+
+def test_handoff_after_set_head_passes_and_leaves_files_taken_in_from_main_out_of_the_record(repo):
+    """R2: set-head の後に handoff を打ち直すと通り、handoffs の files に既定のブランチから取り込んだ other.js が入らない。"""
+    d = approved(repo)
+    branch_taking_in_main(repo, d, origin_head=False)
+    dispatched_with_commit(repo, d)
+    assert night(repo, "handoff", str(d), "--task", "T1").returncode == 1
+    git_out(repo, "remote", "set-head", "origin", "--auto")
+    r = night(repo, "handoff", str(d), "--task", "T1")
+    assert r.returncode == 0, r.stdout + r.stderr
+    files = state(d)["handoffs"][-1]["files"]
+    assert "core.js" in files and "other.js" not in files

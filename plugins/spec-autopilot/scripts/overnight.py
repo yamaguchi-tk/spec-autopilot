@@ -526,9 +526,17 @@ def cmd_handoff(a):
 def changed_files(root, start, tip):
     """この spec が tip までに変えたファイル: 起点（新しく作る repo は空の木）から tip までの差分から、取り込んだ・載せ替えた
     既定のブランチだけが変えたファイル（autopilot.main_only）を除く。main_only は spec が統合先に入った後は spec 自身も外し、
-    マージの後は履歴の形から spec の commit と取り込んだ commit を見分けられないので、統合先に入る前の handoff で引いて残す。"""
+    マージの後は履歴の形から spec の commit と取り込んだ commit を見分けられないので、統合先に入る前の handoff で引いて残す。
+
+    範囲: 起点の無い新しい repo でも、取り込んだ既定のブランチだけが変えたファイルを除く（main_only が空の木を起点にする）
+    想定する脅威: 事故（取り込んだファイルを spec のファイルに数え、別の spec の PR をこの spec のマージとして記録する）だけ
+    やらないこと: 起点のある repo の除き方と、lint の大きさの数え方（start が要る）を変えること。origin の remote が無い repo は今のまま通す
+    """
+    if autopilot.git_out(root, "remote", "get-url", "origin") and not autopilot.git_out(root, "rev-parse", "--verify", "--quiet", "refs/remotes/origin/HEAD^{commit}"):
+        raise RuntimeError("origin の既定のブランチ（refs/remotes/origin/HEAD）を引けず、取り込んだファイルを見分けられない。"
+                           "git remote set-head origin --auto を打ってから handoff し直す")
     changed = set(stages.git_lines(root, "diff", "--name-only", *stages.GATE_DIFF, start or EMPTY_TREE, tip))
-    return sorted(changed - autopilot.main_only(root, start, tip)) if start else sorted(changed)
+    return sorted(changed - autopilot.main_only(root, start, tip))
 
 
 def open_dispatch_errors(root, dispatch, now):
