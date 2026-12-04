@@ -1,0 +1,20 @@
+- commit: 954a3a5d5864de340e111fb6e29c46e68788d628
+
+$ python3 .autopilot-qa/check.py   （R2 の部分。base は git archive a339849a の .github・CLAUDE.md・README を .autopilot-qa/base に出し、tip の test_ci_workflow.py を置いて回す）
+R2 pass   （README の前提と制限の下限 3.9 = job の python-version 3.9）
+tip: 10 passed in 0.37s
+R2 pass
+base test_workflow_compile_job_python_version_equals_readme_floor_and_runs_on_ubuntu_24_04: 1 failed in 0.15s
+R2 pass
+base test_workflow_compile_job_passes_scripts_and_hooks_to_compileall: 1 failed in 0.21s
+R2 pass
+exit=0
+
+$ git grep -l -F 'Python 3 が要ります' -- plugins/spec-autopilot/tests ; git grep -l -F '12323' -- plugins/spec-autopilot/tests
+（出力なし。旧い値を固定するテストは無い）
+
+$ git grep -n -i 'python 3\|python3\.[0-9]\|python-version' -- README.md CLAUDE.md plugins/spec-autopilot/README.md plugins/spec-autopilot/commands plugins/spec-autopilot/references .github
+.github/workflows/test.yml:29:          python-version: "3.14"
+.github/workflows/test.yml:47:          python-version: "3.9"
+plugins/spec-autopilot/README.md:86:- Python 3.9 以上が要ります（標準ライブラリだけ）
+（下限を書いた別の箇所は無い）
