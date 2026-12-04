@@ -1,4 +1,4 @@
-段のファイル（中断・引き継ぎ・compaction の後の再開と、人に戻るとき）。振り分け役 `commands/autopilot.md` の同じ見出しから読む。本文の「上の「合意し直しの照合」」「上の「done の後に直しを頼まれたとき」」は `references/stages/c-after-done.md` にある。
+段のファイル（中断・引き継ぎ・compaction の後の再開と、人に戻るとき）。振り分け役 `commands/autopilot.md` の同じ見出しから読む。本文が名指しする「合意し直しの照合」「done の後に直しを頼まれたとき」は `references/stages/c-after-done.md` にある。
 
 ## 中断・引き継ぎ・compaction の後の再開
 
@@ -25,10 +25,10 @@
 
 block の後の承認し直し（承認を記録した spec〔人の承認の無い軽量フローの spec を含む〕を、相談役 2 段で承認し直す）は、次の手順で通す。この相談は、`references/advisor-rule.md` の「2 段の相談」（1 つの確認に 1 回）に数える。人に示すときに重ねて回さない。初回の承認（discovery・queued）と、`## 自走の範囲` の節を変える承認し直しと、「## 要件と作り方」の満たすかを `全部` から `一部（…）` に動かす承認し直しと、軽量フローの spec で大きさが S でも M でもない・M で「## 前提」に `  - 未確認:` の行か `- QA の書き込み先:` の値がある承認し直しは、この手順で通らない（人の返事を待つ）。`CLI block` の出力が承認し直しを示さない spec（最後の承認のときの `## 自走の範囲` の節か満たすかの列の記録が無い。この版より前に承認した spec）も、この手順を飛ばして人に 1 通で示す。
 
-1. spec を直し、`CLI lint` と上の「合意し直しの照合」を済ませる。直す文が無いときは、通らないときに進む
+1. spec を直し、`CLI lint` と `references/stages/c-after-done.md` の「合意し直しの照合」を済ませる。直す文が無いときは、通らないときに進む
 2. `spec-autopilot:fable-advisor` を前景で 1 本起動し、承認し直しの相談だと伝えて、spec のディレクトリ・直した点・ADR の場所を渡す。prompt には、行の先頭が `spec のディレクトリ: <承認する spec のディレクトリ>` の行を 1 本書く。返答の最後に `承認: 可` か `承認: 否` の行が出る。spec を直して `CLI lint` を通した後に起動する
 3. 返った推奨を、`references/advisor-rule.md` の「2 段の相談」のとおり `spec-autopilot:advice-checker` に渡して反証を探させる（fable-advisor の起動より後に起動する。prompt には 2 と同じ `spec のディレクトリ: <承認する spec のディレクトリ>` の行を 1 本書く）
 4. `CLI approve <dir> --by "<要約>" --by-advisor` を打つ。通らなければ（ERROR になり、spec は blocked のまま残る）、直して 2 からやり直さず、そのまま `lineup.py next` で行列の次の spec に進み、上の 1 通で人に示して返事を待つ
 5. 通った巡は、approved_by（`相談役（fable-advisor・advice-checker 反証なし）: <要約>`）を、朝の報告（done の後の人への報告）に 1 行書く。人が読み直す
 
-返事を受けたら spec を直し（この版より前に作った spec なら「## 前提」の節も足す）、変えた要件が頼る前提を、B の 1 のとおりコマンドかコードで確かめて前提の節に足すか直し、`CLI lint` を通し、上の「合意し直しの照合」を回してから、直した点を人に示す。返事を受けてから `CLI approve <dir> --by "<返事の要約>"` をやり直して C に戻る。done の後に直しを頼まれたときは、上の「done の後に直しを頼まれたとき」に従う（block は要らない）。軽量フローの run は、approve をやり直しても軽量フローのまま（保護 path の判定が残る）なので、保護 path に触れて止まったときは、人と A・B を回して spec を作り直すことを選択肢に入れる。
+返事を受けたら spec を直し（この版より前に作った spec なら「## 前提」の節も足す）、変えた要件が頼る前提を、B の 1 のとおりコマンドかコードで確かめて前提の節に足すか直し、`CLI lint` を通し、`references/stages/c-after-done.md` の「合意し直しの照合」を回してから、直した点を人に示す。返事を受けてから `CLI approve <dir> --by "<返事の要約>"` をやり直して C に戻る。done の後に直しを頼まれたときは、`references/stages/c-after-done.md` の「done の後に直しを頼まれたとき」に従う（block は要らない）。軽量フローの run は、approve をやり直しても軽量フローのまま（保護 path の判定が残る）なので、保護 path に触れて止まったときは、人と A・B を回して spec を作り直すことを選択肢に入れる。
