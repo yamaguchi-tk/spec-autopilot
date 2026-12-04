@@ -28,7 +28,9 @@ def detached_error(d, cmd):
 
 def enter(fn, a, detached_ok=False):
     """CLI の main がサブコマンド fn を呼ぶ入口。spec のディレクトリ（a.dir）の誤りは 1 行の ERROR にして終わる（traceback にしない）。
-    spec.md の無い spec のディレクトリは、spec.md 無しで動くと確かめたサブコマンド（detached_ok）のほかを断る。読めない spec のディレクトリ（chmod 0）は権限の 1 行にする（Issue 195）。"""
+    spec.md の無い spec のディレクトリは、spec.md 無しで動くと確かめたサブコマンド（detached_ok）のほかを断る。読めない spec のディレクトリ（chmod 0）は権限の 1 行にする（Issue 195）。
+    state.json の無いディレクトリ（Issue 298）は、範囲: サブコマンドが FileNotFoundError で落ちたときだけ 1 行にする（前もって断らない）。
+    想定する脅威: 人や agent のパスの打ち間違い（事故）だけ。やらないこと: サブコマンドごとの判定・state.json のあるディレクトリの FileNotFoundError を変えない。"""
     if not detached_ok and (e := detached_error(getattr(a, "dir", None), a.cmd)):
         sys.exit(e)
     try:
