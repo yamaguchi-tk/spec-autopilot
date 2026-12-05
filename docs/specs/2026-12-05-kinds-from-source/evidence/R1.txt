@@ -1,0 +1,35 @@
+- commit: c0cf54bca49082feea26f245421f4f2ae20bcf5a
+- 確かめ: hooks/stop.py の QUESTION_KINDS に「足した種類」を 1 つ足し（.autopilot-qa/mut-R1-1.patch）、base（fa5ca193）のテストのファイルと tip のテストのファイルを集めて回し、stop.py を戻した。base は足した値のテストが集まらず（3 件）、tip は集まって（4 件）、足した値でも Stop hook が問いを通した（4 passed）
+- 再実行: python3 .autopilot-qa/check.py（node id の 足した種類 は「足した種類」）
+
+$ python3 .autopilot-qa/check.py
+$ git diff --quiet HEAD -- plugins/spec-autopilot/hooks/stop.py
+
+$ git apply --check .autopilot-qa/mut-R1-1.patch
+
+$ git apply .autopilot-qa/mut-R1-1.patch
+
+$ python3 -m pytest .autopilot-qa/base_test_question_shape.py --collect-only -q -p no:cacheprovider -k each_of_the
+.autopilot-qa/base_test_question_shape.py::test_stop_accepts_each_of_the_three_kinds[人しか知らない事実]
+.autopilot-qa/base_test_question_shape.py::test_stop_accepts_each_of_the_three_kinds[操作の許可]
+.autopilot-qa/base_test_question_shape.py::test_stop_accepts_each_of_the_three_kinds[目的を変える決定]
+
+3/36 tests collected (33 deselected) in 0.41s
+
+$ python3 -m pytest plugins/spec-autopilot/tests/test_question_shape.py --collect-only -q -p no:cacheprovider -k each_of_the
+plugins/spec-autopilot/tests/test_question_shape.py::test_stop_accepts_each_of_the_question_kinds[人しか知らない事実]
+plugins/spec-autopilot/tests/test_question_shape.py::test_stop_accepts_each_of_the_question_kinds[操作の許可]
+plugins/spec-autopilot/tests/test_question_shape.py::test_stop_accepts_each_of_the_question_kinds[目的を変える決定]
+plugins/spec-autopilot/tests/test_question_shape.py::test_stop_accepts_each_of_the_question_kinds[足した種類]
+
+4/37 tests collected (33 deselected) in 0.41s
+
+$ python3 -m pytest plugins/spec-autopilot/tests/test_question_shape.py -q -p no:cacheprovider -k each_of_the_question_kinds
+....                                                                     [100%]
+4 passed, 33 deselected in 1.34s
+
+$ git apply -R .autopilot-qa/mut-R1-1.patch
+
+$ git diff --quiet HEAD -- plugins/spec-autopilot/hooks/stop.py
+
+R1 pass
