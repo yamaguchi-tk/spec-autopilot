@@ -18,6 +18,7 @@ done の後の `overnight.py merged` は、handoff が記録した「この spec
 
 ## 非目標
 - remote の無い repo の handoff（PR を GitHub から読めないので merged の見分けに届かない。今のまま通す）
+- origin/HEAD が、名前の違う別のブランチを指していて、そのブランチがこの spec の commit を含む形（名前で比べる。観測した失敗が無い）
 - 断った古い記録を直すこと（handoff は評価役の commit で打ち直せない。人が記録を見て判断する）
 - lint の大きさの数え方（origin/HEAD を引けなければ全部数える厳しい側のまま）
 - origin 以外の remote から既定のブランチを読むこと（plugin の着手の fetch も origin を読む）
@@ -54,7 +55,7 @@ done の後の `overnight.py merged` は、handoff が記録した「この spec
 - files の記録の無い古い spec は断る: plugins/spec-autopilot/tests/test_after_done.py::test_merged_after_done_refuses_a_spec_without_the_record_of_its_files
 
 ## 前提
-- 目的に届く: 1・2 の repo では見分けられない記録が残らず、3 の記録は merged が読まない。マージを記録する前に spec の commit が既定に入った形は、ブランチの名前によらず止まる
+- 目的に届く: 1・2 の repo では見分けられない記録が残らず、3 の記録は merged が読まない。名前の違うブランチを指す形は届かない（非目標）
 - 運用: /autopilot の実装役の後に main が handoff を打つ。ERROR が出たら、main が案内どおりに直して打ち直す。既定のブランチを GitHub で変えるのは人
   - path: plugins/spec-autopilot/references/existing-repo.md:18（lint の数え方で set-head を案内している）
 - 普通のやり方: `git remote set-head origin --auto` は remote の既定のブランチを問い合わせて refs/remotes/origin/HEAD を作り、`git remote rename` は remote の名前を変える git の標準のコマンド
