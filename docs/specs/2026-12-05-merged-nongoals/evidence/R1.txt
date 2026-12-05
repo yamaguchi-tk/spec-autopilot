@@ -1,0 +1,30 @@
+- commit: 4783423fb81e1536997babb6a88e4281b32da2ac
+
+一時の git repo（bare の origin の HEAD を spec のブランチ feat にし、実装役の commit の後に push して set-head --auto）で、この spec を init して handoff を打った。
+base（a51ceee8 の plugins/spec-autopilot を git archive で .autopilot-qa/v/base に出したもの）は rc 0 で handoffs の files が []、
+tip は rc 1・「spec のブランチを指していて見分けられない」と set-head の案内を出し、handoffs が無いまま（テストの assert）。
+加えて、spec の PR を merge commit でマージして merged で記録した後の後続の PR（origin/main から切った fix）の handoff は、
+前の巡の tip（ebb76a23 を .autopilot-qa/v/prev に出したもの）で rc 1（前の巡の high の再現）、今の tip で rc 0・files に fix.js。
+squash・Rebase and merge の形、同じ feat で続ける形、起点のある repo の形も tip で rc 0。マージを記録する前の後続の handoff は rc 1 で merged の案内を出す。
+
+$ python3 -m pytest .autopilot-qa/test_qa_nongoals.py -q -rA -p no:cacheprovider --basetemp=.autopilot-qa/tmp1 -n 4
+base 0 handoff: OK。評価役に進む
+tip 1 ERROR: この spec が変えたファイルを git で引けない（origin/HEAD がこの spec のブランチを指していて見分けられない（取り込んだファイルと spec のファイルが同じ線に並ぶ）。origin の既定のブランチを spec のブランチでないものに直してから git remote set-head origin --auto を打ち、handoff し直す（spec の PR をマージした後なら、overnight.py merged <dir> --pr <n> で記録してから handoff し直す））
+tip 0 handoff: OK。評価役に進む
+PASSED .autopilot-qa/test_qa_nongoals.py::test_R1_origin_head_points_at_spec_branch[base]
+PASSED .autopilot-qa/test_qa_nongoals.py::test_R1_follow_up_after_merge_commit_recorded[prev]
+PASSED .autopilot-qa/test_qa_nongoals.py::test_R1_follow_up_on_the_same_branch_after_merge_recorded[rebase]
+PASSED .autopilot-qa/test_qa_nongoals.py::test_R1_follow_up_on_the_same_branch_after_merge_recorded[merge]
+PASSED .autopilot-qa/test_qa_nongoals.py::test_R1_origin_head_points_at_spec_branch[tip]
+PASSED .autopilot-qa/test_qa_nongoals.py::test_R1_follow_up_after_merge_commit_recorded[tip]
+PASSED .autopilot-qa/test_qa_nongoals.py::test_R1_follow_up_after_rebase_merge_recorded
+PASSED .autopilot-qa/test_qa_nongoals.py::test_R1_follow_up_on_the_same_branch_after_merge_recorded[squash]
+PASSED .autopilot-qa/test_qa_nongoals.py::test_R1_follow_up_in_a_repo_with_a_start_after_merge_commit_recorded
+PASSED .autopilot-qa/test_qa_nongoals.py::test_R1_follow_up_before_the_merge_is_recorded_stops_with_merged_guidance
+10 passed in 8.62s
+
+$ git apply .autopilot-qa/mut-R1-1.patch（merges の head の祖先かの確かめを True にし、マージを 1 つでも記録したら全部の dispatch を除く変異）の後に python3 -m pytest plugins/spec-autopilot/tests/test_after_done.py::test_handoff_stops_when_a_later_dispatch_tip_reached_origin_head_after_an_earlier_merge_was_recorded -q
+>       assert r.returncode == 1 and "spec のブランチを指していて見分けられない" in r.stdout, r.stdout + r.stderr
+E       assert (0 == 1)
+1 failed in 3.11s
+（変異の前は 1 passed in 7.06s。git apply -R で戻し、git diff --quiet HEAD が通った）

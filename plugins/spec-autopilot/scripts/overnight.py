@@ -512,31 +512,66 @@ def cmd_handoff(a):
         errors += after_close_errors(root, closed[-1].get("tip"), now)
     errors += every_handoff_errors(d, s, a.task, got(dispatches[-1], "reqs", []), root)
     try:
-        files = changed_files(root, s.get("start"), now)
+        files, main_head = changed_files(root, s.get("start"), now, s)
     except RuntimeError as e:
         errors.append(f"この spec が変えたファイルを git で引けない（{e}）")
     if not errors:
-        row = {"tip": now, "tasks": a.task, "dispatch": n, "at": time.time(), "files": files}
+        row = {"tip": now, "tasks": a.task, "dispatch": n, "at": time.time(), "files": files, "main_head": main_head}
         s.setdefault("handoffs", []).append(row)
         state.save_state(d, s)
         regression.attach(d, root, now, row["at"])  # 判定は変えない。回帰テストの結果だけを、回した後に読み直した state.json の行へ足す
     return out.report(errors, [], ok_message(d))
 
 
-def changed_files(root, start, tip):
-    """この spec が tip までに変えたファイル: 起点（新しく作る repo は空の木）から tip までの差分から、取り込んだ・載せ替えた
-    既定のブランチだけが変えたファイル（autopilot.main_only）を除く。main_only は spec が統合先に入った後は spec 自身も外し、
-    マージの後は履歴の形から spec の commit と取り込んだ commit を見分けられないので、統合先に入る前の handoff で引いて残す。
+def changed_files(root, start, tip, s):
+    """この spec が tip までに変えたファイルと、除きに使った origin/HEAD の sha（remote の無い repo は None）。
+    起点（新しく作る repo は空の木）から tip までの差分から、取り込んだ・載せ替えた既定のブランチだけが変えたファイル（autopilot.main_only）を除く。
+    main_only は spec が統合先に入った後は spec 自身も外し、マージの後は履歴の形から spec の commit と取り込んだ commit を見分けられないので、
+    統合先に入る前の handoff で引いて残す。sha は、取り込んだファイルを見分けた記録かを merged が読むために残す。
 
-    範囲: 起点の無い新しい repo でも、取り込んだ既定のブランチだけが変えたファイルを除く（main_only が空の木を起点にする）
-    想定する脅威: 事故（取り込んだファイルを spec のファイルに数え、別の spec の PR をこの spec のマージとして記録する）だけ
-    やらないこと: 起点のある repo の除き方と、lint の大きさの数え方（start が要る）を変えること。origin の remote が無い repo は今のまま通す
+    範囲: 起点の無い新しい repo でも、取り込んだ既定のブランチだけが変えたファイルを除く（main_only が空の木を起点にする）。
+    origin の無い repo・origin/HEAD を引けない repo・マージを記録していない実装役の commit が origin/HEAD に入った repo は、見分けられないので止める
+    想定する脅威: 事故（取り込んだファイルを spec のファイルに数え、または spec 自身のファイルを取り込んだものとして除き、別の spec の PR を
+    この spec のマージとして記録する・この spec の PR を断る）だけ
+    やらないこと: 起点のある repo の除き方と、lint の大きさの数え方（start が要る）を変えること。origin 以外の remote から既定のブランチを読むこと。
+    remote の無い repo は今のまま通す
     """
-    if autopilot.git_out(root, "remote", "get-url", "origin") and not autopilot.git_out(root, "rev-parse", "--verify", "--quiet", "refs/remotes/origin/HEAD^{commit}"):
+    remotes = autopilot.git_out(root, "remote").split()
+    ref = autopilot.git_out(root, "rev-parse", "--verify", "--quiet", "refs/remotes/origin/HEAD^{commit}")
+    if remotes and "origin" not in remotes:
+        raise RuntimeError(f"origin が無いので見分けられない（remote: {', '.join(remotes)}。取り込んだファイルを除けない）。PR を出す remote を origin の名前にする"
+                           f"（git remote rename {remotes[0]} origin）。その後 git remote set-head origin --auto を打ってから handoff し直す")
+    if remotes and not ref:
         raise RuntimeError("origin の既定のブランチ（refs/remotes/origin/HEAD）を引けず、取り込んだファイルを見分けられない。"
                            "git remote set-head origin --auto を打ってから handoff し直す")
+    if ref and implementer_commits_in(root, s, tip, ref):
+        raise RuntimeError("origin/HEAD がこの spec のブランチを指していて見分けられない（取り込んだファイルと spec のファイルが同じ線に並ぶ）。"
+                           "origin の既定のブランチを spec のブランチでないものに直してから git remote set-head origin --auto を打ち、handoff し直す"
+                           "（spec の PR をマージした後なら、overnight.py merged <dir> --pr <n> で記録してから handoff し直す）")
     changed = set(stages.git_lines(root, "diff", "--name-only", *stages.GATE_DIFF, start or EMPTY_TREE, tip))
-    return sorted(changed - autopilot.main_only(root, start, tip))
+    return sorted(changed - autopilot.main_only(root, start, tip)), ref or None
+
+
+def implementer_commits_in(root, s, now, ref):
+    """マージを記録していないこの spec の実装役の commit が ref（origin/HEAD）に入っている。dispatch ごとに、その dispatch を閉じた handoff の
+    tip（閉じていなければ now）を実装役の最後の commit として見て（first-parent の線は、その祖先なので tip が入っていなければ入っていない）、
+    merges に記録したマージの head の祖先（マージ済みで、既定に入るのが正しい）を除く。
+
+    範囲: tip が base と同じ dispatch は commit が無いので見ない。base が None の dispatch は commit があるものとして見る（止める側）。
+    マージを記録した後の後続の PR（references/after-pr.md の 6）は、前の dispatch の tip が merge commit で origin/HEAD に入っても止めない
+    想定する脅威: 事故（spec の commit が既定に入った repo で main_only が spec 自身のファイルを除き、記録が空になる）だけ。
+    merges の head は 40 桁か 64 桁の sha だけを読み、ほかの値の行は除かない（止める側）
+    やらないこと: ブランチの名前・upstream で比べること。線の途中の commit を見ること（早送り・rebase で取り込んだ既定のブランチの commit が
+    線に乗り、履歴の形で見分けられない）。マージしたのに merged を記録していない間の handoff を通すこと（merged を打ってから打ち直す）。
+    push の後に実装役が commit を積み、その tip がまだ origin/HEAD に無い dispatch を止めること
+    """
+    merged = [m["head"] for m in got(s, "merges", []) if isinstance(m, dict) and isinstance(m.get("head"), str) and stages.FULL_SHA.match(m["head"])]
+    tips = {h.get("dispatch"): h.get("tip") for h in got(s, "handoffs", [])}
+    for i, dispatch in enumerate(got(s, "dispatches", [])):
+        tip = tips.get(i, now)
+        if tip != dispatch.get("base") and contains(root, tip, ref) and not any(contains(root, tip, m) for m in merged):
+            return True
+    return False
 
 
 def open_dispatch_errors(root, dispatch, now):
@@ -642,12 +677,15 @@ def pr_file_verdict(d, s, pr, v, reviewed):
     root, head = stages.repo_root(d), v.get("headRefOid")
     if not reviewed:
         return f"PR {pr} を見分けられない: 評価役の commit が state.json に無い", False
-    records = [h["files"] for h in got(s, "handoffs", []) if isinstance(h, dict) and h.get("tip") == reviewed
-               and isinstance(h.get("files"), list) and all(isinstance(f, str) for f in h["files"])]
-    if not records:
+    rows = [h for h in got(s, "handoffs", []) if isinstance(h, dict) and h.get("tip") == reviewed
+            and isinstance(h.get("files"), list) and all(isinstance(f, str) for f in h["files"])]
+    if not rows:
         return (f"PR {pr} を見分けられない: 評価役の commit（{str(reviewed)[:12]}）で handoff が残した、この spec が変えたファイルの記録が無い"
                 "（この記録を残す版より前に handoff した spec）。記録しない"), False
-    mine = set(records[-1])
+    if "main_head" not in rows[-1]:
+        return (f"PR {pr} を見分けられない: 評価役の commit（{str(reviewed)[:12]}）の handoff の記録は、取り込んだファイルを見分けたかを残す版より前の古い版の記録なので、"
+                "取り込んだファイルが入っていないと言えない。記録しない（人が記録を見て判断する）"), False
+    mine = set(rows[-1]["files"])
     cat = stages.try_git(root, ["cat-file", "-e", f"{head}^{{commit}}"]) if isinstance(head, str) and stages.FULL_SHA.match(head) else None
     if cat is None or cat.returncode != 0:
         return f"PR {pr} の head の commit（{str(head)[:12]}）が手元で読めない。head を fetch してから打ち直す（git fetch origin pull/{pr}/head）", False
