@@ -188,3 +188,20 @@ def test_stop_pushback_writes_the_question_kinds_from_stop_question_kinds(repo, 
     text = stop.question_demand(autopilot, payload)
     assert text and "甲の種類・乙の種類・丙の種類" in text and "「甲の種類」「乙の種類」「丙の種類」" in text, text
     assert "人しか知らない事実" not in text
+
+
+def test_stop_pushback_does_not_write_the_count_of_question_kinds_when_kinds_are_four(repo, tmp_path, monkeypatch):
+    """R1: QUESTION_KINDS を 4 つの値に差し替えても、押し返す文は元の数「3 つの種類」を書かず、4 つの値を挙げる。"""
+    from types import SimpleNamespace
+
+    from test_goal_stop import human_row, write_transcript
+    from test_question_shape import ASK, reply
+
+    record_file = tmp_path / "s1.json"
+    record_file.write_text("[]", encoding="utf-8")
+    autopilot = SimpleNamespace(session_file=lambda sid: record_file)
+    payload = {"session_id": "s1", "transcript_path": str(write_transcript(tmp_path, human_row(), reply(ASK)))}
+    monkeypatch.setattr(stop, "QUESTION_KINDS", ("甲の種類", "乙の種類", "丙の種類", "丁の種類"))
+    text = stop.question_demand(autopilot, payload)
+    assert text and "甲の種類・乙の種類・丙の種類・丁の種類" in text, text
+    assert "3 つの種類" not in text and "問わずに進" in text, text
