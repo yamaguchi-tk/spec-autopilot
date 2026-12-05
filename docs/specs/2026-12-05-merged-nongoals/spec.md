@@ -18,7 +18,7 @@ done の後の `overnight.py merged` は、handoff が記録した「この spec
 
 ## 非目標
 - remote の無い repo の handoff（PR を GitHub から読めないので merged の見分けに届かない。今のまま通す）
-- 最初の dispatch の途中で実装役の commit を既定のブランチに push し、その後に積んだ commit がまだ既定に無い形（dispatch ごとの最後の commit だけを見る。観測した失敗が無い）
+- origin/HEAD が、名前の違う別のブランチを指していて、そのブランチがこの spec の commit を含む形（名前で比べる。観測した失敗が無い）
 - 断った古い記録を直すこと（handoff は評価役の commit で打ち直せない。人が記録を見て判断する）
 - lint の大きさの数え方（origin/HEAD を引けなければ全部数える厳しい側のまま）
 - origin 以外の remote から既定のブランチを読むこと（plugin の着手の fetch も origin を読む）
@@ -55,7 +55,7 @@ done の後の `overnight.py merged` は、handoff が記録した「この spec
 - files の記録の無い古い spec は断る: plugins/spec-autopilot/tests/test_after_done.py::test_merged_after_done_refuses_a_spec_without_the_record_of_its_files
 
 ## 前提
-- 目的に届く: 1・2 の repo では見分けられない記録が残らず、3 の記録は merged が読まない。最初の dispatch の途中で commit の一部だけを既定に push した形は届かない（非目標）
+- 目的に届く: 1・2 の repo では見分けられない記録が残らず、3 の記録は merged が読まない。名前の違うブランチを指す形は届かない（非目標）
 - 運用: /autopilot の実装役の後に main が handoff を打つ。ERROR が出たら、main が案内どおりに直して打ち直す。既定のブランチを GitHub で変えるのは人
   - path: plugins/spec-autopilot/references/existing-repo.md:18（lint の数え方で set-head を案内している）
 - 普通のやり方: `git remote set-head origin --auto` は remote の既定のブランチを問い合わせて refs/remotes/origin/HEAD を作り、`git remote rename` は remote の名前を変える git の標準のコマンド
@@ -80,10 +80,12 @@ done の後の `overnight.py merged` は、handoff が記録した「この spec
 ## 作り方
 `overnight.changed_files` の先頭の確かめを 3 つにする。remote があり origin が無ければ R2 の RuntimeError、origin があり origin/HEAD を引けなければ今の RuntimeError を投げる。この spec の実装役の commit（state.json の dispatch ごとの最後の commit。閉じた dispatch はその handoff の tip、閉じていない最後の dispatch は今の HEAD）のうち、state.json の merges に記録したマージの head の祖先でないもの（マージを記録していないもの）のどれかが origin/HEAD に入っているなら、R1 の RuntimeError を投げる（ブランチの名前と upstream では比べない。早送り・rebase・merge で取り込んだ既定のブランチの commit は、実装役の commit ではないので数えない）。changed_files は (files, 除きに使った origin/HEAD の sha か None) を返し、cmd_handoff は handoffs の行に `main_head` の欄として残す（remote の無い repo では null）。`pr_file_verdict` は、評価役の commit と同じ tip の最後の行に `main_head` の欄が無ければ、古い版の記録として断る（docs/adr/2026-12-05-merged-nongoals.md。R1 の作り方は作り直しの docs/adr/2026-12-05-merged-nongoals-r1.md）。
 
+作り直しの後の読み替え（承認の後は、承認の記録が「## 作り方」の外の節の変更を止めるので、ここに書く）: 「## 要件と作り方」の表の R1 の行、非目標の「名前の違う別のブランチを指す形」、前提の「名前の違うブランチを指す形は届かない」は、作り直す前の、名前で比べる作り方の文である。今の作り方は名前で比べないので、名前の違うブランチが既定になった形も止まる。止めないのは、マージを記録していない dispatch の最後の commit がどれも origin/HEAD に入らず、dispatch の途中の commit か、最初の dispatch の base より前の commit だけが入った形である。R1 は state.json の dispatches・handoffs・merges も読む。
+
 ## 要件と作り方
 | 要件 | 作り方 | 満たすか |
 |---|---|---|
-| R1 | changed_files が、この spec の実装役の commit（dispatch ごとの最後の commit。merges に記録したマージの head の祖先を除く）のどれかが origin/HEAD に入っていれば RuntimeError を投げ、cmd_handoff が ERROR にする（名前では比べない） | 全部 |
+| R1 | changed_files が origin/HEAD の symbolic-ref の先と今のブランチを比べ、同じで spec の commit を含むなら RuntimeError を投げ、cmd_handoff が ERROR にする | 全部 |
 | R2 | changed_files が、remote があって origin が無いとき RuntimeError を投げる | 全部 |
 | R3 | handoff の行に main_head を足し、pr_file_verdict が欄の無い行を断る | 全部 |
 
