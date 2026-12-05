@@ -19,7 +19,6 @@ done の後の `overnight.py merged` は、handoff が記録した「この spec
 ## 非目標
 - remote の無い repo の handoff（PR を GitHub から読めないので merged の見分けに届かない。今のまま通す）
 - origin/HEAD が、名前の違う別のブランチを指していて、そのブランチがこの spec の commit を含む形（名前で比べる。観測した失敗が無い）
-- 手元と違う名前で push したブランチ（`git push -u origin work:feat` など）が既定になった形（`git checkout -b feature origin/main` で作ったよくある形と履歴で見分けられず、止めるとそちらも止まる。人の発言「よい」）
 - 断った古い記録を直すこと（handoff は評価役の commit で打ち直せない。人が記録を見て判断する）
 - lint の大きさの数え方（origin/HEAD を引けなければ全部数える厳しい側のまま）
 - origin 以外の remote から既定のブランチを読むこと（plugin の着手の fetch も origin を読む）
@@ -79,7 +78,7 @@ done の後の `overnight.py merged` は、handoff が記録した「この spec
   - path: docs/specs/2026-12-05-merged-origin-head/spec.md:16-21
 
 ## 作り方
-`overnight.changed_files` の先頭の確かめを 3 つにする。remote があり origin が無ければ R2 の RuntimeError、origin があり origin/HEAD を引けなければ今の RuntimeError を投げる。origin/HEAD の symbolic-ref の先が `refs/remotes/origin/<今のブランチの名前>` で、かつ起点（start）が無いか、起点から HEAD までの first-parent の commit（`git rev-list --first-parent <start>..HEAD`）のどれかが origin/HEAD に入っている（spec の commit を含む）なら、R1 の RuntimeError を投げる（upstream とは比べない。人の発言「よい」）。changed_files は (files, 除きに使った origin/HEAD の sha か None) を返し、cmd_handoff は handoffs の行に `main_head` の欄として残す（remote の無い repo では null）。`pr_file_verdict` は、評価役の commit と同じ tip の最後の行に `main_head` の欄が無ければ、古い版の記録として断る（docs/adr/2026-12-05-merged-nongoals.md）。
+`overnight.changed_files` の先頭の確かめを 3 つにする。remote があり origin が無ければ R2 の RuntimeError、origin があり origin/HEAD を引けなければ今の RuntimeError を投げる。この spec の実装役の commit（state.json の dispatch ごとに、dispatch の base から、その dispatch を閉じた handoff の tip か今の HEAD までの first-parent の commit）のどれかが origin/HEAD に入っているなら、R1 の RuntimeError を投げる（ブランチの名前と upstream では比べない。早送り・rebase・merge で取り込んだ既定のブランチの commit は、実装役の commit ではないので数えない）。changed_files は (files, 除きに使った origin/HEAD の sha か None) を返し、cmd_handoff は handoffs の行に `main_head` の欄として残す（remote の無い repo では null）。`pr_file_verdict` は、評価役の commit と同じ tip の最後の行に `main_head` の欄が無ければ、古い版の記録として断る（docs/adr/2026-12-05-merged-nongoals.md）。
 
 ## 要件と作り方
 | 要件 | 作り方 | 満たすか |
