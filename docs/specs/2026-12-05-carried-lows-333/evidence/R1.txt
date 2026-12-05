@@ -1,0 +1,21 @@
+- commit: 1c43f1856f6fddc171f6937f65e7be1078d2f514
+
+別のプロセス（検査スクリプト）が spec のディレクトリに flock を持つ間に、実物の autopilot.py approve --goal を subprocess で打ち、ロックの中で phase=done と satisfied_elsewhere を書いて外した。tip は worktree の plugins/spec-autopilot、base は git archive 41bb5447 で .autopilot-qa/base に取り出した写し。
+
+$ python3 .autopilot-qa/check.py
+[tip] rc=1 waited_for_lock=True phase=done satisfied_elsewhere=[{'req': 'R2', 'by': 'PR 1', 'at': 1.0}] goal.by=目的 OK
+[tip] out: --goal は壁打ち中（discovery）の spec だけ受ける（phase=done）。done の後は Stop hook が止めないので、確認は wait を使わずにそのまま人に聞く。人に直しを頼まれたら、spec を直さずに済むなら tasks.md に直しのタスクを足して autopilot.py approve <dir> --by <返事の要約> で自走に戻る（spec を直すなら /autopilot の「done の後に直しを頼まれたとき」の手順に従う）
+R1 pass (tip: tip の期待)
+[base] rc=0 waited_for_lock=True phase=done satisfied_elsewhere=[{'req': 'R2', 'by': 'PR 1', 'at': 1.0}] goal.by=再承認
+[base] out: NOTE: macOS の更新の自動インストールが有効（AutomaticallyInstallMacOSUpdates = 1）。夜に更新が入ると再起動して自走が止まる。夜通し回す夜は、システム設定のソフトウェアアップデートで自動インストールを切る
+goal: 目的として承認した（phase は discovery のまま。子の spec は main が分けて --queue で承認する）
+R1 pass (base: base で直す前の挙動が再現)
+
+変異（approve の断りを pass に変える .autopilot-qa/mut-R1-2.patch）で入口のテストが落ちることを確かめた:
+$ bash .autopilot-qa/mut.sh .autopilot-qa/mut-R1-2.patch .autopilot-qa/mut-R1-2.applied plugins/spec-autopilot/scripts/goal.py plugins/spec-autopilot/tests/test_goal_carried_lows.py::test_approve_goal_cli_waits_for_the_lock_of_the_spec_directory_and_keeps_the_done_the_lock_holder_wrote
+--- before mutation
+1 passed in 2.75s
+--- mutated
+E       assert (0 == 1)
+1 failed in 1.99s
+reverted: yes marker_left: no

@@ -39,13 +39,17 @@ def req_ids(text):
 
 def record(d, by, scope, reqs=None):
     """目的として承認した記録（時刻・要約・自走の範囲の節のハッシュ・親の要件の番号 reqs）を足す。書く直前に state.json を読み直し、goal のキーだけを変える。
-    reqs は spec.md が追われないブランチへ切り替えた後も、親の要件を読むため（state.json は git が追わない）。"""
+    reqs は spec.md が追われないブランチへ切り替えた後も、親の要件を読むため（state.json は git が追わない）。
+    ロックの中で読み直した phase が discovery でなければ（goal --satisfied が親を done にした後など）書かずに False を返す。書いたら True。"""
     fd = os.open(d, os.O_RDONLY)  # goal.cmd と同じく spec のディレクトリに掛けたロックの中で読み・書きする（goal --satisfied の done を上書きで消さない）
     try:
         fcntl.flock(fd, fcntl.LOCK_EX)
         s = load_state(d)
+        if s.get("phase") != "discovery":
+            return False
         s["goal"] = {"at": time.time(), "by": by, "scope_sha256": scope, **({"reqs": reqs} if reqs else {})}
         save_state(d, s)
+        return True
     finally:
         os.close(fd)
 
@@ -129,7 +133,8 @@ def approve(d, by, scope, warnings, session=None):
             warnings = [*warnings, "承認したセッションが分からないので、残りの子を Stop hook が求める記録は書けなかった"]
     except OSError as e:
         sys.exit(f"このセッションの目的の記録を書けない（{type(e).__name__}）ので承認しない")
-    record(d, by, scope, req_ids((d / "spec.md").read_text(encoding="utf-8")))
+    if not record(d, by, scope, req_ids((d / "spec.md").read_text(encoding="utf-8"))):  # ロックの外の確かめの後に phase が変わった
+        refuse(load_state(d), "--goal は壁打ち中（discovery）の spec だけ受ける")
     return report([], warnings, "goal: 目的として承認した（phase は discovery のまま。子の spec は main が分けて --queue で承認する）")
 
 
