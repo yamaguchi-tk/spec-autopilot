@@ -103,7 +103,7 @@ def test_stop_blocks_and_quotes_the_question_line_and_says_to_go_on_without_aski
 
 @pytest.mark.parametrize("name, text", [
     ("two_question_lines", GOOD + "\nそれとも別の案にしますか？"),
-    ("kind_outside_the_three", GOOD.replace("目的を変える決定", "戻せる作業の確認")),
+    ("kind_outside_the_question_kinds", GOOD.replace("目的を変える決定", "戻せる作業の確認")),
     ("kind_line_missing", "\n".join(x for x in GOOD.split("\n") if not x.startswith("問いの種類:"))),
     ("two_kind_lines", GOOD + "\n問いの種類: 操作の許可"),
     ("background_line_missing", "\n".join(x for x in GOOD.split("\n") if not x.startswith("背景:"))),
