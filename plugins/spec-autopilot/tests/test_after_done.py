@@ -459,7 +459,6 @@ def done_after_main_moved(repo, take_in):
     subprocess.run(["git", "init", "-q", "--bare", str(origin)], check=True)
     d = approved(repo)
     commit_file(repo, "x.js", "export const x = 1\n", "base")
-    git_out(repo, "checkout", "-q", "-b", "spec")  # spec のブランチは main と別の名前（origin/HEAD の名前と重ねない）
     b0 = git_head(repo)
     git_out(repo, "remote", "add", "origin", str(origin))
     git_out(repo, "push", "-q", "origin", "HEAD:refs/heads/main")
@@ -539,6 +538,7 @@ def branch_taking_in_main(repo, d, origin_head):
     subprocess.run(["git", "init", "-q", "--bare", str(origin)], check=True)
     subprocess.run(["git", "-C", str(origin), "symbolic-ref", "HEAD", "refs/heads/main"], check=True)
     assert not state(d).get("start")
+    me = git_out(repo, "symbolic-ref", "--short", "HEAD")
     git_out(repo, "checkout", "-q", "--orphan", "other")
     commit_file(repo, "other.js", "export const other = 1\n", "another spec merged first")
     git_out(repo, "remote", "add", "origin", str(origin))
@@ -546,7 +546,7 @@ def branch_taking_in_main(repo, d, origin_head):
     if origin_head:
         git_out(repo, "fetch", "-q", "origin")
         git_out(repo, "symbolic-ref", "refs/remotes/origin/HEAD", "refs/remotes/origin/main")
-    git_out(repo, "checkout", "-q", "-B", "spec", "origin/main")  # spec のブランチ（main と別の名前）が既定のブランチを取り込んだ形
+    git_out(repo, "checkout", "-q", "-B", me, "origin/main")  # spec のブランチが既定のブランチを取り込んだ形
 
 
 def test_merged_after_done_refuses_a_pr_with_only_files_taken_in_from_main_in_a_repo_without_a_start(repo, gh):
@@ -607,23 +607,29 @@ def test_handoff_after_set_head_passes_and_leaves_files_taken_in_from_main_out_o
 
 
 def spec_branch_pushed_first(repo, start_first):
-    """空の repo に spec のブランチ（feat）を先に push し、それが origin の既定のブランチになった形。start_first なら、起点（start）を決めて
-    1 commit 積んだ後に push する（起点のある repo の形）。"""
+    """空の repo に spec のブランチ（feat）を、実装役の commit の後に push し、それが origin の既定のブランチになった形。start_first なら、
+    起点（start）を決めて 1 commit 積んでから dispatch する（起点のある repo の形）。"""
     d = approved(repo)
     commit_file(repo, "base.js", "export const base = 1\n", "base")
-    origin = repo.parent / "origin.git"
-    subprocess.run(["git", "init", "-q", "--bare", str(origin)], check=True)
     git_out(repo, "checkout", "-q", "-b", "feat")
     if start_first:
         put(d, start=git_head(repo))
-        commit_file(repo, "pre.js", "export const pre = 1\n", "spec work before the push")
-    git_out(repo, "remote", "add", "origin", str(origin))
-    git_out(repo, "push", "-q", "origin", "feat")
-    subprocess.run(["git", "-C", str(origin), "symbolic-ref", "HEAD", "refs/heads/feat"], check=True)
+        commit_file(repo, "pre.js", "export const pre = 1\n", "spec work before the dispatch")
+    dispatched_with_commit(repo, d)
+    publish_as_default(repo, "feat", "feat")
+    return d
+
+
+def publish_as_default(repo, local, remote_name):
+    """手元の local を origin（bare）の remote_name として push し、それを origin の既定のブランチにして set-head する。"""
+    origin = repo.parent / "origin.git"
+    if not origin.exists():
+        subprocess.run(["git", "init", "-q", "--bare", str(origin)], check=True)
+        git_out(repo, "remote", "add", "origin", str(origin))
+    git_out(repo, "push", "-q", "-u", "origin", f"{local}:{remote_name}")
+    subprocess.run(["git", "-C", str(origin), "symbolic-ref", "HEAD", f"refs/heads/{remote_name}"], check=True)
     git_out(repo, "fetch", "-q", "origin")
     git_out(repo, "remote", "set-head", "origin", "--auto")
-    dispatched_with_commit(repo, d)
-    return d
 
 
 def test_handoff_stops_when_origin_head_points_at_the_spec_branch_in_a_repo_without_a_start(repo):
@@ -636,7 +642,7 @@ def test_handoff_stops_when_origin_head_points_at_the_spec_branch_in_a_repo_with
 
 
 def test_handoff_stops_when_origin_head_points_at_the_spec_branch_that_has_commits_after_the_start(repo):
-    """R1: 起点のある repo で、origin/HEAD が spec のブランチを指し、その commit が起点の後にあるときも止める。"""
+    """R1: 起点のある repo で、origin/HEAD が spec のブランチを指し、実装役の commit（起点の後）を含むときも止める。"""
     d = spec_branch_pushed_first(repo, start_first=True)
     r = night(repo, "handoff", str(d), "--task", "T1")
     assert r.returncode == 1 and "spec のブランチを指していて見分けられない" in r.stdout, r.stdout + r.stderr
@@ -662,28 +668,41 @@ def test_handoff_passes_when_origin_head_has_the_spec_branch_name_but_is_at_the_
     assert state(d)["handoffs"][-1]["main_head"] == git_out(repo, "rev-parse", "refs/remotes/origin/HEAD")
 
 
-def test_handoff_passes_when_the_spec_branch_was_pushed_under_another_name_in_a_repo_without_a_start(repo):
-    """R1 の非目標: 手元のブランチ（work）を別の名前（feat）で push して origin/HEAD になった形は、名前が違うので止めず、通す
-    （`git checkout -b feature origin/main` で作ったよくある形と履歴で見分けられない。人の決定）。"""
+def test_handoff_stops_when_the_spec_branch_was_pushed_under_another_name_in_a_repo_without_a_start(repo):
+    """R1: 手元のブランチ（work）を別の名前（feat）で push して origin/HEAD になった形も、実装役の commit が origin/HEAD に入っているので止める
+    （ブランチの名前では比べない）。"""
     d = approved(repo)
     commit_file(repo, "base.js", "export const base = 1\n", "base")
-    origin = repo.parent / "origin.git"
-    subprocess.run(["git", "init", "-q", "--bare", str(origin)], check=True)
     git_out(repo, "checkout", "-q", "-b", "work")
-    git_out(repo, "remote", "add", "origin", str(origin))
-    git_out(repo, "push", "-q", "-u", "origin", "work:feat")
-    subprocess.run(["git", "-C", str(origin), "symbolic-ref", "HEAD", "refs/heads/feat"], check=True)
-    git_out(repo, "fetch", "-q", "origin")
-    git_out(repo, "remote", "set-head", "origin", "--auto")
     dispatched_with_commit(repo, d)
+    publish_as_default(repo, "work", "feat")
     r = night(repo, "handoff", str(d), "--task", "T1")
-    assert r.returncode == 0, r.stdout + r.stderr
-    assert state(d)["handoffs"][-1]["main_head"] == git_out(repo, "rev-parse", "refs/remotes/origin/HEAD")
+    assert r.returncode == 1 and "spec のブランチを指していて見分けられない" in r.stdout and "git remote set-head origin --auto" in r.stdout, r.stdout + r.stderr
+    assert not state(d).get("handoffs")
+
+
+def test_handoff_stops_when_an_earlier_handoff_tip_reached_origin_head(repo):
+    """R1: 前の dispatch を閉じた handoff の tip（実装役の commit）を push して origin/HEAD になった後、次の dispatch の commit が origin に無くても止める。"""
+    d = approved(repo)
+    commit_file(repo, "base.js", "export const base = 1\n", "base")
+    git_out(repo, "checkout", "-q", "-b", "feat")
+    dispatched_with_commit(repo, d)
+    assert night(repo, "handoff", str(d), "--task", "T1").returncode == 0
+    publish_as_default(repo, "feat", "feat")
+    (d / "tasks.md").write_text("- [x] T1: 規則のモジュール [R1, R2]\n- [ ] T2: 次 [R1]\n", encoding="utf-8")
+    assert night(repo, "dispatch", str(d), "--task", "T2").returncode == 0
+    implementer_ran()
+    commit_file(repo, "next.js", "export const next = 1\n", "impl 2")
+    (d / "tasks.md").write_text("- [x] T1: 規則のモジュール [R1, R2]\n- [x] T2: 次 [R1]\n", encoding="utf-8")
+    r = night(repo, "handoff", str(d), "--task", "T2")
+    assert r.returncode == 1 and "spec のブランチを指していて見分けられない" in r.stdout, r.stdout + r.stderr
+    assert len(state(d)["handoffs"]) == 1
 
 
 def main_branch_with_origin_main_ahead(repo, take_in):
     """起点（start）のある repo で、手元のブランチが既定と同じ名前 main。origin/main は起点の後に別の commit（y.js）で進んだだけで、
-    take_in なら手元の main が merge --no-ff で取り込み、でなければ取り込まない。spec の commit は origin に無い。"""
+    take_in が merge なら dispatch の前に merge --no-ff、ff なら dispatch の前に早送り（git pull）、rebase なら実装役の commit の後に
+    origin/main に載せ替え（git pull --rebase）、None なら取り込まない。spec の commit は origin に無い。"""
     d = approved(repo)
     commit_file(repo, "x.js", "export const x = 1\n", "base")
     git_out(repo, "checkout", "-q", "-B", "main")
@@ -699,15 +718,19 @@ def main_branch_with_origin_main_ahead(repo, take_in):
     git_out(repo, "checkout", "-q", "main")
     git_out(repo, "fetch", "-q", "origin")
     git_out(repo, "remote", "set-head", "origin", "--auto")
-    if take_in:
+    if take_in == "merge":
         git_out(repo, "merge", "-q", "--no-ff", "--no-edit", "origin/main")
+    elif take_in == "ff":
+        git_out(repo, "merge", "-q", "--ff-only", "origin/main")
     dispatched_with_commit(repo, d)
+    if take_in == "rebase":
+        git_out(repo, "rebase", "-q", "origin/main")
     return d
 
 
 def test_handoff_passes_when_origin_main_only_moved_ahead_of_the_start_on_a_branch_named_main(repo):
     """R1: 手元が main で、origin/main が起点の後に別の commit（y.js）で進んだだけ（取り込まない）の形は止めず、core.js を記録し y.js を記録しない。"""
-    d = main_branch_with_origin_main_ahead(repo, take_in=False)
+    d = main_branch_with_origin_main_ahead(repo, take_in=None)
     r = night(repo, "handoff", str(d), "--task", "T1")
     assert r.returncode == 0, r.stdout + r.stderr
     files = state(d)["handoffs"][-1]["files"]
@@ -716,7 +739,25 @@ def test_handoff_passes_when_origin_main_only_moved_ahead_of_the_start_on_a_bran
 
 def test_handoff_passes_when_a_branch_named_main_took_in_origin_main_by_merge_commit(repo):
     """R1: 手元が main で、起点の後に進んだ origin/main を merge --no-ff で取り込んだ形も止めず、取り込んだ y.js を記録に入れない。"""
-    d = main_branch_with_origin_main_ahead(repo, take_in=True)
+    d = main_branch_with_origin_main_ahead(repo, take_in="merge")
+    r = night(repo, "handoff", str(d), "--task", "T1")
+    assert r.returncode == 0, r.stdout + r.stderr
+    files = state(d)["handoffs"][-1]["files"]
+    assert "core.js" in files and "y.js" not in files
+
+
+def test_handoff_passes_when_a_branch_named_main_fast_forwarded_to_origin_main_before_the_commit(repo):
+    """R1: 手元が main で、起点の後に進んだ origin/main を早送り（git pull）で取り込んでから実装役が commit した形は止めず、y.js を記録に入れない。"""
+    d = main_branch_with_origin_main_ahead(repo, take_in="ff")
+    r = night(repo, "handoff", str(d), "--task", "T1")
+    assert r.returncode == 0, r.stdout + r.stderr
+    files = state(d)["handoffs"][-1]["files"]
+    assert "core.js" in files and "y.js" not in files
+
+
+def test_handoff_passes_when_a_branch_named_main_rebased_the_commit_onto_origin_main(repo):
+    """R1: 手元が main で、実装役の commit の後に、起点の後に進んだ origin/main に載せ替えた（git pull --rebase）形は止めず、y.js を記録に入れない。"""
+    d = main_branch_with_origin_main_ahead(repo, take_in="rebase")
     r = night(repo, "handoff", str(d), "--task", "T1")
     assert r.returncode == 0, r.stdout + r.stderr
     files = state(d)["handoffs"][-1]["files"]

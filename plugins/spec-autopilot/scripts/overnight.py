@@ -512,7 +512,7 @@ def cmd_handoff(a):
         errors += after_close_errors(root, closed[-1].get("tip"), now)
     errors += every_handoff_errors(d, s, a.task, got(dispatches[-1], "reqs", []), root)
     try:
-        files, main_head = changed_files(root, s.get("start"), now)
+        files, main_head = changed_files(root, s.get("start"), now, s)
     except RuntimeError as e:
         errors.append(f"この spec が変えたファイルを git で引けない（{e}）")
     if not errors:
@@ -523,7 +523,7 @@ def cmd_handoff(a):
     return out.report(errors, [], ok_message(d))
 
 
-def changed_files(root, start, tip):
+def changed_files(root, start, tip, s):
     """この spec が tip までに変えたファイルと、除きに使った origin/HEAD の sha（remote の無い repo は None）。
     起点（新しく作る repo は空の木）から tip までの差分から、取り込んだ・載せ替えた既定のブランチだけが変えたファイル（autopilot.main_only）を除く。
     main_only は spec が統合先に入った後は spec 自身も外し、マージの後は履歴の形から spec の commit と取り込んだ commit を見分けられないので、
@@ -541,25 +541,25 @@ def changed_files(root, start, tip):
     if remotes and not ref:
         raise RuntimeError("origin の既定のブランチ（refs/remotes/origin/HEAD）を引けず、取り込んだファイルを見分けられない。"
                            "git remote set-head origin --auto を打ってから handoff し直す")
-    if ref and on_default_branch(root, start, ref):
+    if ref and implementer_commits_in(root, s, tip, ref):
         raise RuntimeError("origin/HEAD がこの spec のブランチを指していて見分けられない（取り込んだファイルと spec のファイルが同じ線に並ぶ）。"
                            "origin の既定のブランチを spec のブランチでないものに直してから git remote set-head origin --auto を打ち、handoff し直す")
     changed = set(stages.git_lines(root, "diff", "--name-only", *stages.GATE_DIFF, start or EMPTY_TREE, tip))
     return sorted(changed - autopilot.main_only(root, start, tip)), ref or None
 
 
-def on_default_branch(root, start, ref):
-    """origin/HEAD が今のブランチと同じ名前のブランチを指し、起点からこのブランチの first-parent の線にある commit（spec の commit）の
-    どれかが origin/HEAD に入っている。起点の無い repo は名前の一致だけで止める。
-    今のブランチの upstream では比べない（origin/main から切ったブランチは origin/main を追うので、取り込みの形と見分けられない）。
-    起点の後に origin/HEAD が進んだだけ・merge で取り込んだだけの形（spec の commit は origin/HEAD に入らない）は止めない。"""
-    branch = autopilot.git_out(root, "symbolic-ref", "--short", "HEAD")
-    target = autopilot.git_out(root, "symbolic-ref", "refs/remotes/origin/HEAD")
-    if not branch or target != f"refs/remotes/origin/{branch}":
-        return False
-    if not start:
-        return True
-    return any(contains(root, c, ref) for c in stages.git_lines(root, "rev-list", "--first-parent", f"{start}..HEAD"))
+def implementer_commits_in(root, s, now, ref):
+    """この spec の実装役の commit が ref（origin/HEAD）に入っている。dispatch ごとに、その dispatch を閉じた handoff の tip（閉じていなければ now）を
+    実装役の最後の commit として見る（first-parent の線は、その祖先なので tip が入っていなければ入っていない）。tip が base と同じ dispatch は
+    commit が無いので見ない。base が None の dispatch も commit があるものとして見る（止める側）。
+    ブランチの名前と upstream では比べない。線の途中の commit は見ない（早送り・rebase で取り込んだ既定のブランチの commit が線に乗り、
+    実装役の commit と履歴の形で見分けられない）。push の後に実装役が commit を積み、その tip がまだ origin/HEAD に無い dispatch は止めない。"""
+    tips = {h.get("dispatch"): h.get("tip") for h in got(s, "handoffs", [])}
+    for i, dispatch in enumerate(got(s, "dispatches", [])):
+        tip = tips.get(i, now)
+        if tip != dispatch.get("base") and contains(root, tip, ref):
+            return True
+    return False
 
 
 def open_dispatch_errors(root, dispatch, now):
