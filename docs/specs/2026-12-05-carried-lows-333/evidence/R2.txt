@@ -1,0 +1,11 @@
+- commit: 1c43f1856f6fddc171f6937f65e7be1078d2f514
+
+実物の hooks/stop.py を import し、stop.QUESTION_KINDS を差し替えてから、Stop hook の入口 stop.main() に、記録のあるセッションと問いの形の足りない返事（「この草案で承認してよいですか？」だけ）の transcript の payload を stdin で渡した。base は git archive 41bb5447 の写し。
+
+$ python3 .autopilot-qa/check.py
+[tip] kinds=('甲の種類', '乙の種類', '丙の種類') decision=block last_line: 問いは、問いの種類:・背景:・推奨: の 3 行を付けて `？` で終わる行を 1 つだけ書き直して示す。3 つの種類（甲の種類・乙の種類・丙の種類）に当たらない問いなら、問わずに進める。
+R2 pass (tip: tip の期待)
+[base] kinds=('甲の種類', '乙の種類', '丙の種類') decision=block last_line: 問いは、問いの種類:・背景:・推奨: の 3 行を付けて `？` で終わる行を 1 つだけ書き直して示す。3 つの種類（人しか知らない事実・操作の許可・目的を変える決定）に当たらない問いなら、問わずに進める。
+R2 pass (base: base で直す前の挙動が再現)
+[tip] kinds=('甲の種類', '乙の種類', '丙の種類', '丁の種類') decision=block last_line: 問いは、問いの種類:・背景:・推奨: の 3 行を付けて `？` で終わる行を 1 つだけ書き直して示す。3 つの種類（甲の種類・乙の種類・丙の種類・丁の種類）に当たらない問いなら、問わずに進める。
+R2 low: 値の数を 4 にしても押し返しの文が「3 つの種類」のまま

@@ -5,4 +5,4 @@
 - [x] T2: 根本の原因を直す [R1, R2]
   - メモ: 否定された仮説から足したコードは戻す。R1 は goal.record がロックの中で phase を読み直し、discovery でなければ書かずに知らせ、goal.approve がそれを受けて rc 1 で断る（文は「--goal は壁打ち中（discovery）の spec だけ受ける」）。R2 は hooks/stop.py の押し返しの文の値を "・".join(QUESTION_KINDS) で組む
 - [x] T3: 同じ種類の箇所を洗い出し、同じ直しを当てる（当てないなら理由をメモに書く） [R1, R2]
-  - 結果: goal の記録を書く箇所は goal.record だけ（grep の結果）で直した。問いの種類の値の写し（return.md・commands/spec.md・session_start.py ADVISE）は既存のテストが stop.QUESTION_KINDS と突き合わせるので、当てる直しは無い
+  - メモ: 結果: goal の記録を書く箇所は goal.record だけ（grep の結果）で直した。問いの種類の値の写し（return.md・commands/spec.md・session_start.py ADVISE）は既存のテストが stop.QUESTION_KINDS と突き合わせるので、当てる直しは無い
