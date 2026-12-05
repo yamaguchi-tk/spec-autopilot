@@ -13,6 +13,7 @@ from test_watch import home
 PLUGIN = Path(__file__).resolve().parents[1]
 for sub in ("hooks", "scripts"):
     sys.path.insert(0, str(PLUGIN / sub))  # stop.decide を直に呼ぶ
+from stop import QUESTION_KINDS  # noqa: E402
 
 GOOD = (
     "背景: spec の草案を示したら、人が文言を直すよう返したので、直した版で承認してよいか確かめたい。\n"
@@ -90,8 +91,8 @@ def test_stop_lets_a_question_in_closing_brackets_with_the_three_lines_go(repo, 
     assert not blocked(asked(repo, tmp_path, GOOD.replace(ASK, "（" + ASK + "）")))
 
 
-@pytest.mark.parametrize("kind", ["人しか知らない事実", "操作の許可", "目的を変える決定"])
-def test_stop_accepts_each_of_the_three_kinds(repo, tmp_path, recorded_session, kind):
+@pytest.mark.parametrize("kind", QUESTION_KINDS)
+def test_stop_accepts_each_of_the_question_kinds(repo, tmp_path, recorded_session, kind):
     assert not blocked(asked(repo, tmp_path, GOOD.replace("目的を変える決定", kind)))
 
 
