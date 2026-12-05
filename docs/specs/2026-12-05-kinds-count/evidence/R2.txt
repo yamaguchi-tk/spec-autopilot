@@ -1,0 +1,18 @@
+- commit: eaf761036d78a06c0656b698ae83486fae080ebe
+
+tip の 3 つの写し（stop.py のモジュールの docstring、session_start.py の ADVISE、commands/spec.md の問いの書き方の 7）を読み、値の数を書いた言い方（「3 つの種類」「3 つのどれか」「3 種類」など）が無いことと、挙げた値を指す言い方に変わったことを見た。値の写しは R6 のテスト（test_goal_carried_lows.py::test_question_kinds_written_in_the_docs_match_stop_question_kinds_in_order）が見る（state.json の regression: eaf76103、96 passed）。
+
+$ python3 .autopilot-qa/check.py
+stop.py docstring: 数なし
+session_start.py ADVISE: 数なし
+commands/spec.md 7: 数なし
+R2 pass
+(exit 0)
+
+$ git grep -n -E '(3|三) ?(つ|種)' -- . ':!docs/specs' ':!docs/adr' ':!docs/experiments' | grep -E '種類|問い'
+plugins/spec-autopilot/README.md:43:…人に問うのは、答えを人しか持たない事実、1 操作ごとの許可、目的を変える決定の 3 つだけで…（問う範囲の (a)〜(c)。非目標）
+plugins/spec-autopilot/hooks/session_start.py:35:…(c) に当たる）の 3 つだけ。（問う範囲の (a)〜(c)。非目標）
+plugins/spec-autopilot/references/principles/asking.md:5:…の 3 つだけで、答えで作るものが変わる問いに限る。（問う範囲の (a)〜(c)）
+plugins/spec-autopilot/references/principles/asking.md:17:…（3 つの条件それぞれと証拠の場所）…（(c) の例外の条件の数）
+plugins/spec-autopilot/tests/test_goal_carried_lows.py:194:（足したテストの docstring）
+plugins/spec-autopilot/tests/test_goal_carried_lows.py:207:（足したテストの assert）
