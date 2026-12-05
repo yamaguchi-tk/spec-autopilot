@@ -529,9 +529,12 @@ def changed_files(root, start, tip, s):
     main_only は spec が統合先に入った後は spec 自身も外し、マージの後は履歴の形から spec の commit と取り込んだ commit を見分けられないので、
     統合先に入る前の handoff で引いて残す。sha は、取り込んだファイルを見分けた記録かを merged が読むために残す。
 
-    範囲: 起点の無い新しい repo でも、取り込んだ既定のブランチだけが変えたファイルを除く（main_only が空の木を起点にする）
-    想定する脅威: 事故（取り込んだファイルを spec のファイルに数え、別の spec の PR をこの spec のマージとして記録する）だけ
-    やらないこと: 起点のある repo の除き方と、lint の大きさの数え方（start が要る）を変えること。remote の無い repo は今のまま通す
+    範囲: 起点の無い新しい repo でも、取り込んだ既定のブランチだけが変えたファイルを除く（main_only が空の木を起点にする）。
+    origin の無い repo・origin/HEAD を引けない repo・マージを記録していない実装役の commit が origin/HEAD に入った repo は、見分けられないので止める
+    想定する脅威: 事故（取り込んだファイルを spec のファイルに数え、または spec 自身のファイルを取り込んだものとして除き、別の spec の PR を
+    この spec のマージとして記録する・この spec の PR を断る）だけ
+    やらないこと: 起点のある repo の除き方と、lint の大きさの数え方（start が要る）を変えること。origin 以外の remote から既定のブランチを読むこと。
+    remote の無い repo は今のまま通す
     """
     remotes = autopilot.git_out(root, "remote").split()
     ref = autopilot.git_out(root, "rev-parse", "--verify", "--quiet", "refs/remotes/origin/HEAD^{commit}")
@@ -543,21 +546,30 @@ def changed_files(root, start, tip, s):
                            "git remote set-head origin --auto を打ってから handoff し直す")
     if ref and implementer_commits_in(root, s, tip, ref):
         raise RuntimeError("origin/HEAD がこの spec のブランチを指していて見分けられない（取り込んだファイルと spec のファイルが同じ線に並ぶ）。"
-                           "origin の既定のブランチを spec のブランチでないものに直してから git remote set-head origin --auto を打ち、handoff し直す")
+                           "origin の既定のブランチを spec のブランチでないものに直してから git remote set-head origin --auto を打ち、handoff し直す"
+                           "（spec の PR をマージした後なら、overnight.py merged <dir> --pr <n> で記録してから handoff し直す）")
     changed = set(stages.git_lines(root, "diff", "--name-only", *stages.GATE_DIFF, start or EMPTY_TREE, tip))
     return sorted(changed - autopilot.main_only(root, start, tip)), ref or None
 
 
 def implementer_commits_in(root, s, now, ref):
-    """この spec の実装役の commit が ref（origin/HEAD）に入っている。dispatch ごとに、その dispatch を閉じた handoff の tip（閉じていなければ now）を
-    実装役の最後の commit として見る（first-parent の線は、その祖先なので tip が入っていなければ入っていない）。tip が base と同じ dispatch は
-    commit が無いので見ない。base が None の dispatch も commit があるものとして見る（止める側）。
-    ブランチの名前と upstream では比べない。線の途中の commit は見ない（早送り・rebase で取り込んだ既定のブランチの commit が線に乗り、
-    実装役の commit と履歴の形で見分けられない）。push の後に実装役が commit を積み、その tip がまだ origin/HEAD に無い dispatch は止めない。"""
+    """マージを記録していないこの spec の実装役の commit が ref（origin/HEAD）に入っている。dispatch ごとに、その dispatch を閉じた handoff の
+    tip（閉じていなければ now）を実装役の最後の commit として見て（first-parent の線は、その祖先なので tip が入っていなければ入っていない）、
+    merges に記録したマージの head の祖先（マージ済みで、既定に入るのが正しい）を除く。
+
+    範囲: tip が base と同じ dispatch は commit が無いので見ない。base が None の dispatch は commit があるものとして見る（止める側）。
+    マージを記録した後の後続の PR（references/after-pr.md の 6）は、前の dispatch の tip が merge commit で origin/HEAD に入っても止めない
+    想定する脅威: 事故（spec の commit が既定に入った repo で main_only が spec 自身のファイルを除き、記録が空になる）だけ。
+    merges の head は 40 桁か 64 桁の sha だけを読み、ほかの値の行は除かない（止める側）
+    やらないこと: ブランチの名前・upstream で比べること。線の途中の commit を見ること（早送り・rebase で取り込んだ既定のブランチの commit が
+    線に乗り、履歴の形で見分けられない）。マージしたのに merged を記録していない間の handoff を通すこと（merged を打ってから打ち直す）。
+    push の後に実装役が commit を積み、その tip がまだ origin/HEAD に無い dispatch を止めること
+    """
+    merged = [m["head"] for m in got(s, "merges", []) if isinstance(m, dict) and isinstance(m.get("head"), str) and stages.FULL_SHA.match(m["head"])]
     tips = {h.get("dispatch"): h.get("tip") for h in got(s, "handoffs", [])}
     for i, dispatch in enumerate(got(s, "dispatches", [])):
         tip = tips.get(i, now)
-        if tip != dispatch.get("base") and contains(root, tip, ref):
+        if tip != dispatch.get("base") and contains(root, tip, ref) and not any(contains(root, tip, m) for m in merged):
             return True
     return False
 
