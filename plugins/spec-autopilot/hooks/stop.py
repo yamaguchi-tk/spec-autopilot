@@ -10,7 +10,7 @@
 - phase が building と分かった spec は、成果物が読めなくても止める。phase が許可リストに無い値なら読めない spec として扱う
 - 問いの形: このセッションの記録のファイル（sessions/<id>.json。init・approve・adopt・resume が作る。並びが空でも対象）があり、
   ほかに止める理由が無いとき、最後の assistant の文に問いの行（全角の ？ で終わる行。コードブロック・引用・表の行を除く）があれば、
-  問いの行がちょうど 1 つ・`問いの種類:`（3 つのどれか）・`背景:`・`推奨:` の行が無いと止める。同じ理由の押し返しが続けて 2 回あれば放す
+  問いの行がちょうど 1 つ・`問いの種類:`（QUESTION_KINDS のどれか）・`背景:`・`推奨:` の行が無いと止める。同じ理由の押し返しが続けて 2 回あれば放す
 - 連続 block の上限は Claude Code に任せる（自前では数えない）
 - 自走の異常の件数（transcript.anomalies）は知らせるだけで、止める・放すには使わない（with_notice）
 - 止める理由があっても、このセッションが background で起動した agent を待っていて、起こし直しの期限 timer
@@ -527,7 +527,7 @@ def question_demand(autopilot, payload, deadline=None):
             return None
         text = (QUESTION_HEAD + "問いの行: " + " / ".join(asks) + "\n- " + "\n- ".join(lacks)
                 + "\n問いは、問いの種類:・背景:・推奨: の 3 行を付けて `？` で終わる行を 1 つだけ書き直して示す。"
-                "3 つの種類（" + "・".join(QUESTION_KINDS) + "）に当たらない問いなら、問わずに進める。")
+                "問いの種類（" + "・".join(QUESTION_KINDS) + "）のどれにも当たらない問いなら、問わずに進める。")
         return None if transcript.pushed_streak(path, text, deadline) >= 2 else text
     except (OSError, ValueError, transcript.Overdue):  # transcript・記録が読めない・時間の上限を過ぎたときは止めない（ほかの例外は main の「判定できない」に届ける）
         return None
