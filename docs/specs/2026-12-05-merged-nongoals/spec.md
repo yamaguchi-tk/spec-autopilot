@@ -78,7 +78,7 @@ done の後の `overnight.py merged` は、handoff が記録した「この spec
   - path: docs/specs/2026-12-05-merged-origin-head/spec.md:16-21
 
 ## 作り方
-`overnight.changed_files` の先頭の確かめを 3 つにする。remote があり origin が無ければ R2 の RuntimeError、origin があり origin/HEAD を引けなければ今の RuntimeError を投げる。この spec の実装役の commit（state.json の dispatch ごとに、dispatch の base から、その dispatch を閉じた handoff の tip か今の HEAD までの first-parent の commit）のどれかが origin/HEAD に入っているなら、R1 の RuntimeError を投げる（ブランチの名前と upstream では比べない。早送り・rebase・merge で取り込んだ既定のブランチの commit は、実装役の commit ではないので数えない）。changed_files は (files, 除きに使った origin/HEAD の sha か None) を返し、cmd_handoff は handoffs の行に `main_head` の欄として残す（remote の無い repo では null）。`pr_file_verdict` は、評価役の commit と同じ tip の最後の行に `main_head` の欄が無ければ、古い版の記録として断る（docs/adr/2026-12-05-merged-nongoals.md）。
+`overnight.changed_files` の先頭の確かめを 3 つにする。remote があり origin が無ければ R2 の RuntimeError、origin があり origin/HEAD を引けなければ今の RuntimeError を投げる。この spec の実装役の commit（state.json の dispatch ごとの最後の commit。閉じた dispatch はその handoff の tip、閉じていない最後の dispatch は今の HEAD。base から先の線の途中は、rebase で取り込んだ既定のブランチの commit が並ぶので見ない）のどれかが origin/HEAD に入っているなら、R1 の RuntimeError を投げる（ブランチの名前と upstream では比べない。早送り・rebase・merge で取り込んだ既定のブランチの commit は、実装役の commit ではないので数えない）。changed_files は (files, 除きに使った origin/HEAD の sha か None) を返し、cmd_handoff は handoffs の行に `main_head` の欄として残す（remote の無い repo では null）。`pr_file_verdict` は、評価役の commit と同じ tip の最後の行に `main_head` の欄が無ければ、古い版の記録として断る（docs/adr/2026-12-05-merged-nongoals.md）。
 
 ## 要件と作り方
 | 要件 | 作り方 | 満たすか |

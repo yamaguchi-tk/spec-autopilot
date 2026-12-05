@@ -1,0 +1,12 @@
+- commit: 8f079d7699687690e2754b6ad323d4280489e9e8
+
+一時の git repo（remote は bare の upstream だけ。spec のブランチ spec が upstream/main〔other.js〕を取り込み、実装役の commit core.js を積む）で、
+base（a51ceee8 の overnight.py を git archive で .autopilot-qa/base に出したもの）と tip の overnight.py で handoff を打った。
+base は rc 0 で handoffs の files に other.js を残し（テストの assert）、tip は rc 1・rename の案内を出し、handoffs が空のまま（テストの assert）。
+
+$ python3 -m pytest .autopilot-qa/test_qa_nongoals.py -k R2 -q -rA -p no:cacheprovider --basetemp=.autopilot-qa/tmp2
+base 0 handoff: OK。評価役に進む
+tip 1 ERROR: この spec が変えたファイルを git で引けない（origin が無いので見分けられない（remote: upstream。取り込んだファイルを除けない）。PR を出す remote を origin の名前にする（git remote rename upstream origin）。その後 git remote set-head origin --auto を打ってから handoff し直す）
+PASSED .autopilot-qa/test_qa_nongoals.py::test_R2_only_upstream_remote[base]
+PASSED .autopilot-qa/test_qa_nongoals.py::test_R2_only_upstream_remote[tip]
+2 passed, 8 deselected in 4.95s
