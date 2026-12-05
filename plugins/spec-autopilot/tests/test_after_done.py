@@ -4,7 +4,7 @@ import os
 import subprocess
 
 from test_autopilot import approved, implementer_ran, make_done, repo, run, state  # noqa: F401
-from test_overnight import GIT, git_head, gh, night  # noqa: F401
+from test_overnight import GIT, git_head, gh, merged_pr, night  # noqa: F401
 from test_runlog import rows
 
 
@@ -681,19 +681,90 @@ def test_handoff_stops_when_the_spec_branch_was_pushed_under_another_name_in_a_r
     assert not state(d).get("handoffs")
 
 
-def test_handoff_stops_when_an_earlier_handoff_tip_reached_origin_head(repo):
-    """R1: 前の dispatch を閉じた handoff の tip（実装役の commit）を push して origin/HEAD になった後、次の dispatch の commit が origin に無くても止める。"""
+def next_dispatch_with_commit(repo, d, name):
+    """T1 を閉じた後に T2 を dispatch し、実装役の commit（name）と [x] を作る。handoff はまだ打たない。"""
+    (d / "tasks.md").write_text("- [x] T1: 規則のモジュール [R1, R2]\n- [ ] T2: 次 [R1]\n", encoding="utf-8")
+    assert night(repo, "dispatch", str(d), "--task", "T2").returncode == 0
+    implementer_ran()
+    commit_file(repo, name, "export const next = 1\n", "impl 2")
+    (d / "tasks.md").write_text("- [x] T1: 規則のモジュール [R1, R2]\n- [x] T2: 次 [R1]\n", encoding="utf-8")
+
+
+def is_ancestor(repo, a, b):
+    return subprocess.run(["git", "merge-base", "--is-ancestor", a, b], cwd=repo).returncode == 0
+
+
+def test_handoff_stops_when_an_earlier_handoff_tip_reached_origin_head_before_the_merge_was_recorded(repo):
+    """R1: マージを記録する前に、前の dispatch を閉じた handoff の tip（実装役の commit）を push して origin/HEAD になった後は、
+    次の dispatch の commit が origin に無くても止める。"""
     d = approved(repo)
     commit_file(repo, "base.js", "export const base = 1\n", "base")
     git_out(repo, "checkout", "-q", "-b", "feat")
     dispatched_with_commit(repo, d)
     assert night(repo, "handoff", str(d), "--task", "T1").returncode == 0
     publish_as_default(repo, "feat", "feat")
-    (d / "tasks.md").write_text("- [x] T1: 規則のモジュール [R1, R2]\n- [ ] T2: 次 [R1]\n", encoding="utf-8")
-    assert night(repo, "dispatch", str(d), "--task", "T2").returncode == 0
-    implementer_ran()
-    commit_file(repo, "next.js", "export const next = 1\n", "impl 2")
-    (d / "tasks.md").write_text("- [x] T1: 規則のモジュール [R1, R2]\n- [x] T2: 次 [R1]\n", encoding="utf-8")
+    next_dispatch_with_commit(repo, d, "next.js")
+    r = night(repo, "handoff", str(d), "--task", "T2")
+    assert r.returncode == 1 and "spec のブランチを指していて見分けられない" in r.stdout, r.stdout + r.stderr
+    assert not state(d).get("merges") and len(state(d)["handoffs"]) == 1
+
+
+def follow_up_after_the_spec_pr_was_merged(repo, gh, how):
+    """起点の無い repo で、origin/main から切った feat で T1 を handoff し、その PR を how（merge は merge commit、squash は squash）で
+    origin/main にマージして merged で記録した後、QA の直し（T2）を origin/main から切った新しいブランチ fix で実装役に渡し、fix.js を
+    commit する（references/after-pr.md の 6 の後続の PR）。(d, T1 の handoff の tip) を返す。"""
+    d = approved(repo)
+    commit_file(repo, "base.js", "export const base = 1\n", "base")
+    git_out(repo, "checkout", "-q", "-B", "main")
+    publish_as_default(repo, "main", "main")
+    git_out(repo, "checkout", "-q", "-b", "feat")
+    dispatched_with_commit(repo, d)
+    assert night(repo, "handoff", str(d), "--task", "T1").returncode == 0
+    tip = git_head(repo)
+    git_out(repo, "checkout", "-q", "-b", "gh-merge", "origin/main")  # GitHub での PR のマージを、origin の main に直接作って代える
+    if how == "merge":
+        git_out(repo, "merge", "-q", "--no-ff", "--no-edit", "feat")
+    else:
+        git_out(repo, "merge", "-q", "--squash", "feat")
+        git_out(repo, "commit", "-qm", "squash")
+    git_out(repo, "push", "-q", "origin", "gh-merge:refs/heads/main")
+    git_out(repo, "fetch", "-q", "origin")
+    gh.answers("pr view", [merged_pr(tip, git_out(repo, "rev-parse", "gh-merge"))])
+    r = night(repo, "merged", str(d), "--pr", "41")
+    assert r.returncode == 0, r.stdout + r.stderr
+    assert state(d)["merges"][-1]["head"] == tip
+    git_out(repo, "checkout", "-q", "-b", "fix", "origin/main")
+    next_dispatch_with_commit(repo, d, "fix.js")
+    assert not state(d).get("start")
+    return d, tip
+
+
+def test_handoff_passes_for_a_follow_up_pr_after_the_spec_pr_was_merged_by_merge_commit_and_recorded(repo, gh):
+    """R1: 起点の無い repo で、spec の PR を merge commit で origin/main にマージして merged で記録した後、origin/main から切った fix で
+    次の dispatch を handoff すると、前の dispatch の tip が origin/HEAD に入っていても（マージ済みなので除く）通り、files に fix.js が入る。"""
+    d, tip = follow_up_after_the_spec_pr_was_merged(repo, gh, "merge")
+    assert is_ancestor(repo, tip, "refs/remotes/origin/HEAD")
+    r = night(repo, "handoff", str(d), "--task", "T2")
+    assert r.returncode == 0, r.stdout + r.stderr
+    assert len(state(d)["handoffs"]) == 2 and "fix.js" in state(d)["handoffs"][-1]["files"]
+
+
+def test_handoff_passes_for_a_follow_up_pr_after_the_spec_pr_was_merged_by_squash_and_recorded(repo, gh):
+    """R1: 同じ形で spec の PR を squash でマージした（origin/HEAD は前の dispatch の tip を含まない）後の後続の PR の handoff も通り、
+    files に fix.js が入る。"""
+    d, tip = follow_up_after_the_spec_pr_was_merged(repo, gh, "squash")
+    assert not is_ancestor(repo, tip, "refs/remotes/origin/HEAD")
+    r = night(repo, "handoff", str(d), "--task", "T2")
+    assert r.returncode == 0, r.stdout + r.stderr
+    assert len(state(d)["handoffs"]) == 2 and "fix.js" in state(d)["handoffs"][-1]["files"]
+
+
+def test_handoff_stops_when_a_later_dispatch_tip_reached_origin_head_after_an_earlier_merge_was_recorded(repo, gh):
+    """R1 の境界: 前の PR のマージを記録していても、除くのはその head の祖先だけ。マージを記録していない後続の dispatch の commit（fix.js）を
+    origin/main に直接 push して origin/HEAD に入れた形は止め、handoffs に行を足さない。"""
+    d, _ = follow_up_after_the_spec_pr_was_merged(repo, gh, "merge")
+    git_out(repo, "push", "-q", "origin", "fix:refs/heads/main")
+    git_out(repo, "fetch", "-q", "origin")
     r = night(repo, "handoff", str(d), "--task", "T2")
     assert r.returncode == 1 and "spec のブランチを指していて見分けられない" in r.stdout, r.stdout + r.stderr
     assert len(state(d)["handoffs"]) == 1
