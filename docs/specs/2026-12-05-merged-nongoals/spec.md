@@ -80,7 +80,7 @@ done の後の `overnight.py merged` は、handoff が記録した「この spec
 ## 作り方
 `overnight.changed_files` の先頭の確かめを 3 つにする。remote があり origin が無ければ R2 の RuntimeError、origin があり origin/HEAD を引けなければ今の RuntimeError を投げる。この spec の実装役の commit（state.json の dispatch ごとの最後の commit。閉じた dispatch はその handoff の tip、閉じていない最後の dispatch は今の HEAD）のうち、state.json の merges に記録したマージの head の祖先でないもの（マージを記録していないもの）のどれかが origin/HEAD に入っているなら、R1 の RuntimeError を投げる（ブランチの名前と upstream では比べない。早送り・rebase・merge で取り込んだ既定のブランチの commit は、実装役の commit ではないので数えない）。changed_files は (files, 除きに使った origin/HEAD の sha か None) を返し、cmd_handoff は handoffs の行に `main_head` の欄として残す（remote の無い repo では null）。`pr_file_verdict` は、評価役の commit と同じ tip の最後の行に `main_head` の欄が無ければ、古い版の記録として断る（docs/adr/2026-12-05-merged-nongoals.md。R1 の作り方は作り直しの docs/adr/2026-12-05-merged-nongoals-r1.md）。
 
-作り直しの後の読み替え（承認の後は、承認の記録が「## 作り方」の外の節の変更を止めるので、ここに書く）: 「## 要件と作り方」の表の R1 の行、非目標の「名前の違う別のブランチを指す形」、前提の「名前の違うブランチを指す形は届かない」は、作り直す前の、名前で比べる作り方の文である。今の作り方は名前で比べないので、名前の違うブランチが既定になった形も止まる。止めないのは、マージを記録していない dispatch の最後の commit がどれも origin/HEAD に入らず、dispatch の途中の commit か、最初の dispatch の base より前の commit だけが入った形である。R1 は state.json の dispatches・handoffs・merges も読む。
+作り直しの後の読み替え（承認の後は、承認の記録が「## 作り方」の外の節の変更を止めるので、ここに書く）: 「## 要件と作り方」の表の R1 の行、非目標の「origin/HEAD が、名前の違う別のブランチを指していて」、前提の「名前の違うブランチを指す形は届かない」は、作り直す前の、名前で比べる作り方の文である。今の作り方は名前で比べないので、名前の違うブランチが既定になった形も止まる。止めるのは、commit のある dispatch のうち、merges に記録したマージの head の祖先でない dispatch の最後の commit のどれかが、origin/HEAD に入っている形だけである（マージを記録した dispatch の commit、dispatch の途中の commit、最初の dispatch の base までの commit、squash・rebase で sha の変わった写しだけが入った形は止めない）。R1 は state.json の dispatches・handoffs・merges も読む。
 
 ## 要件と作り方
 | 要件 | 作り方 | 満たすか |
