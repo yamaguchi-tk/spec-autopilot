@@ -259,13 +259,13 @@ def test_a_child_of_another_parent_does_not_move_the_start_of_the_records(repo):
     assert queue_by_advisor(repo, b).returncode == 0
 
 
-def test_by_advisor_without_queue_still_refuses_a_discovery_spec(repo):
+def test_by_advisor_without_queue_approves_a_discovery_spec_as_a_first_approval(repo):
     parent = parent_goal(repo)
     d = child_spec(repo, parent)
     both_ran(asked=d)
     r = run(repo, "approve", str(d), "--by", "子 OK", "--by-advisor")
-    assert r.returncode == 1 and "人の返事が要る" in r.stdout, out(r)
-    assert state(d)["phase"] == "discovery"
+    assert r.returncode == 0, out(r)  # R1: --queue なしは壁打ち中の最初の承認の門（子の親の記録の門ではない）
+    assert state(d)["phase"] == "building"
 
 
 def test_child_requirements_parse_only_the_exact_form(repo):
