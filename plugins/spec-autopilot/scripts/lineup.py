@@ -172,13 +172,14 @@ def start(d, s, dep, ds):
             return False
         s["start"] = base
         state.save_state(d, s)
-    errors, _ = ap.lint(d, at_approve=True, base=True)
+    errors, notes = ap.lint(d, at_approve=True, base=True)
     if errors:
         block(d, s, "着手の時点で lint が通らない: " + " / ".join(errors))
         return False
     budget = begin(d, s, s.get("approved_by"), s.get("queued_from", "discovery"))
     state.save_state(d, s)
-    print("\n".join([f"started: {d}。予算 {budget} 分。/autopilot の C の手順で進める", *goal.handoff_lines(d)]))
+    split = [f"NOTE: {n}" for n in notes if n.startswith(ap.SPLIT_PR)]  # 依る spec の着手で数えた大きさ L。PR の分け方は C の 5 で決める
+    print("\n".join([f"started: {d}。予算 {budget} 分。/autopilot の C の手順で進める", *split, *goal.handoff_lines(d)]))
     return True
 
 
