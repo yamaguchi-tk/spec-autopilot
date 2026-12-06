@@ -130,6 +130,7 @@ def awaiting(deploy, d, now=None, processes=None):
     起動は記録より前になる。遅れは負荷で伸びるので下限は見ない。記録より後に起動した pid の再利用と、別のセッションの await を数えない）。"""
     try:
         rec = deploy.await_record(d)
+        fixed = now
         now = time.time() if now is None else now
         if rec is None or not (rec["started_at"] - WINDOW_SEC <= now < rec["deadline"]):
             return False
@@ -140,7 +141,7 @@ def awaiting(deploy, d, now=None, processes=None):
         _, elapsed, argv = procs[rec["pid"]]
         joined = " ".join(argv)
         return (any(Path(x).name == "overnight.py" for x in argv) and "await" in argv and (str(d) in joined or str(d.resolve()) in joined)
-                and now - elapsed <= rec["started_at"] + WINDOW_SEC)
+                and (time.time() if fixed is None else now) - elapsed <= rec["started_at"] + WINDOW_SEC)  # ps を読んだ後の時刻で比べる
     except Exception:
         return False
 

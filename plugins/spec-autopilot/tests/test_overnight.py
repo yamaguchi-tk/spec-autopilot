@@ -527,6 +527,31 @@ def test_awaiting_counts_a_process_started_before_or_up_to_3s_after_the_record(r
     assert stop.awaiting(deploy, d, now=now, processes=lambda timeout=3: procs) is expected
 
 
+def test_awaiting_compares_the_start_with_the_time_read_after_ps_when_ps_takes_4_seconds(repo, monkeypatch):
+    """ps が 4 秒遅れて返っても、起動（今 - 経過時間）は ps を読んだ後の時刻で求める。
+    記録 + 5 秒に起動したプロセスは数えず、記録 + 3 秒に起動したものは数える。"""
+    import types
+    import deploy
+    sys.path.insert(0, str(PLUGIN / "hooks"))
+    import stop
+    d = full_spec(repo)
+    clock = [time.time()]
+    monkeypatch.setattr(stop, "time", types.SimpleNamespace(time=lambda: clock[0], monotonic=time.monotonic, sleep=time.sleep))
+    record = clock[0] - 20
+    (d / "await.json").write_text(json.dumps({"pid": 4242, "started_at": record, "deadline": clock[0] + 600}), encoding="utf-8")
+    host = os.getppid()
+
+    def slow_ps(after):
+        def read(timeout=3):
+            clock[0] += 4  # ps が返るまでに 4 秒かかった
+            return {host: (1, 100000, ["claude"]),
+                    4242: (host, int(clock[0] - (record + after)), [sys.executable, str(OVERNIGHT), "await", str(d), "--kind", "ci"])}
+        return read
+
+    assert stop.awaiting(deploy, d, processes=slow_ps(5)) is False
+    assert stop.awaiting(deploy, d, processes=slow_ps(3)) is True
+
+
 def test_stop_hook_blocks_when_the_await_process_died(repo, gh):
     d = full_spec(repo)
     p = start_await(repo, d, gh)
