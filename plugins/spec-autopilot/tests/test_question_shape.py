@@ -35,8 +35,15 @@ def record(session="s1", paths=()):
     f.write_text(json.dumps(list(paths)), encoding="utf-8")
 
 
+def evidence_launch():
+    """反証探し役を前景で起動した行。推奨か問いの返事の反証探しの求め（test_counter_evidence.py）を、問いの形の検査から外す。"""
+    return {"type": "assistant", "message": {"role": "assistant", "stop_reason": "tool_use", "content": [
+        {"type": "tool_use", "id": "toolu_ce", "name": "Agent",
+         "input": {"subagent_type": "spec-autopilot:counter-evidence", "prompt": "x", "run_in_background": False}}]}}
+
+
 def asked(repo, tmp_path, text, *pushes, active=False):
-    return stop(repo, tmp_path, human_row(), reply(text), *[feedback_row(p) for p in pushes], active=active)
+    return stop(repo, tmp_path, human_row(), evidence_launch(), reply(text), *[feedback_row(p) for p in pushes], active=active)
 
 
 def blocked(out):
