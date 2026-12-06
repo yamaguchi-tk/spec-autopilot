@@ -1,0 +1,34 @@
+- commit: 8ffb82fec0fd10c312e49fc2c28c86f98f885f6a
+
+（実物の ps と、argv が `python3 <...>/overnight.py await <spec> --kind ci` の生きているプロセスで stop.awaiting を回す。
+R1a: started_at = 起動 + 5 秒、R1b: started_at = 起動 − 5 秒〔記録より 5 秒後に起動した pid の再利用〕、
+R1c: R1b と同じで、ps が 4 秒遅れて返る。tip は 8ffb82fe、prev は dd3ea328、base は e33788ff の stop.py）
+
+$ python3 .autopilot-qa/check.py tip
+R1a pass
+R1b pass
+R1c pass
+（終了コード 0）
+
+$ python3 .autopilot-qa/check.py prev
+R1a pass
+R1b pass
+R1c fail: 起動が記録 + 5 秒のプロセスを、ps が 4 秒遅れたとき を True（期待 False）
+（終了コード 1）
+
+$ python3 .autopilot-qa/check.py base
+R1a fail: started_at = 起動 + 5 秒の生きている await を False（期待 True）
+R1b pass
+R1c fail: 起動が記録 + 5 秒のプロセスを、ps が 4 秒遅れたとき を True（期待 False）
+（終了コード 1）
+
+$ bash .autopilot-qa/mut.sh mut-R1-1 8ffb82fec0fd10c312e49fc2c28c86f98f885f6a plugins/spec-autopilot/hooks/stop.py plugins/spec-autopilot/tests/test_overnight.py::test_awaiting_compares_the_start_with_the_time_read_after_ps_when_ps_takes_4_seconds plugins/spec-autopilot/tests/test_overnight.py::test_awaiting_counts_a_process_started_before_or_up_to_3s_after_the_record
+== before
+7 passed in 8.79s
+== mutated
+>       assert stop.awaiting(deploy, d, processes=slow_ps(5)) is False
+E       AssertionError: assert True is False
+1 failed, 6 passed in 9.21s
+== reverted: marker removed
+
+（変異 mut-R1-1: awaiting の比べを ps を読む前の now に戻す 1 か所。回帰テストは state.json の regression〔8ffb82fe・exit 0・847 passed〕を tip と照合して省いた）

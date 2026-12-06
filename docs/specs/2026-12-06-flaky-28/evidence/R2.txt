@@ -1,0 +1,23 @@
+- commit: dd3ea3280b0a894698c325af1ea6c418c486a673
+
+$ python3 .autopilot-qa/check.py tip
+R1a pass
+R1b pass
+R1c fail: 起動が記録 + 5 秒のプロセスを、ps が 4 秒遅れたときに True（期待 False）
+R2b pass
+R2a pass
+
+$ python3 .autopilot-qa/check.py base
+R1a fail: started_at = 起動 + 5 秒の生きている await を False（期待 True）
+R1b pass
+R1c fail: 起動が記録 + 5 秒のプロセスを、ps が 4 秒遅れたときに True（期待 False）
+R2b pass
+R2a fail: ps が 4 秒遅れ、sleep が生きている timer を 'timer'（期待 'release'、4.1 秒）
+
+（R2a: 4 秒遅れる偽の ps〔.autopilot-qa/fakeps/ps〕を PATH の先頭に置き、timer の 1.2 秒前に起こした生きている sleep 900 で stop.wait_state を回した。base は 'timer'〔止める〕、tip は 'release'〔放す〕。R2b: sleep が無ければ base も tip も 'timer'）
+
+$ bash .autopilot-qa/mut.sh mut-R2-1 dd3ea3280b0a894698c325af1ea6c418c486a673 plugins/spec-autopilot/hooks/stop.py plugins/spec-autopilot/tests/test_autopilot.py::test_wait_state_counts_a_live_sleep_when_reading_ps_takes_4_seconds
+>       assert stop.wait_state({"transcript_path": str(path)}, processes=slow_ps(True)) == "release"
+E       AssertionError: assert 'timer' == 'release'
+FAILED plugins/spec-autopilot/tests/test_autopilot.py::test_wait_state_counts_a_live_sleep_when_reading_ps_takes_4_seconds
+1 failed in 0.87s

@@ -6,7 +6,6 @@
 import itertools
 import re
 import resource
-import subprocess
 import sys
 import time
 
@@ -22,7 +21,7 @@ TEST_X = "class TestA:\n    def test_b(self):\n        pass\n\n\ndef test_a():\n
 TEST_Y = "def test_y():\n    pass\n"
 
 
-def check_with(repo, evidence):
+def check_with(repo, evidence, timeout=None):
     d = approved(repo)
     make_done(repo, d)
     (repo / "tests").mkdir(exist_ok=True)
@@ -32,7 +31,7 @@ def check_with(repo, evidence):
     text = qa.read_text(encoding="utf-8").replace("| R1 | pass | core.test.js::clears a full line |",
                                                   f"| R1 | pass | {evidence} |")
     qa.write_text(text, encoding="utf-8")
-    return run(repo, "check", str(d))
+    return run(repo, "check", str(d), timeout=timeout)
 
 
 @pytest.mark.parametrize("evidence", [
@@ -112,18 +111,11 @@ def test_check_fails_on_evidence_it_cannot_read(repo, evidence):
     "tests/test_x.py::test_a" + " " * 3900 + "・x",
     "tests/test_x.py::test_nope" + " と" * 1900,
 ], ids=["spaces", "spaces-then-separator", "repeated-to"])
-def test_check_ends_quickly_on_a_long_run_of_spaces(repo, evidence, monkeypatch):
-    """行の長さの上限の内側でも、Stop hook の timeout（30 秒）より十分早く、落ちる側で終わる。"""
-    real = subprocess.run
-    monkeypatch.setattr(subprocess, "run", lambda *a, **k: real(*a, **{**k, "timeout": k.get("timeout", 10)}))
-    r = check_with(repo, evidence)
+def test_check_ends_quickly_on_a_long_run_of_spaces(repo, evidence):
+    """行の長さの上限の内側でも、Stop hook の timeout（30 秒）より十分早く、落ちる側で終わる（時限は check の呼び出しだけにかける）。"""
+    r = check_with(repo, evidence, timeout=10)
     assert r.returncode == 1
     assert "R1 の証拠" in r.stdout
-
-
-def quick(monkeypatch, sec=3):
-    real = subprocess.run
-    monkeypatch.setattr(subprocess, "run", lambda *a, **k: real(*a, **{**k, "timeout": k.get("timeout", sec)}))
 
 
 LONG = {
@@ -134,13 +126,12 @@ LONG = {
 
 
 @pytest.mark.parametrize("name,line", LONG.values(), ids=LONG.keys())
-def test_check_rejects_a_too_long_line_without_parsing_it(repo, monkeypatch, name, line):
-    quick(monkeypatch)
+def test_check_rejects_a_too_long_line_without_parsing_it(repo, name, line):
     d = approved(repo)
     make_done(repo, d)
     with (d / name).open("a", encoding="utf-8") as f:
         f.write(line + "\n")
-    r = run(repo, "check", str(d))
+    r = run(repo, "check", str(d), timeout=10)
     assert r.returncode == 1
     assert f"{name} の" in r.stdout and "長すぎる" in r.stdout
 
@@ -155,13 +146,12 @@ def test_check_accepts_a_line_at_the_limit(repo):
 
 
 @pytest.mark.parametrize("name", ["qa.md", "tasks.md"])
-def test_check_rejects_a_too_large_file_without_parsing_it(repo, monkeypatch, name):
-    quick(monkeypatch)
+def test_check_rejects_a_too_large_file_without_parsing_it(repo, name):
     d = approved(repo)
     make_done(repo, d)
     with (d / name).open("a", encoding="utf-8") as f:
         f.write(("<!-- " + "x" * 3000 + " -->\n") * 80)
-    r = run(repo, "check", str(d))
+    r = run(repo, "check", str(d), timeout=10)
     assert r.returncode == 1
     assert f"{name} が大きすぎる" in r.stdout
 
@@ -183,20 +173,23 @@ WORST = {
 }
 
 
-@pytest.mark.parametrize("name,lines", WORST.values(), ids=WORST.keys())
-def test_check_ends_quickly_on_the_worst_lines_within_the_limits(repo, monkeypatch, name, lines):
-    d = approved(repo)
-    make_done(repo, d)
-    quick(monkeypatch, 5)
-    with (d / name).open("a", encoding="utf-8") as f:
-        f.write("\n".join(lines) + "\n")
-    r = run(repo, "check", str(d))
-    assert r.returncode == 1
-
-
 def children_cpu():
     r = resource.getrusage(resource.RUSAGE_CHILDREN)
     return r.ru_utime + r.ru_stime
+
+
+@pytest.mark.parametrize("name,lines", WORST.values(), ids=WORST.keys())
+def test_check_ends_quickly_on_the_worst_lines_within_the_limits(repo, name, lines):
+    """壁時計は `-n auto` の負荷で揺れるので、子プロセスの CPU 時間で測る（行の長さの 3 乗の退行は桁が違う）。timeout は固まったときの備えだけ。"""
+    d = approved(repo)
+    make_done(repo, d)
+    with (d / name).open("a", encoding="utf-8") as f:
+        f.write("\n".join(lines) + "\n")
+    before = children_cpu()
+    r = run(repo, "check", str(d), timeout=120)
+    used = children_cpu() - before
+    assert r.returncode == 1
+    assert used < 1.0, f"check の子プロセスの CPU 時間が {used:.2f} 秒"
 
 
 def test_check_uses_under_one_cpu_second_on_the_worst_task_lines(repo):
@@ -275,12 +268,11 @@ def test_check_accepts_an_evidence_file_at_the_limit(repo):
     assert r.returncode == 0, r.stdout
 
 
-def test_check_ends_quickly_on_many_names_in_a_large_evidence_file(repo, monkeypatch):
+def test_check_ends_quickly_on_many_names_in_a_large_evidence_file(repo):
     """1 行に並べた別々の名前を、上限いっぱいのファイルの末尾から探す形でも、探す量の上限で早く終わる。"""
     names = [f"n{i}" for i in range(700)]
     big_evidence(repo, 2_000_000, names)
-    quick(monkeypatch, 10)
-    r = check_with(repo, "tests/test_big.py::" + "・::".join(names))
+    r = check_with(repo, "tests/test_big.py::" + "・::".join(names), timeout=10)
     assert r.returncode in (0, 1)
 
 

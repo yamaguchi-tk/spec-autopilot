@@ -1,0 +1,30 @@
+- commit: dd3ea3280b0a894698c325af1ea6c418c486a673
+
+（退行を 1 つずつ当て、対応するテストを回し、git apply -R で戻した。patch は .autopilot-qa/mut-R4-*.patch）
+
+$ bash .autopilot-qa/mut.sh mut-R4-1 dd3ea3280b0a894698c325af1ea6c418c486a673 plugins/spec-autopilot/scripts/deploy.py plugins/spec-autopilot/tests/test_overnight.py::test_the_wait_is_not_counted_in_the_budget
+（退行: budget_view が待ちの長さを approved_at に足さない＝待ちを予算に数える）
+>       assert after == pytest.approx(before - waited / 60)  # 待ちを数える退行なら after == before
+E       assert 60.000214266777036 == 59.964733350276944 ± 6.0e-05
+FAILED plugins/spec-autopilot/tests/test_overnight.py::test_the_wait_is_not_counted_in_the_budget
+1 failed in 3.87s
+
+$ bash .autopilot-qa/mut.sh mut-R4-2 dd3ea3280b0a894698c325af1ea6c418c486a673 plugins/spec-autopilot/hooks/stop.py plugins/spec-autopilot/tests/test_autopilot.py::test_stop_hook_releases_when_another_tool_follows_the_timer plugins/spec-autopilot/tests/test_autopilot.py::test_stop_hook_releases_when_input_arrived_after_a_live_timer
+（退行: wait_state の最後の return "timer" を "release" にする＝timer が無くても放す）
+>       assert blocks(repo, path)
+E       AssertionError: assert False
+FAILED plugins/spec-autopilot/tests/test_autopilot.py::test_stop_hook_releases_when_input_arrived_after_a_live_timer[line1]
+FAILED plugins/spec-autopilot/tests/test_autopilot.py::test_stop_hook_releases_when_input_arrived_after_a_live_timer[line2]
+FAILED plugins/spec-autopilot/tests/test_autopilot.py::test_stop_hook_releases_when_input_arrived_after_a_live_timer[line0]
+FAILED plugins/spec-autopilot/tests/test_autopilot.py::test_stop_hook_releases_when_another_tool_follows_the_timer
+FAILED plugins/spec-autopilot/tests/test_autopilot.py::test_stop_hook_releases_when_input_arrived_after_a_live_timer[line3]
+
+$ bash .autopilot-qa/mut.sh mut-R4-3 dd3ea3280b0a894698c325af1ea6c418c486a673 plugins/spec-autopilot/scripts/autopilot.py plugins/spec-autopilot/tests/test_qa_evidence.py::test_check_ends_quickly_on_the_worst_lines_within_the_limits
+（退行: bounded が最初の長い行に後戻りする正規表現 \| *\s* *\| を通す＝check の正規表現を遅くする）
+>       assert used < 1.0, f"check の子プロセスの CPU 時間が {used:.2f} 秒"
+E       AssertionError: check の子プロセスの CPU 時間が 7.73 秒
+FAILED plugins/spec-autopilot/tests/test_qa_evidence.py::test_check_ends_quickly_on_the_worst_lines_within_the_limits[qa-open-row]
+1 failed, 1 passed in 10.13s
+
+$ git status --short
+（出力なし。3 つとも戻した）
