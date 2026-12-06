@@ -1,0 +1,25 @@
+- commit: 95c06312
+
+$ git rev-parse HEAD
+95c063122e469cf9067812e34f59ae331f35b15e
+
+$ ls plugins/spec-autopilot/references/principles; echo "exit=$?"
+no-waiting.md
+exit=0
+
+$ git grep -n -E "principles/index|rules-as-code|principles/sessions" -- plugins CLAUDE.md README.md; echo "grep exit=$?"
+grep exit=1
+
+$ git grep -n -E "sessions\.md|index\.md|rules-as-code" -- plugins; echo "grep2 exit=$?"
+grep2 exit=1
+
+$ git grep -n -E "principles/index|rules-as-code|principles/sessions" -- . ':!docs/specs' ':!docs/adr'; echo "repo-wide exit=$?"
+repo-wide exit=1
+
+$ git grep -l -F -e 'principles/index' -e 'rules-as-code' -e 'principles/sessions' -- plugins/spec-autopilot/tests plugins/spec-autopilot/scripts plugins/spec-autopilot/hooks .github; echo "oldval exit=$?"
+oldval exit=1
+
+$ python3 -m pytest plugins/spec-autopilot/tests/test_context_budget.py -q -rA
+PASSED plugins/spec-autopilot/tests/test_context_budget.py::test_every_document_is_within_its_limit
+PASSED plugins/spec-autopilot/tests/test_context_budget.py::test_limits_json_and_targets_have_the_same_names
+(回帰テストのコマンド全体で 46 passed in 0.85s)
