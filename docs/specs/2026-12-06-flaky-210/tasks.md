@@ -7,4 +7,4 @@
   - メモ: 否定された仮説から足したコードは戻す
 - [x] T3: 同じ種類の箇所を洗い出し、同じ直しを当てる（当てないなら理由をメモに書く） [R1]
   - メモ: tests の中で `_processes()` を上限なしに呼ぶ偽の hook を探す
-  - 結果: git grep -n _processes で探した。上限なしの呼び出しは直した 2 か所だけで、ほかは hooks/stop.py:135 と scripts/watch.py:83 が timeout=3 を渡している。当てる箇所は他に無い
+  - メモ: 結果: git grep -n _processes で探した。上限なしの呼び出しは直した 2 か所だけで、ほかは hooks/stop.py:135 と scripts/watch.py:83 が timeout=3 を渡している。当てる箇所は他に無い
