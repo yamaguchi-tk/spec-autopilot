@@ -1,4 +1,4 @@
-- commit: a1901914059a52f7d526f2e9131ba1e5b67dad87
+- commit: 7317b89f91e1149cf42ec4c619e3ac1455a1770a
 
 一時の既存の repo（.autopilot-qa/runs/<label>/repo）で、本物の autopilot.py init・approve --queue・hooks/user_prompt.py・lineup.py next を subprocess で回す。
 a（申告 M）を queue に入れ、ブランチ b の worktree で b（申告 M・依る spec a、`- 変える:` に src/m0..m5.js）を queue に入れ、
