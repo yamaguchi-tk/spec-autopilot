@@ -1,0 +1,30 @@
+- commit: d2c672a7
+
+$ ls plugins/spec-autopilot/references
+adr-template.md
+advisor-rule.md
+after-pr.md
+c-exception.md
+dead-end.md
+existing-repo.md
+playbooks
+small-prototype.md
+stages
+
+$ ls -d plugins/spec-autopilot/references/principles; echo "exit=$?"
+ls: plugins/spec-autopilot/references/principles: No such file or directory
+exit=1
+
+$ git grep -n -E "no-waiting|references/principles" -- plugins CLAUDE.md README.md; echo "exit=$?"
+exit=1
+
+$ git grep -n -E "principles/|no-waiting|no_waiting" -- . ':!docs/specs' ':!docs/adr'; echo "exit=$?"
+exit=1
+
+$ source .venv/bin/activate && python3 -m pytest plugins/spec-autopilot/tests/test_spec_autopilot_wiring.py plugins/spec-autopilot/tests/test_spec_command.py plugins/spec-autopilot/tests/test_context_budget.py plugins/spec-autopilot/tests/test_handbook_router.py plugins/spec-autopilot/tests/test_main_usage.py -q
+...........................................................              [100%]
+59 passed in 5.97s
+
+$ git diff 8a7e4202..d2c672a7 -- plugins/spec-autopilot/references/stages/c-build.md | grep -c '^[-+][^-+]'
+2
+（C の頭の段落は、先頭の「原則の `references/principles/no-waiting.md` に従う。」だけが消え、残りの文は同じ）
