@@ -1,0 +1,20 @@
+- commit: affc4b18f167980a0b236472cb47905320e8f959
+
+cmd: state.json の regression（affc4b18f167980a0b236472cb47905320e8f959）を tip と照合して回帰テストを省いた（spec の回帰テストのコマンド、exit 0、950 passed、failed 0、error 0。test_light.py を含む）
+
+$ .venv/bin/python .autopilot-qa/check.py
+R1 pass (12 件)
+R2 pass (13 件)
+
+（R2 の 13 件: QA の書き込み先・未確認・iac・デプロイの起動がコマンド・ロールバックがコマンドの 5 つは --by-advisor で「人の返事」の ERROR、phase=discovery、断り文に「軽量フローでは」を含まない。同じ spec は人の発言の approve で通り approved_by=OK／起動がマージで自動・なし（マージした commit で QA）とロールバックが revert の PR の spec は相談役 2 段で通る／--goal --by-advisor の iac は「人の返事」の ERROR で goal を記録しない）
+
+$ bash .autopilot-qa/mut.sh mut-R2-2 .autopilot-qa/mut-R2-2.patch plugins/spec-autopilot/tests/test_advisor_approval.py::test_approve_by_advisor_leaves_a_discovery_spec_with_a_human_only_row_to_the_human
+--- before mutation
+4 passed in 3.87s
+--- applied .autopilot-qa/mut-R2-2.patch
+E       AssertionError: assert (0 == 1)
+E       AssertionError: assert (0 == 1)
+E       AssertionError: assert (0 == 1)
+E       AssertionError: assert (0 == 1)
+4 failed in 2.55s
+REVERTED

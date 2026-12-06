@@ -73,9 +73,9 @@ def approved_at(d):
 
 
 def refuse_mix(a):
-    """--goal は人の発言で 1 回の承認。--queue・--by-advisor（子の承認）とは一緒に使わせない。approve と lint --goal が呼ぶ（lint に --by-advisor は無い）。"""
-    if a.goal and (a.queue or getattr(a, "by_advisor", False)):
-        sys.exit("--goal は --queue・--by-advisor と一緒に使えない（目的の承認は人の発言で 1 回）")
+    """--goal は --queue（子の承認）と一緒に使わせない。--by-advisor（相談役 2 段の承認）とは使える。approve と lint --goal が呼ぶ。"""
+    if a.goal and a.queue:
+        sys.exit("--goal は --queue と一緒に使えない（目的の承認は子の承認と別）")
 
 
 def goals_file(session):

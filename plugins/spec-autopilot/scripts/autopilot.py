@@ -53,7 +53,7 @@ import stages  # noqa: E402
 from stages import (  # noqa: E402（deploy.py・stages.py が autopilot に依らないよう下の層に移した名前。テストは autopilot.<名前> で使い続ける）
     COMMENT_BLOCK, MAX_REWORKS, QA_ROW, SPEC_FILES, TASK, classify, git_lines, repo_root, try_git, requirement_lines, requirements, section, stated_size,
 )
-from light_rules import EMPTY_TREE, errors as light_errors, reapproval_errors  # noqa: E402（light.py の判定を下の層に出した。light.py は autopilot.py の上に立つ入口）
+from light_rules import EMPTY_TREE, errors as light_errors, first_errors, reapproval_errors  # noqa: E402（light.py の判定を下の層に出した。light.py は autopilot.py の上に立つ入口）
 import outside  # noqa: E402（外の原因の block から resume で戻す判定と案内。building・stages だけに依る下の層）
 import morning  # noqa: E402（overnight.py から出した朝の報告と通知。deploy・transcript・stages・state だけを import する下の層。`from morning import report` は out.report とぶつかるので使わない）
 import review_rules  # noqa: E402（overnight.py から出した review の前提の判定。stages・deploy だけを import する下の層）
@@ -1082,6 +1082,11 @@ def reply_needed(s, d):  # block の後の spec が、相談役で承認し直�
     return reapproval_errors(s, text) or human_errors(s, scope_sha(section(text, "自走の範囲"))) or __import__("advisor_approval").fulfil_errors(s, text)
 
 
+def advisor_gate_errors(s, text, scope, queued):  # 相談役だけで承認する前の門。壁打ち中の最初の承認と、block の後の承認し直しで見る形が違う
+    if s.get("phase") == "discovery" and not queued: return first_errors(text)  # noqa: E701
+    return reapproval_errors(s, text) + (human_errors(s, scope) or __import__("advisor_approval").fulfil_errors(s, text))
+
+
 def cmd_approve(a):
     d = Path(a.dir)
     import advisor_approval, goal  # noqa: E401
@@ -1094,25 +1099,19 @@ def cmd_approve(a):
     text = (d / "spec.md").read_text(encoding="utf-8")
     scope = scope_sha(section(text, "自走の範囲"))
     child = a.by_advisor and a.queue and s.get("phase") == "discovery"  # 目的の spec の子の承認（親の記録と相談役 2 本で通す）
-    if a.by_advisor and not child and (errors := reapproval_errors(s, text) + (human_errors(s, scope) or advisor_approval.fulfil_errors(s, text))):
-        return report(errors, warnings, "")
-    if errors := consent.phase_errors(d, a.goal):  # 相談役の検査の後、人の発言の門の前
-        return report(errors, warnings, "")
+    if a.by_advisor and not child and (errors := advisor_gate_errors(s, text, scope, a.queue)): return report(errors, warnings, "")  # noqa: E701
+    if errors := consent.phase_errors(d, a.goal): return report(errors, warnings, "")  # 相談役の検査の後、人の発言の門の前  # noqa: E701
     since, what = since_of(s, consent.origin(d, s))
     session = os.environ.get("CLAUDE_CODE_SESSION_ID") if a.by_advisor else require_user_after(d, since, what)
     errors, excused = (goal.child_errors(d, scope, session, since) if child else advisor_approval.reply_errors(session, since, d)) if a.by_advisor else ([], [])
     if errors:
-        if child:
-            goal.remember_parent(d, s)  # 断った子も、spec.md が追われないブランチへ切り替えた後に親の要件の受け持ちから落ちないよう、親のつながりを残す
+        if child: goal.remember_parent(d, s)  # noqa: E701  断った子も、spec.md が追われないブランチへ切り替えた後に親の要件の受け持ちから落ちないよう、親のつながりを残す
         return report(errors, warnings, "")
-    by = stages.masked(d, a.by)  # 承認の要約の手元のパスは伏せる（印は伏せる文の外）
-    by = advisor_approval.BY_PREFIX + by if a.by_advisor else by
+    by = (advisor_approval.BY_PREFIX if a.by_advisor else "") + stages.masked(d, a.by)  # 承認の要約の手元のパスは伏せる（印は伏せる文の外）
     if a.goal: return goal.approve(d, by, scope, warnings, session)  # noqa: E701
     advisor_approval.record_approval(s, text, scope, excused)  # 次の --by-advisor が突き合わせる控えと、数えなかった確かめられないの主張を state に置く（enqueue・begin はそのまま save する）
-    if child:
-        s["parent"] = goal.parent_record(d)  # spec.md が追われないブランチへ切り替えた後も、goal・次の子の承認が親のつながりを読めるように残す
-    if a.queue:
-        return enqueue(d, s, by, session, warnings)
+    if child: s["parent"] = goal.parent_record(d)  # noqa: E701  spec.md が追われないブランチへ切り替えた後も、goal・次の子の承認が親のつながりを読めるように残す
+    if a.queue: return enqueue(d, s, by, session, warnings)  # noqa: E701
     budget = begin(d, s, by, s.get("phase"))
     take_over(d, session, "承認")
     save_state(d, s)

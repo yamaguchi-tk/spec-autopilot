@@ -3,9 +3,11 @@
 import json
 import subprocess
 import sys
+import time
 
 import pytest
 
+from test_advisor_approval import both_ran
 from test_autopilot import GOOD_SPEC, PLUGIN, approved, existing_spec, init_spec, repo, run, state, stop_hook, user_says, write_files  # noqa: F401
 from test_rollback import NIGHT_NOTES, night_mac
 from test_size import six_changed_files
@@ -147,13 +149,25 @@ def test_approve_goal_needs_a_human_prompt_after_the_last_spec_change(repo):
     assert "goal" not in state(d)
 
 
-@pytest.mark.parametrize("flag", ["--queue", "--by-advisor"])
-def test_approve_goal_refuses_to_combine_with_queue_or_advisor(repo, flag):
+def test_approve_goal_refuses_to_combine_with_queue(repo):
     d = large_goal(repo)
-    r = goal_approve(repo, d, "目的 OK", flag)
+    r = goal_approve(repo, d, "目的 OK", "--queue")
     assert r.returncode != 0
     assert "--goal" in r.stdout + r.stderr
     assert state(d)["phase"] == "discovery" and "goal" not in state(d)
+
+
+def test_approve_goal_by_advisor_records_the_goal_with_the_advisor_mark(repo):
+    """R1: --goal と --by-advisor の組は、人の発言なしに相談役 2 段の記録で目的として承認される。記録が無ければ承認されない。"""
+    d = large_goal(repo)
+    r = goal_approve(repo, d, "目的 OK", "--by-advisor", say=False)
+    assert r.returncode != 0 and "goal" not in state(d)
+    time.sleep(0.02)  # 記録の時刻はミリ秒に切り捨てるので、spec.md の mtime より前にならないよう離す
+    both_ran(asked=d)
+    r = goal_approve(repo, d, "目的 OK", "--by-advisor", say=False)
+    assert r.returncode == 0, r.stdout + r.stderr
+    s = state(d)
+    assert s["phase"] == "discovery" and s["goal"]["by"].startswith("相談役（fable-advisor・advice-checker 反証なし）: ")
 
 
 def test_approve_goal_is_refused_after_the_spec_is_building(repo):

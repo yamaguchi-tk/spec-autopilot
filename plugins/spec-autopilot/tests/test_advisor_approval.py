@@ -335,11 +335,55 @@ def test_approve_by_advisor_without_a_session_id_is_refused(repo):
 
 # --- 人の返事が要る形 ---
 
-def test_approve_by_advisor_refuses_the_first_approval_of_a_discovery_spec(repo):
+def test_approve_by_advisor_approves_a_discovery_spec_with_the_two_stage_record(repo):
+    """R1: 壁打ち中の spec は、人の発言なしに、相談役 2 段の記録で承認される。approved_by は相談役の印で始まる。"""
     d = init_spec(repo)
+    time.sleep(0.02)  # 記録の時刻はミリ秒に切り捨てるので、spec.md の mtime より前にならないよう離す
+    both_ran(asked=d)
+    r = by_advisor(repo, d)
+    assert r.returncode == 0, out(r)
+    s = state(d)
+    assert s["phase"] == "building"
+    assert s["approved_by"] == PREFIX + "前提を直した"
+
+
+def test_approve_by_advisor_refuses_a_discovery_spec_without_the_record(repo):
+    d = init_spec(repo)
+    r = by_advisor(repo, d)
+    assert r.returncode == 1 and "fable-advisor" in out(r) and state(d)["phase"] == "discovery"
+
+
+def test_approve_by_advisor_refuses_a_discovery_spec_when_the_checker_refutes(repo):
+    d = init_spec(repo)
+    time.sleep(0.02)
+    both_ran(checker="判定: 反証あり（確かめられない 0 / 3）\n", asked=d)
+    r = by_advisor(repo, d)
+    assert r.returncode == 1 and "反証あり" in out(r) and state(d)["phase"] == "discovery"
+
+
+HUMAN_ROWS = {
+    "qa_target": ("- QA の書き込み先:", "- QA の書き込み先: 検証用のバケット"),
+    "unconfirmed": ("- 前提: なし（新しく作るので、頼る既存の振る舞いが無い）", "- 前提: 保存先の形式は旧版と同じ\n  - 未確認: legacy.json の形式を読めていない"),
+    "iac": ("- playbook: feature", "- playbook: feature、iac"),
+    "deploy_command": ("- デプロイの起動:", "- デプロイの起動: コマンド: ./deploy.sh"),
+}
+
+
+@pytest.mark.parametrize("name", HUMAN_ROWS)
+def test_approve_by_advisor_leaves_a_discovery_spec_with_a_human_only_row_to_the_human(repo, name):
+    """R2: QA の書き込み先・未確認の前提・iac・許可の形の外のデプロイの起動は、相談役 2 段が通しても人の返事が要る。人の発言の承認は通る。"""
+    d = init_spec(repo)
+    old, new = HUMAN_ROWS[name]
+    spec = d / "spec.md"
+    spec.write_text(spec.read_text(encoding="utf-8").replace(old, new), encoding="utf-8")
+    time.sleep(0.02)
     both_ran(asked=d)
     r = by_advisor(repo, d)
     assert r.returncode == 1 and "人の返事" in out(r) and state(d)["phase"] == "discovery"
+    user_says(repo)
+    r = run(repo, "approve", str(d), "--by", "OK")
+    assert r.returncode == 0, out(r)
+    assert state(d)["approved_by"] == "OK"
 
 
 def test_approve_by_advisor_refuses_a_queued_spec(repo):
@@ -600,3 +644,14 @@ def test_block_and_status_still_offer_the_advisor_reapproval_when_the_fulfil_col
     r = run(repo, "block", str(d), "--req", "R1", "--reason", "x", "--evidence", "x")
     assert r.returncode == 0 and "--by-advisor" in r.stdout and "相談役で承認し直せない" not in r.stdout, r.stdout
     assert "--by-advisor" in run(repo, "status", str(d)).stdout
+
+
+@pytest.mark.parametrize("old,new", [("- デプロイの起動:", "- デプロイの起動: コマンド: ./deploy.sh"), ("- ロールバック:", "- ロールバック: コマンド: ./rollback.sh")])
+def test_first_approval_refusal_for_a_command_row_does_not_speak_of_the_light_flow(old, new):
+    """最初の承認の断り文は、軽量フローでない spec に「軽量フローでは」「合意ありで spec を作り直す」と言わない。入口（light.py）の文は変わらない。"""
+    import light_rules
+    assert old in GOOD_SPEC
+    text = GOOD_SPEC.replace(old, new)
+    errs = light_rules.first_errors(text)
+    assert errs and all("人の返事が要る" in e and "軽量フローでは" not in e and "合意ありで spec を作り直す" not in e for e in errs), errs
+    assert all("軽量フローでは" in e and "合意ありで spec を作り直す" in e for e in light_rules.command_errors(text))

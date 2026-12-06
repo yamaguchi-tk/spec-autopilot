@@ -95,6 +95,12 @@ def size_of(text):
     return stated_size(COMMENT_BLOCK.sub("", section(text, "制約") or ""))[0]
 
 
+def human_rows(text):
+    """人が決める・確かめる 2 行: (`- QA の書き込み先:` の値, `## 前提` の `  - 未確認:` の行の一覧)。size_errors（M の軽量フロー）と first_errors（最初の承認）が共用する。"""
+    target = (deploy.scope_rows(text) or {}).get("QA の書き込み先", "")
+    return target, [m.group(0).strip() for m in UNCONFIRMED.finditer(COMMENT_BLOCK.sub("", section(text, "前提") or ""))]
+
+
 def size_errors(text):
     """軽量フローで通す大きさの ERROR。S か M だけを受け、M なら人に戻す 2 行（QA の書き込み先・未確認の前提）を挙げる。
     入口（light.py approve）と、相談役だけの承認し直し（autopilot.py approve --by-advisor）が共用する。"""
@@ -103,23 +109,21 @@ def size_errors(text):
         return ["軽量フローは `- 大きさ: S` か `- 大きさ: M` の spec だけで始める（予算も人が見ないので、小さい修正に限る）"]
     if size == "S":
         return []
-    errs = []
-    target = (deploy.scope_rows(text) or {}).get("QA の書き込み先", "")
-    if target:
-        errs.append(f"M の軽量フローは QA の書き込み先が空の spec だけ（書き込みは人が決める）: - QA の書き込み先: {target}")
-    return errs + [f"M の軽量フローは未確認の前提がある spec を通さない（人が確かめる）: {m.group(0).strip()}"
-                   for m in UNCONFIRMED.finditer(COMMENT_BLOCK.sub("", section(text, "前提") or ""))]
+    target, unconfirmed = human_rows(text)
+    errs = [f"M の軽量フローは QA の書き込み先が空の spec だけ（書き込みは人が決める）: - QA の書き込み先: {target}"] if target else []
+    return errs + [f"M の軽量フローは未確認の前提がある spec を通さない（人が確かめる）: {m}" for m in unconfirmed]
 
 
-def command_errors(text, after_approve=False):
+def command_errors(text, after_approve=False, first=False):
     """軽量フローの spec のデプロイ・ロールバックを許可リストで確かめる。合意ありでは承認のときに人がこの 2 行を見るが、
     軽量フローでは誰も見ない（block の後の返事も spec の全体を見たものではない）ので、agent の書いたコマンドを打たせない。
     - `## 自走の範囲` の見出し（この綴りのまま。コードブロックやコメントの中も数える）は 1 つだけで、コメントを外した後、`- <キー>: <値>` の行と空行だけ。`デプロイの起動` は「マージで自動」か「なし（マージした commit で QA）」か空、`ロールバック` は revert の PR か空
     - spec のほかの所（散文・綴りの違う見出しの節・閉じたコメント）に書いたコマンドは機械では拾わない。軽量フローの run では after-pr.md の 3・5 が
       「起動のコマンドとコマンドでの戻しは無い」と agent に言う（LLM の指示なので、守れているかは機械で確かめられない。限界）"""
+    head = "最初の承認では" if first else "軽量フローでは"  # first は壁打ち中の spec の最初の承認（軽量フローとは限らない）の断り文
     way = ("`autopilot.py block` で記録して人に戻る" if after_approve else
            "マージで自動に動く workflow か revert の PR にする（デプロイの workflow が無ければ起動を「なし（マージした commit で QA）」、"
-           "範囲がマージまで・PR までなら空でよい）か、合意ありで spec を作り直す")
+           "範囲がマージまで・PR までなら空でよい）" + ("" if first else "か、合意ありで spec を作り直す"))
     out = []
     raw = section(text, deploy.SCOPE_SECTION) or ""
     body = COMMENT_BLOCK.sub("", raw)
@@ -127,15 +131,26 @@ def command_errors(text, after_approve=False):
     if raw.count("<!--") != raw.count("-->"):  # 閉じていないコメントが、後ろのコメントの閉じまでを隠さないように
         bad.append("<!-- と --> の数が合わない")
     if bad:
-        out.append(f"軽量フローでは `## {deploy.SCOPE_SECTION}` に `- <キー>: <値>` の行のほかを書けない（{bad[0][:40]}）。{way}")
+        out.append(f"{head} `## {deploy.SCOPE_SECTION}` に `- <キー>: <値>` の行のほかを書けない（{bad[0][:40]}）。{way}")
     n = len(re.findall(rf"^## {re.escape(deploy.SCOPE_SECTION)}\s*$", text, re.M))  # 読み手は最初の節だけを見る（コードブロックの中も数える）
     if n > 1:
-        out.append(f"軽量フローでは `## {deploy.SCOPE_SECTION}` の節を 1 つにまとめる（{n} 個ある）。{way}")
+        out.append(f"{head} `## {deploy.SCOPE_SECTION}` の節を 1 つにまとめる（{n} 個ある）。{way}")
     rows = deploy.scope_rows(text) or {}
     allowed = {"デプロイの起動": (deploy.AUTO_DEPLOY, deploy.NO_DEPLOY), "ロールバック": (deploy.REVERT,)}
     found = {k for k in KEYS if (rows.get(k) or "") not in ("", *allowed[k])}
-    return out + [f"軽量フローでは `- {key}:` は「{'」か「'.join(allowed[key])}」か空だけにする"
+    return out + [f"{head} `- {key}:` は「{'」か「'.join(allowed[key])}」か空だけにする"
                   f"（人が見ないままコマンドを打つことになる）。{way}" for key in KEYS if key in found]
+
+
+def first_errors(text):
+    """壁打ち中の spec の最初の承認を相談役 2 段だけで通さない形（人の返事が要る）の ERROR。大きさは見ない。
+    QA の書き込み先が空でない・未確認の前提がある・playbook に iac を含む・デプロイの起動かロールバックが許可の形（command_errors）の外。"""
+    target, unconfirmed = human_rows(text)
+    errs = [f"QA の書き込み先が空でない（書き込みは人が決める）: - QA の書き込み先: {target}"] if target else []
+    errs += [f"未確認の前提がある（人が確かめる）: {m}" for m in unconfirmed]
+    if deploy.iac_playbook(text):
+        errs.append(f"playbook に {deploy.IAC} を含む（取り消しにくい IaC は人が見る）")
+    return [f"{e}。相談役だけでは最初の承認はできない。人の返事が要る" for e in errs + command_errors(text, first=True)]
 
 
 def reapproval_errors(s, text):
