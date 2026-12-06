@@ -1,0 +1,19 @@
+- commit: 08bda764ca3181bf9f844f9a16ffaae3f4a6bae3
+
+$ python3 -m pytest plugins/spec-autopilot/tests/test_advisor_approval.py plugins/spec-autopilot/tests/test_advisor_unverified.py plugins/spec-autopilot/tests/test_advisors.py plugins/spec-autopilot/tests/test_consent.py plugins/spec-autopilot/tests/test_goal.py plugins/spec-autopilot/tests/test_goal_child.py plugins/spec-autopilot/tests/test_goal_command.py plugins/spec-autopilot/tests/test_light.py plugins/spec-autopilot/tests/test_autopilot.py plugins/spec-autopilot/tests/test_autopilot_r3_equivalence.py plugins/spec-autopilot/tests/test_import_layers.py -q -n auto
+948 passed in 138.54s (0:02:18)
+
+$ .venv/bin/python3 .autopilot-qa/check.py
+.........                                                                [100%]
+9 passed in 5.85s
+R1 pass (6 本)
+R2 pass (3 本)
+（R1 の検査: 記録の後に spec を直す・fable-advisor が 承認: 否・別の spec の記録・advice-checker が先に起動・--goal --by-advisor で反証あり、のどれも ERROR で phase discovery のまま。--goal --by-advisor --queue は --queue の断り）
+
+$ git apply .autopilot-qa/mut-R1-1.patch（discovery のとき reply_errors を ([], []) に素通し）→ pytest plugins/spec-autopilot/tests/test_advisor_approval.py::test_approve_by_advisor_refuses_a_discovery_spec_without_the_record → git apply -R
+== before
+1 passed in 11.80s
+== mutated
+E       AssertionError: assert (0 == 1)
+E        +  where 0 = CompletedProcess(args=[...'--by', '前提を直した', '--by-advisor'], returncode=0, stdout='approved: 予算 30 分。ここから自走する\n', stderr='').returncode
+1 failed in 12.78s

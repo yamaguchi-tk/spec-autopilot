@@ -1,0 +1,28 @@
+- commit: 08bda764ca3181bf9f844f9a16ffaae3f4a6bae3
+
+$ python3 -m pytest plugins/spec-autopilot/tests/test_advisor_approval.py plugins/spec-autopilot/tests/test_advisor_unverified.py plugins/spec-autopilot/tests/test_advisors.py plugins/spec-autopilot/tests/test_consent.py plugins/spec-autopilot/tests/test_goal.py plugins/spec-autopilot/tests/test_goal_child.py plugins/spec-autopilot/tests/test_goal_command.py plugins/spec-autopilot/tests/test_light.py plugins/spec-autopilot/tests/test_autopilot.py plugins/spec-autopilot/tests/test_autopilot_r3_equivalence.py plugins/spec-autopilot/tests/test_import_layers.py -q -n auto
+948 passed in 138.54s (0:02:18)
+
+$ .venv/bin/python3 .autopilot-qa/check.py
+.........                                                                [100%]
+9 passed in 5.85s
+R1 pass (6 本)
+R2 pass (3 本)
+（R2 の検査: ロールバックがコマンドの spec と、--goal --by-advisor の iac の spec は人の返事が要る ERROR。範囲マージまで・起動なし（マージした commit で QA）・revert の PR の spec は相談役 2 段で通る）
+
+$ git apply .autopilot-qa/mut-R2-1.patch（cmd_approve の first_errors(text) を [] に）→ pytest ...::test_approve_by_advisor_leaves_a_discovery_spec_with_a_human_only_row_to_the_human → git apply -R
+== before
+4 passed in 50.28s
+== mutated
+（alarm 200 秒で時間切れ。判定できないので別の 1 か所で入れ直した）
+
+$ git apply .autopilot-qa/mut-R2-2.patch（first_errors の iac の判定を if False に）→ pytest "...::test_approve_by_advisor_leaves_a_discovery_spec_with_a_human_only_row_to_the_human[iac]" → git apply -R
+== before
+1 passed in 21.26s
+== mutated
+E       AssertionError: assert (0 == 1)
+E        +  where 0 = CompletedProcess(args=[...'--by', '前提を直した', '--by-advisor'], returncode=0, stdout='approved: 予算 30 分。ここから自走する\n', stderr='').returncode
+1 failed in 1.10s
+
+$ git status --short
+（空。変異は戻した）
