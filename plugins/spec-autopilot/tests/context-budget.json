@@ -1,5 +1,5 @@
 {
-  "CLAUDE.md": 4283,
+  "CLAUDE.md": 4430,
   "SessionStart hook (ADVISE + HEADER + OTHERS)": 2201,
   "plugins/spec-autopilot/README.md": 12327,
   "plugins/spec-autopilot/agents/advice-checker-fable.md": 1971,
@@ -31,7 +31,6 @@
   "plugins/spec-autopilot/references/playbooks/feature.md": 1134,
   "plugins/spec-autopilot/references/playbooks/iac.md": 2599,
   "plugins/spec-autopilot/references/playbooks/refactor.md": 1226,
-  "plugins/spec-autopilot/references/principles/no-waiting.md": 551,
   "plugins/spec-autopilot/references/small-prototype.md": 1809,
   "plugins/spec-autopilot/references/stages/b-agree.md": 8828,
   "plugins/spec-autopilot/references/stages/c-after-done.md": 2890,
