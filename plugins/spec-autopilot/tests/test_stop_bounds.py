@@ -195,9 +195,9 @@ def test_wrapper_runs_the_real_stop_py(tmp_path):
 def test_host_skips_the_wrapper_shell(tmp_path, slow_ps):
     """wrapper の shell を挟んでも、stop.py の祖先のうち shell でない最初のもの（起動した側）を host にする。"""
     body = (f"import sys\nsys.path.insert(0, {str(PLUGIN / 'hooks')!r})\nsys.path.insert(0, {str(PLUGIN / 'scripts')!r})\n"
-            "import stop\nprocs = stop._processes()\nprint(stop._host(procs))\n")
+            "import stop\nprocs = stop._processes(timeout=25)\nprint(stop._host(procs))\n")
     r = run_hook(fake_root(tmp_path, body), {})
-    assert r.stdout.strip() == str(os.getpid())
+    assert r.stdout.strip() == str(os.getpid()), r.stderr
 
 
 @pytest.mark.parametrize("retry", [False, True], ids=["first-stop", "stop-hook-active"])
