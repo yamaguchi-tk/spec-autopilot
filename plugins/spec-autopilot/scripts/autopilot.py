@@ -1034,9 +1034,9 @@ def queue_lint(d):
 def enqueue(d, s, by, session, warnings):
     name = after_name(d)
     deps = dependency_dirs(d, name, session) if name else []
-    if name and len(deps) == 1:  # 依る spec が done・block で記録から外れても引けるよう、承認のときに対を残す
-        remember(d, deps[0])
-    s.update(phase="queued", queued_from=s.get("phase"), queued_at=time.time(), approved_by=by, spec_sha256=sha(d), after=name)  # 手元のパスを残さないため名前だけ（利用する repo では state.json が commit されうる）
+    if name and len(deps) == 1: remember(d, deps[0])  # noqa: E701  依る spec が done・block で記録から外れても引けるよう、承認のときに対を残す
+    prev = [{k: s[k] for k in ("approved_at", "approved_by")}] if s.get("approved_at") is not None and isinstance(s.get("approved_by"), str) else []  # approved_by を上書きする前の承認を history に残す（着手の begin が写すのは上書き後の承認。朝の報告は approved_at が同じ行を 1 行にする）
+    s.update(phase="queued", queued_from=s.get("phase"), queued_at=time.time(), approved_by=by, spec_sha256=sha(d), after=name, history=[*(s.get("history") or []), *prev])  # 手元のパスを残さないため名前だけ（利用する repo では state.json が commit されうる）
     take_over(d, session, "承認")
     save_state(d, s)
     return report([], warnings, f"queued: 承認した。{NEXT} で承認した順に着手する（人の発言は要らない）")
@@ -1077,14 +1077,14 @@ def human_errors(s, scope):
 def scope_of(d): return scope_sha(section((d / "spec.md").read_text(encoding="utf-8"), "自走の範囲"))  # 今の節のハッシュ。承認のときの scope_sha256 と突き合わせる
 
 
-def reply_needed(s, d):  # block の後の spec が、相談役で承認し直せず人の返事が要る形か。承認の門（cmd_approve）と同じ 3 つ（軽量フローの大きさ・範囲の節・満たすかの列）を見る。block と status の案内が使う
+def reply_needed(s, d):  # block の後の spec が、相談役で承認し直せず人の返事が要る形か。承認の門（cmd_approve）と同じ 2 つ（軽量フローの大きさ・範囲の節と巡の上限）を見る。block と status の案内が使う
     text = (d / "spec.md").read_text(encoding="utf-8")
-    return reapproval_errors(s, text) or human_errors(s, scope_sha(section(text, "自走の範囲"))) or __import__("advisor_approval").fulfil_errors(s, text)
+    return reapproval_errors(s, text) or human_errors(s, scope_sha(section(text, "自走の範囲")))
 
 
 def advisor_gate_errors(s, text, scope, queued):  # 相談役だけで承認する前の門。壁打ち中の最初の承認と、block の後の承認し直しで見る形が違う
     if s.get("phase") == "discovery" and not queued: return first_errors(text)  # noqa: E701
-    return reapproval_errors(s, text) + (human_errors(s, scope) or __import__("advisor_approval").fulfil_errors(s, text))
+    return reapproval_errors(s, text) + human_errors(s, scope)
 
 
 def cmd_approve(a):
@@ -1109,7 +1109,7 @@ def cmd_approve(a):
         return report(errors, warnings, "")
     by = (advisor_approval.BY_PREFIX if a.by_advisor else "") + stages.masked(d, a.by)  # 承認の要約の手元のパスは伏せる（印は伏せる文の外）
     if a.goal: return goal.approve(d, by, scope, warnings, session)  # noqa: E701
-    advisor_approval.record_approval(s, text, scope, excused)  # 次の --by-advisor が突き合わせる控えと、数えなかった確かめられないの主張を state に置く（enqueue・begin はそのまま save する）
+    advisor_approval.record_approval(s, scope, excused)  # 次の --by-advisor が突き合わせる控えと、数えなかった確かめられないの主張を state に置く（enqueue・begin はそのまま save する）
     if child: s["parent"] = goal.parent_record(d)  # noqa: E701  spec.md が追われないブランチへ切り替えた後も、goal・次の子の承認が親のつながりを読めるように残す
     if a.queue: return enqueue(d, s, by, session, warnings)  # noqa: E701
     budget = begin(d, s, by, s.get("phase"))

@@ -9,6 +9,7 @@ from pathlib import Path
 
 import pytest
 
+from test_advisor_approval import both_ran  # noqa: F401
 from test_autopilot import (GOOD_SPEC, PLUGIN, approved, hand_off, implementer_ran, init_spec, make_done, repo, run, state,  # noqa: F401
                             stop_hook, user_says)
 
@@ -838,9 +839,10 @@ def test_the_morning_report_says_when_nothing_waits(repo):
 
 
 @pytest.mark.parametrize("by,line", [
-    ("OK", "承認者: 人"),
-    ("相談役（fable-advisor・advice-checker 反証なし）: OK", "承認者: 相談役（人は承認していない）"),
-    ("軽量フロー（人の承認なし）: 誤字を直す", "承認者: 軽量フロー（人の承認なし）")])
+    ("OK", "承認者: 人（OK）"),
+    ("相談役（fable-advisor・advice-checker 反証なし）: OK", "承認者: 相談役（人は承認していない）（OK）"),
+    ("相談役（fable-advisor・advice-checker 反証なし）: 軽量フロー（人の承認なし）: 誤字を直す", "承認者: 相談役（人は承認していない）（誤字を直す）"),
+    ("軽量フロー（人の承認なし）: 誤字を直す", "承認者: 軽量フロー（人の承認なし）（誤字を直す）")])
 def test_the_morning_report_puts_the_approver_line_outside_the_heading_and_the_dm_carries_it(repo, by, line):
     d = full_spec(repo, "PR まで", **{"通知": "Slack の DM"})
     s = state(d)
@@ -849,6 +851,48 @@ def test_the_morning_report_puts_the_approver_line_outside_the_heading_and_the_d
     lines = night(repo, "report", str(d)).stdout.splitlines()
     assert lines[0].startswith("## 朝の報告") and line not in lines[0] and lines[1] == line
     assert line in night(repo, "notify", str(d)).stdout
+
+
+def approver_lines(repo, d):
+    return [x for x in night(repo, "report", str(d)).stdout.splitlines() if x.startswith("承認者")]
+
+
+def reapprove_by_advisor(repo, d):
+    assert run(repo, "block", str(d), "--req", "R1", "--reason", "x", "--evidence", "y").returncode == 0
+    time.sleep(0.02)
+    (d / "spec.md").write_text((d / "spec.md").read_text(encoding="utf-8").replace("休憩中に遊べる", "休憩中に手軽に遊べる"), encoding="utf-8")
+    time.sleep(0.02)
+    both_ran(asked=d)
+    r = run(repo, "approve", str(d), "--by", "前提を直した", "--by-advisor")
+    assert r.returncode == 0, r.stdout + r.stderr
+
+
+def test_the_morning_report_lists_the_human_approval_then_the_advisor_reapproval_right_after_the_heading(repo):
+    d = full_spec(repo, "PR まで")
+    assert approver_lines(repo, d) == ["承認者: 人（OK）"]
+    reapprove_by_advisor(repo, d)
+    lines = night(repo, "report", str(d)).stdout.splitlines()
+    assert lines[0].startswith("## 朝の報告")
+    assert lines[1:3] == ["承認者: 人（OK）", "承認者: 相談役（人は承認していない）（前提を直した）"]
+    assert [x for x in lines if x.startswith("承認者")] == lines[1:3]
+
+
+def test_the_morning_report_keeps_two_human_approvals_with_the_same_summary_as_two_lines(repo):
+    d = full_spec(repo, "PR まで")
+    assert run(repo, "block", str(d), "--req", "R1", "--reason", "x", "--evidence", "y").returncode == 0
+    time.sleep(0.02)
+    user_says(repo)
+    assert run(repo, "approve", str(d), "--by", "OK").returncode == 0
+    assert approver_lines(repo, d) == ["承認者: 人（OK）", "承認者: 人（OK）"]
+
+
+def test_the_morning_report_lines_come_from_history_and_the_current_approval_and_skip_a_row_without_a_string_approved_by(repo):
+    d = full_spec(repo, "PR まで")
+    s = state(d)
+    s["history"] = [{"approved_at": 1.0, "approved_by": "最初"}, {"approved_at": 2.0, "approved_by": None}, "x", {"approved_at": 3.0, "approved_by": 5},
+                    {"approved_at": 1.0, "approved_by": "最初の写し"}, {"approved_at": None, "approved_by": "不明 1"}, {"approved_at": None, "approved_by": "不明 1"}]
+    (d / "state.json").write_text(json.dumps(s, ensure_ascii=False), encoding="utf-8")
+    assert approver_lines(repo, d) == ["承認者: 人（最初）", "承認者: 人（不明 1）", "承認者: 人（不明 1）", "承認者: 人（OK）"]
 
 
 def test_the_morning_report_has_no_approver_line_before_approval(repo):

@@ -137,8 +137,8 @@ def test_light_block_reapproved_by_advisor_keeps_the_light_mark(repo):
     assert s["phase"] == "building" and s["light"] is True and s["approved_by"].startswith(PREFIX)
 
 
-def test_light_block_with_a_requirement_moved_from_full_to_partial_asks_the_human(repo):
-    """軽量フローの承認も満たすかの列を控えるので、全部 から 一部 に動いた承認し直しは人の返事が要る（動かなければ通る）。"""
+def test_light_block_with_a_requirement_moved_from_full_to_partial_is_reapproved_by_the_advisor(repo):
+    """満たすかの列が 全部 から 一部 に動いた承認し直しも、軽量フローの spec は相談役 2 段で通る（範囲の節と大きさは今までどおり人の返事）。"""
     d = light_approved(repo)
     assert run(repo, "block", str(d), "--req", "R1", "--reason", "x", "--evidence", "x").returncode == 0
     time.sleep(0.02)
@@ -146,7 +146,9 @@ def test_light_block_with_a_requirement_moved_from_full_to_partial_asks_the_huma
     time.sleep(0.02)
     both_ran(asked=d)
     r = run(repo, "approve", str(d), "--by", "R1 を一部にした", "--by-advisor")
-    assert r.returncode == 1 and "人の返事" in r.stdout and "R1" in r.stdout and state(d)["phase"] == "blocked", r.stdout
+    assert r.returncode == 0, r.stdout + r.stderr
+    s = state(d)
+    assert s["phase"] == "building" and s["light"] is True and "fulfil" not in s
 
 
 def test_light_block_with_a_changed_scope_section_asks_the_human(repo):

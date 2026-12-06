@@ -1,6 +1,7 @@
 """朝の報告の行（report）と、spec の `- 通知:` の先への知らせ（notify）。deploy・transcript・stages・state のほかに scripts を import しない下の層。
 overnight.py（report・notify の CLI）と autopilot.py（done・block の後の報告と通知）が呼ぶ。"""
 import json
+import re
 import subprocess
 
 import transcript
@@ -9,7 +10,7 @@ from deploy import (
     scope_of, scope_rows, _awaits,
 )
 from stages import QA_ROW, TASK, requirements, strip_multiline_comments
-from state import approver_line, load_state
+from state import LIGHT_MARK, approver_line, load_state
 
 WORD = {"pass": "done", "fail": "失敗", "unverified": "確かめていない"}
 
@@ -51,12 +52,35 @@ def _excused(s):
     return [e for e in got if isinstance(e, dict) and isinstance(e.get("claim"), str) and isinstance(e.get("premise"), str)] if isinstance(got, list) else []
 
 
+ADVISOR_HEAD = re.compile(r"^相談役（[^）]*）: ")  # advisor_approval.BY_PREFIX の形
+
+
+def approver_lines(s):
+    """承認者の行（承認の前は []）。history の承認（approved_by が文字列の行）と今の承認を古い順に 1 行ずつ、
+    `承認者: <人・相談役・軽量フロー>（<承認の要約>）`。要約は approved_by から印の頭の文を除いた文。
+    同じ承認を 2 行にしない: approved_at が同じ行は先の 1 行だけ（approve --queue は着手の前に approved_by を上書きし、history に同じ approved_at の行を足す）。
+    approved_at が無い行は同じ承認と決められないので、要約が同じでも別の行にする。"""
+    rows = [h for h in s.get("history") or [] if isinstance(h, dict)] + [s]
+    out, seen = [], set()
+    for r in rows:
+        by, at = r.get("approved_by"), r.get("approved_at")
+        known = isinstance(at, (int, float)) and not isinstance(at, bool)
+        if not isinstance(by, str) or not by or (known and at in seen):
+            continue
+        if known:
+            seen.add(at)
+        summary = ADVISOR_HEAD.sub("", by, count=1)
+        summary = summary.removeprefix(LIGHT_MARK).removeprefix(": ").strip() if summary.startswith(LIGHT_MARK) else summary
+        out.append(approver_line({"approved_by": by}) + (f"（{summary}）" if summary else ""))
+    return out
+
+
 def _head_lines(d, s, parked, strict, unreadable):
     """朝の報告の頭の行（見出し・承認者〔承認の後だけ。見出しの外に置き、DM にも届ける〕・本番・人の判断を待つもの）。"""
     rollbacks = _rollbacks(s)
     waiting = _waiting(s, parked, rollbacks, unreadable)
     prod = (production_label(d, s) or deploy_view(d, s)) if strict else UNREADABLE_PROD
-    return [f"## 朝の報告: {d.name}", *([a] if (a := approver_line(s)) else []),
+    return [f"## 朝の報告: {d.name}", *approver_lines(s),
             f"本番: {prod or 'この夜はデプロイしていない'}" + (f"。戻した: {'、'.join(rollbacks)}" if rollbacks else ""),
             ("人の判断を待つもの: " + "、".join(waiting)) if waiting else "人の判断を待つものは無い",
             *[f"未確認の前提で数えなかった確かめられない: {e['claim']}（前提: {e['premise']}）" for e in _excused(s)]]
