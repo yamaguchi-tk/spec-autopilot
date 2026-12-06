@@ -642,3 +642,14 @@ def test_block_and_status_still_offer_the_advisor_reapproval_when_the_fulfil_col
     r = run(repo, "block", str(d), "--req", "R1", "--reason", "x", "--evidence", "x")
     assert r.returncode == 0 and "--by-advisor" in r.stdout and "相談役で承認し直せない" not in r.stdout, r.stdout
     assert "--by-advisor" in run(repo, "status", str(d)).stdout
+
+
+@pytest.mark.parametrize("old,new", [("- デプロイの起動:", "- デプロイの起動: コマンド: ./deploy.sh"), ("- ロールバック:", "- ロールバック: コマンド: ./rollback.sh")])
+def test_first_approval_refusal_for_a_command_row_does_not_speak_of_the_light_flow(old, new):
+    """最初の承認の断り文は、軽量フローでない spec に「軽量フローでは」「合意ありで spec を作り直す」と言わない。入口（light.py）の文は変わらない。"""
+    import light_rules
+    assert old in GOOD_SPEC
+    text = GOOD_SPEC.replace(old, new)
+    errs = light_rules.first_errors(text)
+    assert errs and all("人の返事が要る" in e and "軽量フローでは" not in e and "合意ありで spec を作り直す" not in e for e in errs), errs
+    assert all("軽量フローでは" in e and "合意ありで spec を作り直す" in e for e in light_rules.command_errors(text))
