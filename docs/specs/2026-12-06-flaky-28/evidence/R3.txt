@@ -1,0 +1,35 @@
+- commit: dd3ea3280b0a894698c325af1ea6c418c486a673
+
+（負荷: yes 160 本と `while :; do python3 -c pass; done` 48 本。R3 の 7 つのテストと、base で quick を使っていた 3 つのテストを -n 16 で回す。base は git archive e33788ff で .autopilot-qa/base-tree に写したもの）
+
+$ python3 .autopilot-qa/load.py tip 3
+load: (46.060546875, 59.05029296875, 57.5244140625)
+run 1 (tip): exit=0 load=235
+18 passed in 85.29s (0:01:25)
+run 2 (tip): exit=0 load=369
+18 passed in 118.42s (0:01:58)
+run 3 (tip): exit=0 load=348
+18 passed in 317.21s (0:05:17)
+R3 pass
+
+$ python3 -u .autopilot-qa/load.py base 3
+load: (300.4150390625, 295.822265625, 194.76416015625)
+run 1 (base): exit=1 load=291
+FAILED plugins/spec-autopilot/tests/test_qa_evidence.py::test_check_rejects_a_too_long_line_without_parsing_it[tasks-brackets]
+FAILED plugins/spec-autopilot/tests/test_qa_evidence.py::test_check_rejects_a_too_long_line_without_parsing_it[qa-spaces]
+FAILED plugins/spec-autopilot/tests/test_qa_evidence.py::test_check_rejects_a_too_large_file_without_parsing_it[qa.md]
+FAILED plugins/spec-autopilot/tests/test_overnight.py::test_stop_hook_releases_the_await_when_ps_cuts_the_command
+FAILED plugins/spec-autopilot/tests/test_autopilot.py::test_stop_hook_releases_when_input_arrived_after_a_live_timer[line1]
+FAILED plugins/spec-autopilot/tests/test_overnight.py::test_stop_hook_releases_while_the_await_process_lives
+FAILED plugins/spec-autopilot/tests/test_autopilot.py::test_stop_hook_releases_when_another_tool_follows_the_timer
+FAILED plugins/spec-autopilot/tests/test_overnight.py::test_the_wait_is_not_counted_in_the_budget
+FAILED plugins/spec-autopilot/tests/test_autopilot.py::test_stop_hook_releases_when_input_arrived_after_a_live_timer[line0]
+FAILED plugins/spec-autopilot/tests/test_autopilot.py::test_stop_hook_releases_when_input_arrived_after_a_live_timer[line3]
+FAILED plugins/spec-autopilot/tests/test_qa_evidence.py::test_check_rejects_a_too_large_file_without_parsing_it[tasks.md]
+11 failed, 7 passed in 65.04s (0:01:05)
+base: 1 回のうち 1 回が落ちた
+
+cmd: state.json の regression（dd3ea3280b0a894698c325af1ea6c418c486a673）を tip と照合して回帰テストを省いた（exit 0・846 passed・failed 0・error 0）
+
+$ python3 -m pytest -p no:cacheprovider -q -n 4 <差分で変えた test_agent_gate・test_anomalies・test_stages・test_stop_bounds の 6 テスト>
+9 passed in 15.85s

@@ -1,0 +1,26 @@
+- commit: dd3ea3280b0a894698c325af1ea6c418c486a673
+
+（実物の ps と、argv が `python3 <...>/overnight.py await <spec> --kind ci` の生きているプロセスで stop.awaiting を回した。
+R1a: started_at = 起動 + 5 秒、R1b: started_at = 起動 − 5 秒〔記録より 5 秒後に起動した pid の再利用〕、
+R1c: R1b と同じで、ps が 4 秒遅れて返る〔R2 と同じ負荷〕）
+
+$ python3 .autopilot-qa/check.py tip
+R1a pass
+R1b pass
+R1c fail: 起動が記録 + 5 秒のプロセスを、ps が 4 秒遅れたときに True（期待 False）
+R2b pass
+R2a pass
+
+$ python3 .autopilot-qa/check.py base
+R1a fail: started_at = 起動 + 5 秒の生きている await を False（期待 True）
+R1b pass
+R1c fail: 起動が記録 + 5 秒のプロセスを、ps が 4 秒遅れたときに True（期待 False）
+R2b pass
+R2a fail: ps が 4 秒遅れ、sleep が生きている timer を 'timer'（期待 'release'、4.1 秒）
+
+$ bash .autopilot-qa/mut.sh mut-R1-1 dd3ea3280b0a894698c325af1ea6c418c486a673 plugins/spec-autopilot/hooks/stop.py plugins/spec-autopilot/tests/test_overnight.py::test_awaiting_counts_a_process_started_before_or_up_to_3s_after_the_record
+（変異: awaiting の `now - elapsed <= rec["started_at"] + WINDOW_SEC` を True にする）
+E       AssertionError: assert True is False
+FAILED plugins/spec-autopilot/tests/test_overnight.py::test_awaiting_counts_a_process_started_before_or_up_to_3s_after_the_record[5s-after]
+FAILED plugins/spec-autopilot/tests/test_overnight.py::test_awaiting_counts_a_process_started_before_or_up_to_3s_after_the_record[4s-after]
+2 failed, 4 passed in 8.51s
