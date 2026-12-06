@@ -126,7 +126,8 @@ def judge_building(autopilot, d, s, record=True):
 def awaiting(deploy, d, now=None, processes=None):
     """spec の機械の待ち（overnight.py await）が生きているか。放すのは次のすべてを満たすときだけで、読めなければ False:
     記録（await.json）が読める・今が記録の期限より前・pid が host の子孫・argv に overnight.py と await と spec の絶対パス・
-    ps の経過時間が記録の開始時刻と前後 WINDOW_SEC で合う（pid の再利用と、別のセッションの await を数えない）。"""
+    ps の経過時間から求めた起動が記録の開始時刻の WINDOW_SEC 後より前（await は import と gh の後に開始時刻を記録するので、
+    起動は記録より前になる。遅れは負荷で伸びるので下限は見ない。記録より後に起動した pid の再利用と、別のセッションの await を数えない）。"""
     try:
         rec = deploy.await_record(d)
         now = time.time() if now is None else now
@@ -139,7 +140,7 @@ def awaiting(deploy, d, now=None, processes=None):
         _, elapsed, argv = procs[rec["pid"]]
         joined = " ".join(argv)
         return (any(Path(x).name == "overnight.py" for x in argv) and "await" in argv and (str(d) in joined or str(d.resolve()) in joined)
-                and abs(now - elapsed - rec["started_at"]) <= WINDOW_SEC)
+                and now - elapsed <= rec["started_at"] + WINDOW_SEC)
     except Exception:
         return False
 
@@ -381,6 +382,7 @@ def wait_state(payload, now=None, processes=_processes, deadline=None):
     if not isinstance(path, str) or not path:
         return None
     try:
+        fixed = now
         now = time.time() if now is None else now
         agents, timers, fresh, interim = scan(path, deadline)
         subagents = Path(path).parent / Path(path).stem / "subagents"
@@ -392,7 +394,7 @@ def wait_state(payload, now=None, processes=_processes, deadline=None):
         left = 5 if deadline is None else min(5, deadline - time.monotonic())
         procs = processes(timeout=left) if timers and left > 0 else None
         host = _host(procs) if procs else None
-        if host is not None and any(_sleeping(procs, host, t, now) for t in timers):
+        if host is not None and any(_sleeping(procs, host, t, time.time() if fixed is None else now) for t in timers):  # ps を読んだ後の時刻で比べる
             return "release"
         return "timer"
     except Exception:

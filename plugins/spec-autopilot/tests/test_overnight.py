@@ -405,16 +405,31 @@ def test_await_waits_for_every_named_workflow(repo, gh):
     assert r.returncode == 2  # apply がまだ起きていない
 
 
-def test_the_wait_is_not_counted_in_the_budget(repo, gh):
+def test_the_wait_is_not_counted_in_the_budget(repo, gh, monkeypatch):
+    """2 回の budget_view の時刻を固定し、awaits.jsonl の待ちの長さだけ経過が減ることを確かめる（実時間の差の幅を使わない）。"""
     import autopilot  # noqa: E402
     import deploy  # noqa: E402
+
+    class Frozen:
+        def __getattr__(self, name):
+            return getattr(time, name)
+
+        @staticmethod
+        def time():
+            return now
+
     d = full_spec(repo)
     gh.answers("pr view", [{"out": {"headRefOid": "h7"}}])
     gh.answers("pr checks", [checks("pending"), checks("pending"), checks("pass")])
+    now = time.time() + 3600
+    monkeypatch.setattr(deploy, "time", Frozen())
     before = deploy.budget_view(d, autopilot.load_state(d))[0]
-    # 待ちは 2 回で約 4 秒。並列の負荷でプロセスの起動が遅れても、待ちを数える退行（+4 秒）とは区別できる幅にする
-    assert ci_await(repo, d, "--interval", "2").returncode == 0
-    assert deploy.budget_view(d, autopilot.load_state(d))[0] < before + 2 / 60
+    assert ci_await(repo, d, "--interval", "1").returncode == 0
+    last = awaits(d)[-1]
+    waited = last["at"] - last["started_at"]
+    assert waited >= 1.5  # 待ちは 2 回の interval
+    after = deploy.budget_view(d, autopilot.load_state(d))[0]
+    assert after == pytest.approx(before - waited / 60)  # 待ちを数える退行なら after == before
 
 
 def test_await_refuses_a_relative_dir_and_a_spec_that_is_not_building(repo, gh):

@@ -465,9 +465,9 @@ def test_cli_does_not_count_a_peer_message_without_origin_as_the_human(repo, tmp
 ])
 def test_question_check_reads_long_text_in_linear_time(text, asked):
     """本文の問いの判定は、空白・強調・閉じ括弧の長い連なりでも後戻りせず、1 秒未満で終わる。"""
-    start = time.monotonic()
+    start = time.process_time()  # 壁時計は負荷で揺れるので、このプロセスの CPU 時間で測る
     assert tr._asks(text) is asked
-    assert time.monotonic() - start < 1
+    assert time.process_time() - start < 1
 
 
 def test_done_counts_the_transcript_moved_to_another_project_directory_by_the_session_id(repo, tmp_path):

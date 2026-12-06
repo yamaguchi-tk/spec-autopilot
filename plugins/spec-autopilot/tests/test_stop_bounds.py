@@ -114,9 +114,9 @@ def test_loop_sleep_matches_the_same_commands(cmd, polls):
 
 
 def test_loop_sleep_ends_quickly_on_a_long_command():
-    start = time.monotonic()
+    start = time.process_time()  # 壁時計は負荷で揺れるので、このプロセスの CPU 時間で測る
     tr._polls({"command": "while " * 200_000})
-    assert time.monotonic() - start < 2
+    assert time.process_time() - start < 2
 
 
 @pytest.mark.parametrize("exc", [SystemExit(1), KeyboardInterrupt()], ids=["SystemExit", "KeyboardInterrupt"])

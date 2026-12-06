@@ -581,18 +581,18 @@ def test_ran_stays_linear_on_command_lines_without_output():
     """Stop hook の時間の上限（30 秒）に収める。`$ ` の行だけが続く形で二乗にならない。"""
     import stages
     text = "- commit: x\n" + "$ a\n" * 20000
-    start = time.monotonic()
+    start = time.process_time()  # 壁時計は負荷で揺れるので、このプロセスの CPU 時間で測る
     assert stages.ran(text) is False
-    assert time.monotonic() - start < 2
+    assert time.process_time() - start < 2
     assert stages.ran(text + "ok\n") is True
 
 
 def test_head_rows_stay_linear_on_a_long_run_of_spaces_in_a_value():
     import stages
     text = "- commit: x" + " " * 200000 + "y\n$ a\nok\n"
-    start = time.monotonic()
+    start = time.process_time()
     assert stages.head_rows(text) == [("commit", "x" + " " * 200000 + "y")]
-    assert time.monotonic() - start < 2
+    assert time.process_time() - start < 2
     assert stages.head_rows("- 結果:  Confirmed \t\n- commit:abc\nx\n- z: 1\n") == [("結果", "Confirmed"), ("commit", "abc")]
 
 

@@ -73,12 +73,12 @@ GOOD_SPEC = """# 落ち物パズル
 """
 
 
-def run(cwd, *args, session="s1"):
+def run(cwd, *args, session="s1", timeout=None):
     """CLI を、Claude Code の Bash と同じくセッションの id を環境変数に入れて動かす（None なら入れない）。"""
     env = {k: v for k, v in os.environ.items() if k != "CLAUDE_CODE_SESSION_ID"}
     if session is not None:
         env["CLAUDE_CODE_SESSION_ID"] = session
-    return subprocess.run([sys.executable, str(CLI), *args], cwd=cwd, capture_output=True, text=True, env=env)
+    return subprocess.run([sys.executable, str(CLI), *args], cwd=cwd, capture_output=True, text=True, env=env, timeout=timeout)
 
 
 def stop_hook(cwd, payload=None, env=None):
@@ -2429,6 +2429,8 @@ def test_stop_hook_releases_when_input_arrived_after_a_live_timer(repo, tmp_path
     alive(path, "a1")
     assert blocks(repo, path)
     sleeper()
+    path = transcript(tmp_path, launched("a1"), *timer(ago=0), line)  # 上の hook が遅れても、timer は sleep の直後に張ったことにする
+    alive(path, "a1")
     assert not blocks(repo, path)
 
 
@@ -2464,6 +2466,8 @@ def test_stop_hook_releases_when_another_tool_follows_the_timer(repo, tmp_path, 
     alive(path, "a1")
     assert blocks(repo, path)
     sleeper()
+    path = transcript(tmp_path, launched("a1"), *timer(ago=0), later_tool())  # 上の hook が遅れても、timer は sleep の直後に張ったことにする
+    alive(path, "a1")
     assert not blocks(repo, path)
 
 

@@ -2,6 +2,7 @@
 payload を stdin で渡す入口と、hooks.json の command（答えを出さずに終わったときの deny）から確かめる。"""
 import json
 import os
+import resource
 import shutil
 import stat
 import subprocess
@@ -23,6 +24,11 @@ def fire(cwd, prompt, agent=IMPL, tool="Agent", stdin=None):
     payload = stdin if stdin is not None else json.dumps(
         {"tool_name": tool, "tool_input": {"subagent_type": agent, "prompt": prompt}, "cwd": str(cwd)})
     return subprocess.run([sys.executable, str(GATE)], input=payload, capture_output=True, text=True, timeout=30)
+
+
+def children_cpu():
+    r = resource.getrusage(resource.RUSAGE_CHILDREN)
+    return r.ru_utime + r.ru_stime
 
 
 def decision(r):
@@ -373,25 +379,23 @@ def test_gate_allows_an_open_dispatch_whose_path_touches_japanese_or_fullwidth_m
 
 
 def test_gate_stays_linear_on_long_lines_without_a_spec_in_them(repo):
-    import time
     d = dispatched(repo, building(repo))
     words = " ".join(f"w{i}" for i in range(4000))[:4000]
     slashes = "../" * 1300
     ja = ("実装する、規則を守る。" * 400)[:4000]
     for line in (words, slashes, "/" * 4000, ja, "a/" * 2000):
         prompt = "\n".join([line] * 4) + f"\nspec: {d}"
-        t = time.time()
+        t = children_cpu()  # 壁時計は負荷で揺れるので、子プロセスの CPU 時間で測る
         assert decision(fire(repo, prompt)) is None
-        assert time.time() - t < 3, line[:20]
+        assert children_cpu() - t < 3, line[:20]
 
 
 def test_gate_denies_quickly_on_a_long_line_without_any_spec(repo):
-    import time
     building(repo)
     prompt = "\n".join([" ".join(f"w{i}" for i in range(4000))[:4000]] * 4)
-    t = time.time()
+    t = children_cpu()
     kind, _ = decision(fire(repo, prompt))
-    assert kind == "deny" and time.time() - t < 3
+    assert kind == "deny" and children_cpu() - t < 3
 
 
 def test_gate_does_not_read_a_relative_path_out_of_the_middle_of_an_absolute_path(tmp_path, monkeypatch):
