@@ -1,0 +1,33 @@
+- commit: a1901914059a52f7d526f2e9131ba1e5b67dad87
+
+R1 と同じ一時の repo の組み立て（本物の autopilot.py・user_prompt.py・lineup.py を subprocess で回す）で、b に L のほかの ERROR を 1 つ入れて lineup.py next を回す。
+R2: b の `- 変える:` に a の先端に無い src/nowhere.js も書く（spec の QA の方向性のとおり）。
+R2b: b の「## 前提」に a の先端に無い `  - path: src/nowhere.js:1` を書く（影響範囲は通るので大きさ L も数えられる組み合わせ）。
+
+$ python3 .autopilot-qa/check_dep_l.py
+[base-R2] $ python3 .autopilot-qa/base/plugins/spec-autopilot/scripts/lineup.py next  (cwd=.autopilot-qa/runs/base-R2/repo)
+[base-R2] rc=0 phase(b)=blocked
+blocked: 2026-12-06-b（着手の時点で lint が通らない: `- 変える:` の src/nowhere.js が 照合の起点の commit 6cc8386d72c2（依る spec の先端）に無い（新しく作るなら `- 新規:` に書く））
+着手できる spec は無い
+[base-R2] blocked.reason: 着手の時点で lint が通らない: `- 変える:` の src/nowhere.js が 照合の起点の commit 6cc8386d72c2（依る spec の先端）に無い（新しく作るなら `- 新規:` に書く）
+[tip-R2] $ python3 plugins/spec-autopilot/scripts/lineup.py next  (cwd=.autopilot-qa/runs/tip-R2/repo)
+[tip-R2] rc=0 phase(b)=blocked
+blocked: 2026-12-06-b（着手の時点で lint が通らない: `- 変える:` の src/nowhere.js が 照合の起点の commit b856d4b57d92（依る spec の先端）に無い（新しく作るなら `- 新規:` に書く））
+着手できる spec は無い
+[tip-R2] blocked.reason: 着手の時点で lint が通らない: `- 変える:` の src/nowhere.js が 照合の起点の commit b856d4b57d92（依る spec の先端）に無い（新しく作るなら `- 新規:` に書く）
+[base-R2b] $ python3 .autopilot-qa/base/plugins/spec-autopilot/scripts/lineup.py next  (cwd=.autopilot-qa/runs/base-R2b/repo)
+[base-R2b] rc=0 phase(b)=blocked
+blocked: 2026-12-06-b（着手の時点で lint が通らない: `- 前提:` の確かめ方の src/nowhere.js が 照合の起点の commit fe5fc1c004e4（依る spec の先端）に無い / 大きさ L の spec は 1 本のまま合意しない。呼び出しの関係でまとまるファイルの塊ごとに spec を分け、それぞれを S か M にする（申告 M・数えた大きさ L（変える 6・呼び出し元 1・別の実装 0）））
+着手できる spec は無い
+[base-R2b] blocked.reason: 着手の時点で lint が通らない: `- 前提:` の確かめ方の src/nowhere.js が 照合の起点の commit fe5fc1c004e4（依る spec の先端）に無い / 大きさ L の spec は 1 本のまま合意しない。呼び出しの関係でまとまるファイルの塊ごとに spec を分け、それぞれを S か M にする（申告 M・数えた大きさ L（変える 6・呼び出し元 1・別の実装 0））
+[tip-R2b] $ python3 plugins/spec-autopilot/scripts/lineup.py next  (cwd=.autopilot-qa/runs/tip-R2b/repo)
+[tip-R2b] rc=0 phase(b)=blocked
+blocked: 2026-12-06-b（着手の時点で lint が通らない: `- 前提:` の確かめ方の src/nowhere.js が 照合の起点の commit 209037e8c38b（依る spec の先端）に無い）
+着手できる spec は無い
+[tip-R2b] blocked.reason: 着手の時点で lint が通らない: `- 前提:` の確かめ方の src/nowhere.js が 照合の起点の commit 209037e8c38b（依る spec の先端）に無い
+R1 pass
+R2 pass
+(exit=0)
+
+$ git status --short
+(出力なし)
