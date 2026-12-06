@@ -5,6 +5,7 @@ import pytest
 
 from test_autopilot import make_done, repo, run, state  # noqa: F401（repo は fixture）
 from test_deploy_failure import deploy, local_spec
+from test_rollback import base_commit, broken, rollback_pr  # noqa: F401
 from test_overnight import awaits, deploy_ok, full_spec, gh, git_head, merged_pr, night  # noqa: F401（gh は fixture）
 
 
@@ -144,3 +145,32 @@ def test_a_command_started_deploy_park_does_not_count_the_merge_before_a_records
     assert night(repo, "park", str(d), "--kind", "deploy", "--op", "deploy", "--reason", "夜はデプロイしない").returncode == 0
     r = run(repo, "check", str(d))
     assert "本番を smoke で確かめていない" not in r.stdout, r.stdout
+
+
+def production_line(repo, d):
+    return night(repo, "report", str(d)).stdout.splitlines()[2]
+
+
+def test_production_stays_confirmed_when_a_records_only_merge_follows_a_passing_smoke(repo, gh, tmp_path):
+    d = full_spec(repo)  # デプロイ後の要件がある spec
+    make_done(repo, d)
+    merge(repo, gh, d, 7, "m1", CODE)
+    await_deploy(repo, gh, d)
+    smoke_pass(repo, d, tmp_path)
+    assert "本番: 確かめた" in production_line(repo, d)
+    merge(repo, gh, d, 8, "m2", DOCS)
+    assert "本番: 確かめた" in production_line(repo, d)  # 記録だけのマージは本番を変えない
+    assert "本番を smoke で確かめていない" not in run(repo, "check", str(d)).stdout
+
+
+def test_production_stays_restored_when_a_records_only_merge_follows_a_confirmed_rollback(repo, gh, tmp_path):
+    d = full_spec(repo)
+    sha = broken(repo, gh, d, tmp_path)
+    head = rollback_pr(repo, gh, sha)
+    gh.answers("pr view", [docs_pr(head, head, CODE)])
+    assert night(repo, "merged", str(d), "--pr", "8", "--rollback", "--reason", "smoke が落ちた").returncode == 0
+    await_deploy(repo, gh, d)
+    smoke_pass(repo, d, tmp_path)
+    assert "本番: 戻して確かめた" in production_line(repo, d)
+    merge(repo, gh, d, 9, "m3", DOCS)
+    assert "本番: 戻して確かめた" in production_line(repo, d)
