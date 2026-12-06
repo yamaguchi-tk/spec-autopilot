@@ -1,0 +1,35 @@
+- commit: 4702fd294cfbe58307039a489a8ec81ab7837047
+
+偽の ps（.autopilot-qa/ps6/ps: `sleep 6` の後に /bin/ps を exec）を PATH の先頭に置いた。base は `git archive c801d371 plugins/spec-autopilot` を .autopilot-qa/base に展開した写し。
+tip のテストは自分の slow_ps fixture でさらに 6 秒の ps を前に置くので、tip の実行では ps は約 12 秒かかる。
+全体は `python3 .autopilot-qa/check.py` で回した（最後に `R1 pass`、終了コード 0）。
+
+$ cd .autopilot-qa/base/plugins/spec-autopilot && PATH=<worktree>/.autopilot-qa/ps6:$PATH python3 -m pytest -p no:cacheprovider -q tests/test_stop_bounds.py::test_host_skips_the_wrapper_shell
+F                                                                        [100%]
+>       assert r.stdout.strip() == str(os.getpid())
+E       assert '{"decision":...成果物を確かめて続ける"}' == '76049'
+E         + {"decision": "block", "reason": "spec-autopilot の Stop hook が判定を出さずに終わった（終了コード 1）。docs/specs の state.json と成果物を確かめて続ける"}
+FAILED tests/test_stop_bounds.py::test_host_skips_the_wrapper_shell - assert ...
+1 failed in 5.55s
+
+$ cd .autopilot-qa/base/plugins/spec-autopilot && PATH=<worktree>/.autopilot-qa/ps6:$PATH python3 -m pytest -p no:cacheprovider -q tests/test_autopilot.py::test_stop_reads_this_process_from_ps
+F                                                                        [100%]
+        procs = load_stop()._processes()
+>       assert procs[os.getpid()][0] == os.getppid()
+E       TypeError: 'NoneType' object is not subscriptable
+FAILED tests/test_autopilot.py::test_stop_reads_this_process_from_ps - TypeEr...
+1 failed in 5.36s
+
+$ cd plugins/spec-autopilot && PATH=<worktree>/.autopilot-qa/ps6:$PATH python3 -m pytest -p no:cacheprovider -q tests/test_stop_bounds.py::test_host_skips_the_wrapper_shell tests/test_autopilot.py::test_stop_reads_this_process_from_ps
+..                                                                       [100%]
+2 passed in 24.69s
+
+$ cd plugins/spec-autopilot && PATH=<worktree>/.autopilot-qa/ps6:$PATH python3 -m pytest -p no:cacheprovider -q tests/test_stop_bounds.py::test_host_skips_the_wrapper_shell tests/test_autopilot.py::test_stop_reads_this_process_from_ps
+..                                                                       [100%]
+2 passed in 24.67s
+
+$ cd plugins/spec-autopilot && PATH=<worktree>/.autopilot-qa/ps6:$PATH python3 -m pytest -p no:cacheprovider -q tests/test_stop_bounds.py::test_host_skips_the_wrapper_shell tests/test_autopilot.py::test_stop_reads_this_process_from_ps
+..                                                                       [100%]
+2 passed in 24.66s
+
+cmd: state.json の regression（4702fd294cfbe58307039a489a8ec81ab7837047）を tip と照合して回帰テストを省いた（command は spec の回帰テストと同じ、exit 0・passed 579・failed 0・error 0）
