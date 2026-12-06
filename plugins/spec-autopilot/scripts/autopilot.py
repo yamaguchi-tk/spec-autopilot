@@ -458,8 +458,9 @@ def size_notes(d, s):
     return out
 
 
-def size_errors(d, impact_text, stated, first_agreement, at_approve, goal_way=""):
-    """既存の repo の、申告した大きさと数えた大きさを突き合わせる。(errors, warnings) を返す。大きさは申告と数えた大きさの大きい側だけで決め、人の発言では小さくしない。L は初回の合意（first_agreement）でだけ止める。"""
+def size_errors(d, impact_text, stated, first_agreement, at_approve, goal_way="", at_start=False):
+    """既存の repo の、申告した大きさと数えた大きさを突き合わせる。(errors, warnings) を返す。大きさは申告と数えた大きさの大きい側だけで決め、人の発言では小さくしない。L は初回の合意（first_agreement）でだけ止める。
+    at_start は依る spec の着手の時点。spec を分けられる時点は過ぎているので、L は止めずに SPLIT_PR の NOTE にする（申告が数えた大きさより小さいときの ERROR も L では出さない）。"""
     if stated is None:
         return ["既存の repo では「## 制約」に `- 大きさ: <S|M|L>` を書く"], []
     try:
@@ -468,6 +469,8 @@ def size_errors(d, impact_text, stated, first_agreement, at_approve, goal_way=""
         return [str(e)], []
     if errors:
         return errors, []
+    if at_start and "L" in (stated, size):
+        return [], [f"{SPLIT_PR}（申告 {stated}・{detail}）"]
     if first_agreement and "L" in (stated, size):  # 合意し直しでは L を理由には止めない。実装はもう同じブランチにあり、spec を分けても PR は分かれない。PR は check --stage pr か done の NOTE で分けさせる
         return [f"{SPLIT_L}（申告 {stated}・{detail}）{goal_way}"], []
     if stated == "S" and diffed == 0:
@@ -537,13 +540,13 @@ def _existing_sections(text):
 
 
 def _existing_repo_lint(d, text, stated, size_err, flags):
-    """既存の repo の節と大きさの検査。(ERROR の一覧, NOTE の一覧) を返す。flags は (base, first_agreement, at_approve, goal_way)。"""
-    base, first_agreement, at_approve, goal_way = flags
+    """既存の repo の節と大きさの検査。(ERROR の一覧, NOTE の一覧) を返す。flags は (base, first_agreement, at_approve, goal_way, at_start)。"""
+    base, first_agreement, at_approve, goal_way, at_start = flags
     errors, impact_text = _existing_sections(text)
     if size_err:
         return errors, []
     if base:
-        more_err, size_warn = size_errors(d, impact_text, stated, first_agreement, at_approve, goal_way)
+        more_err, size_warn = size_errors(d, impact_text, stated, first_agreement, at_approve, goal_way, at_start)
         return errors + more_err, size_warn
     # 依る spec の承認: 数えるのは着手のとき。行の形と申告だけを見る
     errors += impact(repo_root(d), None, impact_text, commit=False)[1]
@@ -591,9 +594,10 @@ def lint(d, at_approve=False, preflight=False, base=None, ahead=0, goal=False):
     errors += ([size_err] if size_err else []) + __import__("playbooks").lint(constraints)
     first_agreement = load_state(d).get("phase") in ("discovery", "queued") and not goal  # L を止めるのは初回の合意だけ。目的の spec（--goal）は止めない
     goal_way = _goal_way(d, stated)
+    at_start = bool(base and load_state(d).get("phase") == "queued" and after_name(d))  # 依る spec の着手（承認の lint は base が偽）
     errors += [DEPENDENT_SMALL] if first_agreement and stated == "S" and after_name(d) else []  # 前の spec の変更が載っていない木には試作を作れない
     if not is_new_repo(load_state(d)):
-        more_err, more_warn = _existing_repo_lint(d, text, stated, size_err, (base, first_agreement, at_approve, goal_way))
+        more_err, more_warn = _existing_repo_lint(d, text, stated, size_err, (base, first_agreement, at_approve, goal_way, at_start))
         errors += more_err
         warnings += more_warn
     elif first_agreement and stated == "L":

@@ -1,0 +1,39 @@
+- commit: 7317b89f91e1149cf42ec4c619e3ac1455a1770a
+
+R1 と同じ一時の repo の組み立て（本物の autopilot.py・user_prompt.py・lineup.py を subprocess で回す）で、b に L のほかの ERROR を 1 つ入れて lineup.py next を回す。
+R2: b の `- 変える:` に a の先端に無い src/nowhere.js も書く（spec の QA の方向性のとおり）。
+R2b: b の「## 前提」に a の先端に無い `  - path: src/nowhere.js:1` を書く（影響範囲は通るので大きさ L も数えられる組み合わせ）。
+
+$ python3 .autopilot-qa/check_dep_l.py
+[base-R2] $ python3 .autopilot-qa/base/plugins/spec-autopilot/scripts/lineup.py next  (cwd=.autopilot-qa/runs/base-R2/repo)
+[base-R2] rc=0 phase(b)=blocked
+blocked: 2026-12-06-b（着手の時点で lint が通らない: `- 変える:` の src/nowhere.js が 照合の起点の commit 022e828e0184（依る spec の先端）に無い（新しく作るなら `- 新規:` に書く））
+[base-R2] blocked.reason: 着手の時点で lint が通らない: `- 変える:` の src/nowhere.js が 照合の起点の commit 022e828e0184（依る spec の先端）に無い（新しく作るなら `- 新規:` に書く）
+[tip-R2] $ python3 plugins/spec-autopilot/scripts/lineup.py next  (cwd=.autopilot-qa/runs/tip-R2/repo)
+[tip-R2] rc=0 phase(b)=blocked
+blocked: 2026-12-06-b（着手の時点で lint が通らない: `- 変える:` の src/nowhere.js が 照合の起点の commit 65340af99c0b（依る spec の先端）に無い（新しく作るなら `- 新規:` に書く））
+[tip-R2] blocked.reason: 着手の時点で lint が通らない: `- 変える:` の src/nowhere.js が 照合の起点の commit 65340af99c0b（依る spec の先端）に無い（新しく作るなら `- 新規:` に書く）
+[base-R2b] $ python3 .autopilot-qa/base/plugins/spec-autopilot/scripts/lineup.py next  (cwd=.autopilot-qa/runs/base-R2b/repo)
+[base-R2b] rc=0 phase(b)=blocked
+blocked: 2026-12-06-b（着手の時点で lint が通らない: `- 前提:` の確かめ方の src/nowhere.js が 照合の起点の commit 688349d6ddae（依る spec の先端）に無い / 大きさ L の spec は 1 本のまま合意しない。呼び出しの関係でまとまるファイルの塊ごとに spec を分け、それぞれを S か M にする（申告 M・数えた大きさ L（変える 6・呼び出し元 1・別の実装 0）））
+[base-R2b] blocked.reason: 着手の時点で lint が通らない: `- 前提:` の確かめ方の src/nowhere.js が 照合の起点の commit 688349d6ddae（依る spec の先端）に無い / 大きさ L の spec は 1 本のまま合意しない。呼び出しの関係でまとまるファイルの塊ごとに spec を分け、それぞれを S か M にする（申告 M・数えた大きさ L（変える 6・呼び出し元 1・別の実装 0））
+[tip-R2b] $ python3 plugins/spec-autopilot/scripts/lineup.py next  (cwd=.autopilot-qa/runs/tip-R2b/repo)
+[tip-R2b] rc=0 phase(b)=blocked
+blocked: 2026-12-06-b（着手の時点で lint が通らない: `- 前提:` の確かめ方の src/nowhere.js が 照合の起点の commit 3e60afda5b52（依る spec の先端）に無い）
+[tip-R2b] blocked.reason: 着手の時点で lint が通らない: `- 前提:` の確かめ方の src/nowhere.js が 照合の起点の commit 3e60afda5b52（依る spec の先端）に無い
+R1 pass
+R2 pass
+(exit=0)
+
+tip の test_lineup.py を faec92b4（実装の前）の scripts の写しに置いて回し、足したテストが変更の前に落ちることを確かめた:
+$ python3 -m pytest .autopilot-qa/base/plugins/spec-autopilot/tests/test_lineup_tip.py -k counted_large -q -p no:cacheprovider
+E           の先端）に無い / 大きさ L の spec は 1 本のまま合意しない。呼び出しの関係でまとまるファイルの塊ごとに spec を分け、それぞれを S か M にする（申告 M・数えた大きさ L（変える 6・呼び出し元 1・別の実装 0））
+.autopilot-qa/base/plugins/spec-autopilot/tests/test_lineup_tip.py:1047: AssertionError
+FAILED .autopilot-qa/base/plugins/spec-autopilot/tests/test_lineup_tip.py::test_next_starts_a_dependent_spec_counted_large_at_start_and_says_to_split_the_pr_in_a_note
+FAILED .autopilot-qa/base/plugins/spec-autopilot/tests/test_lineup_tip.py::test_next_blocks_a_dependent_spec_counted_large_when_a_premise_path_is_not_on_the_tip_of_the_dependency
+2 failed, 1 passed, 125 deselected in 9.92s
+$ python3 -m pytest plugins/spec-autopilot/tests/test_lineup.py -k counted_large -q -p no:cacheprovider
+3 passed, 125 deselected in 16.40s
+
+$ git status --short
+(出力なし)
