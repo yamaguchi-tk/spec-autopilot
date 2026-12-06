@@ -1,0 +1,43 @@
+- commit: 3265425f5f03ad6fc6584afa087f8fcd5d77c89b
+cmd: state.json の regression（3265425f5f03ad6fc6584afa087f8fcd5d77c89b）を tip と照合して回帰テストを省いた（617 passed、failed 0、error 0）
+$ python3 .autopilot-qa/check.py   （R2 の行。tip の deploy.py の関数に state と待ちの記録を直に渡し、差分で足した test_records_merge.py を偽の gh で merged・await・park・qa・check の入口から回した）
+  ok  deploys_of_last_merge 実装の後に記録だけ: 期待 [20] 実際 [20]
+  ok  deploys_of_last_merge 全部記録だけ: 期待 [] 実際 []
+  ok  deploys_of_last_merge 記録だけ無し: 期待 [] 実際 []
+  ok  production 確かめた後の記録だけ（対照: 記録だけ無し）: 期待 '確かめた' 実際 '確かめた'
+  ok  production 確かめた後の記録だけ: 期待 '確かめた' 実際 '確かめた'
+  ok  production 戻して確かめた後の記録だけ: 期待 '戻して確かめた' 実際 '戻して確かめた'
+  ok  production 失敗を積んで smoke（対照: 記録だけ無し）: 期待 '確かめた' 実際 '確かめた'
+  ok  production 失敗の後に記録だけをマージし、積んで smoke: 期待 '確かめた' 実際 '確かめた'
+  ok  production_errors 失敗の後に記録だけをマージし、積んで smoke: 期待 [] 実際 []
+  ok  production_errors 起動がコマンドで積んだ（対照: 記録だけ無し）: 期待 [] 実際 []
+  ok  production_errors 起動がコマンドで、記録だけのマージの後に積んだ: 期待 [] 実際 []
+  ok  production smoke の fail の後に記録だけ: 期待 '壊れたまま' 実際 '壊れたまま'
+  ok  production 失敗を積んで smoke の fail、その後に記録だけ: 期待 '壊れたまま' 実際 '壊れたまま'
+  ok  production 起動がコマンドで、記録だけの後に積み、その後にコードのマージ: 期待 '分からない' 実際 '分からない'
+  ok  production 起動がコマンドで、記録だけの後に積み、smoke の pass（記録だけ無しで積んだ対照と同じ）: 期待 None 実際 None
+  ok  deploy_view 実装の後に記録だけ: 期待 'デプロイした（本番の中身は確かめていない）' 実際 'デプロイした（本番の中身は確かめていない）'
+  ok  exempt_kinds 実装のマージの待ちの上限の後に記録だけ: 期待 True 実際 True
+  ok  exempt_kinds 記録だけ無しで前のマージの上限は数えない: 期待 False 実際 False
+  ok  exempt_kinds deploy の park の後に記録だけ: 期待 True 実際 True
+  ok  exempt_kinds deploy の park の後にコード: 期待 False 実際 False
+  ok  test_records_merge.py: 16 passed in 34.22s
+R2 pass
+$ bash .autopilot-qa/mut-R2.sh 1 plugins/spec-autopilot/tests/test_records_merge.py::test_a_parked_failed_deploy_with_a_passing_smoke_confirms_production_across_a_records_only_merge   （_check_events の deploy_position を外す変異）
+--- 変異の前
+2 passed in 5.47s
+--- 変異の後
+E       AssertionError: ERROR: R2 は段がデプロイ後なのに、最後のマージの commit のデプロイを確かめた記録が無い（pass にできない）
+E       assert '本番を smoke で確かめていない' not in 'ERROR: R2 は...ck で人に示す））\n'
+FAILED plugins/spec-autopilot/tests/test_records_merge.py::test_a_parked_failed_deploy_with_a_passing_smoke_confirms_production_across_a_records_only_merge[records-only-merge-before-the-park]
+1 failed, 1 passed in 5.36s
+reverted
+$ bash .autopilot-qa/mut-R2.sh 2 plugins/spec-autopilot/tests/test_records_merge.py::test_a_command_started_deploy_park_does_not_count_the_merge_before_a_records_only_merge   （_merge_events の deploy_position を外す変異）
+--- 変異の前
+2 passed in 4.53s
+--- 変異の後
+E       AssertionError: ERROR: R2 は段がデプロイ後なのに、最後のマージの commit のデプロイを確かめた記録が無い（pass にできない）
+E       assert '本番を smoke で確かめていない' not in 'ERROR: R2 は...ck で人に示す））\n'
+FAILED plugins/spec-autopilot/tests/test_records_merge.py::test_a_command_started_deploy_park_does_not_count_the_merge_before_a_records_only_merge[records-only-merge-before-the-park]
+1 failed, 1 passed in 4.61s
+reverted

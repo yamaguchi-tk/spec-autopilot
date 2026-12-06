@@ -296,10 +296,41 @@ def deploy_stage(d):
     return bool(stages.deployed_reqs(text)) or not ROLLBACK_CMD.match((scope_rows(text) or {}).get("デプロイの起動") or "")
 
 
+RECORDS_PATHS = ("docs/specs/", "docs/adr/")  # 記録だけのマージと読む置き場（広げない）
+
+
+def records_only(v):
+    """gh pr view --json files,changedFiles の答えが、変えたファイル全部が RECORDS_PATHS の下で、移動（RENAMED）を含まず、
+    files が欠けていない（changedFiles と同じ数）か。確かめられなければ False（普通のマージ）。"""
+    files, n = v.get("files"), v.get("changedFiles")
+    if not isinstance(files, list) or not files or isinstance(n, bool) or n != len(files):
+        return False
+    return all(isinstance(f, dict) and isinstance(f.get("path"), str) and f["path"].startswith(RECORDS_PATHS)
+               and ".." not in f["path"].split("/") and f.get("changeType") not in (None, "RENAMED") for f in files)
+
+
+def deploy_position(s, upto):
+    """先頭から upto 個のマージの中で、デプロイの確かめが数える最後のマージの位置（1 から）。記録だけでない最後のマージ。
+    全部記録だけなら upto 個目。マージが無ければ 0。"""
+    merges = (s.get("merges") or [])[:upto]
+    return next((n for n in range(len(merges), 0, -1) if not merges[n - 1].get("records_only")), len(merges))
+
+
+def last_deploy_position(s):
+    """デプロイの確かめが数える最後のマージの位置（1 から）。記録だけでない最後のマージ。全部記録だけなら最後のマージ。マージが無ければ 0。"""
+    return deploy_position(s, len(s.get("merges") or []))
+
+
+def last_deploy_merge(s):
+    """デプロイの確かめが数える最後のマージの記録（無ければ None）。"""
+    n = last_deploy_position(s)
+    return s["merges"][n - 1] if n else None
+
+
 def deploy_parked(s):
-    """最後のマージの後に、要件を名指ししない deploy の park を積んだか。"""
-    n = len(s.get("merges") or [])
-    return any(p.get("kind") == "deploy" and not p.get("req") and p.get("merges", 0) == n for p in s.get("parked") or [])
+    """デプロイの確かめが数える最後のマージの後に、要件を名指ししない deploy の park を積んだか。"""
+    n = last_deploy_position(s)
+    return any(p.get("kind") == "deploy" and not p.get("req") and p.get("merges", 0) >= n for p in s.get("parked") or [])
 
 
 def failed_deploys(d, s):
@@ -335,11 +366,11 @@ def deploy_smoke(d, s):
 def deploy_view(d, s):
     """デプロイ後の要件が無い spec の朝の報告の「本番:」の値（production() が None のとき）。
     積んだことを「デプロイが起きなかった」と読むのは、起動がコマンドのときだけ（マージで自動なら、落ちて積んだ）。"""
-    merges = s.get("merges") or []
+    last = last_deploy_merge(s)
     by_command = bool(ROLLBACK_CMD.match((scope_rows((d / "spec.md").read_text(encoding="utf-8")) or {}).get("デプロイの起動") or ""))
-    if not deploy_stage(d) or not merges or (by_command and deploy_parked(s)):
+    if not deploy_stage(d) or not last or (by_command and deploy_parked(s)):
         return None
-    sha = merges[-1].get("sha")
+    sha = last.get("sha")
     results = [a.get("result") for a in awaits(d, s) if a.get("kind") == "deploy" and a.get("sha") == sha]
     failed, smoke = deploy_smoke(d, s)
     if "success" in results:
@@ -355,11 +386,12 @@ def deploy_workflows(text):
 
 
 def deploys_of_last_merge(d, s):
-    merges = s.get("merges") or []
-    if not merges:
+    """記録だけでない最後のマージ（last_deploy_merge）の commit のデプロイの成功の時刻。"""
+    last = last_deploy_merge(s)
+    if not last:
         return []
     return [a["at"] for a in awaits(d, s) if a.get("kind") == "deploy" and a.get("result") == "success"
-            and a.get("sha") == merges[-1].get("sha")]
+            and a.get("sha") == last.get("sha")]
 
 
 def stage_errors(d, s, rows, stage="all"):
@@ -367,8 +399,9 @@ def stage_errors(d, s, rows, stage="all"):
     parked = {p.get("req") for p in parked_ops(d, s) if p.get("req")}
     deployed = qa_origins(d, s)
     merges = s.get("merges") or []
+    last = last_deploy_merge(s) if deploy_stage(d) else merges[-1] if merges else None  # デプロイの段が無い spec（no_deploy を含む）は最後のマージのまま
     errors = stages.check(d, rows, parked, max(deployed) if deployed else None, stage,
-                          merges[-1].get("sha") if merges else None, s.get("reviews") or [], s.get("approved_at"), no_deploy(d))
+                          last.get("sha") if last else None, s.get("reviews") or [], s.get("approved_at"), no_deploy(d))
     if going_back(s):
         late = stages.deployed_reqs((d / "spec.md").read_text(encoding="utf-8"))
         errors += [f"{rid} は段がデプロイ後で、本番は spec のマージを戻した後なので pass にしない（unverified にして park で積む）"
@@ -377,8 +410,8 @@ def stage_errors(d, s, rows, stage="all"):
 
 
 def going_back(s):
-    """最後に本番の中身を変えた記録（マージ・コマンドでの戻し）が戻しか。戻す PR のマージは、デプロイの前でも戻しの側に数える。"""
-    changes = [(float(m.get("at", 0)), bool(m.get("rollback"))) for m in s.get("merges") or []]
+    """最後に本番の中身を変えた記録（マージ・コマンドでの戻し）が戻しか。戻す PR のマージは、デプロイの前でも戻しの側に数える。記録だけのマージは数えない。"""
+    changes = [(float(m.get("at", 0)), bool(m.get("rollback"))) for m in s.get("merges") or [] if not _records_only(m)]
     changes += [(float(r.get("at", 0)), True) for r in s.get("rolled_back") or []]
     return bool(changes) and max(changes)[1]
 
@@ -388,12 +421,18 @@ def _deploy_parks(s):
     return [p for p in s.get("parked") or [] if p.get("kind") == "deploy" and not p.get("req")]
 
 
+def _records_only(m):
+    """本番の中身を変えていない記録だけのマージ（戻すマージは、記録だけに見えても数える）。"""
+    return bool(m.get("records_only")) and not m.get("rollback")
+
+
 def _merge_events(s, text):
-    """マージの記録。デプロイの起動がコマンドの spec は、デプロイを待たずに積んだ後のマージ（戻すマージを除く）を、本番を変えていないので数えない。"""
+    """マージの記録。デプロイの起動がコマンドの spec は、デプロイを待たずに積んだ後のマージ（戻すマージを除く）を、本番を変えていないので数えない。
+    記録だけのマージも数えない。"""
     by_command = bool(ROLLBACK_CMD.match((scope_rows(text) or {}).get("デプロイの起動") or ""))
-    parked = {p.get("merges") for p in _deploy_parks(s)}
+    parked = {deploy_position(s, p.get("merges", 0)) for p in _deploy_parks(s)}  # park が指すのは、積んだ時点の記録だけでない最後のマージ
     return [(float(m.get("at", 0)), "merge", m) for n, m in enumerate(s.get("merges") or [], 1)
-            if not (by_command and n in parked) or m.get("rollback")]
+            if (not (by_command and n in parked) or m.get("rollback")) and not _records_only(m)]
 
 
 def _change_events(d, s, text, at_of):
@@ -406,7 +445,7 @@ def _change_events(d, s, text, at_of):
 def _check_events(s):
     """本番を確かめる記録: 戻さずに積んだ deploy の park と smoke。"""
     merges = s.get("merges") or []
-    events = [(float(p["at"]), "parked", merges[p["merges"] - 1]) for p in _deploy_parks(s)
+    events = [(float(p["at"]), "parked", merges[deploy_position(s, p["merges"]) - 1]) for p in _deploy_parks(s)
               if 0 < p.get("merges", 0) <= len(merges) and "at" in p]
     return events + [(float(q["at"]), "smoke", q.get("smoke")) for q in s.get("qa_runs") or [] if "smoke" in q]
 
@@ -650,11 +689,15 @@ def parked_ops(d, s, strict=True):
 
 def exempt_kinds(d, s, strict=True):
     """段（merge・deploy・qa）を免除する積んだ操作の kind。要件を名指しした park は、その要件だけの話なので段を免除しない。
-    park は最後のマージの後に積んだものだけ、deploy の待ちの上限は最後のマージの commit のものだけを数える。"""
+    park は最後のマージの後に積んだものだけ（deploy は、記録だけでない最後のマージの後に積んだもの）、
+    deploy の待ちの上限は記録だけでない最後のマージの commit のものだけを数える。"""
     merges = s.get("merges") or []
-    last = merges[-1].get("sha") if merges else None
-    kinds = {p.get("kind") for p in s.get("parked") or [] if not p.get("req") and p.get("merges", 0) == len(merges)}
-    kinds |= {a.get("kind") for a in carry.this_round_timeouts(awaits(d, s, strict), s) if a.get("kind") == "deploy" and a.get("sha") == last}
+    deploy_merge = last_deploy_merge(s) or {}
+    first = last_deploy_position(s)
+    kinds = {p.get("kind") for p in s.get("parked") or [] if not p.get("req")
+             and (p.get("merges", 0) >= first if p.get("kind") == "deploy" else p.get("merges", 0) == len(merges))}
+    kinds |= {a.get("kind") for a in carry.this_round_timeouts(awaits(d, s, strict), s)
+              if a.get("kind") == "deploy" and a.get("sha") == deploy_merge.get("sha")}
     since = float(merges[-1].get("at", 0)) if merges else 0
     if any(a.get("kind") == "review" and a["at"] > since for a in carry.this_round_timeouts(awaits(d, s, strict), s)):
         kinds.add("merge")  # 承認の待ちが朝まで届かなかったマージは、人の判断を待つものとして積む
