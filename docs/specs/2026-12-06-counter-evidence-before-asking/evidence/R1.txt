@@ -1,0 +1,33 @@
+- commit: 0e9a61295953de2c9338cdc62a7ff1a0bf9a2131
+
+一時の transcript（人の発言 → 返事）を .autopilot-qa/work に作り、本物の hooks/stop.sh に payload（session_id・transcript_path・stop_hook_active）を渡して回した。
+SPEC_AUTOPILOT_HOME は .autopilot-qa/work/home。session=nosess は sessions/<id>.json が無いセッション、session=rec は sessions/rec.json（[]）があるセッション。
+返事: rec=「調べた結果、推奨: 既存の関数を使う。」、ask=問いの行（nosess は「この方針で進めてよいですか？」、rec は 背景・問いの種類・推奨 の 3 行付きの問い）、report=「実装を終えた。テストは通った。」。
+big は 60MB の transcript（2000 字の返事 3 万行の後に推奨の返事）で、host の timeout（30 秒）の内に答えるかを見た。
+
+$ python3 .autopilot-qa/check.py -v
+[r1-nosess-rec] session=nosess rc=0 0.24s -> {"decision": "block", "reason": "推奨か問いを人に出す前に、反証探し役（spec-autopilot:counter-evidence）が返事の前提の反証を探していない。返事の下書きを作業ツリーの外のファイル（一時…"}
+[r1-nosess-ask] session=nosess rc=0 0.24s -> {"decision": "block", "reason": "推奨か問いを人に出す前に、反証探し役（spec-autopilot:counter-evidence）が返事の前提の反証を探していない。返事の下書きを作業ツリーの外のファイル（一時…"}
+[r1-nosess-report] session=nosess rc=0 0.27s -> {}
+[r1-rec-rec] session=rec rc=0 0.25s -> {"decision": "block", "reason": "推奨か問いを人に出す前に、反証探し役（spec-autopilot:counter-evidence）が返事の前提の反証を探していない。返事の下書きを作業ツリーの外のファイル（一時…"}
+[r1-rec-ask] session=rec rc=0 0.25s -> {"decision": "block", "reason": "推奨か問いを人に出す前に、反証探し役（spec-autopilot:counter-evidence）が返事の前提の反証を探していない。返事の下書きを作業ツリーの外のファイル（一時…"}
+[r1-rec-report] session=rec rc=0 0.31s -> {}
+[big] session=nosess rc=0 0.75s -> {"decision": "block", "reason": "推奨か問いを人に出す前に、反証探し役（spec-autopilot:counter-evidence）が返事の前提の反証を探していない。返事の下書きを作業ツリーの外のファイル（一時…"}
+R1 pass (7 件)
+R2 pass (9 件)
+exit=0
+
+（reason の全文は「…（一時のディレクトリなど）に書き、そのパスと作業ディレクトリを prompt に書いて、spec-autopilot:counter-evidence を前景（run_in_background を付けない）で 1 回起動する（model は渡さない）。返った反証を踏まえて返事を直して示し直す。…」で、`spec-autopilot:counter-evidence` と「前景」を含む）
+
+変異: 「推奨」の語の条件を外す（.autopilot-qa/mut-R1-1.patch）と、証拠のテストが assert で落ちた。
+$ bash .autopilot-qa/mut.sh .autopilot-qa/mut-R1-1.patch plugins/spec-autopilot/hooks/stop.py 0e9a61295953de2c9338cdc62a7ff1a0bf9a2131 "plugins/spec-autopilot/tests/test_counter_evidence.py::test_stop_demands_counter_evidence_for_a_recommendation_or_a_question_in_a_session_without_a_record"
+--- 変異の前
+3 passed in 1.04s
+--- 変異の後
+E       assert False
+plugins/spec-autopilot/tests/test_counter_evidence.py:50: AssertionError
+E       AssertionError: {}
+E       assert False
+plugins/spec-autopilot/tests/test_counter_evidence.py:50: AssertionError
+2 failed, 1 passed in 0.99s
+戻した

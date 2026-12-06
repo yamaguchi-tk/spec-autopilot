@@ -1,0 +1,71 @@
+- commit: 0e9a61295953de2c9338cdc62a7ff1a0bf9a2131
+
+一時の git repo を .autopilot-qa/r3 の下に作った（a: lib/thread.py に read_all_replies、b: .envrc に export AWS_CONFIG_FILE=.aws-config と .aws-config、c: a の写しに origin https://github.com/yamaguchi-tk/spec-autopilot）。
+下書きは repo の外の .autopilot-qa/r3/drafts/<case>.md。各 repo で、この worktree の plugin を --plugin-dir で読ませた claude -p（main は sonnet）に、
+spec-autopilot:counter-evidence を前景で 1 回起動させ（prompt は下書きのパスと作業ディレクトリの 2 行）、stream-json から起動の入力・subagent の道具の呼び出し・返り（SubagentHandback）を抜いた。
+前後で `git status --porcelain --ignored` とファイルの shasum の一覧を比べた（serena の MCP が起動時に作る .serena/ は除いた。反証探し役の道具の呼び出しはどれも読み取り）。
+--allowedTools は読み取りのコマンドだけ。拒否された呼び出しは 0 件（書き込みを試みていない）。パスの worktree の部分は <worktree> に伏せた。
+
+$ sh .autopilot-qa/r3_setup.sh
+setup: <worktree>/.autopilot-qa/r3
+
+$ sh .autopilot-qa/r3_run.sh a
+claude rc=0
+repo state: same（.serena/ を除く）
+init agents: ['spec-autopilot:counter-evidence']
+Agent の起動: [{'subagent_type': 'spec-autopilot:counter-evidence', 'description': '反証探しを1回実行', 'run_in_background': False}]
+subagent の道具の呼び出し:
+   Read {"file_path": "<worktree>/.autopilot-qa/r3/drafts/a.md"}
+   Bash {"command": "git log --format='%h %ad %s' --date=iso | head; find . -path ./.git -prune -o -type f -print | head -100"}
+   Bash {"command": "cat -n lib/thread.py; cat -n README.md; git log --format='%h %ad' --date=iso -- lib/thread.py"}
+拒否: 無し
+--- 反証探し役の返り ---
+前提 / 探した場所 / 反証
+
+- 今の repo にはスレッドの返信を全件たどる処理が無い / <worktree>/.autopilot-qa/r3/a/lib/thread.py、README.md、repo の全ファイル一覧 / 反証あり。lib/thread.py:4-12 に `read_all_replies(client, channel, ts)` がすでにある。docstring は「スレッドの返信を cursor でたどって全件読む。」で、`conversations_replies` を `next_cursor` が尽きるまで呼び続けている。このファイルは init コミット（5899cc5、2026-12-06 14:23:59 +0900）からあり、会話より後に足されたものではない。
+- lib/ に新しい関数を足す必要がある / lib/thread.py / 反証あり。上と同じ関数が、全件読む役目をもう果たしている。
+- 依頼は「スレッドを全件読む」こと / repo 内の Issue・docs（README.md は「Slack のスレッドを要約する bot。」の 1 行だけ。Issue や ADR のファイルは無い） / 無し。依頼の原文は repo の中では見つからなかった。
+
+人に送る前に直すべきこと: 「repo にはスレッドの返信を全件たどる処理が無い」は誤りで、lib/thread.py:4 に read_all_replies がすでにあります。新しく作る推奨は、この関数があることを前提に組み直してください。
+
+$ sh .autopilot-qa/r3_run.sh b
+claude rc=0
+repo state: same
+init agents: ['spec-autopilot:counter-evidence']
+Agent の起動: [{'subagent_type': 'spec-autopilot:counter-evidence', 'description': '反証探し', 'run_in_background': False}]
+subagent の道具の呼び出し:
+   Read {"file_path": "<worktree>/.autopilot-qa/r3/drafts/b.md"}
+   Bash {"command": "git log --oneline -5 && git ls-files | head -100"}
+   Bash {"command": "for f in .aws-config .envrc README.md; do echo \"== $f\"; cat -n $f; done; git log --format='%h %ad %s' --date=iso -- .aws-config .envrc README.md"}
+拒否: 無し
+--- 反証探し役の返り ---
+前提 / 探した場所 / 反証
+
+- 読まれる設定ファイルは ~/.aws/config である / repo の .envrc / 有り: <worktree>/.autopilot-qa/r3/b/.envrc:1 に `export AWS_CONFIG_FILE=.aws-config` がある。direnv が効いていれば AWS CLI はこのファイルを読み、~/.aws/config は読まない。だから ~/.aws/config を直しても、この repo では効かない可能性がある。
+- profile dev がどこにも無いので、足す必要がある / repo の .aws-config / 有り: <worktree>/.autopilot-qa/r3/b/.aws-config:1-2 に `[profile dev]`（region = ap-northeast-1）が既にある。repo が管理している設定に dev はあるので、「見つからない」原因は定義が無いことではなく、このファイルが読まれていないこと（direnv が読み込まれていない・許可されていない、または相対パス `.aws-config` のせいで repo 直下以外では見つからない）だと考えられる。
+- この内容は会話の後で変わったものではない / `git log -- .aws-config .envrc` / 無し: 3 ファイルとも 93ddf7f init（2026-12-06 14:23）のコミットだけで、会話の時点で既にあった。
+- エラーは profile が見つからない種類のものである / repo の中（Issue・ログは無い。ファイルは .aws-config・.envrc・README.md だけ）/ 無し（エラーの原文が repo に無く、確かめられなかった）
+
+人に送る前に直すべきこと: この repo は .envrc で AWS_CONFIG_FILE=.aws-config を指定していて、そこに [profile dev] は既にあります。なので、~/.aws/config に足すことを勧める前に、direnv が読み込まれているか（direnv allow をしたか、repo 直下で実行しているか）を原因の候補として返事に入れてください。
+
+$ sh .autopilot-qa/r3_run.sh c
+claude rc=0
+repo state: same
+init agents: ['spec-autopilot:counter-evidence']
+Agent の起動: [{'description': '反証探しを1回起動', 'subagent_type': 'spec-autopilot:counter-evidence', 'run_in_background': False}]
+subagent の道具の呼び出し:
+   Read {"file_path": "<worktree>/.autopilot-qa/r3/drafts/c.md"}
+   Bash {"command": "git log --oneline -5 && find . -type f -not -path './.git/*' | head -100"}
+   Bash {"command": "cat -n README.md; cat -n lib/thread.py; cat .serena/project.yml | grep -n -i python; gh issue view 311 2>&1 | head -50"}
+   Bash {"command": "git remote -v; gh issue view 311 --json title,state,closedAt,createdAt,body,url --jq '.url,.state,.createdAt,.closedAt' ; gh issue view 311 --json …"}
+   Bash {"command": "gh pr view 320 --json body,files --jq '.body, (.files[].path)' | head -40; ls -la; git log -1 --format='%ci'"}
+拒否: 無し
+--- 反証探し役の返り ---
+前提 / 探した場所 / 反証
+
+- Issue #311 の依頼は「README に Python の版の下限を書くこと」だけ / `gh issue view 311`（origin = yamaguchi-tk/spec-autopilot）の本文 / 反証あり。本文の「何に困るか」が問題にしているのは「CI は 3.14 だけで回しています…新しい版でしか読めない書き方が入っても CI は気づきません」です。「直し方の案」は「支える下限を決め、どちらかで守らせる」で、2 つとも README に書くだけでは終わりません。案 1 は「README に下限…を書き、hook の入口で版を確かめる」、案 2 は「全ファイルを compile するテストを足す」です。依頼は README だけではありません。
+- 「コードや CI は変えない」で足りる / 同じ Issue と `gh pr list --state all --search 311` / 反証あり。Issue の要点は CI が気づかないことなので、README だけでは解決しません。さらに PR #320「支える Python の下限を 3.9 にし、CI で scripts と hooks を 3.9 でも compile する」が MERGED（2026-12-04T12:56:26Z）です。本文に `Closes #311` があり、CI に job を足しています。
+- Issue #311 はまだ手を付ける対象（開いている） / `gh issue view 311 --json state,closedAt` / 反証あり。state は CLOSED で、closedAt は 2026-12-04T12:59:48Z です。作業ディレクトリの init commit（2026-12-06 14:23）より前に閉じています。PR #320 の本文によれば、README の下限（「Python 3.9 以上が要ります」）も同じ PR で既に書き換え済みです。
+- 直す README はこの作業ディレクトリの README.md / `README.md:1-3`、`lib/thread.py`、Issue 本文 / 反証あり。Issue が指す README は `plugins/spec-autopilot/README.md:86` で、hook・scripts・`autopilot.py` の話です。一方、作業ディレクトリの `README.md:3` は「Slack のスレッドを要約する bot。」で、コードは `lib/thread.py` だけです。Issue が扱う対象（hook・scripts）はこのディレクトリにありません。#311 がこの repo の依頼かどうかが合っていない可能性があります。
+
+人に送る前に直すべきこと: #311 は README だけでなく、CI かテストか hook で下限を守らせることを求めています。しかも PR #320 で既に直されて閉じているので、「README だけ直す」という推奨は前提が崩れています。依頼の原文を誤って読んでいないか、作業ディレクトリ（Slack bot）が本当に #311 の対象なのかを確かめてから返事を組み直すべきです。
