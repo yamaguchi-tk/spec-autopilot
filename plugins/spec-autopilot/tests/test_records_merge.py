@@ -53,24 +53,37 @@ def test_merged_without_files_is_a_normal_merge(repo, gh):
     assert "records_only" not in state(d)["merges"][0]
 
 
-def test_check_counts_the_deploy_and_evidence_of_the_merge_before_a_records_only_merge(repo, gh, tmp_path):
-    d = full_spec(repo)
-    make_done(repo, d)
-    merge(repo, gh, d, 7, "m1", CODE)
-    await_deploy(repo, gh, d)
+def qa_with_evidence(repo, d, tmp_path):
     time.sleep(0.02)
     ev = tmp_path / "qa-evidence.txt"
     ev.write_text("posted to #bot-test and saw the reply\n", encoding="utf-8")
     assert night(repo, "qa", str(d), "--evidence", str(ev), "--smoke", "pass").returncode == 0
     (d / "evidence" / "R2.txt").write_text("- commit: m1\n- 結果: Confirmed\n$ post #bot-test\nR2 checked in #bot-test after the deploy\n",
                                            encoding="utf-8")
+
+
+def test_check_keeps_the_deploy_evidence_and_smoke_of_the_merge_before_a_records_only_merge(repo, gh, tmp_path):
+    d = full_spec(repo)
+    make_done(repo, d)
+    merge(repo, gh, d, 7, "m1", CODE)
+    await_deploy(repo, gh, d)
+    qa_with_evidence(repo, d, tmp_path)
     assert run(repo, "check", str(d)).returncode == 0
     merge(repo, gh, d, 8, "m2", DOCS)  # 記録だけの PR。デプロイの workflow は起動しない
     r = run(repo, "check", str(d))
     assert r.returncode == 0, r.stdout
+
+
+def test_await_deploy_waits_for_the_merge_before_a_records_only_merge(repo, gh, tmp_path):
+    d = full_spec(repo)
+    make_done(repo, d)
+    merge(repo, gh, d, 7, "m1", CODE)
+    merge(repo, gh, d, 8, "m2", DOCS)
     await_deploy(repo, gh, d)
     assert awaits(d)[-1]["sha"] == "m1"  # 待つ commit は記録だけでない最後のマージ
-    assert run(repo, "check", str(d)).returncode == 0
+    qa_with_evidence(repo, d, tmp_path)
+    r = run(repo, "check", str(d))
+    assert r.returncode == 0, r.stdout
 
 
 def test_check_still_asks_for_the_deploy_when_the_last_merge_is_not_records_only(repo, gh):
