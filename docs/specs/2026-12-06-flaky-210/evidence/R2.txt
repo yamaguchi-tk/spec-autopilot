@@ -1,0 +1,21 @@
+- commit: 4702fd294cfbe58307039a489a8ec81ab7837047
+
+偽の ps（.autopilot-qa/ps40/ps: `sleep 40` の後に /bin/ps を exec）を PATH の先頭に置き、25 秒の上限を超えさせた。
+全体は `python3 .autopilot-qa/check.py` で回した（最後に `R2 pass`、終了コード 0）。
+
+$ cd plugins/spec-autopilot && PATH=<worktree>/.autopilot-qa/ps40:$PATH python3 -m pytest -p no:cacheprovider -q tests/test_stop_bounds.py::test_host_skips_the_wrapper_shell
+F                                                                        [100%]
+>       assert r.stdout.strip() == str(os.getpid()), r.stderr
+E       AssertionError: Traceback (most recent call last):
+E           File "<tmp>/test_host_skips_the_wrapper_sh0/hooks/stop.py", line 6, in <module>
+E             print(stop._host(procs))
+E                   ~~~~~~~~~~^^^^^^^
+E           File "<worktree>/plugins/spec-autopilot/hooks/stop.py", line 335, in _host
+E             if pid not in procs or pid <= 1:
+E                ^^^^^^^^^^^^^^^^
+E         TypeError: argument of type 'NoneType' is not a container or iterable
+E
+E       assert '{"decision":...成果物を確かめて続ける"}' == '76496'
+tests/test_stop_bounds.py:200: AssertionError
+FAILED tests/test_stop_bounds.py::test_host_skips_the_wrapper_shell - Asserti...
+1 failed in 25.44s

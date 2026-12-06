@@ -76,6 +76,7 @@ IMPACT_KINDS = [  # 影響範囲の行の文法（許可リスト）。合わな
     ("新規", re.compile(rf"^- 新規:[ \t]*{_PATH}[ \t]*$")),
     ("呼び出し元なし", re.compile(r"^- 呼び出し元:[ \t]*なし[ \t]*$")),  # _PATH より先に当てる（`なし` をパスに読まない）
     ("呼び出し元", re.compile(rf"^- 呼び出し元:[ \t]*{_PATH}[ \t]*$")),
+    ("別の実装なし", re.compile(r"^- 別の実装:[ \t]*なし[ \t]*$")),  # 呼び出し元なしと同じく _PATH より先に当てる
     ("別の実装", re.compile(rf"^- 別の実装:[ \t]*{_PATH}[ \t]*$")),
     ("同じ入力", re.compile(rf"^- 同じ入力:[ \t]*(?P<inputs>なし|{_INPUT}(?:、{_INPUT})*)[ \t]*$")),
     ("自由", re.compile(r"^- (?:手本|回帰テスト):[ \t]*\S.*$")),
@@ -325,10 +326,16 @@ def _caller_gaps(rows):
     return errors
 
 
+def _other_gaps(rows):
+    """`- 別の実装:` に `なし` とパスの両方を書いたとき ERROR にして返す（行は必須にしない）。"""
+    roles = {role for role, _ in rows}
+    return ["`- 別の実装:` に `なし` とパスを両方書いている（どちらかにする）"] if {"別の実装", "別の実装なし"} <= roles else []
+
+
 def _impact_gaps(rows, decl, none_said):
     """書き漏れと、`なし` と値の両方の書きを ERROR にして返す。"""
     errors = ["既存の repo では「## 影響範囲」に `- 変える:` か `- 新規:` の行を書く"] if not decl["paths"] else []
-    return errors + _input_gaps(rows, none_said) + _caller_gaps(rows)
+    return errors + _input_gaps(rows, none_said) + _caller_gaps(rows) + _other_gaps(rows)
 
 
 def found_at(root, start, commit, *args):
@@ -347,7 +354,7 @@ def impact(root, start, text, commit=True, *, origin_word=premises.ORIGIN_INIT):
     decl = {"paths": set(), "callers": set(), "names": set(), "others": set(), "inputs": set()}
     none_said = False
     for role, m in rows:
-        if role in ("自由", "メモ", "呼び出し元なし"):
+        if role in ("自由", "メモ", "呼び出し元なし", "別の実装なし"):
             continue
         if role == "同じ入力":
             said, more = _input_row(found, start, o, m, decl)

@@ -1,0 +1,18 @@
+- commit: 8c6b0b07
+cmd: 一時の git repo に既存の repo の spec を作り、`- 別の実装: なし` と起点の commit にある path（src/game.js:40・src/board.js:1）の `- 別の実装:` を両方（順序 2 通り）書いて tip の `autopilot.py lint` を回した
+
+$ python3 .autopilot-qa/check.py
+--- r2 tip exit=1
+ERROR: `- 別の実装:` に `なし` とパスを両方書いている（どちらかにする）
+--- r2rev tip exit=1
+ERROR: `- 別の実装:` に `なし` とパスを両方書いている（どちらかにする）
+--- r2path tip exit=0
+NOTE: 数えた大きさ M（変える 2・呼び出し元 1・別の実装 0）
+--- keep tip exit=1
+ERROR: `- 呼び出し元:` に `なし` とパスを両方書いている（どちらかにする）
+R1 pass
+R2 pass
+
+$ python3 -m pytest plugins/spec-autopilot/tests/test_size.py -q -k "other_implementation or caller_line_or_none or caller_paths"
+....                                                                     [100%]
+4 passed, 33 deselected in 14.17s
