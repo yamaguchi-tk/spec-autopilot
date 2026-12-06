@@ -2130,8 +2130,8 @@ def test_stop_reads_the_elapsed_time_of_ps(text, sec):
     assert load_stop()._elapsed(text) == sec
 
 
-def test_stop_reads_this_process_from_ps():
-    procs = load_stop()._processes()
+def test_stop_reads_this_process_from_ps(slow_ps):
+    procs = load_stop()._processes(timeout=25)
     assert procs[os.getpid()][0] == os.getppid()
 
 
