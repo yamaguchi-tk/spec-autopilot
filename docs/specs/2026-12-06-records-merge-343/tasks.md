@@ -15,5 +15,5 @@
 - [x] T3: 同じ種類の箇所を洗い出し、同じ直しを当てる（当てないなら理由をメモに書く） [R2]
   - メモ: merges[-1] を読む箇所を、デプロイの確かめか、それ以外かに分け、それ以外は変えない理由をメモに書く
   - T3 の結果: merges[-1] を読む箇所のうち、デプロイの確かめ（deploy_target・deploys_of_last_merge・deploy_view・stage_errors・exempt_kinds の deploy・deploy_parked）は直した。変えない箇所と理由: _merge_confirmed（今の HEAD を含むかなので記録の PR も数える）、qa_origins の no_deploy（QA の起点は最後のマージ）、carry.py（持ち越しは最後のマージの head と戻しの印）、lineup.py（依る spec の先端は記録の PR を含む最後のマージ）、review_rules.py（戻しのマージの head）、cmd_park の数（merge・qa の park は最後のマージの後）、fresh_evidence_mtime・cmd_qa・apply の床（記録の PR の後に書いた証拠だけ通すのは安全側）
-- [ ] T4: 評価役の high を直す [R2]
+- [x] T4: 評価役の high を直す [R2]
   - メモ: (1) deploy.py の _check_events で、deploy の park が指すマージを、merges[:p["merges"]] の中の記録だけでない最後のマージにする（last_deploy_position と同じ数え方）。(2) _merge_events の `n in parked` を、各 park の merges を記録だけでない最後のマージの位置に読み替えてから比べる。(3) 失敗のデプロイ・記録だけのマージ・deploy の park・smoke の形と、起動がコマンドの spec で記録だけのマージの後に積んだ形を、check の入口から通すテストを、デプロイ後の要件がある spec で足す（記録だけのマージが無い対照も）

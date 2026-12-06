@@ -309,10 +309,16 @@ def records_only(v):
                and ".." not in f["path"].split("/") and f.get("changeType") not in (None, "RENAMED") for f in files)
 
 
+def deploy_position(s, upto):
+    """先頭から upto 個のマージの中で、デプロイの確かめが数える最後のマージの位置（1 から）。記録だけでない最後のマージ。
+    全部記録だけなら upto 個目。マージが無ければ 0。"""
+    merges = (s.get("merges") or [])[:upto]
+    return next((n for n in range(len(merges), 0, -1) if not merges[n - 1].get("records_only")), len(merges))
+
+
 def last_deploy_position(s):
     """デプロイの確かめが数える最後のマージの位置（1 から）。記録だけでない最後のマージ。全部記録だけなら最後のマージ。マージが無ければ 0。"""
-    merges = s.get("merges") or []
-    return next((n for n in range(len(merges), 0, -1) if not merges[n - 1].get("records_only")), len(merges))
+    return deploy_position(s, len(s.get("merges") or []))
 
 
 def last_deploy_merge(s):
@@ -424,7 +430,7 @@ def _merge_events(s, text):
     """マージの記録。デプロイの起動がコマンドの spec は、デプロイを待たずに積んだ後のマージ（戻すマージを除く）を、本番を変えていないので数えない。
     記録だけのマージも数えない。"""
     by_command = bool(ROLLBACK_CMD.match((scope_rows(text) or {}).get("デプロイの起動") or ""))
-    parked = {p.get("merges") for p in _deploy_parks(s)}
+    parked = {deploy_position(s, p.get("merges", 0)) for p in _deploy_parks(s)}  # park が指すのは、積んだ時点の記録だけでない最後のマージ
     return [(float(m.get("at", 0)), "merge", m) for n, m in enumerate(s.get("merges") or [], 1)
             if (not (by_command and n in parked) or m.get("rollback")) and not _records_only(m)]
 
@@ -439,7 +445,7 @@ def _change_events(d, s, text, at_of):
 def _check_events(s):
     """本番を確かめる記録: 戻さずに積んだ deploy の park と smoke。"""
     merges = s.get("merges") or []
-    events = [(float(p["at"]), "parked", merges[p["merges"] - 1]) for p in _deploy_parks(s)
+    events = [(float(p["at"]), "parked", merges[deploy_position(s, p["merges"]) - 1]) for p in _deploy_parks(s)
               if 0 < p.get("merges", 0) <= len(merges) and "at" in p]
     return events + [(float(q["at"]), "smoke", q.get("smoke")) for q in s.get("qa_runs") or [] if "smoke" in q]
 

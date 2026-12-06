@@ -4,7 +4,7 @@ import time
 import pytest
 
 from test_autopilot import make_done, repo, run, state  # noqa: F401（repo は fixture）
-from test_deploy_failure import local_spec
+from test_deploy_failure import deploy, local_spec
 from test_overnight import awaits, deploy_ok, full_spec, gh, git_head, merged_pr, night  # noqa: F401（gh は fixture）
 
 
@@ -112,3 +112,35 @@ def test_a_deploy_park_survives_a_records_only_merge(repo, gh):
     assert r.returncode == 0, r.stdout
     merge(repo, gh, d, 9, "m3", CODE)  # コードを含むマージの後は、積み直すまで免除しない
     assert run(repo, "check", str(d)).returncode == 1
+
+
+def smoke_pass(repo, d, tmp_path):
+    time.sleep(0.02)
+    ev = tmp_path / "smoke.txt"
+    ev.write_text("checked the unchanged behaviour in production\n", encoding="utf-8")
+    assert night(repo, "qa", str(d), "--evidence", str(ev), "--smoke", "pass").returncode == 0
+
+
+@pytest.mark.parametrize("records_only_between", [False, True], ids=["control-no-records-only", "records-only-merge-before-the-park"])
+def test_a_parked_failed_deploy_with_a_passing_smoke_confirms_production_across_a_records_only_merge(repo, gh, tmp_path, records_only_between):
+    d = full_spec(repo)  # デプロイ後の要件がある spec
+    make_done(repo, d)
+    deploy(repo, gh, d, 1, "m1", "failure")
+    if records_only_between:
+        merge(repo, gh, d, 8, "m2", DOCS)
+    assert night(repo, "park", str(d), "--kind", "deploy", "--op", "deploy", "--reason", "差分の外").returncode == 0
+    smoke_pass(repo, d, tmp_path)
+    r = run(repo, "check", str(d))
+    assert "本番を smoke で確かめていない" not in r.stdout, r.stdout
+
+
+@pytest.mark.parametrize("records_only_between", [False, True], ids=["control-no-records-only", "records-only-merge-before-the-park"])
+def test_a_command_started_deploy_park_does_not_count_the_merge_before_a_records_only_merge(repo, gh, records_only_between):
+    d = full_spec(repo, **{"デプロイの起動": "コマンド: make deploy"})
+    make_done(repo, d)
+    merge(repo, gh, d, 7, "m1", CODE)
+    if records_only_between:
+        merge(repo, gh, d, 8, "m2", DOCS)
+    assert night(repo, "park", str(d), "--kind", "deploy", "--op", "deploy", "--reason", "夜はデプロイしない").returncode == 0
+    r = run(repo, "check", str(d))
+    assert "本番を smoke で確かめていない" not in r.stdout, r.stdout
