@@ -95,6 +95,12 @@ def size_of(text):
     return stated_size(COMMENT_BLOCK.sub("", section(text, "制約") or ""))[0]
 
 
+def human_rows(text):
+    """人が決める・確かめる 2 行: (`- QA の書き込み先:` の値, `## 前提` の `  - 未確認:` の行の一覧)。size_errors（M の軽量フロー）と first_errors（最初の承認）が共用する。"""
+    target = (deploy.scope_rows(text) or {}).get("QA の書き込み先", "")
+    return target, [m.group(0).strip() for m in UNCONFIRMED.finditer(COMMENT_BLOCK.sub("", section(text, "前提") or ""))]
+
+
 def size_errors(text):
     """軽量フローで通す大きさの ERROR。S か M だけを受け、M なら人に戻す 2 行（QA の書き込み先・未確認の前提）を挙げる。
     入口（light.py approve）と、相談役だけの承認し直し（autopilot.py approve --by-advisor）が共用する。"""
@@ -103,12 +109,9 @@ def size_errors(text):
         return ["軽量フローは `- 大きさ: S` か `- 大きさ: M` の spec だけで始める（予算も人が見ないので、小さい修正に限る）"]
     if size == "S":
         return []
-    errs = []
-    target = (deploy.scope_rows(text) or {}).get("QA の書き込み先", "")
-    if target:
-        errs.append(f"M の軽量フローは QA の書き込み先が空の spec だけ（書き込みは人が決める）: - QA の書き込み先: {target}")
-    return errs + [f"M の軽量フローは未確認の前提がある spec を通さない（人が確かめる）: {m.group(0).strip()}"
-                   for m in UNCONFIRMED.finditer(COMMENT_BLOCK.sub("", section(text, "前提") or ""))]
+    target, unconfirmed = human_rows(text)
+    errs = [f"M の軽量フローは QA の書き込み先が空の spec だけ（書き込みは人が決める）: - QA の書き込み先: {target}"] if target else []
+    return errs + [f"M の軽量フローは未確認の前提がある spec を通さない（人が確かめる）: {m}" for m in unconfirmed]
 
 
 def command_errors(text, after_approve=False):
@@ -136,6 +139,17 @@ def command_errors(text, after_approve=False):
     found = {k for k in KEYS if (rows.get(k) or "") not in ("", *allowed[k])}
     return out + [f"軽量フローでは `- {key}:` は「{'」か「'.join(allowed[key])}」か空だけにする"
                   f"（人が見ないままコマンドを打つことになる）。{way}" for key in KEYS if key in found]
+
+
+def first_errors(text):
+    """壁打ち中の spec の最初の承認を相談役 2 段だけで通さない形（人の返事が要る）の ERROR。大きさは見ない。
+    QA の書き込み先が空でない・未確認の前提がある・playbook に iac を含む・デプロイの起動かロールバックが許可の形（command_errors）の外。"""
+    target, unconfirmed = human_rows(text)
+    errs = [f"QA の書き込み先が空でない（書き込みは人が決める）: - QA の書き込み先: {target}"] if target else []
+    errs += [f"未確認の前提がある（人が確かめる）: {m}" for m in unconfirmed]
+    if deploy.iac_playbook(text):
+        errs.append(f"playbook に {deploy.IAC} を含む（取り消しにくい IaC は人が見る）")
+    return [f"{e}。相談役だけでは最初の承認はできない。人の返事が要る" for e in errs + command_errors(text)]
 
 
 def reapproval_errors(s, text):

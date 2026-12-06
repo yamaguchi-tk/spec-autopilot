@@ -53,7 +53,7 @@ import stages  # noqa: E402
 from stages import (  # noqa: E402（deploy.py・stages.py が autopilot に依らないよう下の層に移した名前。テストは autopilot.<名前> で使い続ける）
     COMMENT_BLOCK, MAX_REWORKS, QA_ROW, SPEC_FILES, TASK, classify, git_lines, repo_root, try_git, requirement_lines, requirements, section, stated_size,
 )
-from light_rules import EMPTY_TREE, errors as light_errors, reapproval_errors  # noqa: E402（light.py の判定を下の層に出した。light.py は autopilot.py の上に立つ入口）
+from light_rules import EMPTY_TREE, errors as light_errors, first_errors, reapproval_errors  # noqa: E402（light.py の判定を下の層に出した。light.py は autopilot.py の上に立つ入口）
 import outside  # noqa: E402（外の原因の block から resume で戻す判定と案内。building・stages だけに依る下の層）
 import morning  # noqa: E402（overnight.py から出した朝の報告と通知。deploy・transcript・stages・state だけを import する下の層。`from morning import report` は out.report とぶつかるので使わない）
 import review_rules  # noqa: E402（overnight.py から出した review の前提の判定。stages・deploy だけを import する下の層）
@@ -1087,7 +1087,7 @@ def cmd_approve(a):
     text = (d / "spec.md").read_text(encoding="utf-8")
     scope = scope_sha(section(text, "自走の範囲"))
     child = a.by_advisor and a.queue and s.get("phase") == "discovery"  # 目的の spec の子の承認（親の記録と相談役 2 本で通す）
-    if a.by_advisor and not child and (errors := reapproval_errors(s, text) + (human_errors(s, scope) or advisor_approval.fulfil_errors(s, text))):
+    if a.by_advisor and not child and (errors := first_errors(text) if s.get("phase") == "discovery" and not a.queue else reapproval_errors(s, text) + (human_errors(s, scope) or advisor_approval.fulfil_errors(s, text))):  # 壁打ち中の最初の承認は人に残す形だけを見る
         return report(errors, warnings, "")
     if errors := consent.phase_errors(d, a.goal):  # 相談役の検査の後、人の発言の門の前
         return report(errors, warnings, "")
@@ -1098,8 +1098,7 @@ def cmd_approve(a):
         if child:
             goal.remember_parent(d, s)  # 断った子も、spec.md が追われないブランチへ切り替えた後に親の要件の受け持ちから落ちないよう、親のつながりを残す
         return report(errors, warnings, "")
-    by = stages.masked(d, a.by)  # 承認の要約の手元のパスは伏せる（印は伏せる文の外）
-    by = advisor_approval.BY_PREFIX + by if a.by_advisor else by
+    by = (advisor_approval.BY_PREFIX if a.by_advisor else "") + stages.masked(d, a.by)  # 承認の要約の手元のパスは伏せる（印は伏せる文の外）
     if a.goal: return goal.approve(d, by, scope, warnings, session)  # noqa: E701
     advisor_approval.record_approval(s, text, scope, excused)  # 次の --by-advisor が突き合わせる控えと、数えなかった確かめられないの主張を state に置く（enqueue・begin はそのまま save する）
     if child:
