@@ -34,19 +34,19 @@ def test_spec_command_cli_invocations_parse_with_the_real_argparse(monkeypatch):
     assert {n for n, _ in seen} >= {"cmd_init", "cmd_lint"}
 
 
-def test_every_commands_md_reference_in_commands_stages_and_principles_exists():
-    """commands/・references/stages/・references/principles/ の md が書く `commands/<x>.md` の参照は、全部実在する。
-    spec.md の名指しは段のファイルと原則のファイルへ移ったので、そこも集める。"""
+def test_every_commands_md_reference_in_commands_and_stages_exists():
+    """commands/・references/stages/ の md が書く `commands/<x>.md` の参照は、全部実在する。
+    spec.md の名指しは段のファイルへ移ったので、そこも集める。"""
     refs = set()
     moved = set()
-    for d in ("commands", "references/stages", "references/principles"):
+    for d in ("commands", "references/stages"):
         for f in (PLUGIN / d).glob("*.md"):
             found = set(re.findall(r"commands/[\w.-]+\.md", f.read_text(encoding="utf-8")))
             refs |= found
             if d != "commands":
                 moved |= found
-    assert refs, "commands/・references/stages/・references/principles/ に commands/<x>.md の参照が無い"
-    assert "commands/spec.md" in moved, "段のファイルと原則のファイルが commands/spec.md を名指ししていない"
+    assert refs, "commands/・references/stages/ に commands/<x>.md の参照が無い"
+    assert "commands/spec.md" in moved, "段のファイルが commands/spec.md を名指ししていない"
     missing = sorted(r for r in refs if not (PLUGIN / r).is_file())
     assert not missing, f"実在しない参照: {missing}"
     assert SPEC_CMD.is_file() and AUTOPILOT_CMD.is_file()

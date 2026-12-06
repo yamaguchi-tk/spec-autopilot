@@ -427,7 +427,7 @@ def main_usage(path, since):
 
 
 def done_usage(s, path):
-    """承認から done までの main の量（references/principles/no-waiting.md の何もしないで起きた回を含む）。読めなければ None。"""
+    """承認から done までの main の量（何もしないで起きた回を含む）。読めなければ None。"""
     try:
         return main_usage(path, float(s["approved_at"]))
     except (OSError, ValueError, KeyError, TypeError):

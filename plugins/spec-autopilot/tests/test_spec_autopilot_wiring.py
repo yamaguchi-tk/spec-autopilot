@@ -107,20 +107,6 @@ def _ref(*parts):
     return (PLUGIN / "references" / Path(*parts)).read_text(encoding="utf-8")
 
 
-def test_no_confirmation_sentence_lives_only_in_no_waiting_md_and_c_build_points_to_it():
-    no_waiting = _ref("principles", "no-waiting.md")
-    assert no_waiting.splitlines()[0].startswith("原則のファイル。")
-    assert "references/stages/c-build.md" in no_waiting.splitlines()[0]
-    assert no_waiting.count("ここからは人に確認しない。") == 1
-    assert sum(_ref("stages", f.name).count("ここからは人に確認しない") for f in STAGES) == 0
-    build = _ref("stages", "c-build.md")
-    assert "## C. 自走\n\n原則の `references/principles/no-waiting.md` に従う。implementer と reviewer（評価役）の agent は" in build
-    # 自走に固有の価値観で決める手順と、段に固有の「待たず」の文は段のファイルに残る
-    assert "(c) 目的を変える決定（要件を落とす・狭める・非目標を広げる）は、検証役が反証なしでも自走で決めず" in build
-    assert "見つけるのを待たず" in _ref("stages", "prepare-a.md")
-    assert "次のレビューを待たずに" in build
-
-
 def test_light_py_and_readme_name_the_stage_file_that_holds_l():
     script = (PLUGIN / "scripts" / "light.py").read_text(encoding="utf-8")
     readme = (PLUGIN / "README.md").read_text(encoding="utf-8")
