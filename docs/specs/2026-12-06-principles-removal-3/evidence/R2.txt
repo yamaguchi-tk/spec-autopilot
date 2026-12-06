@@ -1,0 +1,33 @@
+- commit: 95c06312
+
+$ grep -n -E "principles|原則" plugins/spec-autopilot/commands/autopilot.md; echo "grep exit=$?"
+grep exit=1
+
+$ git show 9b5e22fa:plugins/spec-autopilot/commands/autopilot.md | sed -n '/^| phase/,/^$/p' | wc -l
+       9
+
+$ diff <(git show 9b5e22fa:plugins/spec-autopilot/commands/autopilot.md | sed -n '/^| phase/,/^$/p') <(sed -n '/^| phase/,/^$/p' plugins/spec-autopilot/commands/autopilot.md); echo "table diff exit=$?"
+table diff exit=0
+
+$ sed -n '/^| phase/,/^$/p' plugins/spec-autopilot/commands/autopilot.md
+| phase | 次に読む |
+|---|---|
+| discovery（spec.md の「## 要件」に `- R<n>:` の行がまだ無い） | `references/stages/prepare-a.md` |
+| discovery（要件の行がある） | `references/stages/b-agree.md` |
+| queued・building | `references/stages/c-build.md` |
+| queued・building（軽量フロー。state.json の `light` が真） | `references/stages/light.md` |
+| wait・blocked | `references/stages/return.md` |
+| done | `references/stages/c-after-done.md` |
+
+$ source .venv/bin/activate && python3 -m pytest plugins/spec-autopilot/tests/test_handbook_router.py plugins/spec-autopilot/tests/test_spec_autopilot_wiring.py plugins/spec-autopilot/tests/test_context_budget.py plugins/spec-autopilot/tests/test_spec_command.py -q -rA
+PASSED plugins/spec-autopilot/tests/test_handbook_router.py::test_router_stays_within_150_lines_and_16000_bytes
+PASSED plugins/spec-autopilot/tests/test_handbook_router.py::test_router_phase_table_covers_six_phases_and_light_and_every_path_exists
+PASSED plugins/spec-autopilot/tests/test_handbook_router.py::test_router_keeps_the_stage_headings
+PASSED plugins/spec-autopilot/tests/test_handbook_router.py::test_every_stage_file_is_named_by_the_router
+PASSED plugins/spec-autopilot/tests/test_handbook_router.py::test_iac_playbook_points_at_the_build_stage_file_that_exists
+PASSED plugins/spec-autopilot/tests/test_spec_autopilot_wiring.py::test_referenced_files_exist[autopilot.md]
+PASSED plugins/spec-autopilot/tests/test_spec_autopilot_wiring.py::test_referenced_files_exist[c-build.md]
+PASSED plugins/spec-autopilot/tests/test_context_budget.py::test_every_document_is_within_its_limit
+PASSED plugins/spec-autopilot/tests/test_context_budget.py::test_limits_json_and_targets_have_the_same_names
+PASSED plugins/spec-autopilot/tests/test_spec_command.py::test_every_commands_md_reference_in_commands_stages_and_principles_exists
+46 passed in 0.85s
