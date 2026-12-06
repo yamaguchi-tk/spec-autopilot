@@ -132,6 +132,30 @@ def test_stop_still_demands_counter_evidence_for_recommend_forms_other_than_depr
     assert asks_for_evidence(stop(repo, tmp_path, human_row(), reply(text)))
 
 
+@pytest.mark.parametrize("text", [
+    "「非推奨」の中の「推奨」は数えない。",
+    "`推奨:` の説明を直した。",
+    "```\n推奨: 既存の関数を使う\n```\nテストは通った。",
+    "『推奨』の語を引いた。",
+    "「外「推奨」内」の入れ子だけ。",
+])
+def test_stop_does_not_demand_counter_evidence_when_every_recommend_word_is_inside_quotes_or_code(repo, tmp_path, text):
+    assert not blocked(stop(repo, tmp_path, human_row(), reply(text)))
+
+
+@pytest.mark.parametrize("text", [
+    "「推奨」と書いた。推奨は既存の関数を使うこと。",
+    "推奨は既存の関数を使うこと。`推奨:` は説明。",
+    "「閉じていない括弧の推奨は既存の関数。",
+    "「1 行目だけ開く\n推奨は既存の関数を使うこと。」",
+    "`閉じていない推奨: 既存の関数",
+    "```\n閉じていないブロック\n推奨: 既存の関数を使う",
+    "「推奨」の語の扱いはこれでよいですか？",
+])
+def test_stop_still_demands_counter_evidence_when_a_recommend_word_or_a_question_is_outside_quotes_and_code(repo, tmp_path, text):
+    assert asks_for_evidence(stop(repo, tmp_path, human_row(), reply(text)))
+
+
 def test_counter_evidence_ran_compares_the_name_after_the_last_colon(tmp_path):
     assert ran(tmp_path, human_row(), launch(agent="other-plugin:counter-evidence"))
     assert not ran(tmp_path, human_row(), launch(agent="spec-autopilot:counter-evidence-x"))

@@ -91,6 +91,21 @@ def test_lint_rejects_none_together_with_caller_paths(repo):
     assert "`- 呼び出し元:` に `なし` とパスを両方" in r.stdout
 
 
+def test_lint_accepts_none_for_the_other_implementation_line(repo):
+    """`- 別の実装: なし` は「なし」というパスに読まず、ERROR にも別の実装の数にも入れない（Issue #342）。"""
+    d = existing_spec(repo, size="- 大きさ: M", impact="- 別の実装: なし\n")
+    r = run(repo, "lint", str(d))
+    assert r.returncode == 0, r.stdout
+    assert "別の実装 0）" in r.stdout
+
+
+def test_lint_rejects_none_together_with_other_implementation_paths(repo):
+    d = existing_spec(repo, size="- 大きさ: M", impact="- 別の実装: なし\n- 別の実装: `src/game.js:40`\n")
+    r = run(repo, "lint", str(d))
+    assert r.returncode == 1
+    assert "`- 別の実装:` に `なし` とパスを両方" in r.stdout
+
+
 def test_size_falls_to_large_when_the_caller_line_is_missing(repo):
     """評価役の観点 8 に使う大きさは、影響範囲が読めないとき（呼び出し元の行が無い spec を含む）大きい側に倒す。"""
     d = existing_spec(repo, size="- 大きさ: S")

@@ -1,0 +1,29 @@
+- commit: b7fd74b9f8dd4b563f9a71f7001e87c7d517670e
+$ gh pr view 341 --json files,changedFiles --jq '{changedFiles, files: [.files[] | {path, changeType}]}'
+{"changedFiles":1,"files":[{"changeType":"MODIFIED","path":"docs/specs/2026-12-05-merged-nongoals/spec.md"}]}
+$ gh pr view 354 --json files,changedFiles --jq '{changedFiles, files: [.files[] | {path, changeType}]}'
+{"changedFiles":2,"files":[{"changeType":"MODIFIED","path":"plugins/spec-autopilot/README.md"},{"changeType":"MODIFIED","path":"plugins/spec-autopilot/hooks/stop.py"}]}
+$ python3 .autopilot-qa/check.py   （R1 の行。上の実物の形を deploy.records_only に渡し、その形をまねた入力と、偽の gh で overnight.py merged を回すテストを回した）
+  ok  records_only(real PR 341 (docs/specs only)) 期待 True 実際 True
+  ok  records_only(real PR 354 (code)) 期待 False 実際 False
+  ok  records_only(docs/specs + docs/adr) 期待 True 実際 True
+  ok  records_only(docs/specs + code) 期待 False 実際 False
+  ok  records_only(renamed into docs/specs) 期待 False 実際 False
+  ok  records_only(files fewer than changedFiles) 期待 False 実際 False
+  ok  records_only(files missing) 期待 False 実際 False
+  ok  records_only(files empty) 期待 False 実際 False
+  ok  records_only(changeType missing) 期待 False 実際 False
+  ok  records_only(dot-dot path) 期待 False 実際 False
+  ok  records_only(prefix without slash) 期待 False 実際 False
+  ok  records_only(docs/ other dir) 期待 False 実際 False
+  ok  records_only(deleted spec file) 期待 True 実際 True
+  ok  records_only(changedFiles is bool) 期待 False 実際 False
+  ok  test_records_merge.py: 10 passed in 20.37s
+R1 pass
+$ bash .autopilot-qa/mut-R1-1.sh   （RENAMED の条件を外す変異）
+--- 変異の前
+4 passed in 7.02s
+--- 変異の後
+FAILED plugins/spec-autopilot/tests/test_records_merge.py::test_merged_marks_only_a_docs_specs_only_pr_as_records_only[renamed-into-docs]
+1 failed, 3 passed in 6.98s
+reverted

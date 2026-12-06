@@ -1,0 +1,14 @@
+- commit: 6aaea86e
+$ python3 .autopilot-qa/check-quote-355.py a876bac0 6aaea86e
+R2 case '推奨は既存の関数を使うこと。': base=block tip=block (rc 0/0)
+R2 case '次の案（推奨）で進める。': base=block tip=block (rc 0/0)
+R2 case '推奨: 既存の関数を使う。': base=block tip=block (rc 0/0)
+R2 case '「推奨」と書いた。推奨は既存の関数を使うこと。': base=block tip=block (rc 0/0)
+probe '「メモ」\n推奨は A。': tip=block 期待=block
+probe '推奨は A。「閉じない': tip=block 期待=block
+probe '````\n推奨: A\n````\n推奨は B。': tip=block 期待=block
+probe '| 「推奨」 | 推奨は A |': tip=block 期待=block
+probe '  ```\n  推奨: A\n  ```\n済んだ。': tip=pass 期待=pass
+probe '「a」『推奨』「b」だけ。': tip=pass 期待=pass
+R2 pass
+（base と tip の plugin を git archive で取り出し、それぞれの hooks/stop.sh に、人の発言の後に上の返事だけを置いた transcript を渡した。block は反証探しを求めた）
