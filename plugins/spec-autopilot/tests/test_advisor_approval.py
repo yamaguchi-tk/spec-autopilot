@@ -338,6 +338,7 @@ def test_approve_by_advisor_without_a_session_id_is_refused(repo):
 def test_approve_by_advisor_approves_a_discovery_spec_with_the_two_stage_record(repo):
     """R1: 壁打ち中の spec は、人の発言なしに、相談役 2 段の記録で承認される。approved_by は相談役の印で始まる。"""
     d = init_spec(repo)
+    time.sleep(0.02)  # 記録の時刻はミリ秒に切り捨てるので、spec.md の mtime より前にならないよう離す
     both_ran(asked=d)
     r = by_advisor(repo, d)
     assert r.returncode == 0, out(r)
@@ -354,6 +355,7 @@ def test_approve_by_advisor_refuses_a_discovery_spec_without_the_record(repo):
 
 def test_approve_by_advisor_refuses_a_discovery_spec_when_the_checker_refutes(repo):
     d = init_spec(repo)
+    time.sleep(0.02)
     both_ran(checker="判定: 反証あり（確かめられない 0 / 3）\n", asked=d)
     r = by_advisor(repo, d)
     assert r.returncode == 1 and "反証あり" in out(r) and state(d)["phase"] == "discovery"

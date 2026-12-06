@@ -3,6 +3,7 @@
 import json
 import subprocess
 import sys
+import time
 
 import pytest
 
@@ -161,6 +162,7 @@ def test_approve_goal_by_advisor_records_the_goal_with_the_advisor_mark(repo):
     d = large_goal(repo)
     r = goal_approve(repo, d, "目的 OK", "--by-advisor", say=False)
     assert r.returncode != 0 and "goal" not in state(d)
+    time.sleep(0.02)  # 記録の時刻はミリ秒に切り捨てるので、spec.md の mtime より前にならないよう離す
     both_ran(asked=d)
     r = goal_approve(repo, d, "目的 OK", "--by-advisor", say=False)
     assert r.returncode == 0, r.stdout + r.stderr
