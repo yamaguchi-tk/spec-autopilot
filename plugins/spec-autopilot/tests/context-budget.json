@@ -1,7 +1,7 @@
 {
   "CLAUDE.md": 4430,
   "SessionStart hook (ADVISE + HEADER + OTHERS)": 2201,
-  "plugins/spec-autopilot/README.md": 12327,
+  "plugins/spec-autopilot/README.md": 12931,
   "plugins/spec-autopilot/agents/advice-checker-fable.md": 1971,
   "plugins/spec-autopilot/agents/advice-checker.md": 2592,
   "plugins/spec-autopilot/agents/autopilot-implementer-fable.md": 3724,
@@ -13,6 +13,7 @@
   "plugins/spec-autopilot/agents/autopilot-reviewer.md": 14513,
   "plugins/spec-autopilot/agents/autopilot-spec-checker-opus.md": 6449,
   "plugins/spec-autopilot/agents/autopilot-spec-checker.md": 6378,
+  "plugins/spec-autopilot/agents/counter-evidence.md": 1792,
   "plugins/spec-autopilot/agents/fable-advisor-high.md": 7020,
   "plugins/spec-autopilot/agents/fable-advisor-opus.md": 7018,
   "plugins/spec-autopilot/agents/fable-advisor.md": 7771,

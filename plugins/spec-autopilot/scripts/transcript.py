@@ -111,6 +111,31 @@ def pushed_streak(path, text, deadline=None):
     return streak
 
 
+def counter_evidence_ran(path, deadline=None):
+    """最後の人の発言（pushed_streak と同じ見分け方）より後に、反証探し役（subagent_type の最後の `:` の後ろが counter-evidence）を
+    前景で（run_in_background が true・"true" でなく）起動した Agent・Task の tool_use があるか。
+    読めなければ OSError、deadline を過ぎれば Overdue を投げる。"""
+    found = False
+    for line in transcript_lines(path, deadline):
+        r = _record(line)
+        m = r.get("message") if r else None
+        content = m.get("content") if isinstance(m, dict) else None
+        if r is None:
+            continue
+        if r.get("type") == "assistant":
+            for b in content if isinstance(content, list) else []:
+                inp = b.get("input") if isinstance(b, dict) and isinstance(b.get("input"), dict) else {}
+                if (isinstance(b, dict) and b.get("type") == "tool_use" and b.get("name") in ("Agent", "Task")
+                        and str(inp.get("subagent_type") or "").rsplit(":", 1)[-1] == "counter-evidence"
+                        and inp.get("run_in_background") not in (True, "true")):
+                    found = True
+        elif r.get("type") == "user" and not _results(content):
+            body = _text(content).strip()
+            if body and _from_human(r) and not body.startswith(_NOT_HUMAN) and not _HAND_BACK.search(body):
+                found = False
+    return found
+
+
 def _started(st, r, since):
     """since があれば、その時刻の行から数え始める。まだ数え始めていなければ False。"""
     if since is None or st["on"]:
