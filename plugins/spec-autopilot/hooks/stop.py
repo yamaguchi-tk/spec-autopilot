@@ -545,7 +545,7 @@ COUNTER_EVIDENCE_DEMAND = (
 
 
 def counter_evidence_demand(payload, deadline=None):
-    """最後の assistant の文に問いの行か「推奨」の語があり、最後の人の発言の後に反証探し役を前景で起動した記録が無いとき、
+    """最後の assistant の文に問いの行か「推奨」の語（「非推奨」の中のものは数えない）があり、最後の人の発言の後に反証探し役を前景で起動した記録が無いとき、
     起動して返事を直すよう求める文か None。セッションの記録の有無は見ない。同じ文を続けて 2 回押し返した後・
     transcript が読めない（時間の上限を過ぎた）ときも None。"""
     import transcript
@@ -555,7 +555,7 @@ def counter_evidence_demand(payload, deadline=None):
         if not isinstance(path, str) or not path:
             return None
         body = transcript.last_reply(path, deadline)
-        if not (transcript.question_lines(body) or "推奨" in body) or transcript.counter_evidence_ran(path, deadline):
+        if not (transcript.question_lines(body) or re.search("(?<!非)推奨", body)) or transcript.counter_evidence_ran(path, deadline):
             return None
         return None if transcript.pushed_streak(path, COUNTER_EVIDENCE_DEMAND, deadline) >= 2 else COUNTER_EVIDENCE_DEMAND
     except (OSError, ValueError, transcript.Overdue):

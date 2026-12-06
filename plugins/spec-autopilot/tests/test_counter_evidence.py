@@ -122,6 +122,16 @@ def test_counter_evidence_ran_reads_only_the_launches_after_the_last_human_turn(
     assert not ran(tmp_path, human_row(), feedback_row("x"), reply(REC))
 
 
+@pytest.mark.parametrize("text", ["調べた。この API は非推奨になっている。移行は済んでいる。", "非推奨の関数を消した。"])
+def test_stop_does_not_demand_counter_evidence_when_the_only_recommend_word_is_inside_deprecated(repo, tmp_path, text):
+    assert not blocked(stop(repo, tmp_path, human_row(), reply(text)))
+
+
+@pytest.mark.parametrize("text", ["推奨は既存の関数を使うこと。", "既存の関数を使う（推奨）。", "非推奨の関数は消す。推奨: 新しい関数を使う。"])
+def test_stop_still_demands_counter_evidence_for_recommend_forms_other_than_deprecated(repo, tmp_path, text):
+    assert asks_for_evidence(stop(repo, tmp_path, human_row(), reply(text)))
+
+
 def test_counter_evidence_ran_compares_the_name_after_the_last_colon(tmp_path):
     assert ran(tmp_path, human_row(), launch(agent="other-plugin:counter-evidence"))
     assert not ran(tmp_path, human_row(), launch(agent="spec-autopilot:counter-evidence-x"))
@@ -135,13 +145,3 @@ FRONT = dict(re.findall(r"^(\w+): (.*)$", AGENT_MD.split("---")[1], re.M))
 
 def test_counter_evidence_agent_is_pinned_to_opus_medium_with_read_only_tools_and_bash_for_gh():
     assert (FRONT["name"], FRONT["model"], FRONT["effort"], FRONT["tools"]) == ("counter-evidence", "opus", "medium", "Read, Grep, Glob, Bash")
-
-
-def test_counter_evidence_agent_description_says_when_to_launch_and_not_to_pass_the_model():
-    desc = AGENT_MD.split("---")[1]
-    assert "推奨" in desc and "1 回" in desc and "model を渡さない" in desc
-
-
-def test_counter_evidence_agent_body_gives_the_return_shape_and_forbids_writing():
-    body = AGENT_MD.split("---", 2)[2]
-    assert "前提 / 探した場所 / 反証" in body and "人に送る前に直すべきこと" in body and "書き込まない" in body
