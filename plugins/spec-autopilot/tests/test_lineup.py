@@ -995,7 +995,7 @@ def test_next_starts_a_dependent_spec_on_the_head_of_a_dependency_waiting_for_re
     assert subprocess.run(["git", "merge-base", "--is-ancestor", tip, "HEAD"], cwd=wb).returncode == 0
 
 
-def large_dependent_on_a_done_spec(repo, tmp_path, extra_impact=""):
+def large_dependent_on_a_done_spec(repo, tmp_path, extra_impact="", premise=None):
     """a を着手して done にし、a の先端に 6 つのファイルを足してから、それらを `- 変える:` に書いた b（申告 M・依る spec a）を queue に入れた状態にする。"""
     existing_repo(repo)
     a = spec(repo, "a", size="M", text=GOOD_SPEC + EXISTING_SECTIONS)
@@ -1005,6 +1005,9 @@ def large_dependent_on_a_done_spec(repo, tmp_path, extra_impact=""):
     impact = "".join(f"- 変える: `src/m{i}.js:1`（`f{i}`）\n" for i in range(6)) + extra_impact
     b = spec(wb, "b", after=a, size="M", text=GOOD_SPEC + EXISTING_SECTIONS.replace(
         "- 変える: `src/board.js:12`（`clearLines`）\n", impact))
+    if premise:
+        text = (b / "spec.md").read_text(encoding="utf-8")
+        (b / "spec.md").write_text(text.replace("- 前提: なし（新しく作るので、頼る既存の振る舞いが無い）", premise), encoding="utf-8")
     queue(wb, b)
     assert line(repo, "next").returncode == 0 and state(a)["phase"] == "building"
     for i in range(6):
@@ -1031,6 +1034,16 @@ def test_next_still_blocks_a_dependent_spec_counted_large_when_another_lint_erro
     assert r.returncode == 0, r.stdout + r.stderr
     reason = state(b)["blocked"]["reason"]
     assert state(b)["phase"] == "blocked" and "着手の時点で lint が通らない" in reason, reason
+    assert "大きさ L の spec は 1 本のまま合意しない" not in reason, reason
+    assert "NOTE: 大きさが L になった" not in r.stdout
+
+
+def test_next_blocks_a_dependent_spec_counted_large_when_a_premise_path_is_not_on_the_tip_of_the_dependency(repo, tmp_path):
+    _, b = large_dependent_on_a_done_spec(repo, tmp_path, premise="- 前提: 盤面は消える\n  - path: src/nowhere.js")
+    r = line(repo, "next")
+    assert r.returncode == 0, r.stdout + r.stderr
+    reason = state(b)["blocked"]["reason"]
+    assert state(b)["phase"] == "blocked" and "src/nowhere.js" in reason and "依る spec の先端" in reason, reason
     assert "大きさ L の spec は 1 本のまま合意しない" not in reason, reason
     assert "NOTE: 大きさが L になった" not in r.stdout
 
