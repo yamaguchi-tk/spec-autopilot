@@ -562,7 +562,8 @@ def implementer_commits_in(root, s, now, ref):
     想定する脅威: 事故（spec の commit が既定に入った repo で main_only が spec 自身のファイルを除き、記録が空になる）だけ。
     merges の head は 40 桁か 64 桁の sha だけを読み、ほかの値の行は除かない（止める側）
     やらないこと: ブランチの名前・upstream で比べること。線の途中の commit を見ること（早送り・rebase で取り込んだ既定のブランチの commit が
-    線に乗り、履歴の形で見分けられない）。マージしたのに merged を記録していない間の handoff を通すこと（merged を打ってから打ち直す）。
+    線に乗り、履歴の形で見分けられない）。merge commit・早送りでマージしたのに merged を記録していない間の handoff を通すこと（merged を打ってから打ち直す。
+    squash・Rebase and merge でマージしたときは、dispatch の tip の sha が origin/HEAD に入らないので、記録していなくても止まらない）。
     push の後に実装役が commit を積み、その tip がまだ origin/HEAD に無い dispatch を止めること
     """
     merged = [m["head"] for m in got(s, "merges", []) if isinstance(m, dict) and isinstance(m.get("head"), str) and stages.FULL_SHA.match(m["head"])]
