@@ -1,0 +1,15 @@
+- commit: 5200bee5182cc327da7db34409b1d9b35286c4cc
+
+$ ls plugins/spec-autopilot/references/principles
+index.md
+no-waiting.md
+rules-as-code.md
+sessions.md
+
+$ git grep -n "principles/asking" -- plugins CLAUDE.md README.md; echo "rc=$?"
+rc=1
+
+$ git grep -l -F 'principles/asking' -- plugins/spec-autopilot/tests; git grep -l -F 'ASKING_SENTENCE' -- plugins
+(出力なし)
+
+cmd: state.json の regression（5200bee5182cc327da7db34409b1d9b35286c4cc）を tip と照合して回帰テストを省いた（exit 0・passed 48・failed 0・error 0）
