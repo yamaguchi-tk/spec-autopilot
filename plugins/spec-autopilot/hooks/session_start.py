@@ -25,7 +25,7 @@ OTHERS = ("spec-autopilot: このセッションが自走を引き受けてい�
           "このセッションでは続けず、Stop hook も止めない。人がこのセッションで引き継ぐと言ったときだけ、"
           "先に autopilot.py adopt <dir> を実行してから /autopilot の手順で続ける。")
 ADVISE_FILE = Path(__file__).resolve().parents[1] / "references" / "advisor-rule.md"
-ASKING_FILE = Path(__file__).resolve().parents[1] / "references" / "principles" / "asking.md"
+C_EXCEPTION_FILE = Path(__file__).resolve().parents[1] / "references" / "c-exception.md"
 ADVISE = ("spec-autopilot の相談役の規則: main は案（作り方・直し方・人に戻るときの選択肢）を作る前に価値観（repo と利用者の CLAUDE.md の設計原則、"
           "spec・ADR の人の決定、目的・非目標）を読み、価値観に反する案は選択肢に並べず、退けた理由を 1 行だけ "
           "ADR の `- 価値観で退けた: <案>（<当たる価値観>）` の行かタスクのメモに残す。案の数をそろえるために案を作らない。"
@@ -33,7 +33,7 @@ ADVISE = ("spec-autopilot の相談役の規則: main は案（作り方・直�
           "人に問うのは (a) 答えを人しか持たない事実、(b) 利用者の規則が 1 操作ごとに求める操作の許可（マージ・デプロイ・apply・破壊的な削除など）、"
           "(c) 目的を変える決定（要件を落とす・狭める・非目標を広げる。要件の数・範囲・合格の条件・非目標のどれかが承認時より狭まるか広がるか。"
           "spec を承認するかの問い〔草案・spec を示して OK を求める問い〕も、目的と要件を決める問いなので (c) に当たる）の 3 つだけ。"
-          f"(c) に当たるなら、検証役が反証なしでも人に問う（例外は、承認した spec.md の本文を変えない直しで、{ASKING_FILE} の「(c) の例外」の 3 つの条件をすべて満たし、advice-checker が反証なし・確かめられない 0 と返し、記録を残すものだけ）。それ以外の迷いは、次の 3 つに分けて決める。"
+          f"(c) に当たるなら、検証役が反証なしでも人に問う（例外は、承認した spec.md の本文を変えない直しで、{C_EXCEPTION_FILE} の「(c) の例外」の 3 つの条件をすべて満たし、advice-checker が反証なし・確かめられない 0 と返し、記録を残すものだけ）。それ以外の迷いは、次の 3 つに分けて決める。"
           "(1) 価値観で案が 1 つに絞れたときは、相談役も検証役も回さずに進む。"
           "(2) 価値観で残る案が 2 つ以上のとき・人に戻るときの選択肢・レビュー指摘の直し方では、相談役を回さず、main が価値観で選んだ案の"
           " `推奨:`・`理由:`・`引いた決定:` の欄を spec-autopilot:advice-checker に 1 本だけ渡して反証を探させる"

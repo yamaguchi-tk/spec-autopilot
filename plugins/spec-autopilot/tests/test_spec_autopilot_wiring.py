@@ -278,10 +278,24 @@ def test_setup_command_writes_session_overrides_with_session_flag_and_resets_the
     assert re.search(r"^相談: .*このセッション opus-high", show, re.M), show
 
 
-def test_session_start_points_to_the_asking_file_with_the_c_exception():
+def test_session_start_points_to_c_exception_file_with_the_c_exception():
     import importlib.util
     spec = importlib.util.spec_from_file_location("session_start_c", PLUGIN / "hooks" / "session_start.py")
     mod = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(mod)
-    assert mod.ASKING_FILE.is_file() and str(mod.ASKING_FILE) in mod.ADVISE
-    assert "## (c) の例外" in mod.ASKING_FILE.read_text(encoding="utf-8")
+    assert mod.C_EXCEPTION_FILE == PLUGIN / "references" / "c-exception.md"
+    assert mod.C_EXCEPTION_FILE.is_file() and str(mod.C_EXCEPTION_FILE) in mod.ADVISE
+    assert "## (c) の例外" in mod.C_EXCEPTION_FILE.read_text(encoding="utf-8")
+
+
+def test_c_build_and_readme_point_to_the_file_the_hook_points_to():
+    import importlib.util
+    spec = importlib.util.spec_from_file_location("session_start_c2", PLUGIN / "hooks" / "session_start.py")
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    rel = mod.C_EXCEPTION_FILE.relative_to(PLUGIN).as_posix()
+    c_build = _ref("stages", "c-build.md")
+    readme = (PLUGIN / "README.md").read_text(encoding="utf-8")
+    assert re.search(r"守りの側に強めるだけの直しの例外は `([^`]+)`", c_build).group(1) == rel
+    line = next(l for l in readme.splitlines() if "目的を変える決定は、反証なしでも" in l)
+    assert re.findall(r"（`([^`]+)`）", line)[-1] == rel
