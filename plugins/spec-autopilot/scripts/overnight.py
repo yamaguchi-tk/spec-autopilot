@@ -12,7 +12,7 @@
                                                     rebase・統合先の merge・spec のファイルだけの変更は通す。見分けない残り: 統合先も変えたファイルへの main の書き込み。dispatch を打たない実装役の起動は hooks/agent_gate.py が止める）。review は最後の dispatch を今の HEAD で閉じた後だけ受ける。
                                                     通した行には、今の HEAD でこの spec が変えたファイル（done の後の merged が読む）を残す
   overnight.py await <dir> --kind ci --pr <n>       CI を待つ（background の Bash で 1 本だけ起動する）
-  overnight.py await <dir> --kind deploy   最後のマージの commit で、spec の `- デプロイの確かめ:` の workflow を全部待つ
+  overnight.py await <dir> --kind deploy   記録だけでない最後のマージの commit で、spec の `- デプロイの確かめ:` の workflow を全部待つ
       1 本でも失敗したら、すぐに exit 1。失敗のログが flake の型（run の 1 回目）なら exit 3 で返し、再実行は main が打つ。
       全部が通れば exit 0（run が 0 本のうちは通ったとみなさない）。上限（--timeout-min）を過ぎたら park として exit 2。
       phase は building のまま。待ちの記録は spec の await.json と awaits.jsonl に書き、state.json には書かない。
@@ -54,7 +54,7 @@ import stages  # noqa: E402
 from deploy import (  # noqa: E402
     AWAITS_LOG, AWAIT_FILE, DEFAULT_TIMEOUT, FLAKE, GRACE_SEC, MAX_DEPLOY_FIXES, OK, PARK_KINDS,
     PENDING, RUN_ID, SKIP, SMOKE, UNREADABLE_PROD, UnreadableAwaits, awaits, contains, deploy_exhausted,
-    PR, deploy_floor, deploy_workflows, head, no_deploy, parked_ops, scope_of,
+    PR, deploy_floor, deploy_workflows, head, last_deploy_merge, no_deploy, parked_ops, records_only, scope_of,
     agent_cannot_rollback, production_errors, production_label, rollback_cmd, rollback_error,
 )
 from light_rules import EMPTY_TREE  # noqa: E402
@@ -158,8 +158,8 @@ def poll(kind, pr, sha, workflows):
 
 def deploy_target(d, s, a):
     """--kind deploy の (待つ commit, 待つ workflow)。マージの記録・引数・spec が待てる形かを確かめて、足りなければ止める。"""
-    merges = got(s, "merges", [])
-    if not merges or not merges[-1].get("sha"):
+    last = last_deploy_merge(s)
+    if not last or not last.get("sha"):
         sys.exit("マージの記録が無い。先に overnight.py merged <dir> --pr <n>")
     if a.workflow:
         sys.exit("--kind deploy は --workflow を受けない。spec の `- デプロイの確かめ:` に並べた workflow を全部待つ")
@@ -168,11 +168,11 @@ def deploy_target(d, s, a):
     workflows = deploy_workflows((d / "spec.md").read_text(encoding="utf-8"))
     if not workflows:
         sys.exit("spec の `- デプロイの確かめ:` に待つ workflow の名前が無い（`、` で並べる）")
-    return merges[-1]["sha"], workflows
+    return last["sha"], workflows
 
 
 def await_target(d, s, a):
-    """(待つ commit, 待つ workflow)。--kind ci は PR の head の commit、deploy は最後のマージの commit、review は commit を使わない。"""
+    """(待つ commit, 待つ workflow)。--kind ci は PR の head の commit、deploy は記録だけでない最後のマージの commit、review は commit を使わない。"""
     if a.kind in ("ci", "review") and a.pr is None:
         sys.exit(f"--kind {a.kind} には --pr が要る")
     if a.kind == "ci":
@@ -734,6 +734,8 @@ def cmd_merged(a):
     sha = got(v, "mergeCommit", {}).get("oid")
     at = iso_time(v["mergedAt"]) if s.get("phase") == "done" else time.time()  # done の後は人が先にマージしているので GitHub の時刻。自走中は予算の時計なので打った時刻
     entry = {"pr": a.pr, "at": at, "sha": sha, "head": v.get("headRefOid")}
+    if records_only(v):
+        entry["records_only"] = True  # デプロイの確かめは、このマージを最後のマージに数えない
     if s.get("phase") == "done":
         reviewed = (got(s, "reviews", [{}])[-1] or {}).get("sha")
         if at < s.get("done_at", 0):
