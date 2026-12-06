@@ -1,0 +1,25 @@
+- commit: 95356033
+
+$ python3 .autopilot-qa/check_pr1.py
+R1 pass
+  hook: plugins/spec-autopilot/references/c-exception.md
+  c-build: plugins/spec-autopilot/references/c-exception.md
+  README: plugins/spec-autopilot/references/c-exception.md
+R2 pass
+exit=0
+（hook を SPEC_AUTOPILOT_HOME=.autopilot-qa/home で起動して additionalContext から (c) の例外のパスを取り出し、c-build.md と README のパスとともに、c-exception.md であること・実在すること・base の asking.md の節と同じ節を持つことを確かめた）
+
+$ echo '{"source":"compact","session_id":"qa-check"}' | SPEC_AUTOPILOT_HOME=.autopilot-qa/home python3 plugins/spec-autopilot/hooks/session_start.py | python3 -c "import json,sys;print(json.load(sys.stdin)['hookSpecificOutput']['additionalContext'])" | grep -o "本文を変えない直しで、[^ ]* の「(c) の例外」"
+本文を変えない直しで、<worktree>/plugins/spec-autopilot/references/c-exception.md の「(c) の例外」
+
+$ grep -o '守りの側に強めるだけの直しの例外は `[^`]*`' plugins/spec-autopilot/references/stages/c-build.md
+守りの側に強めるだけの直しの例外は `references/c-exception.md`
+
+$ grep -o '記録に残します（`[^`]*`）' plugins/spec-autopilot/README.md
+記録に残します（`references/c-exception.md`）
+
+$ ls -l plugins/spec-autopilot/references/c-exception.md && grep -n "^## (c) の例外" plugins/spec-autopilot/references/c-exception.md
+-rw-r--r--@ 2896 plugins/spec-autopilot/references/c-exception.md
+3:## (c) の例外: 守りの側に強めるだけの直し
+
+cmd: state.json の regression（95356033f313e839e00fc5fc295b4145503b1aad）を tip と照合して回帰テストを省いた

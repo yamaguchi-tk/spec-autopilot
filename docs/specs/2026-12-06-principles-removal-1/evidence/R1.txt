@@ -1,0 +1,17 @@
+- commit: 95356033
+
+$ python3 .autopilot-qa/check_pr1.py
+R1 pass
+  hook: plugins/spec-autopilot/references/c-exception.md
+  c-build: plugins/spec-autopilot/references/c-exception.md
+  README: plugins/spec-autopilot/references/c-exception.md
+R2 pass
+exit=0
+（R1 は `git show 638a1b28:plugins/spec-autopilot/references/principles/asking.md` の「## (c) の例外: 守りの側に強めるだけの直し」から次の `## ` の前までと、c-exception.md の同じ見出しから末尾までを、末尾の空行を除いて文字列で比べ、一致した）
+
+$ diff <(git show 638a1b28:plugins/spec-autopilot/references/principles/asking.md | sed -n "/^## (c) の例外/,/^## [^(]/p") <(sed -n "/^## (c) の例外/,/^## [^(]/p" plugins/spec-autopilot/references/c-exception.md); echo "diff exit=$?"
+12,13d11
+<
+< ## 人に問う・示す文の書き方
+diff exit=1
+（差分は sed の範囲が含めた base の次の見出し「## 人に問う・示す文の書き方」とその前の空行だけで、節の本文の差分は 0）
