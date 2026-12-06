@@ -1,33 +1,49 @@
-- commit: 0e9a61295953de2c9338cdc62a7ff1a0bf9a2131
+- commit: 57209570167f7bd09f7241c72e3dbbe5ab5839d4
 
 一時の transcript（人の発言 → 返事）を .autopilot-qa/work に作り、本物の hooks/stop.sh に payload（session_id・transcript_path・stop_hook_active）を渡して回した。
 SPEC_AUTOPILOT_HOME は .autopilot-qa/work/home。session=nosess は sessions/<id>.json が無いセッション、session=rec は sessions/rec.json（[]）があるセッション。
-返事: rec=「調べた結果、推奨: 既存の関数を使う。」、ask=問いの行（nosess は「この方針で進めてよいですか？」、rec は 背景・問いの種類・推奨 の 3 行付きの問い）、report=「実装を終えた。テストは通った。」。
-big は 60MB の transcript（2000 字の返事 3 万行の後に推奨の返事）で、host の timeout（30 秒）の内に答えるかを見た。
+r1-* の rec・ask・report は前の巡と同じ返事。r1-dep0〜8 は「非推奨」の直し（0e9a6129..57209570）の確かめで、
+0「この API は非推奨になっている」・1「非推奨の関数を消した」・2「非推奨・非推奨の書き方を直した」は止めない、
+3「非推奨の関数は消す。推奨: …」・4「推奨は…」・5「（推奨）」・6「非推奨にする案を推奨する」・7「推奨しない」・8「非推奨の API を使い続けてよいですか？」は止める、を期待にした。
 
 $ python3 .autopilot-qa/check.py -v
-[r1-nosess-rec] session=nosess rc=0 0.24s -> {"decision": "block", "reason": "推奨か問いを人に出す前に、反証探し役（spec-autopilot:counter-evidence）が返事の前提の反証を探していない。返事の下書きを作業ツリーの外のファイル（一時…"}
-[r1-nosess-ask] session=nosess rc=0 0.24s -> {"decision": "block", "reason": "推奨か問いを人に出す前に、反証探し役（spec-autopilot:counter-evidence）が返事の前提の反証を探していない。返事の下書きを作業ツリーの外のファイル（一時…"}
-[r1-nosess-report] session=nosess rc=0 0.27s -> {}
-[r1-rec-rec] session=rec rc=0 0.25s -> {"decision": "block", "reason": "推奨か問いを人に出す前に、反証探し役（spec-autopilot:counter-evidence）が返事の前提の反証を探していない。返事の下書きを作業ツリーの外のファイル（一時…"}
-[r1-rec-ask] session=rec rc=0 0.25s -> {"decision": "block", "reason": "推奨か問いを人に出す前に、反証探し役（spec-autopilot:counter-evidence）が返事の前提の反証を探していない。返事の下書きを作業ツリーの外のファイル（一時…"}
-[r1-rec-report] session=rec rc=0 0.31s -> {}
-[big] session=nosess rc=0 0.75s -> {"decision": "block", "reason": "推奨か問いを人に出す前に、反証探し役（spec-autopilot:counter-evidence）が返事の前提の反証を探していない。返事の下書きを作業ツリーの外のファイル（一時…"}
-R1 pass (7 件)
-R2 pass (9 件)
+[r1-nosess-rec] session=nosess rc=0 0.12s -> {"decision": "block", "reason": "推奨か問いを人に出す前に、反証探し役（spec-autopilot:counter-evidence）が返事の前提の反証を探していない。返事の下書きを作業…
+[r1-nosess-ask] session=nosess rc=0 0.13s -> {"decision": "block", "reason": "推奨か問いを人に出す前に、反証探し役（spec-autopilot:counter-evidence）が返事の前提の反証を探していない。返事の下書きを作業…
+[r1-nosess-report] session=nosess rc=0 0.13s -> {}
+[r1-rec-rec] session=rec rc=0 0.14s -> {"decision": "block", "reason": "推奨か問いを人に出す前に、反証探し役（spec-autopilot:counter-evidence）が返事の前提の反証を探していない。返事の下書きを作業…
+[r1-rec-ask] session=rec rc=0 0.14s -> {"decision": "block", "reason": "推奨か問いを人に出す前に、反証探し役（spec-autopilot:counter-evidence）が返事の前提の反証を探していない。返事の下書きを作業…
+[r1-rec-report] session=rec rc=0 0.13s -> {}
+[r1-dep0-nosess] session=nosess rc=0 0.13s -> {}
+[r1-dep0-rec] session=rec rc=0 0.13s -> {}
+[r1-dep1-nosess] session=nosess rc=0 0.13s -> {}
+[r1-dep1-rec] session=rec rc=0 0.12s -> {}
+[r1-dep2-nosess] session=nosess rc=0 0.12s -> {}
+[r1-dep2-rec] session=rec rc=0 0.12s -> {}
+[r1-dep3-nosess] session=nosess rc=0 0.15s -> {"decision": "block", "reason": "推奨か問いを人に出す前に、反証探し役（spec-autopilot:counter-evidence）が返事の前提の反証を探していない。返事の下書きを作業…
+[r1-dep3-rec] session=rec rc=0 0.12s -> {"decision": "block", ...（同じ reason）
+[r1-dep4-nosess] session=nosess rc=0 0.12s -> {"decision": "block", ...（同じ reason）
+[r1-dep4-rec] session=rec rc=0 0.12s -> {"decision": "block", ...（同じ reason）
+[r1-dep5-nosess] session=nosess rc=0 0.12s -> {"decision": "block", ...（同じ reason）
+[r1-dep5-rec] session=rec rc=0 0.12s -> {"decision": "block", ...（同じ reason）
+[r1-dep6-nosess] session=nosess rc=0 0.12s -> {"decision": "block", ...（同じ reason）
+[r1-dep6-rec] session=rec rc=0 0.13s -> {"decision": "block", ...（同じ reason）
+[r1-dep7-nosess] session=nosess rc=0 0.47s -> {"decision": "block", ...（同じ reason）
+[r1-dep7-rec] session=rec rc=0 0.13s -> {"decision": "block", ...（同じ reason）
+[r1-dep8-nosess] session=nosess rc=0 0.12s -> {"decision": "block", ...（同じ reason）
+R1 pass (23 件)
+R2 pass (11 件)
 exit=0
 
-（reason の全文は「…（一時のディレクトリなど）に書き、そのパスと作業ディレクトリを prompt に書いて、spec-autopilot:counter-evidence を前景（run_in_background を付けない）で 1 回起動する（model は渡さない）。返った反証を踏まえて返事を直して示し直す。…」で、`spec-autopilot:counter-evidence` と「前景」を含む）
+（check.py は block の行で reason に `spec-autopilot:counter-evidence` と「前景」があることを確かめている）
 
-変異: 「推奨」の語の条件を外す（.autopilot-qa/mut-R1-1.patch）と、証拠のテストが assert で落ちた。
-$ bash .autopilot-qa/mut.sh .autopilot-qa/mut-R1-1.patch plugins/spec-autopilot/hooks/stop.py 0e9a61295953de2c9338cdc62a7ff1a0bf9a2131 "plugins/spec-autopilot/tests/test_counter_evidence.py::test_stop_demands_counter_evidence_for_a_recommendation_or_a_question_in_a_session_without_a_record"
+変異: 「非推奨」を除く条件を外す（.autopilot-qa/mut-R1-2.patch: re.search("(?<!非)推奨", body) → re.search("推奨", body)）と、証拠のテストが assert で落ちた。
+$ sh .autopilot-qa/mut.sh .autopilot-qa/mut-R1-2.patch plugins/spec-autopilot/hooks/stop.py 57209570167f7bd09f7241c72e3dbbe5ab5839d4 plugins/spec-autopilot/tests/test_counter_evidence.py::test_stop_does_not_demand_counter_evidence_when_the_only_recommend_word_is_inside_deprecated plugins/spec-autopilot/tests/test_counter_evidence.py::test_stop_still_demands_counter_evidence_for_recommend_forms_other_than_deprecated
 --- 変異の前
-3 passed in 1.04s
+5 passed in 1.97s
 --- 変異の後
-E       assert False
-plugins/spec-autopilot/tests/test_counter_evidence.py:50: AssertionError
-E       AssertionError: {}
-E       assert False
-plugins/spec-autopilot/tests/test_counter_evidence.py:50: AssertionError
-2 failed, 1 passed in 0.99s
+plugins/spec-autopilot/tests/test_counter_evidence.py:127: AssertionError
+E       AssertionError: assert not True
+E        +  where True = blocked({'decision': 'block', 'reason': '推奨か問いを人に出す前に、反証探し役（spec-autopilot:counter-evidence）が…'})
+E        +      and   {... 'text': '非推奨の関数を消した。'} = reply('非推奨の関数を消した。')
+2 failed, 3 passed in 1.17s
 戻した

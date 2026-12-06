@@ -1,22 +1,23 @@
-- commit: 0e9a61295953de2c9338cdc62a7ff1a0bf9a2131
+- commit: 57209570167f7bd09f7241c72e3dbbe5ab5839d4
 
-R1 の transcript（人の発言 → 推奨の返事）に、人の発言の後の Agent の tool_use（subagent_type: spec-autopilot:counter-evidence）を前景（false・"false"）・background（true・"true"）で足したもの、
+R1 の transcript（人の発言 → 推奨の返事）に、人の発言の後の Agent の tool_use（subagent_type: spec-autopilot:counter-evidence）を前景（false・"false"・run_in_background 無し）・background（true・"true"）で足したもの、
 本物の hook が出した reason を「Stop hook feedback:」の行で 1 回・2 回足したもの（stop_hook_active: true）、記録のあるセッションで問いの形が合わない返事（問いの行 2 つ）、
 無い transcript のパス、前の人の発言の前にだけ起動があるものを作り、本物の hooks/stop.sh を回した。
 
 $ python3 .autopilot-qa/check.py -v
-[r2-fg] session=nosess rc=0 0.27s -> {}
-[r2-fg-str] session=nosess rc=0 0.23s -> {}
-[r2-bg-True] session=nosess rc=0 0.26s -> {"decision": "block", "reason": "推奨か問いを人に出す前に、反証探し役（spec-autopilot:counter-evidence）が返事の前提の反証を探していない。返事の下書きを作業ツリーの外のファイル（一時…"}
-[r2-bg-true] session=nosess rc=0 0.28s -> {"decision": "block", "reason": "推奨か問いを人に出す前に、反証探し役（spec-autopilot:counter-evidence）が返事の前提の反証を探していない。返事の下書きを作業ツリーの外のファイル（一時…"}
-[r2-push0] session=nosess rc=0 0.26s -> {"decision": "block", "reason": "推奨か問いを人に出す前に、反証探し役（spec-autopilot:counter-evidence）が返事の前提の反証を探していない。返事の下書きを作業ツリーの外のファイル（一時…"}
-[r2-push1] session=nosess rc=0 0.25s -> {"decision": "block", "reason": "推奨か問いを人に出す前に、反証探し役（spec-autopilot:counter-evidence）が返事の前提の反証を探していない。返事の下書きを作業ツリーの外のファイル（一時…"}
-[r2-push2] session=nosess rc=0 0.23s -> {}
-[r2-shape] session=rec rc=0 0.24s -> {"decision": "block", "reason": "人への問いの形が決まりに合っていない。問いの行: A にしますか？ / B にしますか？\n- `？` で終わる行が 2 行ある（ちょうど 1 行にする）\n- `問いの種類:` の行…"}
-[r2-unreadable] session=nosess rc=0 0.24s -> {}
-[r2-old-launch] session=nosess rc=0 0.23s -> {"decision": "block", "reason": "推奨か問いを人に出す前に、反証探し役（spec-autopilot:counter-evidence）が返事の前提の反証を探していない。返事の下書きを作業ツリーの外のファイル（一時…"}
-R1 pass (7 件)
-R2 pass (9 件)
+[r2-fg] session=nosess rc=0 0.12s -> {}
+[r2-fg-str] session=nosess rc=0 0.12s -> {}
+[r2-fg-none] session=nosess rc=0 0.12s -> {}
+[r2-bg-True] session=nosess rc=0 0.13s -> {"decision": "block", "reason": "推奨か問いを人に出す前に、反証探し役（spec-autopilot:counter-evidence）が返事の前提の反証を探していない。返事の下書きを作業…
+[r2-bg-true] session=nosess rc=0 0.12s -> {"decision": "block", "reason": "推奨か問いを人に出す前に、反証探し役（spec-autopilot:counter-evidence）が返事の前提の反証を探していない。返事の下書きを作業…
+[r2-push0] session=nosess rc=0 0.12s -> {"decision": "block", "reason": "推奨か問いを人に出す前に、反証探し役（spec-autopilot:counter-evidence）が返事の前提の反証を探していない。返事の下書きを作業…
+[r2-push1] session=nosess rc=0 0.12s -> {"decision": "block", "reason": "推奨か問いを人に出す前に、反証探し役（spec-autopilot:counter-evidence）が返事の前提の反証を探していない。返事の下書きを作業…
+[r2-push2] session=nosess rc=0 0.12s -> {}
+[r2-shape] session=rec rc=0 0.12s -> {"decision": "block", "reason": "人への問いの形が決まりに合っていない。問いの行: A にしますか？ / B にしますか？\n- `？` で終わる行が 2 行ある（ちょうど 1 行にする）…
+[r2-unreadable] session=nosess rc=0 0.12s -> {}
+[r2-old-launch] session=nosess rc=0 0.12s -> {"decision": "block", "reason": "推奨か問いを人に出す前に、反証探し役（spec-autopilot:counter-evidence）が返事の前提の反証を探していない。返事の下書きを作業…
+R1 pass (23 件)
+R2 pass (11 件)
 exit=0
 
 （r2-shape の reason の全文に `spec-autopilot:counter-evidence` は無い。check.py が AGENT not in reason を確かめている）
