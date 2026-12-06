@@ -54,7 +54,7 @@ def test_every_stage_and_principle_file_is_named_by_the_router_or_the_index():
 def test_principles_index_points_at_five_existing_targets():
     text = _text(INDEX)
     paths = set(re.findall(REF_RE, text))
-    expected = {f"references/principles/{n}.md" for n in ("asking", "no-waiting", "rules-as-code", "sessions")} | {"references/advisor-rule.md", "commands/spec.md"}
+    expected = {f"references/principles/{n}.md" for n in ("no-waiting", "rules-as-code", "sessions")} | {"references/advisor-rule.md", "commands/spec.md"}
     assert paths == expected | {"commands/autopilot.md"}  # 頭の 1 行が振り分け役を名指しする
     assert all((PLUGIN / p).is_file() for p in paths)
     assert "## 問いの書き方" in _text(PLUGIN / "commands" / "spec.md") and "問いの書き方" in text

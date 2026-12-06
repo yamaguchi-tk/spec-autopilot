@@ -1,0 +1,15 @@
+- commit: 5200bee5182cc327da7db34409b1d9b35286c4cc
+
+$ sed -n 30p plugins/spec-autopilot/references/stages/prepare-a.md
+2. 問いは 1 回に 1 つ。人に問う範囲は SessionStart の相談役の規則の (a)(b)(c) に従う。それ以外の迷いは、4 のとおり価値観で決める。（以下略）
+
+$ sed -n 24p plugins/spec-autopilot/references/stages/return.md
+この 1 通は、`commands/spec.md` の「問いの書き方」の 7 の形（…）で締める。この 1 通で人に問うのは、SessionStart の相談役の規則の (a)(b)(c) に当たる点だけにする。それ以外の迷いは、SessionStart の相談役の規則で決める。
+
+$ grep -n "人に問うのは (a)" plugins/spec-autopilot/hooks/session_start.py
+33:          "人に問うのは (a) 答えを人しか持たない事実、(b) 利用者の規則が 1 操作ごとに求める操作の許可（マージ・デプロイ・apply・破壊的な削除など）、"
+
+$ git grep -n "principles/asking" -- plugins/spec-autopilot/references/stages; echo "rc=$?"
+rc=1
+
+cmd: state.json の regression（5200bee5182cc327da7db34409b1d9b35286c4cc）を tip と照合して回帰テストを省いた（python3 -m pytest plugins/spec-autopilot/tests/test_spec_autopilot_wiring.py plugins/spec-autopilot/tests/test_context_budget.py plugins/spec-autopilot/tests/test_handbook_router.py plugins/spec-autopilot/tests/test_spec_command.py -q → exit 0・passed 48・failed 0・error 0。段のファイルが指す references/*.md の実在は test_referenced_files_exist[prepare-a.md]・[return.md] が確かめる）
