@@ -1,7 +1,7 @@
 # タスク
 
 <!-- `- [ ] T1: <やること> [R1, R2]` の形。終えたら [x]。すべての要件をどれかのタスクが受け持つ -->
-- [ ] T1: 再現の手順を、落ちる自動テストにして先に commit する [R1, R2]
+- [x] T1: 再現の手順を、落ちる自動テストにして先に commit する [R1, R2]
   - メモ: await.json の started_at を起動より 5 秒後にした場合と、ps を遅らせた偽の ps で timer を数える場合を、hook のテストにする。base で落ちることを確かめてから commit する
 - [ ] T2: 根本の原因を直す [R1, R2]
   - メモ: hooks/stop.py の awaiting は起動が started_at + WINDOW_SEC 以下なら合うとし、wait_state は ps を読んだ後の時刻を _sleeping に渡す。否定された仮説から足したコードは戻す

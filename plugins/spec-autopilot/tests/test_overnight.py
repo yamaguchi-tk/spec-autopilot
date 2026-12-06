@@ -494,6 +494,24 @@ def test_stop_hook_releases_while_the_await_process_lives(repo, gh):
         p.wait()
 
 
+@pytest.mark.parametrize("started, expected", [(-30, True), (-5, True), (0, True), (3, True), (4, False), (5, False)],
+                         ids=["30s-before", "5s-before", "same", "3s-after", "4s-after", "5s-after"])
+def test_awaiting_counts_a_process_started_before_or_up_to_3s_after_the_record(repo, started, expected):
+    """await は import と gh の後に started_at を取るので、プロセスの起動は記録より前になる（負荷で何秒でも遅れる）。
+    記録より 3 秒より後に起動したプロセス（pid の再利用）だけ数えない。"""
+    import deploy
+    sys.path.insert(0, str(PLUGIN / "hooks"))
+    import stop
+    d = full_spec(repo)
+    now = time.time()
+    record = now - 20
+    (d / "await.json").write_text(json.dumps({"pid": 4242, "started_at": record, "deadline": now + 600}), encoding="utf-8")
+    host = os.getppid()
+    procs = {host: (1, 100000, ["claude"]),
+             4242: (host, int(now - (record + started)), [sys.executable, str(OVERNIGHT), "await", str(d), "--kind", "ci"])}
+    assert stop.awaiting(deploy, d, now=now, processes=lambda timeout=3: procs) is expected
+
+
 def test_stop_hook_blocks_when_the_await_process_died(repo, gh):
     d = full_spec(repo)
     p = start_await(repo, d, gh)

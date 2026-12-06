@@ -2467,6 +2467,31 @@ def test_stop_hook_releases_when_another_tool_follows_the_timer(repo, tmp_path, 
     assert not blocks(repo, path)
 
 
+def test_wait_state_counts_a_live_sleep_when_reading_ps_takes_4_seconds(tmp_path, monkeypatch):
+    """ps が遅れて返っても、sleep の起動の時刻は ps を読んだ後の時刻で比べる（遅れを起動の比べに入れない）。
+    sleep が無いときは、同じ遅れでも放さない。"""
+    import types
+    stop = load_stop()
+    path = transcript(tmp_path, launched("a1", ago=300), *timer(ago=0), later_tool())
+    alive(path, "a1")
+    clock = [time.time()]
+    monkeypatch.setattr(stop, "time", types.SimpleNamespace(time=lambda: clock[0], monotonic=time.monotonic, sleep=time.sleep))
+    host = os.getppid()
+    started = clock[0] - 1  # timer を張る 1 秒前に起きた sleep
+
+    def slow_ps(sleeping):
+        def read(timeout=5):
+            clock[0] += 4  # ps が返るまでに 4 秒かかった
+            procs = {host: (1, 100000, ["claude"])}
+            if sleeping:
+                procs[99999] = (host, int(clock[0] - started), ["sleep", "900"])
+            return procs
+        return read
+
+    assert stop.wait_state({"transcript_path": str(path)}, processes=slow_ps(False)) == "timer"
+    assert stop.wait_state({"transcript_path": str(path)}, processes=slow_ps(True)) == "release"
+
+
 def test_stop_hook_blocks_a_timer_without_its_launch_ack(repo, tmp_path):
     approved(repo)
     path = transcript(tmp_path, launched("a1"), timer()[0])
