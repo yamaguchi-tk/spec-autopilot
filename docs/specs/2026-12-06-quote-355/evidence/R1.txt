@@ -1,0 +1,8 @@
+- commit: 6aaea86e
+$ python3 .autopilot-qa/check-quote-355.py a876bac0 6aaea86e
+R1 case '「非推奨」の中の「推奨」は数えない。': base=block tip=pass (rc 0/0)
+R1 case '`推奨:` の説明を直した。': base=block tip=pass (rc 0/0)
+R1 case '```\n推奨: 既存の関数を使う\n```\nテストは通った。': base=block tip=pass (rc 0/0)
+R1 case '『推奨』の語を引いた。': base=block tip=pass (rc 0/0)
+R1 pass
+（base と tip の plugin を git archive で取り出し、それぞれの hooks/stop.sh に、人の発言の後に上の返事だけを置いた transcript を渡した。block は反証探しを求めた、pass は求めなかった）
