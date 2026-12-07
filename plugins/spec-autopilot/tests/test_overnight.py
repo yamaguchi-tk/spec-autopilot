@@ -291,6 +291,40 @@ def test_check_requires_the_deploy_of_the_merge_and_a_qa_after_it(repo, gh, tmp_
     assert run(repo, "check", str(d)).returncode == 0
 
 
+def apply_run(workflow_id=42, status="completed", conclusion="success"):
+    return {"out": [{"databaseId": 5, "workflowName": "apply", "workflowDatabaseId": workflow_id,
+                     "status": status, "conclusion": conclusion}]}
+
+
+APPLY_WORKFLOWS = {"out": [{"id": 42, "path": ".github/workflows/apply.yaml"},
+                           {"id": 43, "path": ".github/workflows/other.yaml"}]}
+
+
+@pytest.mark.parametrize("check", ["apply", "apply.yaml", ".github/workflows/apply.yaml"])
+def test_await_deploy_matches_the_workflow_by_its_name_or_its_file(repo, gh, check):
+    # 2026-12-07 の事例: `- デプロイの確かめ: apply.yaml` の spec で、成功した run（workflowName は apply）を見つけられず timeout した
+    d = full_spec(repo, **{"デプロイの確かめ": check})
+    make_done(repo, d)
+    gh.answers("pr view", [merged_pr(git_head(repo))])
+    assert night(repo, "merged", str(d), "--pr", "7").returncode == 0
+    gh.answers("run list", [apply_run()])
+    gh.answers("workflow list", [APPLY_WORKFLOWS])
+    r = night(repo, "await", str(d), "--kind", "deploy", "--interval", "0", "--timeout-min", "0")
+    assert r.returncode == 0, r.stdout + r.stderr
+    assert awaits(d)[-1]["result"] == "success"
+
+
+def test_await_deploy_does_not_take_a_run_of_another_workflow_file(repo, gh):
+    d = full_spec(repo, **{"デプロイの確かめ": "apply.yaml"})
+    make_done(repo, d)
+    gh.answers("pr view", [merged_pr(git_head(repo))])
+    assert night(repo, "merged", str(d), "--pr", "7").returncode == 0
+    gh.answers("run list", [apply_run(workflow_id=43)])
+    gh.answers("workflow list", [APPLY_WORKFLOWS])
+    r = night(repo, "await", str(d), "--kind", "deploy", "--interval", "0", "--timeout-min", "0")
+    assert r.returncode == 2, r.stdout + r.stderr
+
+
 def test_qa_refuses_evidence_from_before_the_deploy(repo, gh, tmp_path):
     d = full_spec(repo)
     make_done(repo, d)
