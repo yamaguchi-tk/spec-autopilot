@@ -1,0 +1,20 @@
+- commit: 11913f02dedf817f38b6f22099ed62f5ab9b749b
+
+cmd: state.json の regression（11913f02dedf817f38b6f22099ed62f5ab9b749b）を tip と照合して回帰テストを省いた（command は spec の `- 回帰テスト:` と同じ、exit 0・passed 607・failed 0・error 0）
+
+$ python3 .autopilot-qa/check.py   （test_context_budget.py を回し、4 本の字数を上限と並べ、context-budget.json が base c41b8247 から HEAD まで変わっていないことを git diff --quiet で見る）
+R1 pass
+  R2 advisor-rule は並びを書く: ['壁打ち中の spec の最初の承認', '目的の spec の子の承認', 'block の後の承認し直し', '軽量フローの M の承認', '人が相談役を名指ししたとき', 'IaC の初回の apply を含む spec']
+R2 pass
+R3 pass
+  R4 挙動: blocked 全部→一部の門の ERROR=[]、discovery の最初の承認の門の ERROR=[]
+R4 pass
+  R5 pytest: 6 passed in 0.06s
+  R5 SessionStart hook (ADVISE + HEADER + OTHERS): 2199/2201
+  R5 plugins/spec-autopilot/README.md: 12930/12931
+  R5 plugins/spec-autopilot/commands/spec.md: 5242/5245
+  R5 plugins/spec-autopilot/references/advisor-rule.md: 1950/1951
+R5 pass
+
+$ git diff --quiet c41b8247 11913f02 -- plugins/spec-autopilot/tests/context-budget.json && echo budget-unchanged
+budget-unchanged

@@ -1,0 +1,18 @@
+- commit: 11913f02dedf817f38b6f22099ed62f5ab9b749b
+
+$ python3 .autopilot-qa/check.py   （hooks/session_start.py を SessionStart の payload で起動して ADVISE の (3) の並びを取り、advisor-rule.md の「本文の (3) の 6 つの場面（…）」の並びと、括弧の注記を外して比べる。数が並びと合うこと、「(c) の決定は、6 つの外でも同じ 2 段で決める」があること、ほかの場面の並びが残っていないことも見る）
+R1 pass
+  R2 advisor-rule は並びを書く: ['壁打ち中の spec の最初の承認', '目的の spec の子の承認', 'block の後の承認し直し', '軽量フローの M の承認', '人が相談役を名指ししたとき', 'IaC の初回の apply を含む spec']
+R2 pass
+R3 pass
+  R4 挙動: blocked 全部→一部の門の ERROR=[]、discovery の最初の承認の門の ERROR=[]
+R4 pass
+  R5 pytest: 6 passed in 0.06s
+  R5 SessionStart hook (ADVISE + HEADER + OTHERS): 2199/2201
+  R5 plugins/spec-autopilot/README.md: 12930/12931
+  R5 plugins/spec-autopilot/commands/spec.md: 5242/5245
+  R5 plugins/spec-autopilot/references/advisor-rule.md: 1950/1951
+R5 pass
+
+$ git grep -n -F -e '段は 2 段で止める' -e '案に寄らせないため' -e 'hook が毎回渡す短い本文' -- plugins/spec-autopilot/references/advisor-rule.md plugins/spec-autopilot/hooks plugins/spec-autopilot/tests plugins/spec-autopilot/scripts
+（出力なし: 直しで詰めた 3・19・21 行の旧い言い回しを名指す・読む hook・テスト・スクリプトは無い）

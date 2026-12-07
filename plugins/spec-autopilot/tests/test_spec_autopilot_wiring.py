@@ -250,5 +250,5 @@ def test_c_build_and_readme_point_to_the_file_the_hook_points_to():
     c_build = _ref("stages", "c-build.md")
     readme = (PLUGIN / "README.md").read_text(encoding="utf-8")
     assert re.search(r"守りの側に強めるだけの直しの例外は `([^`]+)`", c_build).group(1) == rel
-    line = next(l for l in readme.splitlines() if "目的を変える決定は、反証なしでも" in l)
+    line = next(l for l in readme.splitlines() if "要件を守りの側に強めるだけ" in l)
     assert re.findall(r"（`([^`]+)`）", line)[-1] == rel
