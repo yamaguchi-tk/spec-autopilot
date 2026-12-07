@@ -235,6 +235,17 @@ def test_queued_reapproval_carries_the_dispatch_when_lineup_next_starts_it(repo)
     assert night(repo, "handoff", str(d), "--task", "T1").returncode == 0
 
 
+def test_the_morning_report_lists_both_human_approvals_when_a_blocked_spec_is_approved_with_queue_and_started_by_lineup_next(repo):
+    """人が承認 → block → approve --queue（要約は同じ OK）→ lineup.py next。enqueue が approved_by を上書きしても、前の承認は朝の報告に残り、同じ承認は 2 行にならない。"""
+    d = blocked_after_handoff(repo)
+    fix_the_words(repo, d)
+    reapprove(repo, d, "--queue")
+    assert line(repo, "next").returncode == 0
+    assert state(d)["phase"] == "building"
+    lines = [x for x in night(repo, "report", str(d)).stdout.splitlines() if x.startswith("承認者")]
+    assert lines == ["承認者: 人（OK）", "承認者: 人（OK）"]
+
+
 @pytest.mark.parametrize("prev", ["done", "building", "queued"])
 def test_only_a_blocked_spec_carries_the_dispatch(repo, prev):
     s = {"dispatches": [{"tasks": ["T1"]}], "handoffs": [{"dispatch": 0, "tip": git_head(repo)}]}

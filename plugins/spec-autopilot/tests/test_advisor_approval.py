@@ -563,7 +563,7 @@ def test_approve_by_advisor_uses_the_last_advisor_record_across_the_stage_names(
     assert r.returncode == 1 and "承認: 可" in out(r) and state(d)["phase"] == "blocked"
 
 
-# --- 要件と作り方の満たすかの列（全部 から 一部 に動いた承認し直しは人の返事が要る） ---
+# --- 要件と作り方の満たすかの列（動いた承認し直しも、控えの無い承認し直しも、相談役 2 段で通る） ---
 
 R1_ROW = "| R1 | 規則を純粋な JS に分け、列の判定をそこに置く | 全部 |"
 R2_ROW = "| R2 | 盤面の状態を作り直す関数を Enter に結ぶ | 全部 |"
@@ -593,21 +593,24 @@ def blocked_fulfil(repo, before, after):
     return d
 
 
-def test_approve_by_advisor_refuses_a_requirement_that_moved_from_full_to_partial_and_names_it(repo):
+def test_approve_by_advisor_accepts_a_requirement_that_moved_from_full_to_partial_and_writes_no_fulfil_record(repo):
     d = blocked_fulfil(repo, False, True)
     both_ran(asked=d)
     r = by_advisor(repo, d)
-    assert r.returncode == 1 and "人の返事" in out(r) and "R1" in out(r) and state(d)["phase"] == "blocked", out(r)
+    assert r.returncode == 0, out(r)
+    s = state(d)
+    assert s["phase"] == "building" and s["approved_by"] == PREFIX + "前提を直した" and "fulfil" not in s
 
 
-def test_approve_by_advisor_refuses_a_state_without_the_fulfil_record_of_the_last_approval(repo):
+def test_approve_by_advisor_accepts_a_state_without_the_fulfil_record_of_the_last_approval(repo):
     d = blocked_fulfil(repo, False, False)
     s = state(d)
     s.pop("fulfil", None)  # この版より前の承認（満たすかの列の控えが無い）
     (d / "state.json").write_text(json.dumps(s), encoding="utf-8")
     both_ran(asked=d)
     r = by_advisor(repo, d)
-    assert r.returncode == 1 and "人の返事" in out(r) and state(d)["phase"] == "blocked", out(r)
+    assert r.returncode == 0, out(r)
+    assert state(d)["phase"] == "building"
 
 
 @pytest.mark.parametrize("before, after", [(False, False), (True, False), (True, True)])
@@ -619,24 +622,22 @@ def test_approve_by_advisor_accepts_a_fulfil_column_that_did_not_move_to_partial
     assert state(d)["phase"] == "building"
 
 
-def test_block_and_status_say_the_spec_cannot_be_reapproved_by_the_advisor_when_a_requirement_moved_to_partial(repo):
+def test_block_and_status_offer_the_advisor_reapproval_when_a_requirement_moved_to_partial(repo):
     d = approved(repo)
     set_fulfil(d, True)
     r = run(repo, "block", str(d), "--req", "R1", "--reason", "満たせない", "--evidence", "x")
-    assert r.returncode == 0 and "相談役で承認し直せない" in r.stdout and "--by-advisor" not in r.stdout, r.stdout
-    st = run(repo, "status", str(d))
-    assert "人の返事を待ち" in st.stdout and "--by-advisor" not in st.stdout, st.stdout
+    assert r.returncode == 0 and "--by-advisor" in r.stdout and "相談役で承認し直せない" not in r.stdout, r.stdout
+    assert "--by-advisor" in run(repo, "status", str(d)).stdout
 
 
-def test_block_and_status_say_the_spec_cannot_be_reapproved_by_the_advisor_when_the_fulfil_record_is_missing(repo):
+def test_block_and_status_offer_the_advisor_reapproval_when_the_fulfil_record_is_missing(repo):
     d = approved(repo)
     s = state(d)
     s.pop("fulfil", None)  # この版より前の承認（満たすかの列の控えが無い）
     (d / "state.json").write_text(json.dumps(s), encoding="utf-8")
     r = run(repo, "block", str(d), "--req", "R1", "--reason", "x", "--evidence", "x")
-    assert r.returncode == 0 and "相談役で承認し直せない" in r.stdout and "--by-advisor" not in r.stdout, r.stdout
-    st = run(repo, "status", str(d))
-    assert "人の返事を待ち" in st.stdout and "--by-advisor" not in st.stdout, st.stdout
+    assert r.returncode == 0 and "--by-advisor" in r.stdout and "相談役で承認し直せない" not in r.stdout, r.stdout
+    assert "--by-advisor" in run(repo, "status", str(d)).stdout
 
 
 def test_block_and_status_still_offer_the_advisor_reapproval_when_the_fulfil_column_did_not_move(repo):

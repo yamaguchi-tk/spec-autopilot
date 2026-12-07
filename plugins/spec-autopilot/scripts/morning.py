@@ -1,6 +1,7 @@
 """朝の報告の行（report）と、spec の `- 通知:` の先への知らせ（notify）。deploy・transcript・stages・state のほかに scripts を import しない下の層。
 overnight.py（report・notify の CLI）と autopilot.py（done・block の後の報告と通知）が呼ぶ。"""
 import json
+import re
 import subprocess
 
 import transcript
@@ -9,7 +10,7 @@ from deploy import (
     scope_of, scope_rows, _awaits,
 )
 from stages import QA_ROW, TASK, requirements, strip_multiline_comments
-from state import approver_line, load_state
+from state import LIGHT_MARK, approver_line, load_state
 
 WORD = {"pass": "done", "fail": "失敗", "unverified": "確かめていない"}
 
@@ -51,12 +52,42 @@ def _excused(s):
     return [e for e in got if isinstance(e, dict) and isinstance(e.get("claim"), str) and isinstance(e.get("premise"), str)] if isinstance(got, list) else []
 
 
+ADVISOR_HEAD = re.compile(r"^相談役（[^）]*）: ")  # advisor_approval.BY_PREFIX の形
+
+
+def _summary(by):
+    """承認の要約。approved_by から相談役の印の頭と軽量フローの印を除く。"""
+    summary = ADVISOR_HEAD.sub("", by, count=1)
+    return summary.removeprefix(LIGHT_MARK).removeprefix(": ").strip() if summary.startswith(LIGHT_MARK) else summary
+
+
+def _approver_row(by):
+    summary = _summary(by)
+    return approver_line({"approved_by": by}) + (f"（{summary}）" if summary else "")
+
+
+def _copied(prev, row):
+    """history の row が、lineup の着手（begin）が --queue の承認を写した行か。enqueue は上書きする前の承認を history に足し、そのときの blocked を queued_on に残す。
+    着手の begin は同じ巡の記録を、上書きした後の承認（今の承認と同じもの）と一緒にすぐ後に足す。着手の前に lineup が block すれば blocked が変わるので、
+    その後の承認（begin）が写した行（着手しなかった --queue の承認のただ 1 つの記録）は写しにしない。"""
+    return "queued_on" in prev and "phase" in row and row.get("blocked") == prev["queued_on"]
+
+
+def approver_lines(s):
+    """承認者の行（承認の前は []）。history の承認（approved_by が文字列の行）と今の承認を古い順に 1 行ずつ、
+    `承認者: <人・相談役・軽量フロー>（<承認の要約>）`。要約は approved_by から印の頭の文を除いた文。
+    同じ承認を 2 行にしない: 着手の begin が写した --queue の承認の行（_copied）は数えない。要約や approved_at が同じでも、ほかの行は別の承認として数える。"""
+    history = [h for h in s.get("history") or [] if isinstance(h, dict)]
+    rows = [r for prev, r in zip([{}, *history], history) if not _copied(prev, r)] + [s]
+    return [_approver_row(r["approved_by"]) for r in rows if isinstance(r.get("approved_by"), str) and r["approved_by"]]
+
+
 def _head_lines(d, s, parked, strict, unreadable):
     """朝の報告の頭の行（見出し・承認者〔承認の後だけ。見出しの外に置き、DM にも届ける〕・本番・人の判断を待つもの）。"""
     rollbacks = _rollbacks(s)
     waiting = _waiting(s, parked, rollbacks, unreadable)
     prod = (production_label(d, s) or deploy_view(d, s)) if strict else UNREADABLE_PROD
-    return [f"## 朝の報告: {d.name}", *([a] if (a := approver_line(s)) else []),
+    return [f"## 朝の報告: {d.name}", *approver_lines(s),
             f"本番: {prod or 'この夜はデプロイしていない'}" + (f"。戻した: {'、'.join(rollbacks)}" if rollbacks else ""),
             ("人の判断を待つもの: " + "、".join(waiting)) if waiting else "人の判断を待つものは無い",
             *[f"未確認の前提で数えなかった確かめられない: {e['claim']}（前提: {e['premise']}）" for e in _excused(s)]]

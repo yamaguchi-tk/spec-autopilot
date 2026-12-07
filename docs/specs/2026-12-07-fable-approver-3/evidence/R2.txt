@@ -1,0 +1,15 @@
+- commit: 8121f5c59d6be5c655f850a2be0d392b432ee5b1
+
+$ python3 .autopilot-qa/check.py
+R1 pass
+R2 pass
+R3 pass
+
+$ python3 -m pytest plugins/spec-autopilot/tests/test_lineup.py plugins/spec-autopilot/tests/test_carry.py plugins/spec-autopilot/tests/test_import_layers.py plugins/spec-autopilot/tests/test_round_cap.py -q -n auto -p no:cacheprovider
+226 passed in 42.26s
+
+$ python3 -m pytest .autopilot-qa/test_qa_check.py "plugins/spec-autopilot/tests/test_overnight.py::test_the_morning_report_lists_each_approval_exactly_once_on_every_approval_path" plugins/spec-autopilot/tests/test_overnight.py::test_the_morning_report_lines_come_from_history_and_the_current_approval_and_skip_a_row_without_a_string_approved_by -q -n auto -p no:cacheprovider
+29 passed in 9.10s
+（.autopilot-qa/test_qa_check.py は、前の巡の fail の経路〔approve OK → block → approve --queue OK2 → spec.md を直して lineup next が block → approve --queue OK3 → lineup next〕と、repo のテストに無い 7 経路〔block → queue → next の繰り返し、done からの approve・queue、lineup の block の後の --by-advisor、相談役の後の queue〕を、実物の CLI で打って overnight.py report の承認者の行を読む。どれも承認 1 回が 1 行で古い順）
+
+cmd: state.json の regression（8121f5c5）を tip と照合して回帰テストを省いた

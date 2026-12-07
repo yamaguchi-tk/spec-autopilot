@@ -1,0 +1,13 @@
+- commit: c62158b469555a0ce51fe82d2580018b2ea16dae
+
+$ grep -n "NIGHT report <dir>\` の承認者の行" plugins/spec-autopilot/references/stages/c-build.md | cut -c1-120
+22:5. **PR**: 作業ブランチを push して PR を作る。`CLI check <dir> --stage pr`（4）か `CLI done` が「…
+
+$ python3 -c "print(len(open('plugins/spec-autopilot/references/stages/c-build.md',encoding='utf-8').read()))"
+11943
+
+$ grep -n "c-build" plugins/spec-autopilot/tests/context-budget.json
+38:  "plugins/spec-autopilot/references/stages/c-build.md": 11967,
+
+$ python3 -m pytest plugins/spec-autopilot/tests/test_context_budget.py -q -p no:cacheprovider
+6 passed in 0.08s

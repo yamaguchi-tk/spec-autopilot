@@ -6,7 +6,7 @@
 - 大きさは S と M だけ。S は相談役の記録なしで通す。M は、承認の起点（consent.origin）の後に fable-advisor、その後に advice-checker が起動し、
   `承認: 可`・`判定: 反証なし（確かめられない 0 / <n>）` があるとき（advisor_approval.reply_errors）だけ通し、承認者を相談役の印で記録する。
   M は `- QA の書き込み先:` が空でないか、「## 前提」に `  - 未確認:` があれば通さない（人に戻す）
-- どちらの大きさでも `## 自走の範囲` の節のハッシュ（scope_sha256）と「## 要件と作り方」の満たすかの列（fulfil）を残し、block の後に `approve --by-advisor` で承認し直せる（light の印は保つ）。
+- どちらの大きさでも `## 自走の範囲` の節のハッシュ（scope_sha256）を残し、block の後に `approve --by-advisor` で承認し直せる（light の印は保つ）。
   承認し直しにも、大きさと M の 2 行を入口と同じ関数（light_rules.size_errors）で当て、S か「2 行の無い M」でなければ人の返事を求める
 
 - 入れるのは、受入条件が Issue に書いてあるか、依頼文だけで要件・範囲・完了が決まるときだけ（references/stages/light.md）
@@ -82,7 +82,7 @@ def cmd_approve(a):
     by = f"軽量フロー（人の承認なし）: {stages.masked(d, a.source.strip())}"
     budget = lineup.begin(d, s, advisor_approval.BY_PREFIX + by if size == "M" else by, "discovery")
     s.update(light=True, light_base=base)
-    advisor_approval.record_approval(s, text, ap.scope_sha(stages.section(text, "自走の範囲")), [])  # 次の --by-advisor が「最後の承認のときの節と満たすかの列」と突き合わせる控え
+    advisor_approval.record_approval(s, ap.scope_sha(stages.section(text, "自走の範囲")), [])  # 次の --by-advisor が「最後の承認のときの節」と突き合わせる控え
     waits.take_over(d, os.environ.get("CLAUDE_CODE_SESSION_ID"), "軽量フローの承認")
     state.save_state(d, s)
     out.report([], warnings, f"approved（軽量フロー）: 予算 {budget} 分")
