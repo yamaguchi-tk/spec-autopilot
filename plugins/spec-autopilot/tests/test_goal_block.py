@@ -408,3 +408,13 @@ def test_lint_goal_and_status_on_a_spec_dir_of_another_worktree_print_the_missin
     (d / "spec.md").write_text("# x\n", encoding="utf-8")
     r = run_cli(repo, cmd, d)
     assert r.returncode != 0 and (r.stdout + r.stderr).splitlines() == [st.missing_line(str(d))], out(r)
+
+
+def test_stop_does_not_demand_next_nor_a_new_child_for_queued_children_whose_spec_md_is_gone(repo, tmp_path):
+    """Issue 370: spec.md の無い queued の子は lineup.py next が待たせる。Stop hook は next を求めず、
+    目的の spec の求めに落ちても、その子の要件を「子の無い要件」として出さない。"""
+    parent = parent_goal(repo)
+    c1, c2 = queued_children(repo, parent)
+    leave_branch(c1, c2)
+    out = stop(repo, tmp_path, human_row())
+    assert out.get("decision") != "block", out
