@@ -1,0 +1,16 @@
+- commit: 5631a895478b6f4e99488b4f1e14ed9a6aeddace
+
+$ git diff -U0 b5afdb89..5631a895 -- plugins/spec-autopilot/hooks/user_prompt.py plugins/spec-autopilot/scripts/advisor_approval.py | grep '^@@'
+@@ -16,2 +16,2 @@ state.json を書けば通る（同じ権限のファイルなので、plugin
+@@ -4,3 +4,3 @@
+
+$ python3 - plugins/spec-autopilot/hooks/user_prompt.py （base と tip の ast.dump をモジュールの docstring を除いて比べる）
+code_equal True docstring_changed True first_approval_in_doc True
+
+$ python3 - plugins/spec-autopilot/scripts/advisor_approval.py （base と tip の ast.dump をモジュールの docstring を除いて比べる）
+code_equal True docstring_changed True first_approval_in_doc True
+
+$ git grep -n '最初の承認' 5631a895 -- plugins/spec-autopilot/hooks/user_prompt.py plugins/spec-autopilot/scripts/advisor_approval.py
+5631a895:plugins/spec-autopilot/hooks/user_prompt.py:16:また、approve --by-advisor（壁打ち中の spec の最初の承認〔目的の spec の子の --queue を含む〕と、承認を記録した spec〔人の承認の無い軽量フローを含む〕の
+5631a895:plugins/spec-autopilot/scripts/advisor_approval.py:4:- 受けるのは、壁打ち中の spec の最初の承認（discovery・queued。`--goal` の目的の spec と、目的の spec の子の --queue を含む）と、承認を記録した spec
+5631a895:plugins/spec-autopilot/scripts/advisor_approval.py:6:  「## 要件と作り方」の満たすかの列が `全部` から `一部` に動いた承認し直しも受ける）。最初の承認も、人の発言の代わりに相談役 2 本の起動の記録で確かめる。範囲を変える承認し直しは人の返事が要る
