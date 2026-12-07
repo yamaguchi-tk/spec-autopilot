@@ -52,8 +52,8 @@
   - 人の発言: 「当初の計画からの変更もFableの意見が合理的で問題なければ進めてよい」
 - 普通のやり方: 子 4 で直した壁打ちの道（commands/spec.md の 6）の書き方に沿う。出典は plugins/spec-autopilot/commands/spec.md:63-65
 - 過去: 親の spec（人が 2026-12-06 に承認）の R4 と、その ADR（docs/adr/2026-12-06-fable-approver.md）の Decision。子 1〜4（PR 362・365・366・367）。Issue の番号の名指しは無い
-- 前提: approve --by-advisor は discovery の spec の最初の承認（`--goal` を含む）を受け、queued の spec は人の返事を求める
-  - path: plugins/spec-autopilot/scripts/autopilot.py:1084-1086、plugins/spec-autopilot/scripts/autopilot.py:1063-1066
+- 前提: approve --by-advisor は discovery の spec の最初の承認（`--goal` を含む）を受ける。queued の spec の承認は human_errors が、`- 親 spec:` の無い discovery の spec の `--queue --by-advisor` は goal.child_errors が断り、どちらも人の返事を求める
+  - path: plugins/spec-autopilot/scripts/autopilot.py:1084-1086、plugins/spec-autopilot/scripts/autopilot.py:1063-1066、plugins/spec-autopilot/scripts/autopilot.py:1100-1105、plugins/spec-autopilot/scripts/goal.py:225-226
 - 前提: b-agree.md の B の 4・5 は spec を人に示して承認を待ち、16 行は「5 つの場面」と書く（SessionStart の規則と advisor-rule.md は子 4 で 6 つの場面になった）
   - path: plugins/spec-autopilot/references/stages/b-agree.md:16-18、plugins/spec-autopilot/references/advisor-rule.md:13
 - 前提: approve の最初の承認の門は QA の書き込み先・未確認の前提・iac・許可の外のデプロイの起動を見て、`- unverified の承認:`・`- 代役の理由:` の行は見ない。b-agree.md の 10・17 行はこの 2 行を承認のときに人に示すと書く
