@@ -1735,14 +1735,17 @@ def test_session_start_advisor_rule_asks_the_human_only_about_facts_permissions_
     text = context(session_start(tmp_path))
     assert "人に問うのは (a) 答えを人しか持たない事実、(b) 利用者の規則が 1 操作ごとに求める操作の許可" in text
     assert "(c) 目的を変える決定（要件を落とす・狭める・非目標を広げる。" in text and "の 3 つだけ" in text
+    assert "spec を承認するかの問いも (c) に当たる）のうち、相談役 2 段の門が人の返事を求めたとき" in text
+    assert "（相談役の否、検証役の反証ありか確かめられない 1 以上、approve が人の返事を求めた ERROR）" in text
+    assert "検証役が反証なしでも人に問う" not in text and "(c) は相談役 2 段で決める" in text
 
 
-def test_session_start_advisor_rule_runs_the_first_stage_advisor_in_the_five_scenes_only(tmp_path):
+def test_session_start_advisor_rule_runs_the_first_stage_advisor_in_the_six_scenes_only(tmp_path):
     text = context(session_start(tmp_path))
-    assert ("1 段目の相談役（spec-autopilot:fable-advisor）を回すのは、目的の spec の子の承認（`approve --queue --by-advisor`）、"
-            "block の後の承認し直し（`approve --by-advisor`）、軽量フローの M の承認（`light.py approve`）、"
-            "人が相談役を名指ししたとき、IaC の初回の apply を含む spec の 5 つだけ") in text
-    assert "この 5 つは次の 2 段の相談で決める" in text
+    assert ("1 段目の相談役（spec-autopilot:fable-advisor）を回すのは、壁打ち中の spec の最初の承認（`approve --by-advisor`。`--goal` の目的の spec を含む）、"
+            "目的の spec の子の承認（`approve --queue --by-advisor`）、block の後の承認し直し（`approve --by-advisor`）、"
+            "軽量フローの M の承認（`light.py approve`）、人が相談役を名指ししたとき、IaC の初回の apply を含む spec の 6 つだけ") in text
+    assert "この 6 つは次の 2 段の相談で決める" in text
 
 
 def test_session_start_advisor_rule_checks_mains_option_with_one_advice_checker_only_when_a_repo_fact_backs_it(tmp_path):
