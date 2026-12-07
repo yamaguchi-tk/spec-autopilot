@@ -444,3 +444,23 @@ def test_stop_does_not_demand_the_requirement_without_a_child_while_a_queued_chi
     leave_branch(c1)
     res = stop(repo, tmp_path, human_row())
     assert res.get("decision") != "block", res
+
+
+@pytest.mark.parametrize("gone", [False, True])
+def test_stop_waits_on_a_queued_child_without_spec_md_whatever_its_dependency_is(repo, tmp_path, gone):
+    """依る spec が block で着手できない queued の子 c1 は、spec.md があれば待ちに数えず子の無い要件 R2 を求め（対照）、
+    spec.md が無ければ依る spec によらず待ちに数えて求めない。"""
+    parent = parent_goal(repo)
+    c0 = child_spec(repo, parent, "c0", "R1")
+    both_ran(asked=c0)
+    assert queue_by_advisor(repo, c0).returncode == 0
+    c1 = child_spec(repo, parent, "c1", "R1", extra=f"\n- 依る spec: {c0.name}")
+    (c1 / "spec.md").write_text((c1 / "spec.md").read_text(encoding="utf-8").replace("- 大きさ: S", "- 大きさ: M"), encoding="utf-8")
+    time.sleep(0.02)
+    both_ran(asked=c1)
+    assert queue_by_advisor(repo, c1).returncode == 0, out(queue_by_advisor(repo, c1))
+    set_phase(c0, "blocked")
+    if gone:
+        leave_branch(c1)
+    res = stop(repo, tmp_path, human_row())
+    assert (res.get("decision") == "block" and "R2" in res.get("reason", "")) != gone, res

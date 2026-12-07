@@ -30,7 +30,7 @@
   （payload の stop_hook_active が true）は、その spec だけを放す（人を閉じ込めないための弁）
 - 確認待ち（wait）の時間は予算に数えない
 - 終われるのは: done・blocked・wait（安全規則の確認待ち）・壁打ち中（discovery）・spec が無い
-- まとめて承認した spec（queued。今のブランチに spec.md の無いものを除く）か、脇に置いたレビュー待ち（wait の kind=review）が残り、自走中の spec が無い（予算の 2 倍を過ぎたものを除く）
+- まとめて承認した spec のうち着手できるもの（queued。依る spec が終わっていない・引けない・block のものと、今のブランチに spec.md の無いものを除く）か、脇に置いたレビュー待ち（wait の kind=review）が残り、自走中の spec が無い（予算の 2 倍を過ぎたものを除く）
   ときは、lineup.py next（予算の 2 倍を過ぎた spec があれば、その block の後に）を求めて止める（夜の間に行列を止めない）
 - 予算の 2 倍を過ぎたら止めない（収束しないループで費用を使い続けないため）。そのときは block を促す
 - payload が読めないときは止めない（stop_hook_active も読めないため）。autopilot.py が import できないときは、判定の途中の例外と同じく扱う
