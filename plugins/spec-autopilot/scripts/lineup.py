@@ -230,8 +230,9 @@ def approved(w):
     return v.get("reviewDecision") == "APPROVED" and v.get("headRefOid") == w.get("head")
 
 
-def wait_for(d, s, reason):
-    """queued のまま待つ。理由を state.json の waiting_on に書く（前と同じ理由なら書き直さず、知らせもしない。runs.jsonl には書かない）。"""
+def wait_for(d, s, reason, tell=True):
+    """queued のまま待つ。理由を state.json の waiting_on に書く（前と同じ理由なら書き直さず、知らせもしない。runs.jsonl には書かない）。
+    tell=False は知らせない（知らせの先は spec.md を読むので、spec.md の無い spec では呼べない）。"""
     import overnight
 
     reason = masked(d, reason)
@@ -239,7 +240,8 @@ def wait_for(d, s, reason):
         s["waiting_on"] = {"reason": reason, "at": time.time()}
         state.save_state(d, s)
         print(f"waiting: {d.name}（{reason}）")
-        overnight.notify(d)
+        if tell:
+            overnight.notify(d)
         return
     print(f"waiting: {d.name}（{reason}）")
 
@@ -270,6 +272,9 @@ def cmd_next(a):
     for d, _ in rows:
         s = state.load_state(d)  # 前の spec の block で、依る spec の phase が変わっている
         if s.get("phase") != "queued":
+            continue
+        if not (d / "spec.md").exists():  # 追っていない state.json だけが残る（同じ worktree でブランチを替えた）。戻ればまた着手できる
+            wait_for(d, s, "今のブランチに spec.md が無い。spec のあるブランチに切り替えてから next を打ち直す", tell=False)
             continue
         cur = specs(session)
         try:
