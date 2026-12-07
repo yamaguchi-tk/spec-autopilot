@@ -1,5 +1,5 @@
 """目的の spec の承認（approve --goal）を、入口（autopilot.py の CLI）から通して確かめる。
-人が目的の spec を 1 回承認すると、大きさ L でも止まらず、目的として承認した記録だけが残る（phase は discovery のまま）。"""
+目的の spec を 1 回承認すると、大きさ L でも止まらず、目的として承認した記録だけが残る（phase は discovery のまま）。"""
 import json
 import subprocess
 import sys

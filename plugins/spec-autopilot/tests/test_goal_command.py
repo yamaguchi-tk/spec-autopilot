@@ -16,7 +16,7 @@ import goal  # noqa: E402
 import lineup  # noqa: E402
 
 DOC = PLUGIN / "references" / "stages" / "prepare-a.md"
-MARKER = "**目的の spec（人が 1 回承認し、夜の間に子へ分ける）**"
+MARKER = "**目的の spec（1 回承認し、夜の間に子へ分ける）**"
 
 
 def goal_bullet():
@@ -45,7 +45,7 @@ def test_goal_procedure_invocations_parse_with_the_real_argparse(monkeypatch):
     for who, argv in invocations():
         (ap.main if who == "CLI" else lineup.main)(argv)
     approve_goal, _, approve_child, _, goal_a = seen[0], seen[1], seen[2], seen[3], seen[4]
-    assert approve_goal.goal and not approve_goal.queue and not approve_goal.by_advisor
+    assert approve_goal.goal and approve_goal.by_advisor and not approve_goal.queue
     assert approve_child.queue and approve_child.by_advisor and not approve_child.goal
     assert goal_a.cmd == "goal"
 

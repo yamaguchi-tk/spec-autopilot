@@ -1,0 +1,6 @@
+- commit: a015c796cc028e6733eb389375da34384f6939ed
+
+$ .venv/bin/python .autopilot-qa/check.py
+  ok  prepare-a.md の草案の項
+  ok  prepare-a.md:8 の verify skill の PR のマージの名指し
+R3 pass

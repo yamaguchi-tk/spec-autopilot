@@ -1,0 +1,26 @@
+- commit: 96624013538ecc888a824903dc3a220ff525ff51
+
+$ .venv/bin/python .autopilot-qa/check.py
+  ok  B の 4 の `CLI approve <dir> --by "<要約>" --by-advisor` を 2 段の記録の後に打つ: rc=0 phase=building by=相談役（fable-advisor・advice-checker 反証なし）: 相談役が可
+  ok  一部（…）の要件がある spec を B の 4 の呼び出しで: rc=0 phase=building
+  ok  unverified の承認の行のある spec を B の 4 の呼び出しで: rc=0
+  ok  門が人を求める spec: 4 の呼び出し rc=1（ERROR: QA の書き込み先が空でない（書き込みは人が決める）: - QA の書き込み先: 検証用のバケット。相談役だけでは最初の承認はできない。人の返事が要る）、5 の `CLI approve <dir> --by "<返事の要約>"` rc=0 by=OK
+  ok  反証ありの記録で B の 4 の呼び出し: rc=1 phase=discovery
+  ok  opus-advisor → advice-checker の記録で B の 4 の呼び出し: rc=1 ERROR: fable-advisor の起動の記録が、承認の起点（lint が中身を初めて見た時刻か spec.md の最後の変更。block の後なら block）より後に無い
+  ok  B の 4 の、人に示す条件の文
+  ok  まとめて承認の手順は人の返事で --queue のまま
+  ok  B の 5 の NOTE を示して待たずに進む文
+  ok  B の 3・4 の、直せない ng を 2 段の prompt に渡す文
+  ok  直せない ng の行を足した prompt の 2 段の記録で B の 4 の呼び出し: rc=0
+  ok  B の 5 の、NOTE の条件の外でアプリの更新を示す文（前の巡の low）
+R1 pass
+
+$ git apply .autopilot-qa/mut-R1-2.patch（light_rules.py の最初の承認の門を return [] に）→ .venv/bin/python -m pytest plugins/spec-autopilot/tests/test_advisor_approval.py::test_approve_by_advisor_leaves_a_discovery_spec_with_a_human_only_row_to_the_human -q → git apply -R
+== before
+4 passed in 6.38s
+== mutated
+E       AssertionError: assert (0 == 1)
+>       assert r.returncode == 1 and "人の返事" in out(r) and state(d)["phase"] == "discovery"
+4 failed in 4.68s
+
+cmd: state.json の regression（96624013）を tip と照合して回帰テストを省いた（195 passed・failed 0・error 0）
