@@ -905,13 +905,101 @@ def test_the_morning_report_lists_both_approvals_once_when_lineup_blocked_the_qu
     assert approver_lines(repo, d) == ["承認者: 人（OK1）", "承認者: 人（OK2）"]
 
 
+ADVISOR = "承認者: 相談役（人は承認していない）"
+LIGHT_LINE = "承認者: 軽量フロー（人の承認なし）（Issue #1 の受入条件）"
+
+
+def approval_step(repo, d, step):
+    """承認の経路の 1 手。approve:X（人）・queue:X（人の --queue）・advisor:X（spec を直して相談役 2 段で承認し直す）・child:X（目的の子を --queue --by-advisor）・
+    light（軽量フロー）・block（自走中の block）・edit（spec.md を直して commit。次の lineup next が着手の前に block する）・next（lineup next）・done（phase を done にする）。"""
+    from test_carry import commit
+    from test_goal_child import queue_by_advisor
+    from test_lineup import line, set_phase
+    from test_light import light
+    kind, _, by = step.partition(":")
+    if kind in ("approve", "queue"):
+        user_says(repo)
+        r = run(repo, "approve", str(d), "--by", by, *(["--queue"] if kind == "queue" else []))
+    elif kind == "advisor":
+        time.sleep(0.02)
+        approval_step(repo, d, "edit")
+        time.sleep(0.02)
+        both_ran(asked=d)
+        r = run(repo, "approve", str(d), "--by", by, "--by-advisor")
+    elif kind == "child":
+        both_ran(asked=d)
+        r = queue_by_advisor(repo, d, by)
+    elif kind == "light":
+        r = light(repo, "approve", str(d), "--source", "Issue #1 の受入条件")
+    elif kind == "block":
+        r = run(repo, "block", str(d), "--req", "R1", "--reason", "x", "--evidence", "y")
+    elif kind == "edit":
+        p = d / "spec.md"
+        p.write_text(p.read_text(encoding="utf-8").replace("その列を消す", "その列を消す（直し）"), encoding="utf-8")
+        commit(repo, str(p.relative_to(repo)), msg="spec words")
+        return
+    elif kind == "next":
+        line(repo, "next")  # 着手の前に block しても終了コードは問わない（phase で確かめる）
+        return
+    else:
+        set_phase(d, phase="done", done_at=time.time())
+        time.sleep(0.02)
+        return
+    assert r.returncode == 0, (step, r.stdout + r.stderr)
+    time.sleep(0.02)
+
+
+APPROVAL_PATHS = [
+    ("plain", ["approve:OK"], "building", ["承認者: 人（OK）"]),
+    ("plain", ["approve:OK", "block", "approve:OK"], "building", ["承認者: 人（OK）", "承認者: 人（OK）"]),
+    ("plain", ["approve:OK", "block", "advisor:直した"], "building", ["承認者: 人（OK）", f"{ADVISOR}（直した）"]),
+    ("plain", ["approve:OK", "block", "queue:OK2", "next"], "building", ["承認者: 人（OK）", "承認者: 人（OK2）"]),
+    ("plain", ["approve:OK", "block", "queue:OK2", "edit", "next", "queue:OK3", "next"], "building",
+     ["承認者: 人（OK）", "承認者: 人（OK2）", "承認者: 人（OK3）"]),
+    ("plain", ["approve:OK", "block", "queue:OK2", "edit", "next", "approve:OK3"], "building",
+     ["承認者: 人（OK）", "承認者: 人（OK2）", "承認者: 人（OK3）"]),
+    ("plain", ["approve:OK", "block", "queue:OK2", "edit", "next", "queue:OK3", "edit", "next", "approve:OK4"], "building",
+     ["承認者: 人（OK）", "承認者: 人（OK2）", "承認者: 人（OK3）", "承認者: 人（OK4）"]),
+    ("plain", ["approve:OK", "done", "queue:OK2", "next"], "building", ["承認者: 人（OK）", "承認者: 人（OK2）"]),
+    ("plain", ["approve:OK", "block", "queue:OK2"], "queued", ["承認者: 人（OK）", "承認者: 人（OK2）"]),
+    ("plain", ["queue:OK1", "next"], "building", ["承認者: 人（OK1）"]),
+    ("plain", ["queue:OK1", "edit", "next", "queue:OK2", "next"], "building", ["承認者: 人（OK1）", "承認者: 人（OK2）"]),
+    ("plain", ["queue:OK1", "edit", "next", "approve:OK2"], "building", ["承認者: 人（OK1）", "承認者: 人（OK2）"]),
+    ("plain", ["queue:OK1", "edit", "next", "queue:OK2", "edit", "next", "approve:OK3"], "building",
+     ["承認者: 人（OK1）", "承認者: 人（OK2）", "承認者: 人（OK3）"]),
+    ("plain", ["queue:OK1", "edit", "next", "queue:OK2", "edit", "next", "queue:OK3", "next"], "building",
+     ["承認者: 人（OK1）", "承認者: 人（OK2）", "承認者: 人（OK3）"]),
+    ("plain", ["light"], "building", [LIGHT_LINE]),
+    ("plain", ["light", "block", "advisor:直した"], "building", [LIGHT_LINE, f"{ADVISOR}（直した）"]),
+    ("child", ["child:子 OK", "next"], "building", [f"{ADVISOR}（子 OK）"]),
+    ("child", ["child:子 OK", "next", "block", "queue:OK2", "next"], "building", [f"{ADVISOR}（子 OK）", "承認者: 人（OK2）"]),
+]
+
+
+@pytest.mark.parametrize("start,steps,phase,expected", APPROVAL_PATHS, ids=["-".join([start, *steps]) for start, steps, _, _ in APPROVAL_PATHS])
+def test_the_morning_report_lists_each_approval_exactly_once_on_every_approval_path(repo, start, steps, phase, expected):
+    """approved_by を上書き・history へ移す経路（approve の begin・enqueue、light.py、lineup の block・着手、目的の子の承認）を並べ、
+    どの順でも 1 回の承認が朝の報告にちょうど 1 行、古い順に並ぶ。"""
+    if start == "child":
+        from test_goal_child import child_spec, parent_goal
+        d = child_spec(repo, parent_goal(repo))
+    else:
+        d = init_spec(repo)
+    for step in steps:
+        approval_step(repo, d, step)
+    assert state(d)["phase"] == phase
+    assert approver_lines(repo, d) == expected
+
+
 def test_the_morning_report_lines_come_from_history_and_the_current_approval_and_skip_a_row_without_a_string_approved_by(repo):
     d = full_spec(repo, "PR まで")
     s = state(d)
     s["history"] = [{"approved_at": 1.0, "approved_by": "最初"}, {"approved_at": 2.0, "approved_by": None}, "x", {"approved_at": 3.0, "approved_by": 5},
-                    {"approved_at": 1.0, "approved_by": "最初の写し"}, {"approved_at": None, "approved_by": "不明 1"}, {"approved_at": None, "approved_by": "不明 1"}]
+                    {"approved_at": 1.0, "approved_by": "キューの前", "queued_on": {"at": 4.0}},
+                    {"approved_at": 1.0, "approved_by": "着手の写し", "phase": "blocked", "blocked": {"at": 4.0}},  # enqueue の行のすぐ後で blocked が同じ begin の行は写し
+                    {"approved_at": None, "approved_by": "不明 1"}, {"approved_at": None, "approved_by": "不明 1"}]
     (d / "state.json").write_text(json.dumps(s, ensure_ascii=False), encoding="utf-8")
-    assert approver_lines(repo, d) == ["承認者: 人（最初）", "承認者: 人（不明 1）", "承認者: 人（不明 1）", "承認者: 人（OK）"]
+    assert approver_lines(repo, d) == ["承認者: 人（最初）", "承認者: 人（キューの前）", "承認者: 人（不明 1）", "承認者: 人（不明 1）", "承認者: 人（OK）"]
 
 
 def test_the_morning_report_has_no_approver_line_before_approval(repo):

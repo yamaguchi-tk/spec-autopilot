@@ -66,22 +66,20 @@ def _approver_row(by):
     return approver_line({"approved_by": by}) + (f"（{summary}）" if summary else "")
 
 
+def _copied(prev, row):
+    """history の row が、lineup の着手（begin）が --queue の承認を写した行か。enqueue は上書きする前の承認を history に足し、そのときの blocked を queued_on に残す。
+    着手の begin は同じ巡の記録を、上書きした後の承認（今の承認と同じもの）と一緒にすぐ後に足す。着手の前に lineup が block すれば blocked が変わるので、
+    その後の承認（begin）が写した行（着手しなかった --queue の承認のただ 1 つの記録）は写しにしない。"""
+    return "queued_on" in prev and "phase" in row and row.get("blocked") == prev["queued_on"]
+
+
 def approver_lines(s):
     """承認者の行（承認の前は []）。history の承認（approved_by が文字列の行）と今の承認を古い順に 1 行ずつ、
     `承認者: <人・相談役・軽量フロー>（<承認の要約>）`。要約は approved_by から印の頭の文を除いた文。
-    同じ承認を 2 行にしない: approved_at が同じ行は先の 1 行だけ（approve --queue は着手の前に approved_by を上書きし、history に同じ approved_at の行を足す）。
-    approved_at が無い行は同じ承認と決められないので、要約が同じでも別の行にする。"""
-    rows = [h for h in s.get("history") or [] if isinstance(h, dict)] + [s]
-    out, seen = [], set()
-    for r in rows:
-        by, at = r.get("approved_by"), r.get("approved_at")
-        known = isinstance(at, (int, float)) and not isinstance(at, bool)
-        if not isinstance(by, str) or not by or (known and at in seen):
-            continue
-        if known:
-            seen.add(at)
-        out.append(_approver_row(by))
-    return out
+    同じ承認を 2 行にしない: 着手の begin が写した --queue の承認の行（_copied）は数えない。要約や approved_at が同じでも、ほかの行は別の承認として数える。"""
+    history = [h for h in s.get("history") or [] if isinstance(h, dict)]
+    rows = [r for prev, r in zip([{}, *history], history) if not _copied(prev, r)] + [s]
+    return [_approver_row(r["approved_by"]) for r in rows if isinstance(r.get("approved_by"), str) and r["approved_by"]]
 
 
 def _head_lines(d, s, parked, strict, unreadable):
