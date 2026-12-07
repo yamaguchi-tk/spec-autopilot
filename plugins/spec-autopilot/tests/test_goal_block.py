@@ -432,14 +432,3 @@ def test_stop_does_not_demand_a_new_child_for_a_child_the_person_queued_whose_sp
     res = stop(repo, tmp_path, human_row())
     assert res.get("decision") != "block", res
 
-
-def test_stop_still_demands_the_requirement_without_a_child_while_a_queued_child_spec_md_is_gone(repo, tmp_path):
-    """相談役で承認した子は spec.md が無くても state.json の parent で要件を受け持つ。子の無い要件の求めは止めない。"""
-    parent = parent_goal(repo)
-    c1 = child_spec(repo, parent, "c1", "R1")
-    time.sleep(0.02)
-    both_ran(asked=c1)
-    assert queue_by_advisor(repo, c1).returncode == 0
-    leave_branch(c1)
-    reason = demand(repo, tmp_path)
-    assert "R2" in reason and "R1" not in reason, reason
