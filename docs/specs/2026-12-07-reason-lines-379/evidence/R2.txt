@@ -1,0 +1,24 @@
+- commit: 9868e58b3ca05c831ec76c1661835bac223ba4fa
+
+cmd: state.json の regression（9868e58b3ca05c831ec76c1661835bac223ba4fa）を tip と照合して回帰テストを省いた（exit 0・passed 242・failed 0・error 0。test_context_budget・test_ladder_equivalence を含む）
+
+$ grep -h '^- `承認:`' plugins/spec-autopilot/agents/fable-advisor.md plugins/spec-autopilot/agents/fable-advisor-high.md plugins/spec-autopilot/agents/fable-advisor-opus.md | sort -u | wc -l
+       1
+
+$ grep -c '`- unverified の承認:`・`- 代役の理由:`' plugins/spec-autopilot/agents/fable-advisor.md plugins/spec-autopilot/agents/fable-advisor-high.md plugins/spec-autopilot/agents/fable-advisor-opus.md
+plugins/spec-autopilot/agents/fable-advisor-high.md:1
+plugins/spec-autopilot/agents/fable-advisor-opus.md:1
+plugins/spec-autopilot/agents/fable-advisor.md:1
+
+$ python3 -c "<字数と context-budget.json の上限を並べる>"
+plugins/spec-autopilot/agents/fable-advisor.md 7771 7771
+plugins/spec-autopilot/agents/fable-advisor-high.md 7020 7020
+plugins/spec-autopilot/agents/fable-advisor-opus.md 7018 7018
+
+$ git diff --quiet eb47b40487406e0e1d330c288ae8a3eabbf1d1b4 HEAD -- plugins/spec-autopilot/tests/context-budget.json; echo $?
+0
+
+$ python3 .autopilot-qa/check.py
+R1 pass
+R2 pass
+R3 pass

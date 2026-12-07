@@ -1,0 +1,14 @@
+- commit: 9868e58b3ca05c831ec76c1661835bac223ba4fa
+
+一時の git repo（.autopilot-qa/r1-repo、main.py を 1 本 commit）で本物の CLI init を回した（check.py の r1）。
+
+$ python3 .autopilot-qa/check.py
+R1 pass
+R2 pass
+R3 pass
+
+$ grep -o '`- unverified の承認: R<n>（<理由>）` を書く（相談役が読む）' .autopilot-qa/r1-repo/docs/specs/2026-12-07-qa-r1/spec.md
+`- unverified の承認: R<n>（<理由>）` を書く（相談役が読む）
+
+$ grep -c '承認で人に示す' .autopilot-qa/r1-repo/docs/specs/2026-12-07-qa-r1/spec.md
+0

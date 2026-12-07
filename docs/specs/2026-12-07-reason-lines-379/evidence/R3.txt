@@ -1,0 +1,10 @@
+- commit: 9868e58b3ca05c831ec76c1661835bac223ba4fa
+
+$ git grep -n "承認のときは先頭に示す" -- plugins/; echo "git grep exit=$?"
+git grep exit=1
+
+$ grep -c "人に示すなら先頭に置く" plugins/spec-autopilot/references/playbooks/iac.md
+1
+
+$ python3 -c "<iac.md の字数と context-budget.json の上限を並べる>"
+plugins/spec-autopilot/references/playbooks/iac.md 2599 2599
