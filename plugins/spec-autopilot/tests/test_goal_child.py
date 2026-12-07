@@ -15,7 +15,7 @@ import goal  # noqa: E402
 
 
 def parent_goal(repo, slug="parent"):
-    """人が 1 回承認した目的の spec（phase は discovery のまま）。"""
+    """1 回承認した目的の spec（phase は discovery のまま）。"""
     d = init_spec(repo, slug)
     user_says(repo, prompt="目的 OK")
     r = run(repo, "approve", str(d), "--by", "目的 OK", "--goal")
