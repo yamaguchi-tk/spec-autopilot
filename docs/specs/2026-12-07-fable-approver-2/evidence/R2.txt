@@ -1,0 +1,13 @@
+- commit: 5631a895478b6f4e99488b4f1e14ed9a6aeddace
+
+$ python3 -m pytest plugins/spec-autopilot/tests/test_context_budget.py -q
+......                                                                   [100%]
+6 passed in 0.11s
+
+$ git diff --stat b5afdb89..5631a895 -- plugins/spec-autopilot/tests/context-budget.json
+(出力なし = 変更なし)
+
+$ python3 -c "import json;b=json.load(open('plugins/spec-autopilot/tests/context-budget.json'));[print(k,b[k],len(open(k,encoding='utf-8').read())) for k in b if 'fable-advisor' in k]"
+plugins/spec-autopilot/agents/fable-advisor-high.md 7020 7007
+plugins/spec-autopilot/agents/fable-advisor-opus.md 7018 7005
+plugins/spec-autopilot/agents/fable-advisor.md 7771 7758

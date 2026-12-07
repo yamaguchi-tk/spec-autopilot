@@ -1,0 +1,24 @@
+- commit: 5631a895478b6f4e99488b4f1e14ed9a6aeddace
+
+$ python3 -m pytest "plugins/spec-autopilot/tests/test_ladder.py::test_every_advisor_rung_has_an_agent_with_the_declared_model_effort_and_the_same_body_as_its_default" "plugins/spec-autopilot/tests/test_advisor_approval.py::test_fable_advisor_definition_names_the_approval_lines_the_code_reads" -q
+...                                                                      [100%]
+3 passed in 2.73s
+
+$ grep -c -F '最初の承認（壁打ち中の spec。`--goal` の目的の spec を含む）と目的の spec の子の承認は' plugins/spec-autopilot/agents/fable-advisor*.md
+plugins/spec-autopilot/agents/fable-advisor.md:1
+plugins/spec-autopilot/agents/fable-advisor-high.md:1
+plugins/spec-autopilot/agents/fable-advisor-opus.md:1
+
+$ for p in '承認し直し（承認を記録した spec' '軽量フローの M の承認（`light.py approve`、大きさ M）は' 'どの承認も迷うときは `否`' '人しか知らない事実に依る点が残っていない'; do grep -c -F "$p" plugins/spec-autopilot/agents/fable-advisor*.md; done
+plugins/spec-autopilot/agents/fable-advisor-high.md:1
+plugins/spec-autopilot/agents/fable-advisor-opus.md:1
+plugins/spec-autopilot/agents/fable-advisor.md:1
+plugins/spec-autopilot/agents/fable-advisor-high.md:1
+plugins/spec-autopilot/agents/fable-advisor-opus.md:1
+plugins/spec-autopilot/agents/fable-advisor.md:1
+plugins/spec-autopilot/agents/fable-advisor-opus.md:1
+plugins/spec-autopilot/agents/fable-advisor.md:1
+plugins/spec-autopilot/agents/fable-advisor-high.md:1
+plugins/spec-autopilot/agents/fable-advisor-opus.md:1
+plugins/spec-autopilot/agents/fable-advisor-high.md:1
+plugins/spec-autopilot/agents/fable-advisor.md:1
