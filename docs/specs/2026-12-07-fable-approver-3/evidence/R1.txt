@@ -1,0 +1,26 @@
+- commit: c62158b469555a0ce51fe82d2580018b2ea16dae
+
+$ python3 -m pytest plugins/spec-autopilot/tests/test_advisor_approval.py::test_approve_by_advisor_accepts_a_requirement_that_moved_from_full_to_partial_and_writes_no_fulfil_record plugins/spec-autopilot/tests/test_advisor_approval.py::test_approve_by_advisor_accepts_a_state_without_the_fulfil_record_of_the_last_approval plugins/spec-autopilot/tests/test_advisor_approval.py::test_block_and_status_offer_the_advisor_reapproval_when_a_requirement_moved_to_partial plugins/spec-autopilot/tests/test_advisor_approval.py::test_block_and_status_offer_the_advisor_reapproval_when_the_fulfil_record_is_missing plugins/spec-autopilot/tests/test_advisor_approval.py::test_approve_by_advisor_refuses_a_changed_scope_section plugins/spec-autopilot/tests/test_light.py::test_light_block_with_a_requirement_moved_from_full_to_partial_is_reapproved_by_the_advisor plugins/spec-autopilot/tests/test_light.py::test_light_block_with_a_changed_scope_section_asks_the_human plugins/spec-autopilot/tests/test_light.py::test_light_block_resized_to_l_is_refused_by_the_advisor_reapproval plugins/spec-autopilot/tests/test_round_cap.py -v -p no:cacheprovider
+plugins/spec-autopilot/tests/test_advisor_approval.py::test_approve_by_advisor_accepts_a_requirement_that_moved_from_full_to_partial_and_writes_no_fulfil_record PASSED [  7%]
+plugins/spec-autopilot/tests/test_advisor_approval.py::test_approve_by_advisor_accepts_a_state_without_the_fulfil_record_of_the_last_approval PASSED [ 15%]
+plugins/spec-autopilot/tests/test_advisor_approval.py::test_block_and_status_offer_the_advisor_reapproval_when_a_requirement_moved_to_partial PASSED [ 23%]
+plugins/spec-autopilot/tests/test_advisor_approval.py::test_block_and_status_offer_the_advisor_reapproval_when_the_fulfil_record_is_missing PASSED [ 30%]
+plugins/spec-autopilot/tests/test_advisor_approval.py::test_approve_by_advisor_refuses_a_changed_scope_section PASSED [ 38%]
+plugins/spec-autopilot/tests/test_light.py::test_light_block_with_a_requirement_moved_from_full_to_partial_is_reapproved_by_the_advisor PASSED [ 46%]
+plugins/spec-autopilot/tests/test_light.py::test_light_block_with_a_changed_scope_section_asks_the_human PASSED [ 53%]
+plugins/spec-autopilot/tests/test_light.py::test_light_block_resized_to_l_is_refused_by_the_advisor_reapproval PASSED [ 61%]
+plugins/spec-autopilot/tests/test_round_cap.py::test_review_names_the_cap_and_the_block_command_at_the_fourth_high_round_across_requirements PASSED [ 69%]
+plugins/spec-autopilot/tests/test_round_cap.py::test_rounds_without_high_are_not_counted_toward_the_cap PASSED [ 76%]
+plugins/spec-autopilot/tests/test_round_cap.py::test_dispatch_and_check_refuse_at_the_cap_and_dispatch_passes_with_three_high_rounds PASSED [ 84%]
+plugins/spec-autopilot/tests/test_round_cap.py::test_approve_by_advisor_is_refused_at_the_cap_and_names_the_human_reply PASSED [ 92%]
+plugins/spec-autopilot/tests/test_round_cap.py::test_human_approval_after_the_cap_returns_to_building_and_the_count_starts_from_zero PASSED [100%]
+============================= 13 passed in 25.88s ==============================
+
+$ bash .autopilot-qa/mut.sh mut-R1-2 plugins/spec-autopilot/scripts/autopilot.py plugins/spec-autopilot/tests/test_light.py::test_light_block_with_a_changed_scope_section_asks_the_human plugins/spec-autopilot/tests/test_advisor_approval.py::test_approve_by_advisor_refuses_a_changed_scope_section
+（変異: human_errors の `if s["scope_sha256"] != scope:` を `if False:` に。当てて戻した）
+--- before
+2 passed in 2.87s
+--- mutated
+E       AssertionError: assert (0 == 1)
+E       AssertionError: assert (0 == 1)
+2 failed in 3.24s
