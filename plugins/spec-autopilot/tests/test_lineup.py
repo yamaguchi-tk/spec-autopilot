@@ -402,6 +402,19 @@ def test_next_starts_the_waiting_spec_once_its_dependency_is_done_and_clears_the
     assert state(b)["phase"] == "building" and not state(b).get("waiting_on"), state(b)
 
 
+def test_next_keeps_a_spec_without_spec_md_on_this_branch_queued_with_the_reason_and_starts_the_following_one(repo):
+    """Issue 370: 同じ worktree でブランチを替えると、追っていない state.json だけが残り spec.md が無い spec が行列に残る。
+    traceback で落ちず、その spec を理由つきで待たせ、次の spec に着手する。"""
+    a, b = spec(repo, "a"), spec(repo, "b")
+    queue(repo, a, b)
+    (a / "spec.md").unlink()
+    r = line(repo, "next")
+    assert r.returncode == 0, r.stdout + r.stderr
+    assert "Traceback" not in r.stderr, r.stderr
+    waits_with(a, "spec.md")
+    assert state(b)["phase"] == "building"
+
+
 def test_next_clears_the_waiting_reason_when_it_no_longer_holds_and_passes_over_the_spec(repo):
     a = spec(repo, "a")
     queue(repo, a)
