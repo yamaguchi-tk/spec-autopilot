@@ -137,6 +137,9 @@ class NotRequired(Exception):
     pass
 
 
+WORKFLOW_FILE = re.compile(r"\.ya?ml$")
+
+
 def poll(kind, pr, sha, workflows):
     """[(名前, 状態, run の id)]。状態は ok・pending・fail のどれか（許可リストの外は fail）。"""
     if kind == "review":
@@ -150,8 +153,14 @@ def poll(kind, pr, sha, workflows):
         return [(r.get("name"), _state(r.get("bucket")), (RUN_ID.search(r.get("link") or "") or [None, None])[1])
                 for r in rows]
     rows = gh_json("run", "list", "--commit", sha, "--json", "databaseId,workflowName,status,conclusion")
-    out = [(r.get("workflowName"), _state(r.get("conclusion") if r.get("status") == "completed" else r.get("status")),
-            str(r.get("databaseId"))) for r in rows if not workflows or r.get("workflowName") in workflows]
+    names = {w: w for w in workflows or ()}  # gh の workflowName -> spec に書いた名前
+    if any(WORKFLOW_FILE.search(w) for w in names):  # ファイル名（`apply.yaml` など）は workflow のパスの末尾で照らす
+        for f in gh_json("workflow", "list", "--all", "--json", "name,path"):
+            path = f.get("path") or ""
+            names.update({f.get("name"): w for w in workflows if WORKFLOW_FILE.search(w) and (path == w or path.endswith("/" + w))})
+    out = [(names.get(r.get("workflowName"), r.get("workflowName")),
+            _state(r.get("conclusion") if r.get("status") == "completed" else r.get("status")),
+            str(r.get("databaseId"))) for r in rows if not workflows or r.get("workflowName") in names]
     seen = {n for n, _, _ in out}
     return out + [(w, "pending", None) for w in workflows if w not in seen]  # まだ起きていない workflow は待つ
 

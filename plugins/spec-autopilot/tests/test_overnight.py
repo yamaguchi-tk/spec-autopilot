@@ -291,13 +291,12 @@ def test_check_requires_the_deploy_of_the_merge_and_a_qa_after_it(repo, gh, tmp_
     assert run(repo, "check", str(d)).returncode == 0
 
 
-def apply_run(workflow_id=42, status="completed", conclusion="success"):
-    return {"out": [{"databaseId": 5, "workflowName": "apply", "workflowDatabaseId": workflow_id,
-                     "status": status, "conclusion": conclusion}]}
+def apply_run(name="apply"):
+    return {"out": [{"databaseId": 5, "workflowName": name, "status": "completed", "conclusion": "success"}]}
 
 
-APPLY_WORKFLOWS = {"out": [{"id": 42, "path": ".github/workflows/apply.yaml"},
-                           {"id": 43, "path": ".github/workflows/other.yaml"}]}
+APPLY_WORKFLOWS = {"out": [{"name": "apply", "path": ".github/workflows/apply.yaml"},
+                           {"name": "other", "path": ".github/workflows/other.yaml"}]}
 
 
 @pytest.mark.parametrize("check", ["apply", "apply.yaml", ".github/workflows/apply.yaml"])
@@ -319,7 +318,7 @@ def test_await_deploy_does_not_take_a_run_of_another_workflow_file(repo, gh):
     make_done(repo, d)
     gh.answers("pr view", [merged_pr(git_head(repo))])
     assert night(repo, "merged", str(d), "--pr", "7").returncode == 0
-    gh.answers("run list", [apply_run(workflow_id=43)])
+    gh.answers("run list", [apply_run("other")])
     gh.answers("workflow list", [APPLY_WORKFLOWS])
     r = night(repo, "await", str(d), "--kind", "deploy", "--interval", "0", "--timeout-min", "0")
     assert r.returncode == 2, r.stdout + r.stderr
