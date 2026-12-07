@@ -1,0 +1,7 @@
+- commit: a015c796cc028e6733eb389375da34384f6939ed
+
+$ .venv/bin/python .autopilot-qa/check.py
+  ok  B の 3 の回し直しと 2 回回さないの文が矛盾しない
+  ok  B の 3 の承認の前の相談が 4 と 1 回にまとまり、「5 つの場面」が無く 6 つ
+  ok  advisor-rule.md の場面の数が 6
+R2 pass

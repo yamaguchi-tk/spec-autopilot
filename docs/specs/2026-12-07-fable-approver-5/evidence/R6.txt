@@ -1,0 +1,9 @@
+- commit: 96624013538ecc888a824903dc3a220ff525ff51
+
+$ .venv/bin/python .autopilot-qa/check.py
+  ok  b-agree.md 8868 字（上限 8870）
+  ok  prepare-a.md 10103 字（上限 10108）
+  ok  return.md 4375 字（上限 4425）
+R6 pass
+
+cmd: state.json の regression（96624013）を tip と照合して回帰テストを省いた（test_context_budget.py を含む 195 passed・failed 0・error 0）

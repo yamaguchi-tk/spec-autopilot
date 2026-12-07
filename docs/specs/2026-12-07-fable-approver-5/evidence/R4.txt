@@ -1,0 +1,12 @@
+- commit: a015c796cc028e6733eb389375da34384f6939ed
+
+$ .venv/bin/python .autopilot-qa/check.py
+  ok  prepare-a.md の目的の spec の項（42 行）
+  ok  44 行の承認が --goal --by-advisor か人の返事の --goal
+  ok  大きさ L の spec に lint --goal（rc=0）と `CLI approve <dir> --by "<要約>" --goal --by-advisor`: rc=0 goal.by=相談役（fable-advisor・advice-checker 反証なし）: 目的を相談役が可
+  ok  人の返事の `--goal`（--by-advisor なし）: rc=0
+R4 pass
+
+$ .venv/bin/python -m pytest plugins/spec-autopilot/tests/test_goal.py plugins/spec-autopilot/tests/test_context_budget.py -q -n auto
+34 passed in 8.22s
+cmd: state.json の regression（a015c796）を tip と照合して回帰テストを省いた（test_goal_command.py を含む 195 passed）

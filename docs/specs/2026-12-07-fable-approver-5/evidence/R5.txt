@@ -1,0 +1,11 @@
+- commit: a8cae1a4fdbdb7fc0f4f0c5ae044b06168261bc7
+
+$ .venv/bin/python .autopilot-qa/check.py
+  ok  return.md の 18・26 行の並び
+  ok  block の後に満たすかを一部に下げた承認し直しを --by-advisor で: rc=0 phase=building
+  ok  queued の spec を --by-advisor --queue で: rc=1
+  ok  範囲の節を変えた承認し直しを --by-advisor で: rc=1
+R5 pass
+
+$ grep -n "ROUND_CAP =" plugins/spec-autopilot/scripts/review_rules.py
+158:ROUND_CAP = 4  # 最後の承認の後の、high のあった評価役の巡の上限（要件によらない）
