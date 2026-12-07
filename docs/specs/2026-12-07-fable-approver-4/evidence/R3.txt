@@ -1,0 +1,15 @@
+- commit: 7c884ef1fbc7bfb0183e5dea1c8404a0b73af361
+
+$ python3 .autopilot-qa/check.py   （commands/spec.md の「固めて」の後の 6 に、相談役 2 段・`CLI approve <dir> --by "<要約>" --by-advisor`・approve が人の返事を求めたときだけ人に示す文があり、「この turn では approve を打たない」が無いことを見る）
+R1 pass
+R2 pass
+R3 pass
+R4 pass
+R5 pass
+（rc=0）
+
+$ git diff c41b8247..7c884ef1 -- plugins/spec-autopilot/commands/spec.md
+-6. spec を示して OK を求める（示す中身は `references/stages/b-agree.md` の B の 4）。この turn では approve を打たない
++6. 相談役 2 段（`references/advisor-rule.md` の「## 2 段の相談」）を回し、`CLI approve <dir> --by "<要約>" --by-advisor` を打つ。approve が人の返事を求めたとき（相談役の否・検証役の反証ありを含む）だけ、spec を人に示して OK を求める（示す中身は `references/stages/b-agree.md` の B の 4）
+-人の OK の返事を受けたら、`references/stages/b-agree.md` の B の 5（approve）に進み、承認のあとは C で自走する。OK でなく直しの返事なら、spec を直して `CLI lint <dir>` を通してから示し直す（照合役は回し直さない）。
++人に示して OK の返事を受けたら B の 5（approve）に進む。直しの返事なら、spec を直して `CLI lint <dir>` を通し、示し直す（照合役は回し直さない）。承認のあとは C で自走する。

@@ -1,0 +1,21 @@
+- commit: b4f59d0aad566dbc98956a2bfbda065a45bb9ec5
+
+$ python3 .autopilot-qa/check.py   （hooks/session_start.py を SessionStart の payload〔source=startup〕で起動し、additionalContext の ADVISE を .autopilot-qa/advise.txt に書いて読む。(a)(b)(c) と門の条件 3 つ、「(c) は相談役 2 段で決める（6 つの外でも。」、(3) の 6 つの並びと最初の承認〔--goal を含む〕、c-exception.md と問いの形の 3 行を見る）
+R1 pass
+  R2 advisor-rule は本文の (3) を名指す（6 つ）。ADVISE の (3): ['壁打ち中の spec の最初の承認', '目的の spec の子の承認', 'block の後の承認し直し', '軽量フローの M の承認', '人が相談役を名指ししたとき', 'IaC の初回の apply を含む spec']
+R2 pass
+R3 pass
+  R4 挙動: blocked 全部→一部の門の ERROR=[]、discovery の最初の承認の門の ERROR=[]
+R4 pass
+  R5 pytest: 6 passed in 0.07s
+  R5 SessionStart hook (ADVISE + HEADER + OTHERS): 2199/2201
+  R5 plugins/spec-autopilot/README.md: 12930/12931
+  R5 plugins/spec-autopilot/commands/spec.md: 5242/5245
+  R5 plugins/spec-autopilot/references/advisor-rule.md: 1875/1951
+R5 pass
+exit=0
+
+cmd: state.json の regression（b4f59d0aad566dbc98956a2bfbda065a45bb9ec5）を tip と照合して回帰テストを省いた（command は spec の - 回帰テスト: と同じ、exit 0・passed 607・failed 0・error 0。差分で足した assert は test_autopilot.py の中で、記録の command に入る）
+
+$ git grep -l -F '(c) は相談役 2 段で決める（例外は' -- plugins/spec-autopilot/tests
+（出力なし。旧い値を固定するテストは無い）
