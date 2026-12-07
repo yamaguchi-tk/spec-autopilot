@@ -58,7 +58,7 @@
   - path: plugins/spec-autopilot/references/stages/b-agree.md:16-18、plugins/spec-autopilot/references/advisor-rule.md:13
 - 前提: approve の最初の承認の門は QA の書き込み先・未確認の前提・iac・許可の外のデプロイの起動を見て、`- unverified の承認:`・`- 代役の理由:` の行は見ない。b-agree.md の 10・17 行はこの 2 行を承認のときに人に示すと書く
   - path: plugins/spec-autopilot/scripts/light_rules.py:98-153、plugins/spec-autopilot/references/stages/b-agree.md:10
-  - 親の R4 は人に問う範囲を門が人を求めたときなどに「限る」ので、この 2 行は門に足さず相談役が読む（門に足すのは親の R2 を広げる決定で、この子の外）
+  - メモ: 親の R4 は人に問う範囲を門が人を求めたときなどに「限る」ので、この 2 行は門に足さず相談役が読む（門に足すのは親の R2 を広げる決定で、この子の外）
 - 前提: 軽量フローの M は相談役 2 段が通さないと B の 4 で人に示す
   - path: plugins/spec-autopilot/references/stages/light.md:8
 - 前提: return.md は初回の承認と満たすかを下げる承認し直しを人に回すと書く
