@@ -139,7 +139,7 @@ def runs(*rows):
 CI_VIEW = "pr view 5 --json headRefOid"
 CI_CHECKS = "pr checks 5 --json name,bucket,link"
 REVIEW_VIEW = "pr view 5 --json reviewDecision,headRefOid"
-DEPLOY_LIST = "run list --commit m1 --json databaseId,workflowName,workflowDatabaseId,status,conclusion"
+DEPLOY_LIST = "run list --commit m1 --limit 1000 --json databaseId,workflowName,workflowDatabaseId,status,conclusion"
 ATTEMPT = "run view 100 --json attempt"
 LOG_FAILED = "run view 100 --log-failed"
 

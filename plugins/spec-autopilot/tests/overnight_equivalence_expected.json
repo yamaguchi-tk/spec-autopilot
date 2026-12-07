@@ -422,7 +422,7 @@
   "await_file_left": false,
   "awaits": "{\"kind\": \"deploy\", \"pr\": null, \"sha\": \"m1\", \"result\": \"failure\", \"started_at\": 1000.0, \"at\": 1000.0, \"detail\": [\"Deploy: 失敗（run 7）\"]}\n",
   "gh": [
-   "run list --commit m1 --json databaseId,workflowName,workflowDatabaseId,status,conclusion",
+   "run list --commit m1 --limit 1000 --json databaseId,workflowName,workflowDatabaseId,status,conclusion",
    "run view 7 --json attempt"
   ],
   "ret": 1,
@@ -452,7 +452,7 @@
   "await_file_left": false,
   "awaits": "{\"kind\": \"deploy\", \"pr\": null, \"sha\": \"m1\", \"result\": \"flake\", \"started_at\": 1000.0, \"at\": 1000.0, \"detail\": [\"gh run rerun 7 --failed\"]}\n",
   "gh": [
-   "run list --commit m1 --json databaseId,workflowName,workflowDatabaseId,status,conclusion",
+   "run list --commit m1 --limit 1000 --json databaseId,workflowName,workflowDatabaseId,status,conclusion",
    "run view 7 --json attempt",
    "run view 7 --log-failed"
   ],
@@ -481,9 +481,9 @@
    "started_at": 1000.0
   },
   "await_file_left": false,
-  "awaits": "{\"kind\": \"deploy\", \"pr\": null, \"sha\": \"m1\", \"result\": \"error\", \"started_at\": 1000.0, \"at\": 1000.0, \"detail\": [\"RuntimeError: gh run list --commit m1 --json databaseId,workflowName,workflowDatabaseId,status,conclusion が読めない（exit 1）: fake gh: no answer\"]}\n",
+  "awaits": "{\"kind\": \"deploy\", \"pr\": null, \"sha\": \"m1\", \"result\": \"error\", \"started_at\": 1000.0, \"at\": 1000.0, \"detail\": [\"RuntimeError: gh run list --commit m1 --limit 1000 --json databaseId,workflowName,workflowDatabaseId,status,conclusion が読めない（exit 1）: fake gh: no answer\"]}\n",
   "gh": [
-   "run list --commit m1 --json databaseId,workflowName,workflowDatabaseId,status,conclusion"
+   "run list --commit m1 --limit 1000 --json databaseId,workflowName,workflowDatabaseId,status,conclusion"
   ],
   "ret": 1,
   "sleeps": [],
@@ -498,7 +498,7 @@
    "phase": "building",
    "spec_sha256": "19ceb5bde238438ba12bc3526201b31407f3bdc60b432980d5bba8102d159f90"
   },
-  "stdout": "await deploy: error\n- RuntimeError: gh run list --commit m1 --json databaseId,workflowName,workflowDatabaseId,status,conclusion が読めない（exit 1）: fake gh: no answer\n"
+  "stdout": "await deploy: error\n- RuntimeError: gh run list --commit m1 --limit 1000 --json databaseId,workflowName,workflowDatabaseId,status,conclusion が読めない（exit 1）: fake gh: no answer\n"
  },
  "await_deploy_merge_without_sha": {
   "await_file_at_last_gh": null,
@@ -531,8 +531,8 @@
   "await_file_left": false,
   "awaits": "{\"kind\": \"deploy\", \"pr\": null, \"sha\": \"m1\", \"result\": \"timeout\", \"started_at\": 1000.0, \"at\": 1001.0, \"detail\": [\"Deploy: ok\", \"Smoke: pending\"]}\n",
   "gh": [
-   "run list --commit m1 --json databaseId,workflowName,workflowDatabaseId,status,conclusion",
-   "run list --commit m1 --json databaseId,workflowName,workflowDatabaseId,status,conclusion"
+   "run list --commit m1 --limit 1000 --json databaseId,workflowName,workflowDatabaseId,status,conclusion",
+   "run list --commit m1 --limit 1000 --json databaseId,workflowName,workflowDatabaseId,status,conclusion"
   ],
   "ret": 2,
   "sleeps": [
@@ -617,7 +617,7 @@
   "await_file_left": false,
   "awaits": "{\"kind\": \"deploy\", \"pr\": null, \"sha\": \"m1\", \"result\": \"success\", \"started_at\": 1000.0, \"at\": 1000.0, \"detail\": [\"Deploy\", \"Smoke\"]}\n",
   "gh": [
-   "run list --commit m1 --json databaseId,workflowName,workflowDatabaseId,status,conclusion"
+   "run list --commit m1 --limit 1000 --json databaseId,workflowName,workflowDatabaseId,status,conclusion"
   ],
   "ret": 0,
   "sleeps": [],
