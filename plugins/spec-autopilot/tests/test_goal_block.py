@@ -411,10 +411,22 @@ def test_lint_goal_and_status_on_a_spec_dir_of_another_worktree_print_the_missin
 
 
 def test_stop_does_not_demand_next_nor_a_new_child_for_queued_children_whose_spec_md_is_gone(repo, tmp_path):
-    """Issue 370: spec.md の無い queued の子は lineup.py next が待たせる。Stop hook は next を求めず、
-    目的の spec の求めに落ちても、その子の要件を「子の無い要件」として出さない。"""
+    """Issue 370: spec.md の無い queued の子は lineup.py next が待たせる。Stop hook は next も、目的の spec の残り（子を作る）も求めない。
+    相談役で承認した子（state.json に parent がある）と、人が承認した子（parent が無い）の両方で確かめる。"""
     parent = parent_goal(repo)
     c1, c2 = queued_children(repo, parent)
     leave_branch(c1, c2)
-    out = stop(repo, tmp_path, human_row())
-    assert out.get("decision") != "block", out
+    res = stop(repo, tmp_path, human_row())
+    assert res.get("decision") != "block", res
+
+
+def test_stop_does_not_demand_a_new_child_for_a_child_the_person_queued_whose_spec_md_is_gone(repo, tmp_path):
+    parent = parent_goal(repo)
+    c1, c2 = child_spec(repo, parent, "c1", "R1"), child_spec(repo, parent, "c2", "R2")
+    time.sleep(0.02)
+    user_says(repo, prompt="OK")
+    for d in (c1, c2):
+        assert run(repo, "approve", str(d), "--by", "OK", "--queue").returncode == 0
+    leave_branch(c1, c2)
+    res = stop(repo, tmp_path, human_row())
+    assert res.get("decision") != "block", res
