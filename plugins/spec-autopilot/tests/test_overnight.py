@@ -886,6 +886,25 @@ def test_the_morning_report_keeps_two_human_approvals_with_the_same_summary_as_t
     assert approver_lines(repo, d) == ["承認者: 人（OK）", "承認者: 人（OK）"]
 
 
+@pytest.mark.parametrize("again_queue", [True, False])
+def test_the_morning_report_lists_both_approvals_once_when_lineup_blocked_the_queued_spec_before_it_started_and_it_is_approved_again(repo, again_queue):
+    from test_lineup import line  # test_lineup が test_overnight を読むので、ここで読む
+    d = init_spec(repo)
+    user_says(repo)
+    assert run(repo, "approve", str(d), "--by", "OK1", "--queue").returncode == 0
+    s = state(d)
+    s.update(phase="blocked", blocked={"req": "着手", "reason": "依る spec が block", "evidence": "x", "at": time.time()})  # lineup.block の discovery の巡と同じ書き換え
+    (d / "state.json").write_text(json.dumps(s, ensure_ascii=False), encoding="utf-8")
+    time.sleep(0.02)
+    user_says(repo)
+    r = run(repo, "approve", str(d), "--by", "OK2", *(["--queue"] if again_queue else []))
+    assert r.returncode == 0, r.stdout + r.stderr
+    if again_queue:
+        assert line(repo, "next").returncode == 0
+    assert state(d)["phase"] == "building"
+    assert approver_lines(repo, d) == ["承認者: 人（OK1）", "承認者: 人（OK2）"]
+
+
 def test_the_morning_report_lines_come_from_history_and_the_current_approval_and_skip_a_row_without_a_string_approved_by(repo):
     d = full_spec(repo, "PR まで")
     s = state(d)

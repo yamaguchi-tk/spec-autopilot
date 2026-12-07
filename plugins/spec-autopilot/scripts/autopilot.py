@@ -1032,11 +1032,11 @@ def queue_lint(d):
 
 
 def enqueue(d, s, by, session, warnings):
-    name = after_name(d)
-    deps = dependency_dirs(d, name, session) if name else []
+    deps = dependency_dirs(d, name, session) if (name := after_name(d)) else []
+    early = s.get("approved_at") is None and s.get("phase") == "blocked" and s.get("queued_from") == "discovery"  # lineup が着手の前に block した discovery の巡（承認の時刻は無い。次の着手を最初の承認として扱わせる）
     if name and len(deps) == 1: remember(d, deps[0])  # noqa: E701  依る spec が done・block で記録から外れても引けるよう、承認のときに対を残す
-    prev = [{k: s[k] for k in ("approved_at", "approved_by")}] if s.get("approved_at") is not None and isinstance(s.get("approved_by"), str) else []  # approved_by を上書きする前の承認を history に残す（着手の begin が写すのは上書き後の承認。朝の報告は approved_at が同じ行を 1 行にする）
-    s.update(phase="queued", queued_from=s.get("phase"), queued_at=time.time(), approved_by=by, spec_sha256=sha(d), after=name, history=[*(s.get("history") or []), *prev])  # 手元のパスを残さないため名前だけ（利用する repo では state.json が commit されうる）
+    prev = [{k: s.get(k) for k in ("approved_at", "approved_by")}] if (s.get("approved_at") is not None or early) and isinstance(s.get("approved_by"), str) else []  # approved_by を上書きする前の承認を history に残す（着手の begin が写すのは上書き後の承認。朝の報告は approved_at が同じ行を 1 行にする）
+    s.update(phase="queued", queued_from="discovery" if early else s.get("phase"), queued_at=time.time(), approved_by=by, spec_sha256=sha(d), after=name, history=[*(s.get("history") or []), *prev])  # 手元のパスを残さないため名前だけ（利用する repo では state.json が commit されうる）
     take_over(d, session, "承認")
     save_state(d, s)
     return report([], warnings, f"queued: 承認した。{NEXT} で承認した順に着手する（人の発言は要らない）")

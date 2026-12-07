@@ -55,6 +55,17 @@ def _excused(s):
 ADVISOR_HEAD = re.compile(r"^相談役（[^）]*）: ")  # advisor_approval.BY_PREFIX の形
 
 
+def _summary(by):
+    """承認の要約。approved_by から相談役の印の頭と軽量フローの印を除く。"""
+    summary = ADVISOR_HEAD.sub("", by, count=1)
+    return summary.removeprefix(LIGHT_MARK).removeprefix(": ").strip() if summary.startswith(LIGHT_MARK) else summary
+
+
+def _approver_row(by):
+    summary = _summary(by)
+    return approver_line({"approved_by": by}) + (f"（{summary}）" if summary else "")
+
+
 def approver_lines(s):
     """承認者の行（承認の前は []）。history の承認（approved_by が文字列の行）と今の承認を古い順に 1 行ずつ、
     `承認者: <人・相談役・軽量フロー>（<承認の要約>）`。要約は approved_by から印の頭の文を除いた文。
@@ -69,9 +80,7 @@ def approver_lines(s):
             continue
         if known:
             seen.add(at)
-        summary = ADVISOR_HEAD.sub("", by, count=1)
-        summary = summary.removeprefix(LIGHT_MARK).removeprefix(": ").strip() if summary.startswith(LIGHT_MARK) else summary
-        out.append(approver_line({"approved_by": by}) + (f"（{summary}）" if summary else ""))
+        out.append(_approver_row(by))
     return out
 
 
