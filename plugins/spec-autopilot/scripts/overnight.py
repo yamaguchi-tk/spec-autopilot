@@ -137,6 +137,8 @@ class NotRequired(Exception):
     pass
 
 
+# 範囲: await の照合だけ。spec に .yml/.yaml で終わる名前（ファイル名かパス）があれば gh workflow list の name,path で表示名へ読み替える
+# 想定する脅威: 事故だけ（spec は人が承認したもの）。やらないこと: lint（deploy.py の deploy_check_lint）の判定は変えない
 WORKFLOW_FILE = re.compile(r"\.ya?ml$")
 
 
