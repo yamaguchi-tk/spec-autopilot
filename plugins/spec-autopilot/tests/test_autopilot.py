@@ -1746,6 +1746,7 @@ def test_session_start_advisor_rule_runs_the_first_stage_advisor_in_the_six_scen
             "目的の spec の子の承認（`approve --queue --by-advisor`）、block の後の承認し直し（`approve --by-advisor`）、"
             "軽量フローの M の承認（`light.py approve`）、人が相談役を名指ししたとき、IaC の初回の apply を含む spec の 6 つだけ") in text
     assert "この 6 つは次の 2 段の相談で決める" in text
+    assert "(c) は相談役 2 段で決める（6 つの外でも。例外は、" in text
 
 
 def test_session_start_advisor_rule_checks_mains_option_with_one_advice_checker_only_when_a_repo_fact_backs_it(tmp_path):
