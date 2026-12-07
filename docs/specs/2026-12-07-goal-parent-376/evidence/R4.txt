@@ -1,0 +1,18 @@
+- commit: d7034dfa8155047b8177fc463c0297975ab3440f
+一時の repo（.autopilot-qa/run/ の下に git init）で、本物の light.py・autopilot.py を動かした。
+
+$ python3 .autopilot-qa/check.py
+== R4: light.py approve → spec.md を消す → goal
+$ light.py approve c1 --source ... → exit=0 approved（軽量フロー）: 予算 30 分
+$ autopilot.py goal 2026-12-07-parent
+  exit=1 R1: 2026-12-07-c1（building）
+R2: 子なし
+ERROR: R2 を `- 親の要件:` に挙げた子が無い（子の無い要件）
+ERROR: 2026-12-07-c1 が done でない（phase=building。R1 の子）
+  -> R4 ok
+R4 pass
+
+（base 1cd961af の写しでの対照）
+$ python3 .autopilot-qa/check.py .autopilot-qa/base/plugins/spec-autopilot
+  -> R4 NG: 表に子が載らない
+R4 fail: 上の NG の行を見る

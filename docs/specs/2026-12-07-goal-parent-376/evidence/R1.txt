@@ -1,0 +1,22 @@
+- commit: d7034dfa8155047b8177fc463c0297975ab3440f
+一時の repo（.autopilot-qa/run/ の下に git init）で、本物の autopilot.py・Stop hook（hooks/stop.py）を動かした（手元のパスは <path> に伏せた）。
+
+$ python3 .autopilot-qa/check.py
+== R1: 人の approve --queue → block（本番を戻していない）→ spec.md を消す → Stop hook
+$ autopilot.py approve 2026-12-07-c1 --by 子 OK --queue
+  exit=0 queued: 承認した。lineup.py next で承認した順に着手する（人の発言は要らない）
+  state.json の parent: {'spec': '2026-12-07-parent', 'reqs': ['R1']}
+$ stop.py (Stop hook) → decision=None 子を作る求め=False reason=''
+  -> R1 ok
+R1 pass
+
+（base 1cd961af の写し .autopilot-qa/base/ で同じシナリオを回した対照）
+$ python3 .autopilot-qa/check.py .autopilot-qa/base/plugins/spec-autopilot
+$ stop.py (Stop hook) → decision=block 子を作る求め=True reason='自走中の spec が完了の検査を通っていない。…'
+  -> R1 NG: Stop hook の decision が block（期待: block でない）
+R1 fail: 上の NG の行を見る
+
+$ python3 -m pytest plugins/spec-autopilot/tests/test_goal_parent.py -q -n auto
+6 passed in 3.93s
+$ python3 -m pytest .autopilot-qa/base/plugins/spec-autopilot/tests/test_goal_parent.py -q -n auto -p no:cacheprovider
+6 failed in 5.64s

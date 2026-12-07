@@ -1,0 +1,39 @@
+- commit: d7034dfa8155047b8177fc463c0297975ab3440f
+一時の repo（.autopilot-qa/run/ の下に git init）で、本物の autopilot.py を動かした。
+
+$ python3 .autopilot-qa/check.py
+== R5: approve --by → block → R1 を R2 に直す → 承認し直し（--by）→ spec.md を消す → goal
+$ autopilot.py approve 2026-12-07-c1 --by 子 OK
+  exit=0 approved: 予算 30 分。ここから自走する
+$ autopilot.py block 2026-12-07-c1 --req R1 --reason 要件を直す --evidence x
+  exit=0 blocked: R1。…
+(spec.md の `- 親の要件: R1` を `R2` に直した)
+$ autopilot.py approve 2026-12-07-c1 --by 直した
+  exit=0 approved: 予算 30 分。ここから自走する
+$ autopilot.py goal 2026-12-07-parent
+  exit=1 R1: 子なし
+R2: 2026-12-07-c1（building）
+  -> R5 ok
+== R5: 同じく承認し直し（--by-advisor）
+$ autopilot.py approve 2026-12-07-c1 --by 直した --by-advisor
+  exit=0 approved: 予算 30 分。ここから自走する
+$ autopilot.py goal 2026-12-07-parent
+  exit=1 R1: 子なし
+R2: 2026-12-07-c1（building）
+  -> R5 ok
+== R5 境界: 承認（R1）→ block → `- 親 spec:`・`- 親の要件:` を消す → approve --by → state.json の parent が消える
+$ autopilot.py approve 2026-12-07-c1 --by 親から外した
+  exit=0 approved: 予算 30 分。ここから自走する
+  parent: 前={'spec': '2026-12-07-parent', 'reqs': ['R1']} 後=None
+$ autopilot.py goal 2026-12-07-parent
+  exit=1 R1: 子なし
+R2: 子なし
+  -> R5 ok
+R5 pass
+
+（base 1cd961af の写しでの対照）
+$ python3 .autopilot-qa/check.py .autopilot-qa/base/plugins/spec-autopilot
+  -> R5 NG: 直した要件に載らないか R1 に残る
+  -> R5 NG: 直した要件に載らないか R1 に残る
+  -> R5 NG: 親の行を消した子の parent が残る
+R5 fail: 上の NG の行を見る

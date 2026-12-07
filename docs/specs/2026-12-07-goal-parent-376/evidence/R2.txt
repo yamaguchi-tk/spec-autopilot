@@ -1,0 +1,22 @@
+- commit: d7034dfa8155047b8177fc463c0297975ab3440f
+一時の repo（.autopilot-qa/run/ の下に git init）で、本物の autopilot.py・Stop hook を動かした。
+
+$ python3 .autopilot-qa/check.py
+== R2: 人の approve --queue → done → spec.md を消す → goal と Stop hook
+$ autopilot.py approve 2026-12-07-c1 --by 子 OK --queue
+  exit=0 queued: 承認した。lineup.py next で承認した順に着手する（人の発言は要らない）
+$ autopilot.py goal 2026-12-07-parent
+  exit=0 R1: 2026-12-07-c1（done）
+R2: 2026-12-07-c1（done）
+goal: 2026-12-07-parent を done にした（要件 2 件を、子が全部 done で受け持った）
+  -> R2 ok
+$ stop.py (Stop hook) → decision=None 子を作る求め=False reason=''
+  -> R2 ok
+R2 pass
+
+（base 1cd961af の写しでの対照）
+$ python3 .autopilot-qa/check.py .autopilot-qa/base/plugins/spec-autopilot
+  -> R2 NG: 表に R1・R2 の受け持ちが出ない
+$ stop.py (Stop hook) → decision=block 子を作る求め=True
+  -> R2 NG: Stop hook が block
+R2 fail: 上の NG の行を見る

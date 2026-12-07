@@ -1,0 +1,10 @@
+# QA の結果
+
+<!-- 結果は pass / unverified / fail。pass の証拠は `<path>::<テスト名>`（pytest の node id `<path>::<クラス>::<テスト名>` も可。複数は `・` で並べ、同じファイルの続きは `::<テスト名>`。続けて ` と cmd: ...` を書ける。末尾の 1 組の（…）は注記）・`cmd: <実行したことと結果>`・`manual: <操作と結果>`。並べたテストが 1 つでも無ければ check が落ちる。spec の段が手元で実物の要件の pass は `evidence/R<n>.*` に、デプロイ後の pass は `evidence/R<n>.txt` に、`$ <コマンド>` の行とその出力を残す（デプロイ後はデプロイの後に書き、頭に `- commit: <マージの sha>` と `- 結果: Confirmed` を 1 本ずつ）。unverified は spec の `- unverified の承認:` か、その要件を積んだ park があるときだけ通る -->
+| 要件 | 結果 | 証拠 |
+|---|---|---|
+| R1 | pass | plugins/spec-autopilot/tests/test_goal_parent.py::test_stop_does_not_demand_a_child_while_a_human_queued_child_blocked_with_production_unreverted_after_its_spec_md_is_gone と cmd: 一時の repo で人の approve --queue → 本番を戻していない block → spec.md を消して本物の Stop hook を回すと decision=None・子を作る求めなし。base の写しでは decision=block・「子の無い親の要件」を求めた（evidence/R1.txt） |
+| R2 | pass | plugins/spec-autopilot/tests/test_goal_parent.py::test_goal_command_counts_a_human_queued_done_child_as_the_owner_of_its_requirements_after_its_spec_md_is_gone と cmd: 人の approve --queue → done → spec.md を消すと、autopilot.py goal が R1・R2 を子の done で出し「子なし」を出さず、Stop hook は block しない。base では表に載らず Stop は block（evidence/R2.txt） |
+| R3 | pass | plugins/spec-autopilot/tests/test_goal_parent.py::test_goal_command_counts_a_refused_child_fixed_and_approved_by_the_human_as_the_owner_of_the_fixed_requirement と cmd: 断られた後の parent は reqs=[R1]、R2 に直して人が approve --queue した後は reqs=[R2] になり、goal の表は R2 に子を載せ R1 には載せない。base では R2 に載らない（evidence/R3.txt） |
+| R4 | pass | plugins/spec-autopilot/tests/test_goal_parent.py::test_goal_command_counts_a_light_approved_child_as_the_owner_of_its_requirement_after_its_spec_md_is_gone と cmd: light.py approve → spec.md を消すと goal の表が R1 に子（building）を出す。base では表に載らない（evidence/R4.txt） |
+| R5 | pass | plugins/spec-autopilot/tests/test_goal_parent.py::test_goal_command_counts_a_blocked_child_reapproved_with_a_fixed_requirement_as_the_owner_of_the_fixed_requirement と cmd: approve --by → block → 要件を R1 から R2 に直して --by と --by-advisor で承認し直すと、どちらも goal の表が R2 に子を出し R1 には載せない。親の行を消して承認し直すと parent が消える。base ではどれも通らない（evidence/R5.txt） |
