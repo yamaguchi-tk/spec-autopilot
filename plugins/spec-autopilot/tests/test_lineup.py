@@ -404,7 +404,9 @@ def test_next_starts_the_waiting_spec_once_its_dependency_is_done_and_clears_the
 
 def test_next_keeps_a_spec_without_spec_md_on_this_branch_queued_with_the_reason_and_starts_the_following_one(repo):
     """Issue 370: 同じ worktree でブランチを替えると、追っていない state.json だけが残り spec.md が無い spec が行列に残る。
-    traceback で落ちず、その spec を理由つきで待たせ、次の spec に着手する。"""
+    traceback で落ちず、その spec を理由つきで待たせ、次の spec に着手する。
+    範囲: lineup.py next の行列の読み方だけ。想定する脅威: 事故（ブランチの切り替え）だけで、敵対的な入力は見ない。
+    やらないこと: status・朝の報告・知らせなど、next の外で spec.md を読むところは直さない。"""
     a, b = spec(repo, "a"), spec(repo, "b")
     queue(repo, a, b)
     (a / "spec.md").unlink()
