@@ -412,7 +412,7 @@ def test_lint_goal_and_status_on_a_spec_dir_of_another_worktree_print_the_missin
 
 def test_stop_does_not_demand_next_nor_a_new_child_for_queued_children_whose_spec_md_is_gone(repo, tmp_path):
     """Issue 370: spec.md の無い queued の子は lineup.py next が待たせる。Stop hook は next も、目的の spec の残り（子を作る）も求めない。
-    相談役で承認した子（state.json に parent がある）と、人が承認した子（parent が無い）の両方で確かめる。"""
+    相談役で承認した子（state.json に parent がある）で確かめる。"""
     parent = parent_goal(repo)
     c1, c2 = queued_children(repo, parent)
     leave_branch(c1, c2)
@@ -421,6 +421,7 @@ def test_stop_does_not_demand_next_nor_a_new_child_for_queued_children_whose_spe
 
 
 def test_stop_does_not_demand_a_new_child_for_a_child_the_person_queued_whose_spec_md_is_gone(repo, tmp_path):
+    """人が承認した子（state.json に parent が無く、spec.md が無いと親とのつながりが読めない）でも、子を作らせない。"""
     parent = parent_goal(repo)
     c1, c2 = child_spec(repo, parent, "c1", "R1"), child_spec(repo, parent, "c2", "R2")
     time.sleep(0.02)
@@ -430,3 +431,15 @@ def test_stop_does_not_demand_a_new_child_for_a_child_the_person_queued_whose_sp
     leave_branch(c1, c2)
     res = stop(repo, tmp_path, human_row())
     assert res.get("decision") != "block", res
+
+
+def test_stop_still_demands_the_requirement_without_a_child_while_a_queued_child_spec_md_is_gone(repo, tmp_path):
+    """相談役で承認した子は spec.md が無くても state.json の parent で要件を受け持つ。子の無い要件の求めは止めない。"""
+    parent = parent_goal(repo)
+    c1 = child_spec(repo, parent, "c1", "R1")
+    time.sleep(0.02)
+    both_ran(asked=c1)
+    assert queue_by_advisor(repo, c1).returncode == 0
+    leave_branch(c1)
+    reason = demand(repo, tmp_path)
+    assert "R2" in reason and "R1" not in reason, reason
