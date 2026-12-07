@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-"""目的の spec（大きさ L でよい）を、人が 1 回承認して、夜の間に子の spec へ分けて回すための記録と判定。
+"""目的の spec（大きさ L でよい）を、1 回承認して（相談役 2 段か人の返事）、夜の間に子の spec へ分けて回すための記録と判定。
 
-  autopilot.py approve <dir> --by .. --goal   目的として承認した記録を state.json の `goal` に残す（phase は discovery のまま）
+  autopilot.py approve <dir> --by .. --goal [--by-advisor]   目的として承認した記録を state.json の `goal` に残す（phase は discovery のまま）
   autopilot.py approve <dir> --by .. --queue --by-advisor   子の spec を、親の記録と相談役 2 本の記録で承認する（child_errors）
   autopilot.py goal <親の dir>   親の要件ごとの子と phase を出し、全部の要件を受け持つ子が全部 done なら親を done にする（cmd）
 
