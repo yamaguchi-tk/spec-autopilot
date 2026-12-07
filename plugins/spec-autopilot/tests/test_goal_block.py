@@ -432,3 +432,15 @@ def test_stop_does_not_demand_a_new_child_for_a_child_the_person_queued_whose_sp
     res = stop(repo, tmp_path, human_row())
     assert res.get("decision") != "block", res
 
+
+def test_stop_does_not_demand_the_requirement_without_a_child_while_a_queued_child_spec_md_is_gone(repo, tmp_path):
+    """相談役で承認した子（state.json の parent で要件を読める）でも、spec.md が無い queued の間は、子の無い要件 R2 の求めも出さない。
+    残りの数え方は、人が承認した子の spec.md が無いと、その子を黙って飛ばす（#376）。それを直すまで、待ちの間は求めない側に倒す。"""
+    parent = parent_goal(repo)
+    c1 = child_spec(repo, parent, "c1", "R1")
+    time.sleep(0.02)
+    both_ran(asked=c1)
+    assert queue_by_advisor(repo, c1).returncode == 0
+    leave_branch(c1)
+    res = stop(repo, tmp_path, human_row())
+    assert res.get("decision") != "block", res
