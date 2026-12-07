@@ -11,7 +11,7 @@
   done・block で記録から外れた依る spec は、承認のときに repo の外（SPEC_AUTOPILOT_HOME の lineup-after.json）に書いた「後の spec → 依る spec」の対から引く
 - 1 本に決まらないとき・依る spec が block のときは、後の spec を block にせず queued のまま待たせる（理由を state.json の waiting_on に 1 回だけ書き、runs.jsonl には書かない）。
   依る spec が着手できる状態に戻れば、次の next が着手する。対のファイルか依る spec の state.json が読めないとき・対の先のディレクトリが消えたときは、戻らない待ちなので blocked にする
-- 今のブランチに spec.md が無い spec（同じ worktree でブランチを替え、追っていない state.json だけが残った）も queued のまま待たせる。知らせず、Stop hook も数えない
+- 今のブランチに spec.md が無い spec（同じ worktree でブランチを替え、追っていない state.json だけが残った）も queued のまま待たせる。知らせず、Stop hook も着手できる spec に数えない
 - 依る spec が終わっていれば、その先端（マージしたならマージの commit、レビュー待ちならその PR の head）の上に載せ替えて着手する
 - レビュー待ちは、GitHub の承認が付き、head が記録と同じなら building に戻す（人の発言の代わりに GitHub の承認を根拠にする）
 """
