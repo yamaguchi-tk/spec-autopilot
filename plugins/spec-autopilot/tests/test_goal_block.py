@@ -408,3 +408,63 @@ def test_lint_goal_and_status_on_a_spec_dir_of_another_worktree_print_the_missin
     (d / "spec.md").write_text("# x\n", encoding="utf-8")
     r = run_cli(repo, cmd, d)
     assert r.returncode != 0 and (r.stdout + r.stderr).splitlines() == [st.missing_line(str(d))], out(r)
+
+
+def test_stop_does_not_demand_next_nor_a_new_child_for_queued_children_whose_spec_md_is_gone(repo, tmp_path):
+    """Issue 370: spec.md の無い queued の子は lineup.py next が待たせる。Stop hook は next も、目的の spec の残り（子を作る）も求めない。
+    相談役で承認した子（state.json に parent がある）で確かめる。"""
+    parent = parent_goal(repo)
+    c1, c2 = queued_children(repo, parent)
+    leave_branch(c1, c2)
+    res = stop(repo, tmp_path, human_row())
+    assert res.get("decision") != "block", res
+
+
+def test_stop_does_not_demand_a_new_child_for_a_child_the_person_queued_whose_spec_md_is_gone(repo, tmp_path):
+    """人が承認した子（state.json に parent が無く、spec.md が無いと親とのつながりが読めない）でも、子を作らせない。"""
+    parent = parent_goal(repo)
+    c1, c2 = child_spec(repo, parent, "c1", "R1"), child_spec(repo, parent, "c2", "R2")
+    time.sleep(0.02)
+    user_says(repo, prompt="OK")
+    for d in (c1, c2):
+        assert run(repo, "approve", str(d), "--by", "OK", "--queue").returncode == 0
+    leave_branch(c1, c2)
+    res = stop(repo, tmp_path, human_row())
+    assert res.get("decision") != "block", res
+
+
+def test_stop_does_not_demand_the_requirement_without_a_child_while_a_queued_child_spec_md_is_gone(repo, tmp_path):
+    """相談役で承認した子（state.json の parent で要件を読める）でも、spec.md が無い queued の間は、子の無い要件 R2 の求めも出さない。
+    残りの数え方は、人が承認した子の spec.md が無いと、その子を黙って飛ばす（#376）。それを直すまで、待ちの間は求めない側に倒す。"""
+    parent = parent_goal(repo)
+    c1 = child_spec(repo, parent, "c1", "R1")
+    time.sleep(0.02)
+    both_ran(asked=c1)
+    assert queue_by_advisor(repo, c1).returncode == 0
+    leave_branch(c1)
+    res = stop(repo, tmp_path, human_row())
+    assert res.get("decision") != "block", res
+
+
+@pytest.mark.parametrize("gone", [False, True])
+def test_stop_waits_on_a_queued_child_without_spec_md_even_when_its_dependency_is_blocked(repo, tmp_path, gone):
+    """依る spec が block で着手できない queued の子 c1 は、spec.md があれば待ちに数えず子の無い要件 R2 を求め（対照）、
+    spec.md が無ければ、依る spec を見る前に待ちに数えて求めない。"""
+    parent = parent_goal(repo)
+    c0 = child_spec(repo, parent, "c0", "R1")
+    both_ran(asked=c0)
+    assert queue_by_advisor(repo, c0).returncode == 0
+    c1 = child_spec(repo, parent, "c1", "R1", extra=f"\n- 依る spec: {c0.name}")
+    (c1 / "spec.md").write_text((c1 / "spec.md").read_text(encoding="utf-8").replace("- 大きさ: S", "- 大きさ: M"), encoding="utf-8")
+    time.sleep(0.02)
+    both_ran(asked=c1)
+    r = queue_by_advisor(repo, c1)
+    assert r.returncode == 0, out(r)
+    set_phase(c0, "blocked")
+    if gone:
+        leave_branch(c1)
+    res = stop(repo, tmp_path, human_row())
+    if gone:
+        assert res.get("decision") != "block", res
+    else:
+        assert res.get("decision") == "block" and "R2" in res["reason"], res

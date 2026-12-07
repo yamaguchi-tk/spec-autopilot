@@ -11,6 +11,7 @@
   done・block で記録から外れた依る spec は、承認のときに repo の外（SPEC_AUTOPILOT_HOME の lineup-after.json）に書いた「後の spec → 依る spec」の対から引く
 - 1 本に決まらないとき・依る spec が block のときは、後の spec を block にせず queued のまま待たせる（理由を state.json の waiting_on に 1 回だけ書き、runs.jsonl には書かない）。
   依る spec が着手できる状態に戻れば、次の next が着手する。対のファイルか依る spec の state.json が読めないとき・対の先のディレクトリが消えたときは、戻らない待ちなので blocked にする
+- 今のブランチに spec.md が無い spec（同じ worktree でブランチを替え、追っていない state.json だけが残った）も queued のまま待たせる。知らせず、Stop hook も着手できる spec に数えない
 - 依る spec が終わっていれば、その先端（マージしたならマージの commit、レビュー待ちならその PR の head）の上に載せ替えて着手する
 - レビュー待ちは、GitHub の承認が付き、head が記録と同じなら building に戻す（人の発言の代わりに GitHub の承認を根拠にする）
 """
@@ -187,9 +188,14 @@ def specs(session):
     return [(d, state.load_state(d)) for d in recorded_specs(session)]
 
 
+def has_spec(d):
+    """今のブランチに spec.md があるか（os.path.isfile は state.detached_error と同じ読み方）。"""
+    return os.path.isfile(d / "spec.md")
+
+
 def startable(d, s, rows):
-    """queued の spec に今着手してよいか（依る spec が終わったか、依る spec が無い）。依る spec が引けないとき・block のときは数えない（待つ）。"""
-    if s.get("phase") != "queued":
+    """queued の spec に今着手してよいか（依る spec が終わったか、依る spec が無い）。依る spec が引けないとき・block のとき・spec.md が無いときは数えない（待つ）。"""
+    if s.get("phase") != "queued" or not has_spec(d):
         return False
     dep, ds = dependency(d, s, rows)
     return dep is None or (ds is not None and ds.get("phase") != "blocked" and (ds.get("phase") not in WAITING or review_wait(ds)))
@@ -230,8 +236,9 @@ def approved(w):
     return v.get("reviewDecision") == "APPROVED" and v.get("headRefOid") == w.get("head")
 
 
-def wait_for(d, s, reason):
-    """queued のまま待つ。理由を state.json の waiting_on に書く（前と同じ理由なら書き直さず、知らせもしない。runs.jsonl には書かない）。"""
+def wait_for(d, s, reason, tell=True):
+    """queued のまま待つ。理由を state.json の waiting_on に書く（前と同じ理由なら書き直さず、知らせもしない。runs.jsonl には書かない）。
+    tell=False は知らせない（知らせの先は spec.md を読むので、spec.md の無い spec では呼べない）。"""
     import overnight
 
     reason = masked(d, reason)
@@ -239,7 +246,8 @@ def wait_for(d, s, reason):
         s["waiting_on"] = {"reason": reason, "at": time.time()}
         state.save_state(d, s)
         print(f"waiting: {d.name}（{reason}）")
-        overnight.notify(d)
+        if tell:
+            overnight.notify(d)
         return
     print(f"waiting: {d.name}（{reason}）")
 
@@ -270,6 +278,9 @@ def cmd_next(a):
     for d, _ in rows:
         s = state.load_state(d)  # 前の spec の block で、依る spec の phase が変わっている
         if s.get("phase") != "queued":
+            continue
+        if not has_spec(d):  # 追っていない state.json だけが残る（同じ worktree でブランチを替えた）。戻ればまた着手できる
+            wait_for(d, s, "今のブランチに spec.md が無い。spec のあるブランチに切り替えてから next を打ち直す", tell=False)
             continue
         cur = specs(session)
         try:

@@ -402,6 +402,47 @@ def test_next_starts_the_waiting_spec_once_its_dependency_is_done_and_clears_the
     assert state(b)["phase"] == "building" and not state(b).get("waiting_on"), state(b)
 
 
+def test_next_keeps_a_spec_without_spec_md_on_this_branch_queued_with_the_reason_and_starts_the_following_one(repo):
+    """Issue 370: 同じ worktree でブランチを替えると、追っていない state.json だけが残り spec.md が無い spec が行列に残る。
+    traceback で落ちず、その spec を理由つきで待たせ、次の spec に着手する。
+    範囲: lineup.py next の行列の読み方と、Stop hook・見回り役・目的の spec の求めが数える「着手できる spec」（startable）と、目的の spec の求めがその spec を、依る spec によらず待ちに数えること（その間は目的の spec の求めを出さない）。想定する脅威: 事故（ブランチの切り替え）だけで、敵対的な入力は見ない。
+    やらないこと: 上の範囲の外で spec.md を読むところ（status・朝の報告・知らせ・目的の spec の残りの数え方）は直さない。"""
+    a, b = spec(repo, "a"), spec(repo, "b")
+    queue(repo, a, b)
+    (a / "spec.md").unlink()
+    r = line(repo, "next")
+    assert r.returncode == 0, r.stdout + r.stderr
+    assert "Traceback" not in r.stderr, r.stderr
+    waits_with(a, "spec.md")
+    assert state(b)["phase"] == "building"
+
+
+def test_next_waits_on_the_missing_spec_md_before_the_blocked_dependency(repo):
+    """spec.md の無い spec に block の依る spec があっても、知らせ（spec.md を読む）に届く前に spec.md の理由で待たせる。"""
+    a = spec(repo, "a")
+    queue(repo, a)
+    b = spec(repo, "b", after=a, size="M")
+    queue(repo, b)
+    block_it(a)
+    (b / "spec.md").unlink()
+    r = line(repo, "next")
+    assert r.returncode == 0 and "Traceback" not in r.stderr, r.stdout + r.stderr
+    waits_with(b, "spec.md")
+
+
+def test_demand_and_the_stop_hook_do_not_count_a_spec_without_spec_md(repo):
+    """next が待たせる spec を、Stop hook と見回り役も着手できるものに数えない（数えると next を求め続ける）。"""
+    sys.path.insert(0, str(PLUGIN / "scripts"))
+    import lineup
+
+    a = spec(repo, "a")
+    queue(repo, a)
+    assert lineup.demand([(a, state(a))], set()) is not None
+    (a / "spec.md").unlink()
+    assert lineup.demand([(a, state(a))], set()) is None
+    assert "lineup.py next" not in decision(repo).get("reason", "")
+
+
 def test_next_clears_the_waiting_reason_when_it_no_longer_holds_and_passes_over_the_spec(repo):
     a = spec(repo, "a")
     queue(repo, a)
