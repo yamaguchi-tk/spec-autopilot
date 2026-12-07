@@ -12,7 +12,7 @@
 - R2: references/advisor-rule.md の 2 段の相談の場面の一覧は、R1 の ADVISE と同じ場面を挙げる。
 - R3: commands/spec.md の壁打ちの道の 6 は、spec を人に示して OK を求める代わりに、相談役 2 段を回して `approve --by-advisor` を打ち、approve が人の返事を求めたとき（相談役の否・検証役の反証ありを含む）だけ spec を人に示すと書く。
 - R4: README.md の相談役の規則の写し（43 行）は R1 の ADVISE と同じ場面と人に問う範囲を書き、承認の説明は、`approve --by-advisor` が壁打ち中の spec の最初の承認も受けることと、満たすかが `全部` から `一部` に動いた承認し直しも受けることを書く。
-- R5: 4 本の文書の字数は、tests/context-budget.json の今の上限を超えない（上限を上げない）。
+- R5: 4 本の文書の字数は、同じ文書の言い回しを詰めても収まらないときだけ tests/context-budget.json の上限を上げ、上げた文書・字数・理由を PR 本文に書く（ほかの文書の上限は変えない）。
 
 ## 非目標
 - 段の文書（references/stages/b-agree.md・prepare-a.md・return.md）を直すこと（親の R4 の残り。次の子 2026-12-07-fable-approver-5 が受け持つ）
@@ -29,6 +29,8 @@
   - メモ: 63-65 行の壁打ちの道の 6 とその後の文だけ。37 行の問いの書き方の 7（spec を承認するかの問いを「目的を変える決定」に数える文）は、門が人を求めて問うときの種類として R1 の後も合うので変えない
 - 変える: plugins/spec-autopilot/README.md（全体）
   - メモ: 43 行の相談役の規則の写しと、89 行の承認の説明だけ
+- 変える: plugins/spec-autopilot/tests/context-budget.json（全体）
+  - メモ: R5。4 本のうち詰めて収まらないものの上限だけ
 - 変える: plugins/spec-autopilot/tests/test_autopilot.py（全体）
   - メモ: 1734-1745 行の ADVISE の文を突き合わせる 2 本（人に問う範囲と、相談役を回す 5 つの場面）を R1 の文に直す
 - 呼び出し元: なし
@@ -68,7 +70,7 @@ ADVISE の (c) を、spec を承認するかの問いも含めて相談役 2 段
 | R2 | advisor-rule.md の場面の並びを ADVISE と同じにする | 全部 |
 | R3 | commands/spec.md の壁打ちの道の 6 を 2 段と approve --by-advisor に替える | 全部 |
 | R4 | README の規則の写しと承認の説明を直す | 全部 |
-| R5 | 同じ文書の言い回しを詰めて上限に収める | 全部 |
+| R5 | 同じ文書の言い回しを詰め、収まらない文書だけ上限を上げて PR 本文に理由を書く | 全部 |
 
 ## QA の方向性
 | 要件 | 段 | 確かめ方 | 合格基準 |
