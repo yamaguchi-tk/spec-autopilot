@@ -1,0 +1,28 @@
+- commit: d7034dfa8155047b8177fc463c0297975ab3440f
+一時の repo（.autopilot-qa/run/ の下に git init）で、本物の autopilot.py を動かした。
+
+$ python3 .autopilot-qa/check.py
+== R3: 相談役に断られる（R1）→ R2 に直す → 人の approve --queue → spec.md を消す → goal
+$ autopilot.py approve c1 --queue --by-advisor → exit=1
+  断られた後の parent: {'spec': '2026-12-07-parent', 'reqs': ['R1']}
+(spec.md の `- 親の要件: R1` を `R2` に直した)
+$ autopilot.py approve 2026-12-07-c1 --by 子 OK --queue
+  exit=0 queued: 承認した。lineup.py next で承認した順に着手する（人の発言は要らない）
+  承認の後の parent: {'spec': '2026-12-07-parent', 'reqs': ['R2']}
+$ autopilot.py goal 2026-12-07-parent
+  exit=1 R1: 子なし
+R2: 2026-12-07-c1（done）
+ERROR: R1 を `- 親の要件:` に挙げた子が無い（子の無い要件）
+  -> R3 ok
+== R3 境界: 断られた（R1）→ R2 に直す → 相談役 2 段の子の道で聞き直す（否の後は相談役では通さない設計なので断られる）→ spec.md を消す → goal
+$ autopilot.py approve c1 --queue --by-advisor → exit=1 ERROR: fable-advisor が 2026-12-07-c1 について否を返している（…）
+$ autopilot.py goal 2026-12-07-parent
+  exit=1 R1: 子なし
+R2: 2026-12-07-c1（done）
+  -> R3 ok
+R3 pass
+
+（base 1cd961af の写しでの対照）
+$ python3 .autopilot-qa/check.py .autopilot-qa/base/plugins/spec-autopilot
+  -> R3 NG: R2 に載らないか R1 に残る
+R3 fail: 上の NG の行を見る

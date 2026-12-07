@@ -184,19 +184,15 @@ def child_link(x):
     return None
 
 
-def parent_record(d):
-    """子 d の spec.md の (親の名前, 親の要件) を state.json の parent に残す形で返す。child_errors が通った後だけ呼ぶ。"""
-    names, reqs = child_link(d)
-    return {"spec": names[0], "reqs": reqs}
-
-
 def remember_parent(d, s):
-    """断った子 d の spec.md が親（1 行）と親の要件（`R1、R2` の形）を読める形なら、state.json に parent を残す。読めない形なら何も書かない。"""
+    """子 d の spec.md の `- 親 spec:`（1 行）と `- 親の要件:`（`R1、R2` の形の 1 行）が読めれば state s の parent をその値で書き直し、読めなければ parent を消す。
+    承認のたびに今の spec.md で書き直すので、断られたときや block の前の古い要件は残らない。書き込みは呼ぶ側の save に任せる。"""
     names, reqs_lines = parent_lines(d)
     name, reqs = parent_name(names), parse_reqs(reqs_lines[0]) if len(reqs_lines) == 1 else None
     if name and name != d.name and reqs:
         s["parent"] = {"spec": name, "reqs": reqs}
-        save_state(d, s)
+    else:
+        s.pop("parent", None)
 
 
 def last_sibling_queued_at(d, name):
