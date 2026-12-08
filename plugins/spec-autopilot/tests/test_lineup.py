@@ -342,6 +342,31 @@ def test_approve_after_the_start_block_queues_the_spec_while_another_is_building
     assert "queued:" in r.stdout and str(b.resolve()) in r.stdout, r.stdout
 
 
+def test_approve_after_the_start_block_starts_the_spec_when_no_other_spec_is_building(repo):
+    """ほかの spec が queued のままなら（自走中でなければ）、block の後の承認し直しは今までどおり自走に入る。"""
+    a, b = spec(repo, "a"), spec(repo, "b")
+    queue(repo, a, b)
+    block_it(a)
+    user_says(repo)
+    r = run(repo, "approve", str(a), "--by", "OK")
+    assert r.returncode == 0, r.stdout + r.stderr
+    assert state(a)["phase"] == "building" and state(b)["phase"] == "queued"
+
+
+def test_approve_after_the_start_block_measures_the_sso_session_with_the_building_spec_ahead(repo, tmp_path, monkeypatch):
+    """行列に入れる承認し直しは、--queue と同じく前に並ぶ自走中の spec の予算を足して SSO の残りを見る。"""
+    text = scoped(FULL, **{"AWS の profile": "dev"})
+    a, b = spec(repo, "a", text=text), spec(repo, "b", text=text)
+    aws_home(tmp_path, monkeypatch, 200)
+    queue(repo, b, a)
+    assert line(repo, "next").returncode == 0 and state(b)["phase"] == "building"
+    block_it(a)
+    aws_home(tmp_path / "later", monkeypatch, 100)  # a だけなら 60 分で入るが、自走中の b の 60 分を足すと入らない
+    user_says(repo)
+    r = run(repo, "approve", str(a), "--by", "OK")
+    assert r.returncode == 1 and "aws sso login" in r.stdout and state(a)["phase"] == "blocked", r.stdout
+
+
 def test_next_blocks_a_spec_whose_check_at_the_start_fails(repo):
     a = spec(repo, "a")
     queue(repo, a)
