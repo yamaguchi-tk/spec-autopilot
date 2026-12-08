@@ -25,3 +25,4 @@
 - 外の原因の block からの resume は、ほかの spec が自走中なら断られ、a は blocked のまま残る。`CLI status` と朝の報告に resume の案内が残る
 - 断った spec を自動で戻す仕組みは無い。自走中の spec が終わった後に main が resume し直す
 - light.py の approve・wait からの resume・done の後の approve は、今までどおりほかの spec が自走中かを見ない
+- 断る条件は #382 と同じく phase（blocked）で決め、行列から来たかは見ない。行列の外で別々に承認した spec の外の原因の block も、ほかの spec が自走中なら resume が断る。境界を行列から来た印（queued_from）にするかの決め直しは別の Issue にする

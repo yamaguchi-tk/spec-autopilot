@@ -3,7 +3,7 @@
 - ADR: docs/adr/2026-12-08-other-entrances-384.md
 
 ## 目的
-Issue #384 を直す。同じセッションで、外の原因で block した spec の間に `lineup.py next` が次の spec に着手し、その後 `autopilot.py resume` で block した spec を戻すと、2 本が同時に自走中（building）になる。夜の行列は 1 本ずつ進める設計で、#382（PR 385）は block の後の承認し直しを、ほかの spec が自走中なら行列に入れる形にした。block の後に自走へ戻るもう 1 つの入口（外の原因の block からの resume）にも同じ境界を当てる。人の依頼は「#384 に進む」。#384 が挙げた残りの 3 つの入口（`light.py approve`・wait からの resume・done の後の approve）は、壁打ち中の承認か人の発言が要る入口で、#382 が残すとした形（plugins/spec-autopilot/scripts/waits.py:40-44 の docstring）に当たるので直さない。マージの後、#384 にこの理由を書いて閉じる。
+Issue #384 を直す。同じセッションで、外の原因で block した spec の間に `lineup.py next` が次の spec に着手し、その後 `autopilot.py resume` で block した spec を戻すと、2 本が同時に自走中（building）になる。夜の行列は 1 本ずつ進める設計で、#382（PR 385）は block の後の承認し直しを、ほかの spec が自走中なら行列に入れる形にした。block の後に自走へ戻るもう 1 つの入口（外の原因の block からの resume）にも同じ境界を当てる。人の依頼は「#384 に進む」。#384 が挙げた残りの 3 つの入口（`light.py approve`・wait からの resume・done の後の approve）は、壁打ち中の承認（#382 が見ないとした形。plugins/spec-autopilot/scripts/waits.py:40-44）か、人の発言が要る入口（人が同時に自走させると決めている）なので直さない。断る条件は #382 と同じ running_other で、phase（blocked）で決め、行列から来たかは見ないので、行列の外で別々に承認した spec が外の原因で block したときも、ほかの spec が自走中なら断る。#384 のコメントの「境界を phase にするか、行列から来た印（queued_from）にするか」の決め直しは、この spec では変えず、マージの後に別の Issue に分けて #384 を閉じる。
 
 ## 要件
 - R1: 同じセッションで外の原因で block した spec a の間に、ほかの spec b が building になったとき、`autopilot.py resume <a>` は a を building に戻さずに断り（終了コードが 0 でない）、a は blocked のままで、断る文は自走中の spec b を名指しする。
