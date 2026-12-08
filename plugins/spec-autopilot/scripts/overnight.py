@@ -137,8 +137,14 @@ class NotRequired(Exception):
     pass
 
 
+# 範囲: await --kind deploy の照合だけ。spec に .yml/.yaml で終わる名前（ファイル名かパス）があれば、その workflow の ID で run を照らす
+# 想定する脅威: 事故だけ（spec は人が承認したもの）。やらないこと: lint（deploy.py の deploy_check_lint）の判定は変えない
+WORKFLOW_FILE = re.compile(r"\.ya?ml$")
+
+
 def poll(kind, pr, sha, workflows):
-    """[(名前, 状態, run の id)]。状態は ok・pending・fail のどれか（許可リストの外は fail）。"""
+    """[(名前, 状態, run の id)]。状態は ok・pending・fail のどれか（許可リストの外は fail）。
+    deploy の workflows は {spec の名前: workflow の ID か None}。ID のある名前は ID で、無い名前は gh の workflowName で照らす。"""
     if kind == "review":
         v = gh_json("pr", "view", str(pr), "--json", "reviewDecision,headRefOid")
         decision = v.get("reviewDecision") or ""
@@ -149,11 +155,28 @@ def poll(kind, pr, sha, workflows):
         rows = gh_json("pr", "checks", str(pr), "--json", "name,bucket,link", empty_when=NO_CHECKS)
         return [(r.get("name"), _state(r.get("bucket")), (RUN_ID.search(r.get("link") or "") or [None, None])[1])
                 for r in rows]
-    rows = gh_json("run", "list", "--commit", sha, "--json", "databaseId,workflowName,status,conclusion")
-    out = [(r.get("workflowName"), _state(r.get("conclusion") if r.get("status") == "completed" else r.get("status")),
-            str(r.get("databaseId"))) for r in rows if not workflows or r.get("workflowName") in workflows]
+    rows = gh_json("run", "list", "--commit", sha, "--limit", "1000", "--json",
+                   "databaseId,workflowName,workflowDatabaseId,status,conclusion")
+    out = [(w, _state(r.get("conclusion") if r.get("status") == "completed" else r.get("status")), str(r.get("databaseId")))
+           for r in rows for w, wid in workflows.items()
+           if (r.get("workflowDatabaseId") == wid if wid is not None else r.get("workflowName") == w)]
     seen = {n for n, _, _ in out}
     return out + [(w, "pending", None) for w in workflows if w not in seen]  # まだ起きていない workflow は待つ
+
+
+def workflow_ids(names):
+    """{spec の名前: workflow の ID か None}。ファイル名で書いた名前は gh workflow list のパスの末尾で 1 つの workflow に決め、
+    0 件か 2 件以上なら待たずに RuntimeError にする（表示名の同じ別のファイルの run を、書いたファイルの run として通さない）。
+    await_result の中で呼び、失敗は error として awaits.jsonl に残す。"""
+    ids = dict.fromkeys(names)
+    files = [n for n in names if WORKFLOW_FILE.search(n)]
+    listed = gh_json("workflow", "list", "--all", "--limit", "1000", "--json", "id,path") if files else []
+    for n in files:
+        hit = [f.get("id") for f in listed if (f.get("path") or "") == n or (f.get("path") or "").endswith("/" + n)]
+        if len(hit) != 1:
+            raise RuntimeError(f"spec の `- デプロイの確かめ:` の「{n}」に当たる workflow のファイルが {len(hit)} 件。1 つに決まらないので待たない")
+        ids[n] = hit[0]
+    return ids
 
 
 def deploy_target(d, s, a):
@@ -211,6 +234,8 @@ def await_round(a, sha, workflows, started, timeout):
 def await_result(a, sha, workflows, started, timeout):
     """結果が決まるまで interval ごとに読んで、(result, detail) を返す。"""
     try:
+        if a.kind == "deploy":
+            workflows = workflow_ids(workflows)
         while True:
             verdict = await_round(a, sha, workflows, started, timeout)
             if verdict:
