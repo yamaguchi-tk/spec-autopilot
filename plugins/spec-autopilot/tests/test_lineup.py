@@ -536,13 +536,17 @@ def test_next_skips_a_recorded_spec_with_an_unreadable_state_json_and_starts_the
     assert state(b)["phase"] == "building"
 
 
-def test_next_keeps_the_spec_depending_on_a_skipped_spec_queued_with_the_reason(repo):
-    """依る spec の state.json が無いときは、戻らない block にせず、その理由で queued のまま待たせる（ブランチを戻せば着手できる）。"""
+@pytest.mark.parametrize("broken", [False, True], ids=["missing", "broken"])
+def test_next_keeps_the_spec_depending_on_a_skipped_spec_queued_with_the_reason(repo, broken):
+    """依る spec の state.json が無いか壊れているときは、戻らない block にせず、その理由で queued のまま待たせる（ブランチを戻せば着手できる）。"""
     a = spec(repo, "a")
     queue(repo, a)
     b = spec(repo, "b", after=a, size="M")
     queue(repo, b)
-    (a / "state.json").unlink()
+    if broken:
+        (a / "state.json").write_text("{broken", encoding="utf-8")
+    else:
+        (a / "state.json").unlink()
     r = line(repo, "next")
     assert r.returncode == 0 and "Traceback" not in r.stderr, r.stdout + r.stderr
     assert state(b)["phase"] == "queued", state(b)
