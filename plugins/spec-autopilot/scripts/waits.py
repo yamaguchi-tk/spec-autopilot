@@ -41,7 +41,7 @@ def running_other(d, session):
     """d が block の後で、同じセッションの記録にほかの building の spec があれば、その 1 本。無ければ None。
     block の後の承認し直しは、それを自走させずに行列に入れる（夜の行列は 1 本ずつ進める。Issue #382）。
     壁打ち中・done の後の承認は見ない（人が別々に承認した spec は、Stop hook が spec ごとに判定する）。
-    state.json か記録が読めないものは数えない（承認を止めない。読めない記録は take_over が止める）。"""
+    state.json か記録が読めないものは数えずに、承認を止めない（壊れた記録は take_over が d だけで書き直す）。"""
     try:
         if load_state(d).get("phase") != "blocked":
             return None

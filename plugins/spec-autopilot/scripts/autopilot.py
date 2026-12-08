@@ -1112,7 +1112,7 @@ def cmd_approve(a):
     if a.goal: return goal.approve(d, by, scope, warnings, session)  # noqa: E701
     advisor_approval.record_approval(s, scope, excused)  # 次の --by-advisor が突き合わせる控えと、数えなかった確かめられないの主張を state に置く（enqueue・begin はそのまま save する）
     goal.remember_parent(d, s)  # 承認の道（--queue の有無・--by・--by-advisor・block の後の承認し直し）を問わず、spec.md が追われないブランチへ切り替えた後も goal・次の子の承認が親のつながりを読めるように残す
-    if a.queue or busy: return enqueue(d, s, by, session, warnings + ([f"{busy} が自走中なので、自走させずに行列に入れた（夜の行列は 1 本ずつ進める）"] if busy else []))  # noqa: E701
+    if a.queue or busy: return enqueue(d, s, by, session, warnings + ([f"{busy} が自走中なので、自走させずに行列に入れた（その spec の後に lineup.py next が着手する）"] if busy else []))  # noqa: E701
     budget = begin(d, s, by, s.get("phase"))
     take_over(d, session, "承認")
     save_state(d, s)

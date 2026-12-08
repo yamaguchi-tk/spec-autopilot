@@ -353,6 +353,30 @@ def test_approve_after_the_start_block_starts_the_spec_when_no_other_spec_is_bui
     assert state(a)["phase"] == "building" and state(b)["phase"] == "queued"
 
 
+def test_approve_in_discovery_still_starts_the_spec_while_another_is_building(repo):
+    """行列に入れるのは block の後の承認し直しだけ。壁打ち中の spec を人が承認すれば、ほかが自走中でも今までどおり自走に入る。"""
+    a, b = spec(repo, "a"), spec(repo, "b")
+    queue(repo, b)
+    assert line(repo, "next").returncode == 0 and state(b)["phase"] == "building"
+    user_says(repo)
+    r = run(repo, "approve", str(a), "--by", "OK")
+    assert r.returncode == 0, r.stdout + r.stderr
+    assert state(a)["phase"] == "building" and state(b)["phase"] == "building"
+
+
+@pytest.mark.parametrize("content", [b"{broken", b"[]"])
+def test_approve_after_the_start_block_does_not_count_a_spec_whose_state_json_cannot_be_read(repo, content):
+    """記録にある別の spec の state.json が読めなくても、承認し直しは止めず、その spec を自走中に数えない。"""
+    a, b = spec(repo, "a"), spec(repo, "b")
+    queue(repo, a, b)
+    block_it(a)
+    (b / "state.json").write_bytes(content)
+    user_says(repo)
+    r = run(repo, "approve", str(a), "--by", "OK")
+    assert r.returncode == 0, r.stdout + r.stderr
+    assert state(a)["phase"] == "building"
+
+
 def test_next_blocks_a_spec_whose_check_at_the_start_fails(repo):
     a = spec(repo, "a")
     queue(repo, a)
