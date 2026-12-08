@@ -11,7 +11,7 @@
   autopilot.py done <dir>                          check が通れば phase=done にする
   autopilot.py block <dir> --req R<n> --reason .. --evidence .. [--outside]   満たせない要件を記録する（phase=blocked）。--outside は原因が spec の外のとき（outside.py）
   autopilot.py wait <dir> --reason ..             安全規則の確認を人に求める間、自走を止める（phase=wait）
-  autopilot.py resume <dir>                        人の返事の後に自走へ戻す（phase=building）。block --outside の後は、spec が承認のときと同じなら人の発言なしに戻す
+  autopilot.py resume <dir>                        人の返事の後に自走へ戻す（phase=building）。block --outside の後は、spec が承認のときと同じなら人の発言なしに戻す。ほかの spec が自走中なら断る
   autopilot.py adopt <dir>                         自走中・確認待ちの spec をこのセッションが引き継ぐ（以後 Stop hook が止める）
   autopilot.py status <dir>                        phase・予算・梯子・残り・続け方・次に読む段のファイルを出す（中断・引き継ぎ・compaction の後に読む）
   autopilot.py active                              自走中（building）の spec のディレクトリを出す
