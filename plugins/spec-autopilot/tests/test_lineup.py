@@ -509,6 +509,19 @@ def test_next_keeps_a_spec_without_spec_md_on_this_branch_queued_with_the_reason
     assert state(b)["phase"] == "building"
 
 
+def test_next_skips_a_recorded_spec_without_state_json_with_the_reason_and_starts_the_following_one(repo):
+    """Issue 375: 記録した spec の state.json が無い（ブランチを替えた・worktree を消した）と traceback で落ち、残りも止まる。
+    どの spec かと理由を 1 行出して飛ばし、次の spec に着手する。"""
+    a, b = spec(repo, "a"), spec(repo, "b")
+    queue(repo, a, b)
+    (a / "state.json").unlink()
+    r = line(repo, "next")
+    assert r.returncode == 0, r.stdout + r.stderr
+    assert "Traceback" not in r.stderr, r.stderr
+    assert any(a.name in x and "state.json" in x for x in r.stdout.splitlines()), r.stdout
+    assert state(b)["phase"] == "building"
+
+
 def test_next_waits_on_the_missing_spec_md_before_the_blocked_dependency(repo):
     """spec.md の無い spec に block の依る spec があっても、知らせ（spec.md を読む）に届く前に spec.md の理由で待たせる。"""
     a = spec(repo, "a")
