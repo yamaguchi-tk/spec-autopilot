@@ -1087,10 +1087,10 @@ def advisor_gate_errors(s, text, scope, queued):  # 相談役だけで承認す�
 
 
 def cmd_approve(a):
-    d, busy = Path(a.dir), None if a.queue else running_other(Path(a.dir), session_of(Path(a.dir)))  # ほかの spec が自走中なら、block の後の承認し直しは行列に入れる（--queue と同じ lint）
+    d, busy = Path(a.dir), None if a.queue else running_other(Path(a.dir), session_of(Path(a.dir)))  # ほかの spec が自走中なら、block の後の承認し直しは行列に入れる（lint・門は --queue なしのまま。着手のとき next が lint し直す）
     import advisor_approval, goal  # noqa: E401
     goal.refuse_mix(a)
-    errors, warnings = queue_lint(d) if a.queue or busy else lint(d, at_approve=True, goal=a.goal)
+    errors, warnings = queue_lint(d) if a.queue else lint(d, at_approve=True, goal=a.goal)
     errors += consent.after_errors(d, a.queue)
     if errors:
         return report(errors, warnings, "")
