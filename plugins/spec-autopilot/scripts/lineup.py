@@ -146,7 +146,7 @@ def released(d, name):
             raise ValueError("dict でない")
     except MISSING:
         return []
-    except (OSError, ValueError) as e:
+    except Exception as e:  # specs と同じく、読めない形を並べない（RecursionError なども読めない理由にする）
         raise ValueError(f"依る spec {name} の state.json が読めない（{type(e).__name__}）") from e
     return [(dep, ds)]
 
@@ -306,6 +306,9 @@ def cmd_next(a):
     fetched = set()  # 1 回の next で repo ごとに 1 回だけ fetch する
     for d, _ in rows:
         cur, now_skipped, broken = specs(session)  # 前の spec の block で、依る spec の phase が変わっている
+        for name in sorted(now_skipped - skipped):  # 1 回目の読みの後に消えた
+            print(f"skipped: {shown(Path(name))}（state.json が無い。ブランチか worktree を戻すまで行列から飛ばす）")
+        skipped |= now_skipped
         if broken:  # 1 回目の後に、ほかの手で壊れた
             print("\n".join(broken))
             return 1
@@ -315,7 +318,7 @@ def cmd_next(a):
         if not has_spec(d):  # 追っていない state.json だけが残る（同じ worktree でブランチを替えた）。戻ればまた着手できる
             wait_for(d, s, "今のブランチに spec.md が無い。spec のあるブランチに切り替えてから next を打ち直す", tell=False)
             continue
-        if s.get("after") and (name := Path(s["after"]).name) in skipped | now_skipped:  # 記録に残る依る spec の state.json が無い。戻れば着手できるので block にしない
+        if s.get("after") and (name := Path(s["after"]).name) in skipped:  # 記録に残る依る spec の state.json が無い。戻れば着手できるので block にしない
             wait_for(d, s, f"依る spec {name} の state.json が無い。ブランチか worktree を戻してから next を打ち直す")
             continue
         try:
@@ -326,7 +329,7 @@ def cmd_next(a):
             continue
         if dep is not None and ds is None:
             if gone:
-                block(d, s, f"依る spec {dep.name} の state.json が無い（記録から外れた後に、ディレクトリが消えたかファイルになった）")
+                block(d, s, f"依る spec {dep.name} の state.json が無い（記録から外れた後に消えた）")
             else:
                 wait_for(d, s, f"依る spec {dep.name} を名前で 1 本に決められない（このセッションの記録に無いか、2 本以上ある）")
             continue
