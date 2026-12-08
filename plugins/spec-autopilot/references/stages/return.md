@@ -13,7 +13,7 @@
 
 `CLI block <dir> --req R<n> --reason "<理由>" --evidence "<証拠>"` を実行する。
 
-原因が spec の外（差分の外のテストの赤など、spec を直す所が無い）なら、`--outside` を付けて block する。外の原因が消えたのをコマンド（赤だったテストの再実行など）で確かめてから、`CLI resume <dir>` で戻る。spec.md・ADR の先頭・`## 自走の範囲` の節が最後の承認のときと同じで、この承認の巡で 1 回目の `--outside` の block なら、人の発言も相談役も要らずに自走（wait から block したなら wait）に戻る。`--no-rollback` を付けた block、2 回目の `--outside` の block、spec を変えた後は resume が断る。断られたら、次の承認し直しの手順に進む。spec を直す所がある原因に `--outside` を付けない。
+原因が spec の外（差分の外のテストの赤など、spec を直す所が無い）なら、`--outside` を付けて block する。外の原因が消えたのをコマンド（赤だったテストの再実行など）で確かめてから、`CLI resume <dir>` で戻る。spec.md・ADR の先頭・`## 自走の範囲` の節が最後の承認のときと同じで、この承認の巡で 1 回目の `--outside` の block なら、人の発言も相談役も要らずに自走（wait から block したなら wait）に戻る。`--no-rollback` を付けた block、2 回目の `--outside` の block、spec を変えた後は resume が断る。ほかの spec が自走中で断られたとき（出力に自走中の spec の名前がある）は、承認し直さずに、その spec が done か block になってから、`lineup.py next` より先に resume し直す。断られたら、次の承認し直しの手順に進む。spec を直す所がある原因に `--outside` を付けない。
 
 `--outside` でない block と、resume が断った block は、時刻や人がいるかによらず、まず下の承認し直しの手順（1〜5）を回す。通らないとき（`承認: 否`・反証あり・確かめられない 1 以上〔spec の未確認の前提と同じ点を指す主張を除く〕・`## 自走の範囲` を変える直し・最後の承認の後に high のあった評価役の巡が上限（4 巡）に届いた・直す文が無い）だけ、次の 1 通にまとめて人に示し、`lineup.py next` で行列の次に進む。
 

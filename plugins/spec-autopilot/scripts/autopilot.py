@@ -1213,7 +1213,7 @@ def cmd_resume(a):
     d = Path(a.dir)
     s = load_state(d)
     if s.get("phase") == "blocked":  # 外の原因の block は、spec が承認のときと同じなら人の発言なしに戻る（outside.py）
-        if msg := outside.resume_refusal(s, d, scope_of(d)): refuse(s, msg)
+        if msg := outside.resume_refusal(s, d, scope_of(d)) or (not s.get("wait") and (b := running_other(d, session_of(d))) and f"{b} が自走中なので戻さない。その spec が done か block になってから、lineup.py next より先に resume する"): refuse(s, msg)  # wait に戻る道は building にならないので断らない（Issue #384）
         take_over(d, os.environ.get("CLAUDE_CODE_SESSION_ID"), "再開")
         print(outside.resumed_line(outside.resume(s, time.time())))
         save_state(d, s)
