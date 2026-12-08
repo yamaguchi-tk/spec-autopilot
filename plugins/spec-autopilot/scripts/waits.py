@@ -3,7 +3,7 @@ import sys
 from pathlib import Path
 
 from after import PAIRS_NAME, pairs
-from session import record_spec
+from session import record_spec, recorded_specs
 from state import load_state, save_state
 
 
@@ -35,3 +35,23 @@ def take_over(d, session, what):
     if not ok:
         sys.exit(f"{what}したセッションが分からない（CLAUDE_CODE_SESSION_ID も発言の記録の session_id も無い）ので{what}しない")
     clear_waits_on(d)
+
+
+def running_other(d, session):
+    """d が block の後で、同じセッションの記録にほかの building の spec があれば、その 1 本。無ければ None。
+    block の後の承認し直しは、それを自走させずに行列に入れる（夜の行列は 1 本ずつ進める。Issue #382）。
+    壁打ち中・done の後の承認は見ない（人が別々に承認した spec は、Stop hook が spec ごとに判定する）。
+    state.json か記録が読めないものは数えずに、承認を止めない（壊れた記録は take_over が d だけで書き直す）。"""
+    try:
+        if load_state(d).get("phase") != "blocked":
+            return None
+        rows = recorded_specs(session)
+    except (OSError, ValueError, AttributeError):
+        return None
+    for x in rows:
+        try:
+            if x.resolve() != d.resolve() and load_state(x).get("phase") == "building":
+                return x
+        except (OSError, ValueError, AttributeError):
+            continue
+    return None
