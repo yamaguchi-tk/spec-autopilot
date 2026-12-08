@@ -11,7 +11,7 @@
   done・block で記録から外れた依る spec は、承認のときに repo の外（SPEC_AUTOPILOT_HOME の lineup-after.json）に書いた「後の spec → 依る spec」の対から引く
 - 1 本に決まらないとき・依る spec が block のときは、後の spec を block にせず queued のまま待たせる（理由を state.json の waiting_on に 1 回だけ書き、runs.jsonl には書かない）。
   依る spec が着手できる状態に戻れば、次の next が着手する。対のファイルか依る spec の state.json が読めないとき・対の先のディレクトリが消えたときは、戻らない待ちなので blocked にする
-- 今のブランチに spec.md が無い spec（同じ worktree でブランチを替え、追っていない state.json だけが残った）も queued のまま待たせる。知らせず、Stop hook も着手できる spec に数えない
+- 今のブランチに spec.md が無い spec（同じ worktree でブランチを替え、追っていない state.json だけが残った）も queued のまま待たせる。知らせず、Stop hook も着手できる spec に数えない。state.json も無い spec は、名前と理由を 1 行出して飛ばす
 - 依る spec が終わっていれば、その先端（マージしたならマージの commit、レビュー待ちならその PR の head）の上に載せ替えて着手する
 - レビュー待ちは、GitHub の承認が付き、head が記録と同じなら building に戻す（人の発言の代わりに GitHub の承認を根拠にする）
 """
@@ -184,8 +184,15 @@ def start(d, s, dep, ds):
     return True
 
 
-def specs(session):
-    return [(d, state.load_state(d)) for d in recorded_specs(session)]
+def specs(session, tell=False):
+    """記録した spec と state。state.json の無い spec（ブランチを替えた・worktree を消した）は飛ばし、tell なら 1 行出す（Issue #375）。"""
+    rows = []
+    for d in recorded_specs(session):
+        if (d / "state.json").is_file():
+            rows.append((d, state.load_state(d)))
+        elif tell:
+            print(f"skipped: {d.name}（state.json が無い。ブランチか worktree を戻すまで行列から飛ばす）")
+    return rows
 
 
 def has_spec(d):
@@ -265,7 +272,7 @@ def dependency_gone(d, name, rows):
 
 def cmd_next(a):
     session = os.environ.get("CLAUDE_CODE_SESSION_ID")
-    rows = specs(session)
+    rows = specs(session, tell=True)
     building = [d for d, s in rows if s.get("phase") == "building"]
     if building:
         print(f"ERROR: {building[0]} が自走中。先にそれを進める（予算の 2 倍を過ぎたなら autopilot.py block で記録する）")

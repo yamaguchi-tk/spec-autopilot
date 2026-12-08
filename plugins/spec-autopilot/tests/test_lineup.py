@@ -511,7 +511,9 @@ def test_next_keeps_a_spec_without_spec_md_on_this_branch_queued_with_the_reason
 
 def test_next_skips_a_recorded_spec_without_state_json_with_the_reason_and_starts_the_following_one(repo):
     """Issue 375: 記録した spec の state.json が無い（ブランチを替えた・worktree を消した）と traceback で落ち、残りも止まる。
-    どの spec かと理由を 1 行出して飛ばし、次の spec に着手する。"""
+    どの spec かと理由を 1 行出して飛ばし、次の spec に着手する。
+    範囲: lineup.py の specs（next の行列の読み方）。想定する脅威: 事故（ブランチの切り替え・worktree の削除）だけ。
+    やらないこと: Stop hook・autopilot.py など、ほかの記録の読み手は直さない。"""
     a, b = spec(repo, "a"), spec(repo, "b")
     queue(repo, a, b)
     (a / "state.json").unlink()
