@@ -1,0 +1,21 @@
+- commit: b7799cacbbf6ba9dcf2cdafeb6858c3c7a9db4d6
+（一時の git repo を .autopilot-qa/r384/ に作り、本物の autopilot.py・lineup.py を subprocess で回した。worktree のパスは <wt> に伏せた）
+cmd: state.json の regression（b7799cacbbf6ba9dcf2cdafeb6858c3c7a9db4d6）を tip と照合して回帰テストを省いた（test_outside_resume.py を含む 173 passed・0 failed）
+
+$ python3 .autopilot-qa/check_384.py plugins/spec-autopilot
+$ lineup.py next
+  exit=0 started: <wt>/.autopilot-qa/r384/tip-r2/repo/docs/specs/2026-12-08-a。予算 30 分。/autopilot の C の手順で進める
+$ autopilot.py block <wt>/.autopilot-qa/r384/tip-r2/repo/docs/specs/2026-12-08-a --req R1 --reason 差分の外のテストが赤い --evidence ci --outside
+  exit=0 blocked: R1。外の原因（spec の外）で止めた。…
+$ autopilot.py resume <wt>/.autopilot-qa/r384/tip-r2/repo/docs/specs/2026-12-08-a
+  exit=0 resume: 自走に戻る
+R2 pass   （b は queued のまま、a は building）
+$ autopilot.py wait <wt>/.autopilot-qa/r384/tip-r2wait/repo/docs/specs/2026-12-08-a --reason 確認
+  exit=0 wait: 確認を人に 1 通で示す。返事を受けたら resume で戻る
+$ autopilot.py block <wt>/.autopilot-qa/r384/tip-r2wait/repo/docs/specs/2026-12-08-a --req R1 --reason 差分の外のテストが赤い --evidence ci --outside
+  exit=0 blocked: R1。外の原因（spec の外）で止めた。…
+$ lineup.py next
+  exit=0 started: <wt>/.autopilot-qa/r384/tip-r2wait/repo/docs/specs/2026-12-08-b。予算 30 分。/autopilot の C の手順で進める
+$ autopilot.py resume <wt>/.autopilot-qa/r384/tip-r2wait/repo/docs/specs/2026-12-08-a
+  exit=0 resume: wait に戻る（人の返事を受けてから、もう一度 resume で戻る）
+R2-wait pass   （block の前が wait なら、b が自走中でも wait に戻る）

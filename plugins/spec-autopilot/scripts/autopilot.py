@@ -11,7 +11,7 @@
   autopilot.py done <dir>                          check が通れば phase=done にする
   autopilot.py block <dir> --req R<n> --reason .. --evidence .. [--outside]   満たせない要件を記録する（phase=blocked）。--outside は原因が spec の外のとき（outside.py）
   autopilot.py wait <dir> --reason ..             安全規則の確認を人に求める間、自走を止める（phase=wait）
-  autopilot.py resume <dir>                        人の返事の後に自走へ戻す（phase=building）。block --outside の後は、spec が承認のときと同じなら人の発言なしに戻す
+  autopilot.py resume <dir>                        人の返事の後に自走へ戻す（phase=building）。block --outside の後は、spec が承認のときと同じなら人の発言なしに戻す。ほかの spec が自走中なら断る
   autopilot.py adopt <dir>                         自走中・確認待ちの spec をこのセッションが引き継ぐ（以後 Stop hook が止める）
   autopilot.py status <dir>                        phase・予算・梯子・残り・続け方・次に読む段のファイルを出す（中断・引き継ぎ・compaction の後に読む）
   autopilot.py active                              自走中（building）の spec のディレクトリを出す
@@ -1213,7 +1213,7 @@ def cmd_resume(a):
     d = Path(a.dir)
     s = load_state(d)
     if s.get("phase") == "blocked":  # 外の原因の block は、spec が承認のときと同じなら人の発言なしに戻る（outside.py）
-        if msg := outside.resume_refusal(s, d, scope_of(d)): refuse(s, msg)
+        if msg := outside.resume_refusal(s, d, scope_of(d)) or (not s.get("wait") and (b := running_other(d, session_of(d))) and f"{b} が自走中なので戻さない。その spec が done か block になってから、lineup.py next より先に resume する"): refuse(s, msg)  # wait に戻る道は building にならないので断らない（Issue #384）
         take_over(d, os.environ.get("CLAUDE_CODE_SESSION_ID"), "再開")
         print(outside.resumed_line(outside.resume(s, time.time())))
         save_state(d, s)

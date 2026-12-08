@@ -5,7 +5,7 @@
 状態は repo のファイル（spec.md・tasks.md・qa.md・state.json）が正本で、会話の記憶に頼らない。
 
 - 中断: いつ止めてもよい（Esc・利用の上限・PC の終了）。止める前に、書きかけのコードは commit しておく。セッションを開き直したとき（起動・再開）は、最後の活動〔CLI の記録と turn の終わり〕から今までを予算から外す。開いたままのセッションで止めて続けた時間は外れないので、長く止めるときはセッションを開き直す。最後の活動の後に作業していた時間も外れる
-- 再開: 同じセッションを開き直す・compaction の後、SessionStart の状態（新しいセッションで adopt した後は `CLI status <dir>`）に `引き継ぎのメモ:` の行があれば、先にそのファイルを読む（`references/stages/c-after-done.md` の区切りのメモ）。SessionStart hook が続きのある spec（壁打ち中を含む）の状態（`CLI status <dir>` と同じ）を文脈に入れる。その「残り」を消す段から、C の手順を人に聞かずに続ける（phase が wait なら返事を受けてから `CLI resume`、blocked なら、`--outside` の block は `CLI resume` を先に試し、それ以外と resume が断った後は「人に戻るとき」の承認し直しを先に試し、通らなければ人の返事を待つ）
+- 再開: 同じセッションを開き直す・compaction の後、SessionStart の状態（新しいセッションで adopt した後は `CLI status <dir>`）に `引き継ぎのメモ:` の行があれば、先にそのファイルを読む（`references/stages/c-after-done.md` の区切りのメモ）。SessionStart hook が続きのある spec（壁打ち中を含む）の状態（`CLI status <dir>` と同じ）を文脈に入れる。その「残り」を消す段から、C の手順を人に聞かずに続ける（phase が wait なら返事を受けてから `CLI resume`、blocked なら、`--outside` の block は `CLI resume` を先に試し、それ以外と resume が断った後（ほかの spec が自走中での断りは除く。その spec が done か block になってから resume し直す）は「人に戻るとき」の承認し直しを先に試し、通らなければ人の返事を待つ）
 - Stop hook が止めるのは、自走を引き受けたセッション（approve・resume・adopt を実行したセッション）だけ。fork・同じ repo で開いた別のセッション・/clear の後のセッションは止めない。SessionStart hook は、そうしたセッションには spec の場所と phase だけを出し、続ける指示を出さない
 - 別アカウントへの引き継ぎ・/clear の後: 新しいセッションを同じ worktree で開き（/clear の後はそのまま）、人がそのセッションで引き継ぐと言ったら（`/autopilot` の起動を含む）、`CLI adopt <dir>` を実行してから続ける。以後は cwd を移しても Stop hook が止める。人に言われずに adopt しない（fork が止まり続けるため）。hook の文脈が無いときは `CLI status <dir>` を実行して同じ状態を得る
 
@@ -13,9 +13,9 @@
 
 `CLI block <dir> --req R<n> --reason "<理由>" --evidence "<証拠>"` を実行する。
 
-原因が spec の外（差分の外のテストの赤など、spec を直す所が無い）なら、`--outside` を付けて block する。外の原因が消えたのをコマンド（赤だったテストの再実行など）で確かめてから、`CLI resume <dir>` で戻る。spec.md・ADR の先頭・`## 自走の範囲` の節が最後の承認のときと同じで、この承認の巡で 1 回目の `--outside` の block なら、人の発言も相談役も要らずに自走（wait から block したなら wait）に戻る。`--no-rollback` を付けた block、2 回目の `--outside` の block、spec を変えた後は resume が断る。断られたら、次の承認し直しの手順に進む。spec を直す所がある原因に `--outside` を付けない。
+原因が spec の外（差分の外のテストの赤など、spec を直す所が無い）なら、`--outside` を付けて block する。外の原因が消えたのをコマンド（赤だったテストの再実行など）で確かめてから、`CLI resume <dir>` で戻る。spec.md・ADR の先頭・`## 自走の範囲` の節が最後の承認のときと同じで、この承認の巡で 1 回目の `--outside` の block なら、人の発言も相談役も要らずに自走（wait から block したなら wait）に戻る。`--no-rollback` を付けた block、2 回目の `--outside` の block、spec を変えた後は resume が断り、次の承認し直しの手順に進む。ほかの spec が自走中で断られたら（出力がその spec を名指しする）、承認し直さずに、その spec が done か block になってから `lineup.py next` より先に resume し直す。spec を直す所がある原因に `--outside` を付けない。
 
-`--outside` でない block と、resume が断った block は、時刻や人がいるかによらず、まず下の承認し直しの手順（1〜5）を回す。通らないとき（`承認: 否`・反証あり・確かめられない 1 以上〔spec の未確認の前提と同じ点を指す主張を除く〕・`## 自走の範囲` を変える直し・最後の承認の後に high のあった評価役の巡が上限（4 巡）に届いた・直す文が無い）だけ、次の 1 通にまとめて人に示し、`lineup.py next` で行列の次に進む。
+`--outside` でない block と、resume が自走中の spec のほかの理由で断った block は、時刻や人がいるかによらず、まず下の承認し直しの手順（1〜5）を回す。通らないとき（`承認: 否`・反証あり・確かめられない 1 以上〔spec の未確認の前提と同じ点を指す主張を除く〕・`## 自走の範囲` を変える直し・最後の承認の後に high のあった評価役の巡が上限（4 巡）に届いた・直す文が無い）だけ、次の 1 通にまとめて人に示し、`lineup.py next` で行列の次に進む。
 
 - 満たせない要件（番号と、要件の中身を一言）と、満たせない理由（役の名前でなく、何を試して何が見えたかで書く）
 - 試したこと（ADR）と、その証拠（コマンドの出力・テストの結果）
