@@ -10,8 +10,8 @@
 - state.json の `after` は依る spec のディレクトリ名だけ（手元のパスを残さない。利用する repo では、追ったままの state.json が commit されうる）。このセッションの記録から名前で引く。
   done・block で記録から外れた依る spec は、承認のときに repo の外（SPEC_AUTOPILOT_HOME の lineup-after.json）に書いた「後の spec → 依る spec」の対から引く
 - 1 本に決まらないとき・依る spec が block のときは、後の spec を block にせず queued のまま待たせる（理由を state.json の waiting_on に 1 回だけ書き、runs.jsonl には書かない）。
-  依る spec が着手できる状態に戻れば、次の next が着手する。対のファイルか依る spec の state.json が読めないとき・対の先のディレクトリが消えたときは、戻らない待ちなので blocked にする
-- 今のブランチに spec.md が無い spec（同じ worktree でブランチを替え、追っていない state.json だけが残った）も queued のまま待たせる。知らせず、Stop hook も着手できる spec に数えない。state.json が無いか読めない spec は、名前と理由を 1 行出して飛ばし、それに依る spec は queued のまま待たせる
+  依る spec が着手できる状態に戻れば、次の next が着手する。対のファイルか、記録から外れた依る spec の state.json が読めないとき・対の先のディレクトリが消えたときは、戻らない待ちなので blocked にする
+- 今のブランチに spec.md が無い spec（同じ worktree でブランチを替え、追っていない state.json だけが残った）も queued のまま待たせる。知らせず、Stop hook も着手できる spec に数えない。state.json が無い spec は、名前と理由を 1 行出して飛ばし、それに依る spec は queued のまま待たせる。state.json があるのに読めない spec があれば、何にも着手せずに ERROR で止まる
 - 依る spec が終わっていれば、その先端（マージしたならマージの commit、レビュー待ちならその PR の head）の上に載せ替えて着手する
 - レビュー待ちは、GitHub の承認が付き、head が記録と同じなら building に戻す（人の発言の代わりに GitHub の承認を根拠にする）
 """
@@ -185,21 +185,25 @@ def start(d, s, dep, ds):
 
 
 def specs(session, tell=False):
-    """(記録した spec と state の組, 飛ばした spec の名前の集合)。state.json の無い・読めない spec（ブランチを替えた・worktree を消した）は
-    飛ばし、tell なら 1 行出す（Issue #375。waits.running_other の読めない spec と同じく、自走中にも数えない）。"""
-    rows, skipped = [], set()
+    """(記録した spec と state の組, 飛ばした spec の名前の集合, 読めない spec の 1 行の list)。
+    state.json の無い spec（ブランチを替えた・worktree を消した）は飛ばし、tell なら 1 行出す（Issue #375。自走中にも数えない）。
+    state.json があるのに読めない spec（壊れた・dict でない）は自走中かもしれないので飛ばさず、呼び出し元が止まる。"""
+    rows, skipped, broken = [], set(), []
     for d in recorded_specs(session):
         try:
             s = state.load_state(d)
             if not isinstance(s, dict):
                 raise ValueError("dict でない")
-        except (OSError, ValueError) as e:
+        except (FileNotFoundError, NotADirectoryError):
             skipped.add(d.name)
             if tell:
-                print(f"skipped: {d.name}（state.json が無いか読めない〔{type(e).__name__}〕。ブランチか worktree を戻すまで行列から飛ばす）")
+                print(f"skipped: {d.name}（state.json が無い。ブランチか worktree を戻すまで行列から飛ばす）")
+            continue
+        except (OSError, ValueError) as e:
+            broken.append(f"ERROR: {d.name} の state.json が読めない（{type(e).__name__}）。自走中かもしれないので着手しない。直してから next を打ち直す")
             continue
         rows.append((d, s))
-    return rows, skipped
+    return rows, skipped, broken
 
 
 def has_spec(d):
@@ -279,7 +283,10 @@ def dependency_gone(d, name, rows):
 
 def cmd_next(a):
     session = os.environ.get("CLAUDE_CODE_SESSION_ID")
-    rows, skipped = specs(session, tell=True)
+    rows, skipped, broken = specs(session, tell=True)
+    if broken:
+        print("\n".join(broken))
+        return 1
     building = [d for d, s in rows if s.get("phase") == "building"]
     if building:
         print(f"ERROR: {building[0]} が自走中。先にそれを進める（予算の 2 倍を過ぎたなら autopilot.py block で記録する）")
@@ -296,10 +303,10 @@ def cmd_next(a):
         if not has_spec(d):  # 追っていない state.json だけが残る（同じ worktree でブランチを替えた）。戻ればまた着手できる
             wait_for(d, s, "今のブランチに spec.md が無い。spec のあるブランチに切り替えてから next を打ち直す", tell=False)
             continue
-        if s.get("after") and (name := Path(s["after"]).name) in skipped:  # 対の先の state.json が壊れていても、block にせず待たせる
-            wait_for(d, s, f"依る spec {name} の state.json が無いか読めない。ブランチか worktree を戻してから next を打ち直す")
+        if s.get("after") and (name := Path(s["after"]).name) in skipped:  # 記録に残る依る spec の state.json が無い。戻れば着手できるので block にしない
+            wait_for(d, s, f"依る spec {name} の state.json が無い。ブランチか worktree を戻してから next を打ち直す")
             continue
-        cur, _ = specs(session)
+        cur = specs(session)[0]
         try:
             dep, ds = dependency(d, s, cur)
             gone = dep is not None and ds is None and dependency_gone(d, dep.name, cur)  # pairs() が壊れていれば、ここでも ValueError
