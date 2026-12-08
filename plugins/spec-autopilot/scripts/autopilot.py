@@ -60,7 +60,7 @@ import review_rules  # noqa: E402（overnight.py から出した review の前�
 from out import refuse, report  # noqa: E402（goal.py が autopilot に依らないよう下の層に移した名前。テストは autopilot.<名前> で使い続ける）
 from session import open_record, recorded_specs, release, session_file  # noqa: E402
 from state import approver_line, enter, load_state, missing_line, save_state  # noqa: E402
-from waits import take_over  # noqa: E402（自走を引き受けるセッションの記録。light.py は waits.take_over で使う）
+from waits import running_other, take_over  # noqa: E402（自走を引き受けるセッションの記録。light.py は waits.take_over で使う）
 from transcript import _iso_epoch, anomaly_line, cmd_anomalies, done_anomalies, done_usage, transcript_lines, usage_line  # noqa: E402
 
 TEMPLATES = Path(__file__).resolve().parents[1] / "templates"
@@ -1087,10 +1087,10 @@ def advisor_gate_errors(s, text, scope, queued):  # 相談役だけで承認す�
 
 
 def cmd_approve(a):
-    d = Path(a.dir)
+    d, busy = Path(a.dir), None if a.queue else running_other(Path(a.dir), session_of(Path(a.dir)))  # ほかの spec が自走中なら、block の後の承認し直しは行列に入れる（--queue と同じ lint）
     import advisor_approval, goal  # noqa: E401
     goal.refuse_mix(a)
-    errors, warnings = queue_lint(d) if a.queue else lint(d, at_approve=True, goal=a.goal)
+    errors, warnings = queue_lint(d) if a.queue or busy else lint(d, at_approve=True, goal=a.goal)
     errors += consent.after_errors(d, a.queue)
     if errors:
         return report(errors, warnings, "")
@@ -1112,7 +1112,7 @@ def cmd_approve(a):
     if a.goal: return goal.approve(d, by, scope, warnings, session)  # noqa: E701
     advisor_approval.record_approval(s, scope, excused)  # 次の --by-advisor が突き合わせる控えと、数えなかった確かめられないの主張を state に置く（enqueue・begin はそのまま save する）
     goal.remember_parent(d, s)  # 承認の道（--queue の有無・--by・--by-advisor・block の後の承認し直し）を問わず、spec.md が追われないブランチへ切り替えた後も goal・次の子の承認が親のつながりを読めるように残す
-    if a.queue or (busy := [x for x in recorded_specs(session) if x.resolve() != d.resolve() and load_state(x).get("phase") == "building"]): return enqueue(d, s, by, session, warnings + ([] if a.queue else [f"{busy[0]} が自走中なので、自走させずに行列に戻した（2 本を同時に自走させない。Issue #382）"]))  # noqa: E701
+    if a.queue or busy: return enqueue(d, s, by, session, warnings + ([f"{busy} が自走中なので、自走させずに行列に入れた（夜の行列は 1 本ずつ進める）"] if busy else []))  # noqa: E701
     budget = begin(d, s, by, s.get("phase"))
     take_over(d, session, "承認")
     save_state(d, s)
