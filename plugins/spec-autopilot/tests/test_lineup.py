@@ -525,33 +525,38 @@ def test_next_skips_a_recorded_spec_without_state_json_with_the_reason_and_start
 
 
 @pytest.mark.parametrize("body", ["{broken", "[]"], ids=["broken", "not_dict"])
-def test_next_skips_a_recorded_spec_with_an_unreadable_state_json_and_starts_the_following_one(repo, body):
-    """壊れた state.json・dict でない state.json も、名前と理由を 1 行出して飛ばす（waits.running_other の読めない spec と同じ扱い）。"""
+@pytest.mark.parametrize("phase", ["queued", "building"])
+def test_next_stops_without_starting_anything_when_a_recorded_state_json_is_unreadable(repo, body, phase):
+    """state.json があるのに読めない（壊れた・dict でない）spec は自走中かもしれないので、飛ばさずに ERROR の 1 行で止まる（traceback にしない）。"""
     a, b = spec(repo, "a"), spec(repo, "b")
     queue(repo, a, b)
+    set_phase(a, phase=phase)
     (a / "state.json").write_text(body, encoding="utf-8")
     r = line(repo, "next")
-    assert r.returncode == 0 and "Traceback" not in r.stderr, r.stdout + r.stderr
-    assert any(a.name in x and "state.json" in x for x in r.stdout.splitlines()), r.stdout
-    assert state(b)["phase"] == "building"
+    assert r.returncode == 1 and "Traceback" not in r.stderr, r.stdout + r.stderr
+    assert any(x.startswith("ERROR") and a.name in x and "state.json" in x for x in r.stdout.splitlines()), r.stdout
+    assert state(b)["phase"] == "queued"
 
 
-@pytest.mark.parametrize("broken", [False, True], ids=["missing", "broken"])
-def test_next_keeps_the_spec_depending_on_a_skipped_spec_queued_with_the_reason(repo, broken):
-    """依る spec の state.json が無いか壊れているときは、戻らない block にせず、その理由で queued のまま待たせる（ブランチを戻せば着手できる）。"""
+def test_next_keeps_the_spec_depending_on_a_skipped_spec_queued_with_the_reason_until_it_returns(repo):
+    """依る spec の state.json が無いときは、戻らない block にせず、その理由で queued のまま待たせる。戻して依る spec が終われば着手する。"""
+    subprocess.run([*GIT, "commit", "-q", "--allow-empty", "-m", "c0"], cwd=repo, check=True)
     a = spec(repo, "a")
     queue(repo, a)
     b = spec(repo, "b", after=a, size="M")
     queue(repo, b)
-    if broken:
-        (a / "state.json").write_text("{broken", encoding="utf-8")
-    else:
-        (a / "state.json").unlink()
+    saved = (a / "state.json").read_text(encoding="utf-8")
+    (a / "state.json").unlink()
     r = line(repo, "next")
     assert r.returncode == 0 and "Traceback" not in r.stderr, r.stdout + r.stderr
     assert state(b)["phase"] == "queued", state(b)
     waits_with(b, "state.json")
     assert a.name in state(b)["waiting_on"]["reason"]
+    (a / "state.json").write_text(saved, encoding="utf-8")
+    set_phase(a, phase="done", done_at=time.time())
+    r = line(repo, "next")
+    assert r.returncode == 0, r.stdout + r.stderr
+    assert state(b)["phase"] == "building" and not state(b).get("waiting_on"), state(b)
 
 
 def test_next_waits_on_the_missing_spec_md_before_the_blocked_dependency(repo):
