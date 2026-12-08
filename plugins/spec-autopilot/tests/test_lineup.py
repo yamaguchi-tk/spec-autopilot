@@ -524,18 +524,32 @@ def test_next_skips_a_recorded_spec_without_state_json_with_the_reason_and_start
     assert state(b)["phase"] == "building"
 
 
-@pytest.mark.parametrize("body", ["{broken", "[]"], ids=["broken", "not_dict"])
-@pytest.mark.parametrize("phase", ["queued", "building"])
-def test_next_stops_without_starting_anything_when_a_recorded_state_json_is_unreadable(repo, body, phase):
-    """state.json があるのに読めない（壊れた・dict でない）spec は自走中かもしれないので、飛ばさずに ERROR の 1 行で止まる（traceback にしない）。"""
+@pytest.mark.parametrize("body", ["{broken", "[]", "", "null", "dir"], ids=["broken", "not_dict", "empty", "null", "a_directory"])
+def test_next_stops_without_starting_anything_when_a_recorded_state_json_is_unreadable(repo, body):
+    """state.json があるのに読めない（壊れた・dict でない・ディレクトリ）spec は自走中かもしれないので、飛ばさずに ERROR の 1 行で止まる（traceback にしない）。"""
     a, b = spec(repo, "a"), spec(repo, "b")
     queue(repo, a, b)
-    set_phase(a, phase=phase)
-    (a / "state.json").write_text(body, encoding="utf-8")
+    (a / "state.json").unlink()
+    if body == "dir":
+        (a / "state.json").mkdir()
+    else:
+        (a / "state.json").write_text(body, encoding="utf-8")
     r = line(repo, "next")
     assert r.returncode == 1 and "Traceback" not in r.stderr, r.stdout + r.stderr
     assert any(x.startswith("ERROR") and a.name in x and "state.json" in x for x in r.stdout.splitlines()), r.stdout
     assert state(b)["phase"] == "queued"
+
+
+def test_next_skips_a_recorded_spec_whose_directory_became_a_file(repo):
+    """記録したパスがファイルになった（NotADirectoryError）spec も、state.json が無い spec と同じく飛ばす。"""
+    a, b = spec(repo, "a"), spec(repo, "b")
+    queue(repo, a, b)
+    shutil.rmtree(a)
+    a.write_text("", encoding="utf-8")
+    r = line(repo, "next")
+    assert r.returncode == 0 and "Traceback" not in r.stderr, r.stdout + r.stderr
+    assert any(x.startswith("skipped") and a.name in x for x in r.stdout.splitlines()), r.stdout
+    assert state(b)["phase"] == "building"
 
 
 def test_next_keeps_the_spec_depending_on_a_skipped_spec_queued_with_the_reason_until_it_returns(repo):

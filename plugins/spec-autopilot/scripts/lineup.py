@@ -129,6 +129,9 @@ def fetch_origin(d):
         print(f"origin の fetch に失敗した（{why}）。手元の ref のまま着手の lint を続ける")
 
 
+MISSING = (FileNotFoundError, NotADirectoryError)  # state.json が無い（読めないとは分ける。specs・released で同じ集合）
+
+
 def released(d, name):
     """記録から外れた依る spec を、承認のときに書いた対から引く（対の先の名前が name と同じときだけ）。[(ディレクトリ, state)] か []。
     対が無い・対の先のディレクトリが消えた（state.json が無い）ときは []。対のファイルか対の先の state.json が壊れているときは、
@@ -141,7 +144,7 @@ def released(d, name):
         ds = state.load_state(dep)
         if not isinstance(ds, dict):
             raise ValueError("dict でない")
-    except FileNotFoundError:
+    except MISSING:
         return []
     except (OSError, ValueError) as e:
         raise ValueError(f"依る spec {name} の state.json が読めない（{type(e).__name__}）") from e
@@ -194,7 +197,7 @@ def specs(session, tell=False):
             s = state.load_state(d)
             if not isinstance(s, dict):
                 raise ValueError("dict でない")
-        except (FileNotFoundError, NotADirectoryError):
+        except MISSING:
             skipped.add(d.name)
             if tell:
                 print(f"skipped: {d.name}（state.json が無い。ブランチか worktree を戻すまで行列から飛ばす）")
@@ -306,7 +309,10 @@ def cmd_next(a):
         if s.get("after") and (name := Path(s["after"]).name) in skipped:  # 記録に残る依る spec の state.json が無い。戻れば着手できるので block にしない
             wait_for(d, s, f"依る spec {name} の state.json が無い。ブランチか worktree を戻してから next を打ち直す")
             continue
-        cur = specs(session)[0]
+        cur, _, broken = specs(session)
+        if broken:  # 1 回目の後に、ほかの手で壊れた
+            print("\n".join(broken))
+            return 1
         try:
             dep, ds = dependency(d, s, cur)
             gone = dep is not None and ds is None and dependency_gone(d, dep.name, cur)  # pairs() が壊れていれば、ここでも ValueError
