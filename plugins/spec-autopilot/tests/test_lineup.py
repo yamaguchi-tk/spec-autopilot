@@ -1013,13 +1013,39 @@ def test_next_keeps_queued_when_the_pair_written_at_the_queue_names_another_spec
     waits_with(b, "2026-01-01-no-such-spec")
 
 
-def test_next_blocks_when_the_dependency_directory_of_the_pair_is_gone(repo, tmp_path):
+@pytest.mark.parametrize("as_file", [False, True], ids=["removed", "became_a_file"])
+def test_next_blocks_when_the_dependency_directory_of_the_pair_is_gone(repo, tmp_path, as_file):
+    """記録から外れた依る spec の state.json が無い（ディレクトリが消えた・ファイルになった）ときは、戻らない待ちとして、その事実を理由に block する。"""
     a, b = dependent_pair(repo, tmp_path, True)
     finish(repo, a)
     shutil.rmtree(a)
+    if as_file:
+        a.write_text("", encoding="utf-8")
     r = line(repo, "next")
     assert r.returncode == 0, r.stdout + r.stderr
-    assert state(b)["phase"] == "blocked" and a.name in state(b)["blocked"]["reason"]
+    reason = state(b)["blocked"]["reason"]
+    assert state(b)["phase"] == "blocked" and a.name in reason and "state.json が無い" in reason and "1 本に決められない" not in reason, reason
+
+
+def test_next_stops_when_a_recorded_state_json_breaks_after_the_first_read(repo, monkeypatch):
+    """1 回目の読みの後に、ほかの手で state.json が壊れたときも、何にも着手せずに ERROR で止まる。"""
+    sys.path.insert(0, str(PLUGIN / "scripts"))
+    import lineup
+
+    a, b = spec(repo, "a"), spec(repo, "b")
+    queue(repo, a, b)
+    real, calls = lineup.specs, []
+
+    def later_broken(session, tell=False):
+        calls.append(1)
+        rows, skipped, broken = real(session, tell)
+        return (rows, skipped, broken) if len(calls) == 1 else (rows, skipped, [f"ERROR: {a.name} の state.json が読めない（ValueError）"])
+
+    monkeypatch.setattr(lineup, "specs", later_broken)
+    r = line(repo, "next")
+    assert r.returncode == 1 and len(calls) > 1, r.stdout + r.stderr
+    assert any(x.startswith("ERROR") and a.name in x for x in r.stdout.splitlines()), r.stdout
+    assert state(a)["phase"] == "queued" and state(b)["phase"] == "queued"
 
 
 def test_demand_does_not_count_a_dependent_spec_whose_dependency_directory_of_the_pair_is_gone(repo, tmp_path):
