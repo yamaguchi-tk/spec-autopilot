@@ -1027,25 +1027,51 @@ def test_next_blocks_when_the_dependency_directory_of_the_pair_is_gone(repo, tmp
     assert state(b)["phase"] == "blocked" and a.name in reason and "state.json が無い" in reason and "1 本に決められない" not in reason, reason
 
 
-def test_next_stops_when_a_recorded_state_json_breaks_after_the_first_read(repo, monkeypatch):
-    """1 回目の読みの後に、ほかの手で state.json が壊れたときも、何にも着手せずに ERROR で止まる。"""
+@pytest.mark.parametrize("how", ["broken", "removed"])
+def test_next_reads_each_row_again_when_a_state_json_changes_after_the_first_read(repo, monkeypatch, how):
+    """1 回目の読みの後に state.json が壊れたら、何にも着手せずに ERROR で止まる。消えたら、それを飛ばし、それに依る spec を待たせる。"""
     sys.path.insert(0, str(PLUGIN / "scripts"))
     import lineup
 
-    a, b = spec(repo, "a"), spec(repo, "b")
-    queue(repo, a, b)
+    subprocess.run([*GIT, "commit", "-q", "--allow-empty", "-m", "c0"], cwd=repo, check=True)
+    a = spec(repo, "a")
+    queue(repo, a)
+    b = spec(repo, "b", after=a, size="M")
+    queue(repo, b)
     real, calls = lineup.specs, []
 
-    def later_broken(session, tell=False):
+    def change_after_first(session, tell=False):
+        got = real(session, tell)
         calls.append(1)
-        rows, skipped, broken = real(session, tell)
-        return (rows, skipped, broken) if len(calls) == 1 else (rows, skipped, [f"ERROR: {a.name} の state.json が読めない（ValueError）"])
+        if len(calls) == 1:
+            if how == "broken":
+                (a / "state.json").write_text("{broken", encoding="utf-8")
+            else:
+                (a / "state.json").unlink()
+        return got
 
-    monkeypatch.setattr(lineup, "specs", later_broken)
+    monkeypatch.setattr(lineup, "specs", change_after_first)
     r = line(repo, "next")
-    assert r.returncode == 1 and len(calls) > 1, r.stdout + r.stderr
+    assert "Traceback" not in r.stderr, r.stdout + r.stderr
+    if how == "broken":
+        assert r.returncode == 1 and any(x.startswith("ERROR") and a.name in x for x in r.stdout.splitlines()), r.stdout
+        assert state(b)["phase"] == "queued"
+    else:
+        assert r.returncode == 0, r.stdout + r.stderr
+        assert any(x.startswith("skipped") and a.name in x for x in r.stdout.splitlines()), r.stdout
+        assert state(b)["phase"] == "queued"
+        waits_with(b, "state.json")
+
+
+def test_next_stops_on_a_deeply_nested_state_json_without_a_traceback(repo):
+    """読めない形を並べずに止める側に倒す（json.loads の RecursionError も ERROR の 1 行にする）。"""
+    a, b = spec(repo, "a"), spec(repo, "b")
+    queue(repo, a, b)
+    (a / "state.json").write_text("[" * 100000, encoding="utf-8")
+    r = line(repo, "next")
+    assert r.returncode == 1 and "Traceback" not in r.stderr, r.stdout + r.stderr
     assert any(x.startswith("ERROR") and a.name in x for x in r.stdout.splitlines()), r.stdout
-    assert state(a)["phase"] == "queued" and state(b)["phase"] == "queued"
+    assert state(b)["phase"] == "queued"
 
 
 def test_demand_does_not_count_a_dependent_spec_whose_dependency_directory_of_the_pair_is_gone(repo, tmp_path):
