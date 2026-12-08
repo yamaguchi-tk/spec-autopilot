@@ -291,6 +291,74 @@ def test_check_requires_the_deploy_of_the_merge_and_a_qa_after_it(repo, gh, tmp_
     assert run(repo, "check", str(d)).returncode == 0
 
 
+def apply_run(workflow_id=42, name="apply"):
+    return {"out": [{"databaseId": 5, "workflowName": name, "workflowDatabaseId": workflow_id,
+                     "status": "completed", "conclusion": "success"}]}
+
+
+APPLY_WORKFLOWS = {"out": [{"id": 42, "path": ".github/workflows/apply.yaml"},
+                           {"id": 43, "path": ".github/workflows/other.yaml"},
+                           {"id": 44, "path": ".github/workflows/apply-stg.yaml"},
+                           {"id": 45, "path": ".github/workflows/deploy.yml"},
+                           {"id": 46, "path": ".github/workflows/twice.yaml"},
+                           {"id": 47, "path": "x/.github/workflows/twice.yaml"}]}
+
+
+def merged_full_spec(repo, gh, check, workflows=APPLY_WORKFLOWS):
+    d = full_spec(repo, **{"デプロイの確かめ": check})
+    make_done(repo, d)
+    gh.answers("pr view", [merged_pr(git_head(repo))])
+    assert night(repo, "merged", str(d), "--pr", "7").returncode == 0
+    gh.answers("workflow list", [workflows])
+    return d
+
+
+def await_deploy(repo, d):
+    return night(repo, "await", str(d), "--kind", "deploy", "--interval", "0", "--timeout-min", "0")
+
+
+@pytest.mark.parametrize("check, run", [("apply", apply_run()), ("apply.yaml", apply_run()),
+                                        (".github/workflows/apply.yaml", apply_run()),
+                                        ("deploy.yml", apply_run(workflow_id=45, name="deploy"))])
+def test_await_deploy_matches_the_workflow_by_its_name_or_its_file(repo, gh, check, run):
+    # 2026-12-07 の事例: `- デプロイの確かめ: apply.yaml` の spec で、成功した run（workflowName は apply）を見つけられず timeout した
+    d = merged_full_spec(repo, gh, check)
+    gh.answers("run list", [run])
+    r = await_deploy(repo, d)
+    assert r.returncode == 0, r.stdout + r.stderr
+    assert awaits(d)[-1]["result"] == "success"
+
+
+@pytest.mark.parametrize("other_run", [apply_run(workflow_id=43, name="other"), apply_run(workflow_id=44, name="apply")])
+def test_await_deploy_does_not_take_a_run_of_another_workflow_file(repo, gh, other_run):
+    # 表示名（name:）が同じでも、別のファイルの run は spec に書いたファイルの run として通さない
+    d = merged_full_spec(repo, gh, "apply.yaml")
+    gh.answers("run list", [other_run])
+    r = await_deploy(repo, d)
+    assert r.returncode == 2, r.stdout + r.stderr
+
+
+@pytest.mark.parametrize("check, workflows, said", [("nope.yaml", APPLY_WORKFLOWS, "nope.yaml"),
+                                                    ("twice.yaml", APPLY_WORKFLOWS, "2 件"),
+                                                    ("apply.yaml", {"out": "", "err": "boom", "code": 1}, "boom")])
+def test_await_deploy_records_an_error_when_the_file_names_no_single_workflow(repo, gh, check, workflows, said):
+    # 1 つに決まらないファイル名と、workflow を読めないときは、待たずに error として awaits.jsonl に残す
+    d = merged_full_spec(repo, gh, check, workflows)
+    gh.answers("run list", [apply_run()])
+    r = await_deploy(repo, d)
+    assert r.returncode == 1, r.stdout + r.stderr
+    last = awaits(d)[-1]
+    assert last["result"] == "error" and said in " ".join(last["detail"]), last
+
+
+def test_await_deploy_lists_runs_past_the_default_limit(repo, gh):
+    # gh run list の既定の件数を超える run が 1 つの commit に付いても、待つ workflow の run を落とさない
+    d = merged_full_spec(repo, gh, "apply")
+    gh.answers("run list", [apply_run()])
+    await_deploy(repo, d)
+    assert any(c.startswith("run list") and "--limit 1000" in c for c in gh.calls()), gh.calls()
+
+
 def test_qa_refuses_evidence_from_before_the_deploy(repo, gh, tmp_path):
     d = full_spec(repo)
     make_done(repo, d)
