@@ -524,6 +524,32 @@ def test_next_skips_a_recorded_spec_without_state_json_with_the_reason_and_start
     assert state(b)["phase"] == "building"
 
 
+@pytest.mark.parametrize("body", ["{broken", "[]"], ids=["broken", "not_dict"])
+def test_next_skips_a_recorded_spec_with_an_unreadable_state_json_and_starts_the_following_one(repo, body):
+    """壊れた state.json・dict でない state.json も、名前と理由を 1 行出して飛ばす（waits.running_other の読めない spec と同じ扱い）。"""
+    a, b = spec(repo, "a"), spec(repo, "b")
+    queue(repo, a, b)
+    (a / "state.json").write_text(body, encoding="utf-8")
+    r = line(repo, "next")
+    assert r.returncode == 0 and "Traceback" not in r.stderr, r.stdout + r.stderr
+    assert any(a.name in x and "state.json" in x for x in r.stdout.splitlines()), r.stdout
+    assert state(b)["phase"] == "building"
+
+
+def test_next_keeps_the_spec_depending_on_a_skipped_spec_queued_with_the_reason(repo):
+    """依る spec の state.json が無いときは、戻らない block にせず、その理由で queued のまま待たせる（ブランチを戻せば着手できる）。"""
+    a = spec(repo, "a")
+    queue(repo, a)
+    b = spec(repo, "b", after=a, size="M")
+    queue(repo, b)
+    (a / "state.json").unlink()
+    r = line(repo, "next")
+    assert r.returncode == 0 and "Traceback" not in r.stderr, r.stdout + r.stderr
+    assert state(b)["phase"] == "queued", state(b)
+    waits_with(b, "state.json")
+    assert a.name in state(b)["waiting_on"]["reason"]
+
+
 def test_next_waits_on_the_missing_spec_md_before_the_blocked_dependency(repo):
     """spec.md の無い spec に block の依る spec があっても、知らせ（spec.md を読む）に届く前に spec.md の理由で待たせる。"""
     a = spec(repo, "a")
