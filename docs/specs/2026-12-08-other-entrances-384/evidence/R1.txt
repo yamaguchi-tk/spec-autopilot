@@ -1,23 +1,11 @@
-- commit: b7799cacbbf6ba9dcf2cdafeb6858c3c7a9db4d6
-（一時の git repo を .autopilot-qa/r384/ に作り、本物の autopilot.py・lineup.py を subprocess で回した。worktree のパスは <wt> に伏せた）
-
-$ git archive ae41ef04 plugins/spec-autopilot | tar -x -C .autopilot-qa/base && python3 .autopilot-qa/check_384.py .autopilot-qa/base/plugins/spec-autopilot base
-$ autopilot.py approve <wt>/.autopilot-qa/r384/base-r1/repo/docs/specs/2026-12-08-a --by OK --queue
-  exit=0 queued: 承認した。lineup.py next で承認した順に着手する（人の発言は要らない）
-$ autopilot.py approve <wt>/.autopilot-qa/r384/base-r1/repo/docs/specs/2026-12-08-b --by OK --queue
-  exit=0 queued: 承認した。lineup.py next で承認した順に着手する（人の発言は要らない）
-$ lineup.py next
-  exit=0 started: <wt>/.autopilot-qa/r384/base-r1/repo/docs/specs/2026-12-08-a。予算 30 分。/autopilot の C の手順で進める
-$ autopilot.py block <wt>/.autopilot-qa/r384/base-r1/repo/docs/specs/2026-12-08-a --req R1 --reason 差分の外のテストが赤い --evidence ci --outside
-  exit=0 blocked: R1。外の原因（spec の外）で止めた。…
-$ lineup.py next
-  exit=0 started: <wt>/.autopilot-qa/r384/base-r1/repo/docs/specs/2026-12-08-b。予算 30 分。/autopilot の C の手順で進める
-before resume: a=blocked b=building
-$ autopilot.py resume <wt>/.autopilot-qa/r384/base-r1/repo/docs/specs/2026-12-08-a
-  exit=0 resume: 自走に戻る
-R1(base) pass   （base では a・b とも building になる）
+- commit: 4eae4699d8cc032b35af374834b79cdc27b41b67
+（一時の git repo を .autopilot-qa/r384/ に作り、本物の autopilot.py・lineup.py を subprocess で回した。worktree のパスは <wt> に伏せた。base（ae41ef04）での再現は前の巡の記録: base では resume a が exit=0 で a・b とも building になった）
 
 $ python3 .autopilot-qa/check_384.py plugins/spec-autopilot
+$ autopilot.py approve <wt>/.autopilot-qa/r384/tip-r1/repo/docs/specs/2026-12-08-a --by OK --queue
+  exit=0 queued: 承認した。lineup.py next で承認した順に着手する（人の発言は要らない）
+$ autopilot.py approve <wt>/.autopilot-qa/r384/tip-r1/repo/docs/specs/2026-12-08-b --by OK --queue
+  exit=0 queued: 承認した。lineup.py next で承認した順に着手する（人の発言は要らない）
 $ lineup.py next
   exit=0 started: <wt>/.autopilot-qa/r384/tip-r1/repo/docs/specs/2026-12-08-a。予算 30 分。/autopilot の C の手順で進める
 $ autopilot.py block <wt>/.autopilot-qa/r384/tip-r1/repo/docs/specs/2026-12-08-a --req R1 --reason 差分の外のテストが赤い --evidence ci --outside
@@ -32,4 +20,4 @@ $ autopilot.py block <wt>/.autopilot-qa/r384/tip-r1/repo/docs/specs/2026-12-08-b
   exit=0 blocked: R1。外の原因（spec の外）で止めた。…
 $ autopilot.py resume <wt>/.autopilot-qa/r384/tip-r1/repo/docs/specs/2026-12-08-a
   exit=0 resume: 自走に戻る
-R1-retry pass   （断った後も、b が block になれば resume し直せる。断りは承認の巡の 1 回を使わない）
+R1-retry pass   （b が block になった後の resume a は building に戻る。return.md:8・:16 の案内どおり）
