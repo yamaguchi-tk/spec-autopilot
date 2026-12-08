@@ -22,6 +22,8 @@ Issue #384 を直す。同じセッションで、外の原因で block した s
   - メモ: resume が断ったときの案内。ほかの spec が自走中で断られたときは、承認し直さずに、その spec が done か block になってから `lineup.py next` より先に resume し直す（字数の上限 tests/context-budget.json の return.md を上げる）
 - 呼び出し元: plugins/spec-autopilot/scripts/autopilot.py:1503
   - メモ: main のサブコマンドの表
+- 変える: plugins/spec-autopilot/tests/context-budget.json:41（全体）
+  - メモ: return.md の字数の上限を、足した案内の字数だけ上げる
 - 別の実装: plugins/spec-autopilot/scripts/waits.py:40
   - メモ: running_other（block の後の承認し直しを行列に入れる判定。同じ判定を使う）
 - 同じ入力: なし
@@ -72,8 +74,8 @@ cmd_resume の外の原因の block から戻す枝で、断る条件の行（`i
 - 目的の確かめ: R1
 
 ## 制約
-- 予算: 30 分
-- 大きさ: S
+- 予算: 45 分
+- 大きさ: M
 - playbook: bug-fix
 - 想定する脅威: 事故だけ（main が外の原因の block を resume して、同じセッションで 2 本が同時に自走する）
 
