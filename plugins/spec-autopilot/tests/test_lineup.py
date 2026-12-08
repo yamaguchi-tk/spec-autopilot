@@ -364,6 +364,49 @@ def test_approve_in_discovery_still_starts_the_spec_while_another_is_building(re
     assert state(a)["phase"] == "building" and state(b)["phase"] == "building"
 
 
+def outside_block_while_next_starts_the_other(repo, wait=False):
+    """a を着手して外の原因で block し（wait から block する形も）、その間に next が b に着手した形にする。a・b を返す。"""
+    a, b = spec(repo, "a"), spec(repo, "b")
+    queue(repo, a, b)
+    assert line(repo, "next").returncode == 0 and state(a)["phase"] == "building"
+    if wait:
+        assert run(repo, "wait", str(a), "--reason", "確認").returncode == 0
+    time.sleep(0.02)
+    r = run(repo, "block", str(a), "--req", "R1", "--reason", "差分の外のテストが赤い", "--evidence", "ci", "--outside")
+    assert r.returncode == 0, r.stdout + r.stderr
+    assert line(repo, "next").returncode == 0 and state(b)["phase"] == "building"
+    return a, b
+
+
+def test_resume_of_an_outside_block_is_refused_while_another_spec_is_building(repo):
+    """外の原因の block の間に next が b に着手したら、resume は a を building に戻さず、b を名指しして断る（Issue #384）。"""
+    a, b = outside_block_while_next_starts_the_other(repo)
+    r = run(repo, "resume", str(a))
+    assert r.returncode != 0
+    assert state(a)["phase"] == "blocked" and state(b)["phase"] == "building"
+    assert str(b) in r.stdout + r.stderr, r.stdout + r.stderr
+
+
+def test_resume_of_an_outside_block_returns_to_building_when_no_other_spec_is_building(repo):
+    """ほかの spec が building でない（b は queued のまま）なら、外の原因の block の resume は今までどおり building に戻す。"""
+    a, b = spec(repo, "a"), spec(repo, "b")
+    queue(repo, a, b)
+    assert line(repo, "next").returncode == 0
+    time.sleep(0.02)
+    assert run(repo, "block", str(a), "--req", "R1", "--reason", "差分の外のテストが赤い", "--evidence", "ci", "--outside").returncode == 0
+    r = run(repo, "resume", str(a))
+    assert r.returncode == 0, r.stdout + r.stderr
+    assert state(a)["phase"] == "building" and state(b)["phase"] == "queued"
+
+
+def test_resume_of_an_outside_block_from_wait_returns_to_wait_even_while_another_spec_is_building(repo):
+    """block の前が wait なら、resume は building にならず wait に戻るだけなので、ほかの spec が自走中でも断らない。"""
+    a, b = outside_block_while_next_starts_the_other(repo, wait=True)
+    r = run(repo, "resume", str(a))
+    assert r.returncode == 0, r.stdout + r.stderr
+    assert state(a)["phase"] == "wait" and state(b)["phase"] == "building"
+
+
 @pytest.mark.parametrize("content", [b"{broken", b"[]"])
 def test_approve_after_the_start_block_does_not_count_a_spec_whose_state_json_cannot_be_read(repo, content):
     """記録にある別の spec の state.json が読めなくても、承認し直しは止めず、その spec を自走中に数えない。"""
