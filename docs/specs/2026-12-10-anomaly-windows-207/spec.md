@@ -7,14 +7,14 @@
 
 観測した事実: Issue #207 は、`autopilot.py anomalies` で直近 4 日の自走のセッション 38 本を数え、件数の多い 6 本の「承認後に人へ問い」39 件のうち、数える範囲の誤りが 20 件、本当に聞かなくてよかったのが 4 件だったと報告している。今のコードで次を確かめた。
 - CLI（since なし）の窓は、最初の approve の出力から最初の done の出力（`DONE_OUT`）までの 1 本だけ（plugins/spec-autopilot/scripts/transcript.py:214-241）。done の出力を `| tail -5` で切ると done の行が無く、transcript の終わりまで数える。2 本目以降の spec の自走は数えず、間の壁打ちを数える
-- subagent の記録は、transcript と同じ session id のディレクトリだけを探す（transcript.py:269-301、358 行目）。手元の `~/.claude/projects` で、agentId を持つ 35,091 組のうち 602 組は、記録が別の session id のディレクトリにだけあった
+- subagent の記録は、transcript と同じ session id のディレクトリだけを探す（transcript.py:269-301、360 行目）。手元の `~/.claude/projects` で、agentId を持つ 35,091 組のうち 602 組は、記録が別の session id のディレクトリにだけあった
 - `_SLEEP_SEC`（transcript.py:21）は `grep 'x\|sleep 900'` の引用符の中の `|sleep 900` も拾う
 
 できあがったら、`autopilot.py anomalies` の件数が、spec ごとの自走の間だけを数え、改善の根拠に使える。
 
 ## 要件
-- R1: `autopilot.py anomalies <transcript>` は、approve の出力ごとに窓を開き、次の approve の出力（無ければ transcript の終わり）までの間で最後の `autopilot.py done`・`autopilot.py block` のコマンドで窓を閉じ、窓ごとの件数を足して出す。間に done・block のコマンドが無い窓は、次の approve の出力か transcript の終わりまで数える。done の出力が切れていても件数は変わらない。新しい窓は、前の窓の本文の問いと確認待ちを持ち越さない。
-- R2: 人の発言の時点で裏の agent が走っていたかを決めるとき、subagent の記録（`agent-<id>.jsonl`・`agent-<id>.meta.json`）が transcript と同じ session id のディレクトリに無ければ、同じ project のディレクトリのほかの session id の `subagents/` から読む。
+- R1: `autopilot.py anomalies <transcript>` は、transcript の中の spec ごとの自走の間（承認から、その spec の done か block まで）だけを数え、足して出す。done の後と、次の spec の壁打ちは数えない。done の出力が切れていても件数は変わらない。done も block も無い自走は、次の承認か transcript の終わりまで数える。前の自走の本文の問いと確認待ちは、次の自走に持ち越さない。
+- R2: 裏の agent の記録が、transcript と別の session id の側にだけあっても、その agent が走っていた間の人の発言を「承認後に人へ問い」に数えない（記録がどこにも無いときは今までどおり数える）。
 - R3: 「待ちの poll」は、引用符（`'…'`・`"…"`）の中の `sleep`・`until`・`while` を数えない。コマンドの位置の `sleep`（`sleep 120`、`; sleep 60`、`do sleep 5`）は今までどおり数える。
 - R4: since を渡す数え方（Stop hook・done・block）の窓、ほかの型の数え方、CLI の出力の形は今と同じにする。
 
@@ -36,11 +36,13 @@
   - メモ: 記録のファイルを、同じ session id のディレクトリになければ、同じ project のディレクトリの `*/subagents/` から探す（R2）
 - 変える: plugins/spec-autopilot/scripts/transcript.py:349-377（anomalies）
   - メモ: since なしのとき、窓ごとの件数（控えがあれば控え）を足して返す
+- 変える: plugins/spec-autopilot/README.md:36（自走の異常と `scripts/autopilot.py anomalies`）
+  - メモ: `anomalies <transcript>...` の説明に、spec ごとの自走の間（承認から done か block まで）を数えて足すと書く
 - 呼び出し元: plugins/spec-autopilot/scripts/transcript.py:402-411
   - メモ: cmd_anomalies（`autopilot.py anomalies`。since なし）
 - 呼び出し元: plugins/spec-autopilot/hooks/stop.py:655
   - メモ: anomaly_notice（since あり。R4）
-- 呼び出し元: plugins/spec-autopilot/scripts/transcript.py:384
+- 呼び出し元: plugins/spec-autopilot/scripts/transcript.py:386
   - メモ: done_anomalies（done と block が呼ぶ。since あり。R4）
 - 別の実装: plugins/spec-autopilot/hooks/stop.py:369-393
   - メモ: _running は同じ session id の subagents だけを読む（変えない。非目標）
@@ -57,17 +59,20 @@
 ## 前提
 - 目的に届く: R1〜R3 は Issue の原因 1・2・3・5 を直す。原因 4 は R1 で窓の外になる（非目標）
 - 運用: なし（コードの直しだけ）
-- 普通のやり方: 区切りの印は、切られうる出力ではなく、必ず残るコマンドの行で取る（tool_use の行は、コマンドを回す前に transcript に書かれる）
+- 普通のやり方: 区切りの印は、切られうる出力ではなく、必ず残るコマンドの行で取る（tool_use の行は、コマンドを回す前に transcript に書かれる。出典: plugins/spec-autopilot/scripts/transcript.py:154 の _tool_use が、tool_use の行で autopilot.py のコマンドの id を控える）
 - 過去: #187（PR 225）で、裏の agent が走っていたかを subagent の記録の行の時刻と meta.json で決めるようにした
 - 前提: since を渡す呼び出し元は、どれも自走中か done・block の時点で数える（Stop hook は phase が building の spec だけ）
   - path: plugins/spec-autopilot/hooks/stop.py:650-655
   - path: plugins/spec-autopilot/scripts/autopilot.py:1153
   - path: plugins/spec-autopilot/scripts/autopilot.py:1185
 - 前提: subagent の記録は `<project>/<session id>/subagents/agent-<id>.jsonl` と `.meta.json` に書かれる
-  - path: plugins/spec-autopilot/scripts/transcript.py:358
+  - path: plugins/spec-autopilot/scripts/transcript.py:360
+- 前提: 手順の done・block は `python3 "<plugin>/scripts/autopilot.py" done …` の形で回り、`autopilot.py` と `done` の間に引用符が入る（テストの approve_rows も同じ形）
+  - path: plugins/spec-autopilot/commands/autopilot.md:10
+  - path: plugins/spec-autopilot/tests/test_anomalies.py:50
 
 ## 作り方
-since なしのときだけ、窓を approve の出力ごとに開き、done・block のコマンドで件数を控え、次の approve の出力か終わりで控え（無ければその時点の件数）を足す。subagent の記録は、同じ session id に無ければ同じ project の別の id から読む。poll の判定は、引用符の中を消したコマンドに当てる（docs/adr/2026-12-10-anomaly-windows-207.md）。
+since なしのときだけ、窓を approve の出力ごとに開き、Bash の tool_use のコマンドが `autopilot.py"? +(done|block)\b` に当たる行で、その時点の件数を控え（id が文字列の tool_use だけ。id が文字列でない行は今までどおり読まずに数え続ける。tests/test_anomalies.py:445）、次の approve の出力か終わりで控え（無ければその時点の件数）を足す。失敗した done を回し直すと控えが上書きされるので、最後の done・block で閉じる。subagent の記録は、同じ session id に無ければ同じ project の別の id から読む。poll の判定は、引用符の中を消したコマンドに当てる（docs/adr/2026-12-10-anomaly-windows-207.md）。
 
 ## 要件と作り方
 | 要件 | 作り方 | 満たすか |
@@ -80,7 +85,7 @@ since なしのときだけ、窓を approve の出力ごとに開き、done・b
 ## QA の方向性
 | 要件 | 段 | 確かめ方 | 合格基準 |
 |---|---|---|---|
-| R1 | 手元で実物 | approve → 問い → `done … \| tail -5`（done の行の無い出力）→ 人の発言 → 2 本目の壁打ちの発言 → approve → 問い → block のコマンド、の transcript を作り、`autopilot.py anomalies` を回す | 承認後に人へ問い 2（各窓の問い 1 つずつ。done の後と壁打ちの発言を数えない） |
+| R1 | 手元で実物 | approve → 問い → `python3 "$P/autopilot.py" done … \| tail -5`（引用符を挟む形。done の行の無い出力）→ 人の発言 → 2 本目の壁打ちの発言 → approve → 問い → 同じ形の block のコマンド、の transcript を作り、`autopilot.py anomalies` を回す | 承認後に人へ問い 2（各窓の問い 1 つずつ。done の後と壁打ちの発言を数えない） |
 | R2 | 手元で実物 | 裏の agent の記録を別の session id のディレクトリにだけ置き、agent が走る間に人が話す transcript で CLI を回す | 走る間の発言を数えない（記録が無いときは今までどおり数える） |
 | R3 | 手元で実物 | `grep 'x\|sleep 900' f`、`echo "while true"` と、`sleep 120`・`do sleep 5` の transcript で CLI を回す | 引用符の中は数えず、コマンドの位置は数える |
 | R4 | 手元で実物 | 回帰テストを回し、Stop hook と done の件数を直す前と比べる | 回帰テストが通り、since がある数え方の件数が同じ |
