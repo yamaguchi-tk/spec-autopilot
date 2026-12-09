@@ -1,9 +1,10 @@
 """transcript を読んで、自走の異常を型ごとに数える（autopilot.py anomalies・done の報告・Stop hook の知らせ・human_said_at が使う）。"""
 import datetime
-import json
 import re
 import time
 from pathlib import Path
+
+import stages
 
 # 自走の異常: 手順（振り分け役と references/stages/ の段のファイル）の約束から外れた動きを、main の transcript から型ごとに数える。
 # 止める・放すには使わず、Stop hook の知らせ・done の報告・過去の transcript の集計にだけ使う
@@ -87,7 +88,7 @@ def _polls(inp):
 def _record(line):
     """transcript の 1 行を record（dict）にする。壊れた行・dict でない行・subagent の行は None。"""
     try:
-        r = json.loads(line)
+        r = stages.loads(line, "transcript")
     except ValueError:
         return None
     return r if isinstance(r, dict) and not r.get("isSidechain") else None
@@ -272,7 +273,7 @@ def _finished_at(st, agent):
         return None
     meta = st["subagents"] / f"agent-{agent}.meta.json"
     try:
-        d = json.loads(meta.read_text(encoding="utf-8"))
+        d = stages.loads(meta.read_text(encoding="utf-8"), "meta.json")
         at = meta.stat().st_mtime
     except (OSError, ValueError):
         return None
@@ -288,7 +289,7 @@ def _last_row(st, agent):
         try:
             for line in transcript_lines(st["subagents"] / f"agent-{agent}.jsonl", st["deadline"]):
                 try:
-                    row = json.loads(line)
+                    row = stages.loads(line, "transcript")
                 except ValueError:
                     continue
                 at = _iso_epoch(row.get("timestamp")) if isinstance(row, dict) else None

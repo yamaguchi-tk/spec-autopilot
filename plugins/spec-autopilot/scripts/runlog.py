@@ -72,7 +72,7 @@ def readable(f):
     """runs.jsonl の読める dict の行（途中で切れた行・dict でない行は飛ばす。共有のファイルなので 1 行の傷で止めない）。"""
     for x in f.read_text(encoding="utf-8", errors="replace").splitlines():
         try:
-            r = json.loads(x)
+            r = stages.loads(x, "runs.jsonl")
         except ValueError:
             continue
         if isinstance(r, dict):
