@@ -227,10 +227,10 @@ EXPECTED = {
         'pr_scope_deployed': [['範囲が「PR まで」なので、デプロイ後の R1 は夜の間に確かめられない。`- unverified の承認: R1（<理由>）` を書くか、範囲を「マージ・デプロイ・QA まで」にする'], []],
         'merge_scope_deployed_approved': [[], []],
         'merge_scope_local': [[], []],
-        'workflow_name_missing': [['自走の範囲の `- デプロイの確かめ:` の「nope」は .github/workflows の workflow の名前に無い（await は gh の workflowName〔`name:` の値〕で照らす）'], []],
-        'workflow_file_name_given': [['自走の範囲の `- デプロイの確かめ:` の「d.yml」は .github/workflows の workflow の名前に無い（await は gh の workflowName〔`name:` の値〕で照らす）。ファイル d.yml の workflow の名前は `Deploy`'], []],
+        'workflow_name_missing': [['自走の範囲の `- デプロイの確かめ:` の「nope」は .github/workflows のどのファイル名にも workflow の名前（`name:` の値）にも当たらない'], []],
+        'workflow_file_name_given': [[], []],
         'workflow_name_ok': [[], []],
-        'workflow_names_mixed': [['自走の範囲の `- デプロイの確かめ:` の「x」は .github/workflows の workflow の名前に無い（await は gh の workflowName〔`name:` の値〕で照らす）', '自走の範囲の `- デプロイの確かめ:` の「d」は .github/workflows の workflow の名前に無い（await は gh の workflowName〔`name:` の値〕で照らす）。ファイル d の workflow の名前は `Deploy`'], []],
+        'workflow_names_mixed': [['自走の範囲の `- デプロイの確かめ:` の「x」は .github/workflows のどのファイル名にも workflow の名前（`name:` の値）にも当たらない', '自走の範囲の `- デプロイの確かめ:` の「d」は .github/workflows のどのファイル名にも workflow の名前（`name:` の値）にも当たらない。ファイル名で書くなら d.yml'], []],
         'comment_block_rows_are_ignored': [[], []],
     },
     "scope_errors": {

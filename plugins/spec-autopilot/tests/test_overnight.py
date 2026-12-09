@@ -178,12 +178,54 @@ def test_lint_accepts_a_deploy_check_that_names_the_workflow(repo):
 
 
 def test_lint_rejects_a_deploy_check_that_names_the_workflow_file(repo):
-    # 2026-11-26 の事例: ファイル名を書くと await が照合できず、承認の後は直せない
+    # 2026-11-26 の事例: 拡張子の無い幹は await がファイルとして照らせず、表示名でもない。ファイル名での書き直しを案内する
     workflows(repo, LAMBDA_DEPLOY)
     d = init_spec(repo)
     (d / "spec.md").write_text(deployed(scoped(FULL, **{"デプロイの確かめ": "lambda-deploy"})), encoding="utf-8")
     r = run(repo, "lint", str(d))
-    assert r.returncode == 1 and "lambda-deploy" in r.stdout and "`lambda deploy`" in r.stdout
+    assert r.returncode == 1 and "lambda-deploy" in r.stdout and "lambda-deploy.yaml" in r.stdout
+
+
+APPLY = "name: apply\non:\n  push:\n    branches: [main]\njobs: {}\n"
+
+
+def lint_deploy_check(repo, files, check):
+    workflows(repo, files)
+    d = init_spec(repo)
+    (d / "spec.md").write_text(deployed(scoped(FULL, **{"デプロイの確かめ": check})), encoding="utf-8")
+    return run(repo, "lint", str(d))
+
+
+@pytest.mark.parametrize("check", ["apply-stg.yaml", ".github/workflows/apply-stg.yaml"])
+def test_lint_accepts_a_deploy_check_that_names_the_workflow_file_or_its_path(repo, check):
+    # R1: await は .yml/.yaml で終わる名前をファイルの ID で照らす。その名前を lint も通す
+    r = lint_deploy_check(repo, {"apply-stg.yaml": APPLY}, check)
+    assert r.returncode == 0, r.stdout
+
+
+def test_lint_rejects_a_display_name_shared_by_two_workflow_files(repo):
+    # R2: 表示名の同じ別のファイルの run も await が成功に数えるので、承認の前に止める
+    r = lint_deploy_check(repo, {"apply-stg.yaml": APPLY, "apply-prd.yaml": APPLY}, "apply")
+    assert r.returncode == 1 and "「apply」" in r.stdout
+    assert "apply-stg.yaml" in r.stdout and "apply-prd.yaml" in r.stdout and "ファイル名" in r.stdout
+
+
+def test_lint_accepts_the_file_name_of_one_of_two_workflows_with_the_same_display_name(repo):
+    r = lint_deploy_check(repo, {"apply-stg.yaml": APPLY, "apply-prd.yaml": APPLY}, "apply-prd.yaml")
+    assert r.returncode == 0, r.stdout
+
+
+def test_lint_rejects_a_yaml_name_that_is_only_a_display_name(repo):
+    # R3: await は .yml で終わる名前をファイルとして照らす。`name:` の値が同じでも 1 つに決められない
+    r = lint_deploy_check(repo, {"x.yaml": "name: deploy.yml\non: push\njobs: {}\n"}, "deploy.yml")
+    assert r.returncode == 1 and "「deploy.yml」" in r.stdout
+
+
+def test_lint_rejects_a_name_that_matches_nothing_without_saying_workflow_name(repo):
+    # R4: どのファイル名・表示名にも当たらない名前。拡張子を除いた形が同じファイルは案内する
+    r = lint_deploy_check(repo, {"apply-stg.yaml": APPLY}, "nope、apply-stg")
+    assert r.returncode == 1 and "「nope」" in r.stdout and "「apply-stg」" in r.stdout
+    assert "workflowName" not in r.stdout and "apply-stg.yaml" in r.stdout
 
 
 def test_lint_rejects_a_deploy_check_that_names_no_workflow(repo):
