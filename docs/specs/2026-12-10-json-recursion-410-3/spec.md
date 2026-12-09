@@ -10,7 +10,7 @@
 - deploy.await_record（await.json の機械の待ちを読む）: 深い入れ子で RecursionError が出て、`autopilot.py status` が rc=1 の traceback で落ちる（壊れた JSON なら None を返し、status は rc=0）
 - stop.scan（Stop hook が transcript を読む）: 深い入れ子の行で RecursionError が出て、呼び出し元の wait_state の `except Exception` が transcript 全体を「待ちなし」（None）にする（壊れた行なら、その行だけを飛ばして続きを読む）
 
-できあがったら、この 3 か所は深い入れ子の JSON を今の壊れた JSON と同じ扱いにし、#410 の 21 か所がすべて閉じる。
+できあがったら、この 3 か所は深い入れ子の JSON を今の壊れた JSON と同じ扱いにし、#410 の 21 か所がすべて閉じる。21 か所は、1 本目の ADR が数えた 19 か所に、2 本目で見つけた try の外の overnight.read_launch の 2 か所を足した数（docs/adr/2026-12-10-json-recursion-410-2.md）。
 
 ## 要件
 - R1: deploy._awaits は、awaits.jsonl の行が深い入れ子の JSON のとき、壊れた行と同じ扱いにする（strict なら UnreadableAwaits で止め、strict=False なら飛ばす）。Stop hook・見回り・status・check の入口も、壊れた行のときと同じ出力にする。
