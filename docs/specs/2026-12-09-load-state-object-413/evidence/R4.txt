@@ -1,0 +1,11 @@
+- commit: afceae14857e8e8909c5cecf4e7700ed660f6a61
+
+base と tip の写しで、object・壊れた JSON（{）・非 UTF-8（\xff\xfe{）・深い入れ子（test_lineup_missing_state の deep）・無いファイルの 5 形について、Stop hook（building と queued）・CLI 5 本・lineup next・approve --queue・goal（親・子）・approve --by-advisor・agent_gate（実装役・評価役）・SessionStart・stats.line の出力・rc を突き合わせた（traceback の行番号と一時のパスを除き完全一致）。
+
+$ python3 .autopilot-qa/check.py -v
+  stats|deep: base exc=RecursionError tip line='<N>\t読めない（ValueError: state.json が読めない（RecursionError））'
+R4 pass (80 件)
+（80 件のうち 79 件は base と tip が同じ。stats|deep だけが、base は RecursionError が上がり、tip は改行の無い「読めない（ValueError: …RecursionError…）」の 1 行で、R4 の例外のとおり）
+
+$ python3 -m pytest plugins/spec-autopilot/tests/test_load_state_object_413.py plugins/spec-autopilot/tests/test_autopilot.py plugins/spec-autopilot/tests/test_goal*.py -q -n auto -p no:cacheprovider
+877 passed in 95.44s (0:01:35)

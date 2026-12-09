@@ -1,0 +1,26 @@
+- commit: afceae14857e8e8909c5cecf4e7700ed660f6a61
+
+$ git grep -n -A1 -E 'isinstance\(.*, dict\)\)?:$' afceae14 -- plugins/spec-autopilot/scripts/{goal,advisor_approval,state,lineup,stats}.py | grep -B1 'raise ValueError'
+afceae14:plugins/spec-autopilot/scripts/state.py:66:    if not isinstance(s, dict):
+afceae14:plugins/spec-autopilot/scripts/state.py-67-        raise ValueError("state.json が object でない")
+（load_state の 1 か所だけ。写しは 0 件）
+
+$ git grep -n -E 'load_object|json.loads' afceae14 -- plugins/spec-autopilot/scripts/goal.py plugins/spec-autopilot/scripts/stats.py
+afceae14:plugins/spec-autopilot/scripts/goal.py:93:        paths = json.loads(f.read_text(encoding="utf-8"))
+（load_object は 0 件。stats.py の json.loads は 0 件。goal.py:93 は state.json でない別のファイルの読み込み）
+
+$ git grep -n -A1 -E 'isinstance\(.*, dict\)\)?:$' origin/main -- plugins/spec-autopilot/scripts/{goal,advisor_approval,state,lineup,stats}.py | grep -B1 'raise ValueError'
+origin/main:plugins/spec-autopilot/scripts/advisor_approval.py:265:        if not isinstance(s, dict):
+origin/main:plugins/spec-autopilot/scripts/goal.py:43:    if not isinstance(s, dict):
+origin/main:plugins/spec-autopilot/scripts/lineup.py:142:        if not isinstance(ds, dict):
+origin/main:plugins/spec-autopilot/scripts/state.py:81:            if not isinstance(s, dict):
+origin/main:plugins/spec-autopilot/scripts/stats.py:56:        if not isinstance(s, dict):
+（base は写し 5 か所）
+
+$ git grep -n -E 'load_object|json.loads' origin/main -- plugins/spec-autopilot/scripts/goal.py plugins/spec-autopilot/scripts/stats.py
+origin/main:plugins/spec-autopilot/scripts/goal.py:40:def load_object(d):
+origin/main:plugins/spec-autopilot/scripts/stats.py:55:        s = json.loads((d / "state.json").read_text(encoding="utf-8"))
+（ほかに load_object の呼び出し 7 か所）
+
+$ python3 .autopilot-qa/check.py -v
+R5 pass (15 件)
