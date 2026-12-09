@@ -1064,7 +1064,7 @@ def test_next_reads_each_row_again_when_a_state_json_changes_after_the_first_rea
 
 
 def test_next_stops_on_a_deeply_nested_state_json_without_a_traceback(repo):
-    """読めない形を並べずに止める側に倒す（json.loads の RecursionError も ERROR の 1 行にする）。"""
+    """深い入れ子の state.json も ERROR の 1 行で止まる（今の Python の json.loads は JSONDecodeError を上げる。版で RecursionError になっても、specs は Exception で受ける）。"""
     a, b = spec(repo, "a"), spec(repo, "b")
     queue(repo, a, b)
     (a / "state.json").write_text("[" * 100000, encoding="utf-8")
