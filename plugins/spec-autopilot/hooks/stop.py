@@ -245,12 +245,13 @@ def scan(path, deadline=None):
     background work` で終わるもの。ほかの summary の知らせ・その agent の hand-back の行・起動と再開で外す。host は hand-back の行の
     後に途中の完了の知らせを書くので、起動・再開の後に hand-back を返した agent（reported）には、途中の完了の印を立てない。
     deadline を過ぎたら transcript.Overdue を投げる。"""
+    import stages
     from transcript import transcript_lines
 
     agents, pending, timers, last, fresh, interim, reported = {}, {}, {}, None, None, set(), set()
     for line in transcript_lines(path, deadline):
         try:
-            r = json.loads(line)
+            r = stages.loads(line, "transcript の行")
         except ValueError:
             continue
         if not isinstance(r, dict):
