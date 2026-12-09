@@ -115,7 +115,7 @@ def gh_json(*args, empty_when=None):
     if empty_when and code == 1 and not out.strip() and empty_when.search(err):
         return []
     try:
-        return json.loads(out)
+        return stages.loads(out, "gh の出力")
     except ValueError:
         raise RuntimeError(f"gh {' '.join(args)} が読めない（exit {code}）: {err.strip()[:300]}")
 
@@ -383,7 +383,7 @@ def launches(session, since):
     out = []
     for meta in home.glob(f"projects/*/{session}/subagents/*.meta.json"):
         try:
-            name = json.loads(meta.read_text(encoding="utf-8"))["agentType"].split(":")[-1]
+            name = stages.loads(meta.read_text(encoding="utf-8"), "meta.json")["agentType"].split(":")[-1]
         except (OSError, ValueError, KeyError, TypeError, AttributeError):
             continue
         log = meta.with_name(meta.name[: -len(".meta.json")] + ".jsonl")
@@ -404,10 +404,10 @@ def read_launch(name, log, since):
     """1 つの subagent の (名前, {model}, {effort}, None)。since より前に起動したものは None。形が違えば例外を投げる。
     model は transcript から読む（meta.json に無いことがある。<synthetic> は host が足す行）。"""
     lines = [line for line in log.read_bytes().decode("utf-8").split("\n") if line.strip()]  # "\n" だけで割る（本文の U+2028 で割らない）
-    if datetime.fromisoformat(json.loads(lines[0])["timestamp"].replace("Z", "+00:00")).timestamp() < since:
+    if datetime.fromisoformat(stages.loads(lines[0], "transcript の行")["timestamp"].replace("Z", "+00:00")).timestamp() < since:
         return None
     models, efforts = set(), set()
-    for row in map(json.loads, lines):
+    for row in map(stages.loads, lines):
         if row.get("type") != "assistant" or row["message"].get("model") == "<synthetic>":
             continue
         model, effort = row["message"].get("model"), row.get("effort")

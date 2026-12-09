@@ -1,0 +1,10 @@
+- commit: bdaa0ddb68f59391103b3c25482a22fe7ca42888
+
+$ python3 .autopilot-qa/check.py   # 12 か所に壊れた・object・object でない（[1]・null・1・"s"・空）JSON を渡し、base と tip の値・例外を比べる
+  R6 で比べたケース: 140
+R6 pass
+
+$ python3 -m pytest plugins/spec-autopilot/tests/test_json_recursion_410_2.py -v
+9 passed in 0.25s
+
+cmd: state.json の regression（bdaa0ddb68f59391103b3c25482a22fe7ca42888）を tip と照合して回帰テストを省いた（spec の - 回帰テスト: と同じコマンド、exit 0、passed 572、failed 0、error 0。変えない挙動の 8 本を含む）
