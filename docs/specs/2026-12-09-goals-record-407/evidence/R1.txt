@@ -1,0 +1,18 @@
+- commit: 72d59acaac9af8dc3733cd5cf2736baa2b6af438
+
+$ python3 .autopilot-qa/check.py
+（base 1151f132 と tip の plugin で、一時の repo と SPEC_AUTOPILOT_HOME に sessions/s1.goals.json を '[' 200000 個〔本物の json.loads、Python 3.14.7〕にし、L の spec に autopilot.py approve --by 目的 OK --goal を回した。一時のパスは *** に伏せた）
+base approve-deep: rc=1 traceback=True stderr の末尾: RecursionError: Stack overflow (used 16352 kB) while decoding a JSON array from a unicode string
+tip  approve-deep: rc=0 traceback=False
+tip  NOTE: s1.goals.json が読めなかった（RecursionError）。中身は s1.goals.json.broken-1796823349360279000 に残し、今の親だけで続ける
+tip  kept=["s1.goals.json.broken-1796823349360279000"] kept の中身は元の goals.json と同じ=True
+tip  goals.json=["***/repo/docs/specs/2026-12-09-game"]（今の親だけ） phase=discovery goal あり
+base approve-nonutf8: rc=0 NOTE（ValueError） 退避あり / tip approve-nonutf8: rc=0 NOTE（UnicodeDecodeError） 退避あり
+base approve-broken: rc=0 NOTE（JSONDecodeError） / tip approve-broken: rc=0 NOTE（JSONDecodeError）
+R1 pass
+R2 pass
+R1-nonutf8 pass
+exit=0
+
+$ python3 -m pytest plugins/spec-autopilot/tests/test_goals_record_407.py plugins/spec-autopilot/tests/test_goal_done.py plugins/spec-autopilot/tests/test_lineup_missing_state.py -q -n auto
+57 passed in 9.98s
