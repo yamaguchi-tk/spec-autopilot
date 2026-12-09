@@ -7,6 +7,8 @@
 - [x] T3: 同じ種類の箇所を洗い出し、同じ直しを当てる（当てないなら理由をメモに書く） [R1]
   - メモ: stop.py の anomaly_notice は同じ関数に寄せ、無い・読めない spec だけを飛ばす。記録した spec を自分で読むほかの読み手（hooks/session_start.py:92、hooks/agent_gate.py:119・134、scripts/watch.py:161-168・203・226、goal_demand の先の goal.remaining）を確かめ、当てない理由をメモに残す
   - 確かめ（当てない理由）: hooks/session_start.py:92 の describe・hooks/agent_gate.py:119・134・scripts/watch.py:203 の signature・226 の report は、1 本の spec ごとに try/except Exception で受け、無い・読めない spec はその spec だけを飛ばすか知らせる（ほかの spec を止めない・落とさない）ので当てない。watch.py:161-168 の reasons は spec ごとに except で飛ばし、行列の求めは stop.lineup_demand を使い回すので R1 の直しで足りる。goal_demand の先の goal.remaining は、記録した spec ではなく目的の親を読む（親が読めないのは目的の記録の誤りで、decide が「目的の spec の記録を読めない」と言う今の扱いのまま）。記録した spec の一覧は readable_rows に寄せた
+- [ ] T4: Stop hook の「判定できない（…）」の文の型名を、load_state が包む前の元の型名に戻す（state.why を使う） [R1]
+  - メモ: 評価役の low（hooks/stop.py:448。tip は「判定できない（ValueError）」、base は「（RecursionError）」）。waits.py:18・26 の同じ形は変えていないファイルなので Issue にする
 
 ## 評価役の観点
 

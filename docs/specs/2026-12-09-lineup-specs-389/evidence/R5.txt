@@ -1,0 +1,22 @@
+- commit: b1bf85307843f0f268e8fcfab4a943681fb1452b
+
+深い入れ子は差し替えずに本物で作った（"[" * 200000 + "]" * 200000。手元の python3 3.14 の json.loads が RecursionError を上げることを check.py の頭で確かめる）。next は依る spec a を done にした後の後の spec b、approve --queue は a に依る c、承認し直しは test_stale_waiting.blocked_pair の block した a を approve し直す。base は git archive c5ca09a6 の写し。
+
+$ python3 .autopilot-qa/check.py tip
+  [R5 next: 依る spec の lineup-after.json が深い入れ子なら後の spec を読めない理由で block] ok: {"rc": 0, "phase": "blocked", "reason": "lineup-after.json が読めない（RecursionError）", "stderr_tail": ""}
+  [R5 approve --queue: 依る spec の lineup-after.json が深い入れ子なら ERROR で断る] ok: {"rc": 1, "phase": "discovery", "tail": "…ERROR: …"}
+  [R5 block の後の承認し直し: 後の spec 側の lineup-after.json が深い入れ子なら NOTE を出して rc 0] ok: {"rc": 0, "phase": "building", "tail": "…NOTE: lineup-after.json が読めないので、後の spec の着手待ちの記録を消していない（ValueError）\napproved: 予算 30 分。ここから自走する\n"}
+  [R5 next: 依る spec の state.json が深い入れ子なら後の spec を読めない理由で block] ok: {"rc": 0, "phase": "blocked", "reason": "依る spec 2026-12-09-a の state.json が読めない（RecursionError）", "stderr_tail": ""}
+  [R5 approve --queue: 依る spec の state.json が深い入れ子なら ERROR で断る] ok: {"rc": 1, "phase": "discovery", "tail": "…ERROR: 依る spec 2026-12-09-a がこのセッションの記録に無い。依る spec を先に承認する\n…"}
+  [R5 block の後の承認し直し: 後の spec 側の state.json が深い入れ子なら NOTE を出して rc 0] ok: {"rc": 0, "phase": "building", "tail": "…NOTE: 2026-12-09-b の state.json が読めないので、後の spec の着手待ちの記録を消していない（ValueError）\napproved: 予算 30 分。ここから自走する\n"}
+R5 pass
+（終了コード 0）
+
+$ python3 .autopilot-qa/check.py base
+  [R5 next: 依る spec の lineup-after.json が深い入れ子なら後の spec を読めない理由で block] NG: {"rc": 1, "phase": "queued", "reason": "", "stderr_tail": "…RecursionError: Stack overflow (used 16352 kB) while decoding a JSON array from a unicode string"}
+  [R5 approve --queue: 依る spec の lineup-after.json が深い入れ子なら ERROR で断る] ok: {"rc": 1, "phase": "discovery"}
+  [R5 block の後の承認し直し: 後の spec 側の lineup-after.json が深い入れ子なら NOTE を出して rc 0] NG: {"rc": 1, "phase": "blocked", "tail": "…RecursionError: Stack o…"}
+  [R5 next: 依る spec の state.json が深い入れ子なら後の spec を読めない理由で block] ok: {"rc": 0, "phase": "blocked", "reason": "依る spec 2026-12-09-a の state.json が読めない（RecursionError）"}
+  [R5 approve --queue: 依る spec の state.json が深い入れ子なら ERROR で断る] NG: {"rc": 1, "phase": "discovery", "tail": "…RecursionError: Stack overflow …"}
+  [R5 block の後の承認し直し: 後の spec 側の state.json が深い入れ子なら NOTE を出して rc 0] NG: {"rc": 1, "phase": "blocked", "tail": "…RecursionError: Stack overflow"}
+（終了コード 1）

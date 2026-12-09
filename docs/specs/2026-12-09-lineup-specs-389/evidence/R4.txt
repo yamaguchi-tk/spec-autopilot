@@ -1,0 +1,19 @@
+- commit: b1bf85307843f0f268e8fcfab4a943681fb1452b
+
+一時の git repo で a・b を approve --queue、next で a に着手し、偽の gh で lineup.py hold a --pr 7（レビュー待ち）にした。承認の問い合わせ（overnight.gh_json）を差し替え、その中で a の state.json を消す（または {broken に書き換える）。approved は APPROVED を返す（先頭のループ）、nothing_queued は b を done にして REVIEW_REQUIRED を返す（末尾のループ）。lineup.main を同じプロセスで呼んだ。base は git archive c5ca09a6 の写し。worktree のパスは <worktree> に伏せた。
+
+$ python3 .autopilot-qa/check.py tip
+  [R4 approved: 問い合わせの間に state.json が消えた] ok: {"rc": 0, "state_json_exists": false, "stdout": "…無い。ブランチか worktree を戻すまで行列から飛ばす）\n…started: <worktree>/.autopilot-qa/work/tip/r4-approved-消えた/repo/docs/specs/2026-12-09-b。予算 30 分。…", "stderr_tail": "", "b_phase": "building"}
+  [R4 approved: 問い合わせの間に state.json が読めなくなった] ok: {"rc": 1, "state_json_exists": true, "state_json": "{broken", "stdout": "ERROR: 2026-12-09-a の state.json が読めない（JSONDecodeError）。自走中かもしれないので再開しない。直してから next を打ち直す\n", "stderr_tail": ""}
+  [R4 nothing_queued: 問い合わせの間に state.json が消えた] ok: {"rc": 0, "state_json_exists": false, "stdout": "skipped: 2026-12-09-a（state.json が無い。ブランチか worktree を戻すまで行列から飛ばす）\n着手できる spec は無い\n", "stderr_tail": ""}
+  [R4 nothing_queued: 問い合わせの間に state.json が読めなくなった] ok: {"rc": 1, "state_json_exists": true, "state_json": "{broken", "stdout": "ERROR: 2026-12-09-a の state.json が読めない（JSONDecodeError）。自走中かもしれないので着手しない。直してから next を打ち直す\n", "stderr_tail": ""}
+R4 pass
+（終了コード 0）
+
+$ python3 .autopilot-qa/check.py base
+  [R4 approved: 問い合わせの間に state.json が消えた] NG: {"rc": 0, "state_json_exists": true, "state_json": "{\n  \"phase\": \"building\", …", "stdout": "resumed: <worktree>/…/2026-12-09-a。レビューの承認が付いた。マージから続ける…"}
+  [R4 approved: 問い合わせの間に state.json が読めなくなった] NG: {"rc": 0, "state_json_exists": true, "state_json": "{\n  \"phase\": \"building\", …", "stdout": "resumed: …"}
+  [R4 nothing_queued: 問い合わせの間に state.json が消えた] NG: {"rc": 0, "state_json_exists": true, "state_json": "{\n  \"phase\": \"building\", …", "stdout": "…2026-12-09-a。着手できる spec が残っていない。…"}
+  [R4 nothing_queued: 問い合わせの間に state.json が読めなくなった] ok: {"rc": 1, "stdout": "ERROR: 2026-12-09-a の state.json が読めない（JSONDecodeError）。…"}
+R4 fail: approved: 問い合わせの間に state.json が消えた / approved: 問い合わせの間に state.json が読めなくなった / nothing_queued: 問い合わせの間に state.json が消えた
+（終了コード 1）

@@ -1,0 +1,13 @@
+- commit: b1bf85307843f0f268e8fcfab4a943681fb1452b
+
+一時の git repo で spec a・b を approve --queue し、a の state.json を消し、host の死んだセッション s1 の記録を置いて scripts/watch.py tick を 1 回回した（claude・osascript は PATH の先頭の偽物）。base は git archive c5ca09a6 の写し。
+
+$ python3 .autopilot-qa/check.py tip
+  [R2 無い spec と queued の spec、host が死んだセッションを 1 回起こす] ok: {"woken": ["s1"], "claude_calls": 1, "rc": 0, "stderr": ""}
+R2 pass
+（終了コード 0）
+
+$ python3 .autopilot-qa/check.py base
+  [R2 無い spec と queued の spec、host が死んだセッションを 1 回起こす] NG: {"woken": [], "claude_calls": 0, "rc": 0, "stderr": ""}
+R2 fail: 無い spec と queued の spec、host が死んだセッションを 1 回起こす
+（終了コード 1）
