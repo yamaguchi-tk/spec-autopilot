@@ -3676,7 +3676,7 @@ def test_done_says_to_commit_qa_and_tasks_but_not_the_run_records_in_a_repo_that
     assert "state.json・awaits.jsonl は commit しない" in r.stdout and "qa.md・tasks.md を commit する" in r.stdout, r.stdout
 
 
-RUN_RECORD_LINES = ["*/state.json", "*/awaits.jsonl", "*/handoff.md", "*/watch-report.md"]
+RUN_RECORD_LINES = ["*/state.json", "*/awaits.jsonl", "*/handoff.md", "*/watch-report.md", "*/await.json", "*/.await.json.*"]
 
 
 def specs_ignore_lines(repo):
@@ -3702,6 +3702,17 @@ def test_init_keeps_watch_report_out_of_git_add_all(repo):
     assert "-game/spec.md" in staged and "watch-report.md" not in staged, staged
 
 
+def test_init_keeps_a_leftover_await_file_out_of_git_add_all(repo):
+    """待ちのプロセスが死んで残った await.json と書きかけの .await.json.<pid> を git add -A が拾わない（#396）。"""
+    r = run(repo, "init", "game")
+    assert r.returncode == 0
+    d = Path(r.stdout.strip())
+    (d / "await.json").write_text("{}\n", encoding="utf-8")
+    (d / ".await.json.12345").write_text("{}\n", encoding="utf-8")
+    staged = staged_after_add_all(repo)
+    assert "-game/spec.md" in staged and "await.json" not in staged, staged
+
+
 def test_init_adds_the_run_record_lines_once_and_keeps_other_lines_in_a_repo_that_tracks_specs(repo):
     existing_repo(repo)
     commit_files(repo, {"docs/specs/2026-01-01-old/spec.md": "# old\n", "docs/specs/.gitignore": "keep-me\n*/awaits.jsonl\n"})
@@ -3709,7 +3720,7 @@ def test_init_adds_the_run_record_lines_once_and_keeps_other_lines_in_a_repo_tha
     assert run(repo, "init", "two").returncode == 0
     lines = specs_ignore_lines(repo)
     assert all(lines.count(x) == 1 for x in RUN_RECORD_LINES) and "keep-me" in lines
-    for name in ("state.json", "awaits.jsonl", "handoff.md", "watch-report.md"):
+    for name in ("state.json", "awaits.jsonl", "handoff.md", "watch-report.md", "await.json", ".await.json.1"):
         assert subprocess.run(["git", "check-ignore", "-q", f"docs/specs/2026-01-01-old/{name}"], cwd=repo).returncode == 0
 
 
