@@ -84,7 +84,7 @@ def agent_cannot_rollback(text):
 WORKFLOW_NAME = re.compile(r"^name:[ \t]*(.+?)[ \t]*(?:#.*)?$", re.M)  # 字下げの無い最上位の `name:` だけ
 
 
-WORKFLOW_FILE = re.compile(r"\.ya?ml$")  # overnight.py の WORKFLOW_FILE と同じ。この名前を await はファイルとして照らす
+WORKFLOW_FILE = re.compile(r"\.ya?ml$")  # この名前を await はファイルとして照らす（overnight.py も、これを import して照らす）
 
 
 def workflow_names(root):
@@ -112,7 +112,7 @@ def _deploy_name_error(n, by_name, files):
     if len(hit) == 1:
         return None
     if hit:
-        return (head + f"{len(hit)} つのファイル（{'・'.join(hit)}）の workflow の名前（`name:` の値）に当たる。"
+        return (head + f" {len(hit)} つのファイル（{'・'.join(hit)}）の workflow の名前（`name:` の値）に当たる。"
                 "await は表示名の同じ run を全部数えるので、ファイル名で書く")
     same_stem = sorted(f for fs in by_name.values() for f in fs if Path(f).stem == n)
     return (head + "どのファイル名にも workflow の名前（`name:` の値）にも当たらない"

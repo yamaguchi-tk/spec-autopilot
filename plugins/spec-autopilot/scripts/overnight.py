@@ -55,7 +55,7 @@ from deploy import (  # noqa: E402
     AWAITS_LOG, AWAIT_FILE, DEFAULT_TIMEOUT, FLAKE, GRACE_SEC, MAX_DEPLOY_FIXES, OK, PARK_KINDS,
     PENDING, RUN_ID, SKIP, SMOKE, UNREADABLE_PROD, UnreadableAwaits, awaits, contains, deploy_exhausted,
     PR, deploy_floor, deploy_workflows, head, last_deploy_merge, no_deploy, parked_ops, records_only, scope_of,
-    agent_cannot_rollback, production_errors, production_label, rollback_cmd, rollback_error,
+    WORKFLOW_FILE, agent_cannot_rollback, production_errors, production_label, rollback_cmd, rollback_error,
 )
 from light_rules import EMPTY_TREE  # noqa: E402
 from morning import notify, report, task_rows  # noqa: E402（朝の報告と通知は下の層。autopilot.py も morning から呼ぶ）
@@ -139,8 +139,7 @@ class NotRequired(Exception):
 
 # 範囲: await --kind deploy の照合だけ。spec に .yml/.yaml で終わる名前（ファイル名かパス）があれば、その workflow の ID で run を照らす
 # 想定する脅威: 事故だけ（spec は人が承認したもの）。lint（deploy.py の deploy_check_lint）は、この名前を同じ正規表現でファイル名・パスとして受け、
-# 表示名が 2 つ以上のファイルに当たるものを承認の前に止める（WORKFLOW_FILE は deploy.py のものと同じ）
-WORKFLOW_FILE = re.compile(r"\.ya?ml$")
+# 表示名が 2 つ以上のファイルに当たるものを承認の前に止める（WORKFLOW_FILE は deploy.py のものを import して使う）
 
 
 def poll(kind, pr, sha, workflows):
