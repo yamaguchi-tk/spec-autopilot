@@ -10,3 +10,5 @@
 - [x] T3: 評価役の high を直す（`- 変える:` の path がどれも先端に無いと「行を書く」の ERROR が足され、着手が止まる） [R1]
   - メモ: autopilot.py の `_path_row` で、`- 変える:` の行は照合の起点に path が無くても `decl["paths"]` に入れる（書いた行は書き漏れに数えない）。autopilot.py の行数は増やさない。評価役の再現（inputs/R1.md の 1 行目: b の `- 変える:` が `src/lines.js:1（countLines）` だけで、a は src/lines.js を作らずに done）をテストにし、直す前に落ちることを確かめる。inputs/R1.md の 1 行目と 6 行目のテストの欄を埋める
   - メモ: 評価役の low: test_origin_wording.py の R2 のテストで、reason を読む前に `assert state(b)["phase"] == "blocked"` を置く
+- [ ] T4: CI の失敗を直す（plugins/spec-autopilot/tests/test_autopilot_equivalence.py::test_impact_matches_the_original[changed_path_missing-True]） [R1]
+  - メモ: T3 で `_path_row` が起点に無い `- 変える:` の path も `decl["paths"]` に入れるようにしたので、複雑度を下げる前の写し（tests/autopilot_before.py の impact）と戻り値が合わなくなった。前例（commit 7cd5c1f2）と同じく、挙動を意図して変えたので写しの impact も同じに直す。main が先に ec506f68 で写しを直したが、実装役の手で確かめ直す（同じ直しなら、その commit を残したまま確かめて閉じてよい）。test_autopilot_equivalence.py と test_autopilot_r3_equivalence.py を回す
