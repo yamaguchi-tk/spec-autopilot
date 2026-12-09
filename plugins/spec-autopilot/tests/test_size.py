@@ -106,6 +106,33 @@ def test_lint_rejects_none_together_with_other_implementation_paths(repo):
     assert "`- 別の実装:` に `なし` とパスを両方" in r.stdout
 
 
+@pytest.mark.parametrize("line", ["- 新規: なし", "- 新規: `なし`"])
+def test_lint_rejects_none_on_the_new_file_line_as_an_unreadable_line(repo, line):
+    """`- 新規: なし`（バッククォートの有無とも）は「なし」という新しいファイルに数えず、読めない行の ERROR にする（Issue #359）。"""
+    d = existing_spec(repo, size="- 大きさ: M", impact=line + "\n")
+    r = run(repo, "lint", str(d))
+    assert r.returncode == 1
+    assert "影響範囲の行の形が読めない" in r.stdout and line in r.stdout
+
+
+def test_lint_asks_for_a_change_or_new_line_when_only_new_none_is_written(repo):
+    """`- 変える:` の行が無く `- 新規: なし` だけなら、`なし` を数えないので、`- 変える:` か `- 新規:` の行を書く ERROR が出る（Issue #359）。"""
+    d = existing_spec(repo, size="- 大きさ: M", impact="- 新規: なし\n")
+    spec = d / "spec.md"
+    spec.write_text(spec.read_text(encoding="utf-8").replace("- 変える: `src/board.js:12`（`clearLines`）\n", ""), encoding="utf-8")
+    r = run(repo, "lint", str(d))
+    assert r.returncode == 1
+    assert "`- 変える:` か `- 新規:` の行を書く" in r.stdout
+
+
+def test_lint_still_counts_a_new_path_that_only_starts_with_none(repo):
+    """先読みは行末まで固定する。`- 新規: なし.md` は今のまま新しいファイルとして数え、読めない行にしない。"""
+    d = existing_spec(repo, size="- 大きさ: M", impact="- 新規: なし.md\n")
+    r = run(repo, "lint", str(d))
+    assert r.returncode == 0, r.stdout
+    assert "読めない" not in r.stdout
+
+
 def test_size_falls_to_large_when_the_caller_line_is_missing(repo):
     """評価役の観点 8 に使う大きさは、影響範囲が読めないとき（呼び出し元の行が無い spec を含む）大きい側に倒す。"""
     d = existing_spec(repo, size="- 大きさ: S")
