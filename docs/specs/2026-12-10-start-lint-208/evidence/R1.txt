@@ -1,14 +1,15 @@
-- commit: 6a4ab16de98f316135c96bb9c307988b7ed8dd19
-$ python3 .autopilot-qa/s208/check.py   （start-lint-208 の worktree の直下で。base=21905e6f・tip=6a4ab16d の写し）
-[r1a_premise] base: phase=blocked reason='着手の時点で lint が通らない: `- 前提:` の確かめ方の src/nowhere.js が 照合の起点の commit 93fa078d858b（依る spec の先端）に無い'
-[r1a_premise] tip : rc=0 phase=building NOTE: 着手の時点の照合: `- 前提:` の確かめ方の src/nowhere.js が 照合の起点の commit 7fa514060188（依る spec の先端）に無い（依る spec の先端と合わない。tasks.md のタスクのメモに写す）
-[r1b_name] base: phase=blocked … noSuchName が、照合の起点の commit a1b643d8a7e0（依る spec の先端）の src/board.js の中に無い
-[r1b_name] tip : rc=0 phase=building NOTE: 着手の時点の照合: `- 変える:` の名前 noSuchName が、照合の起点の commit 0f1a6e145148（依る spec の先端）の src/board.js の中に無い（依る spec の先端と合わない。tasks.md のタスクのメモに写す）
-[r1c_new] tip : rc=0 phase=building NOTE: 着手の時点の照合: `- 新規:` の lib.js は 照合の起点の commit 232dac6063c2（依る spec の先端）にもうある（`- 変える:` に書く）（依る spec の先端と合わない。tasks.md のタスクのメモに写す）
-[r1d_newrepo] tip : rc=0 phase=building NOTE: 着手の時点の照合: `- 前提:` の確かめ方の src/lines.js が 照合の起点の commit 6ca84087d560（依る spec の先端）に無い（…）
-[r1e_two] tip : rc=0 phase=building NOTE 2 行（src/nowhere.js・noSuchName）
-[r1f_only_path] base: phase=blocked reason='… `- 変える:` の src/lines.js が 照合の起点の commit 0d00423dee39（依る spec の先端）に無い（…） / 既存の repo では「## 影響範囲」に `- 変える:` か `- 新規:` の行を書く'
-[r1f_only_path] tip : rc=0 phase=building NOTE: 着手の時点の照合: `- 変える:` の src/lines.js が 照合の起点の commit 202c75085661（依る spec の先端）に無い（新しく作るなら `- 新規:` に書く）（依る spec の先端と合わない。tasks.md のタスクのメモに写す）
-[x2_nodep_lint] base: rc=1 / tip: rc=1 ERROR: `- 変える:` の src/lines.js が 照合の起点の commit d6aadf7ecced（init の時点）に無い（新しく作るなら `- 新規:` に書く）
+- commit: 2d6e5c1ec76c181c9e5c40489aaa437890b5e4da
+$ python3 .autopilot-qa/s208/check.py   （base=21905e6f・tip=2d6e5c1e の写しで、本物の lineup.py next を一時の git repo で回す）
+[r1_premise base] rc=0 phase=blocked reason='着手の時点で lint が通らない: `- 前提:` の確かめ方の src/nowhere.js が 照合の起点の commit c4ecce8f69d5（依る spec の先端）に無い / `- 変える:` の src/lines.js が 照合の起点の commit c4ecce8f69d5（依る spec の先端）に無い（新しく作るなら `- 新規:` に書く） / 既存の repo では「## 影響範囲」に `- 変える:` か `- 新規:` の行を書く'
+[r1_premise tip ] rc=0 phase=building reason=''
+[r1_premise tip ]   NOTE: 着手の時点の照合: `- 前提:` の確かめ方の src/nowhere.js が 照合の起点の commit e51fe76a0e86（依る spec の先端）に無い（依る spec の先端と合わない。tasks.md のタスクのメモに写す）
+[r1_premise tip ]   NOTE: 着手の時点の照合: `- 変える:` の src/lines.js が 照合の起点の commit e51fe76a0e86（依る spec の先端）に無い（新しく作るなら `- 新規:` に書く）（依る spec の先端と合わない。tasks.md のタスクのメモに写す）
+[r1_only_changed_path base] rc=0 phase=blocked reason='着手の時点で lint が通らない: `- 変える:` の src/lines.js が 照合の起点の commit 5663babd9af0（依る spec の先端）に無い（新しく作るなら `- 新規:` に書く） / 既存の repo では「## 影響範囲」に `- 変える:` か `- 新規:` の行を書く'
+[r1_only_changed_path tip ] rc=0 phase=building reason=''
+[r1_only_changed_path tip ]   NOTE: 着手の時点の照合: `- 変える:` の src/lines.js が 照合の起点の commit 442bd47f0a3a（依る spec の先端）に無い（新しく作るなら `- 新規:` に書く）（依る spec の先端と合わない。tasks.md のタスクのメモに写す）
+[r2_adr base] rc=0 phase=blocked reason='着手の時点で lint が通らない: ADR docs/adr/2026-01-01-game.md: `- 退けた: 要らなくする（<理由>）` か `- 要件の文で退けた: 要らなくする（R<n> の「<要件の語>」）` の行 / ADR docs/adr/2026-01-01-game.md: `- 退けた: 入力の約束を変える（<理由>）` か `- 要件の文で退けた: 入力の約束を変える（R<n> の「<要件の語>」）` の行'
+[r2_adr tip ] rc=0 phase=blocked reason='着手の時点で lint が通らない: ADR docs/adr/2026-01-01-game.md: `- 退けた: 要らなくする（<理由>）` か `- 要件の文で退けた: 要らなくする（R<n> の「<要件の語>」）` の行 / ADR docs/adr/2026-01-01-game.md: `- 退けた: 入力の約束を変える（<理由>）` か `- 要件の文で退けた: 入力の約束を変える（R<n> の「<要件の語>」）` の行'
+[r2_adr_and_tip base] rc=0 phase=blocked reason='着手の時点で lint が通らない: `- 変える:` の名前 noSuchName が、照合の起点の commit ed1383b7f8ac（依る spec の先端）の src/board.js の中に無い / ADR docs/adr/2026-01-01-game.md: `- 退けた: 要らなくする（<理由>）` か `- 要件の文で退けた: 要らなくする（R<n> の「<要件の語>」）` の行 / ADR docs/adr/2026-01-01-game.md: `- 退けた: 入力の約束を変える（<理由>）` か `- 要件の文で退けた: 入力の約束を変える（R<n> の「<要件の語>」）` の行'
+[r2_adr_and_tip tip ] rc=0 phase=blocked reason='着手の時点で lint が通らない: ADR docs/adr/2026-01-01-game.md: `- 退けた: 要らなくする（<理由>）` か `- 要件の文で退けた: 要らなくする（R<n> の「<要件の語>」）` の行 / ADR docs/adr/2026-01-01-game.md: `- 退けた: 入力の約束を変える（<理由>）` か `- 要件の文で退けた: 入力の約束を変える（R<n> の「<要件の語>」）` の行'
 R1 pass
 R2 pass
