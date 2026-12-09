@@ -945,7 +945,7 @@ def keep_run_records_out(root, s):
     p.write_text("".join(f"{ln}\n" for ln in [*lines, *(x for x in ignore if x not in lines)]), encoding="utf-8")
     out = try_git(root, ["ls-files", "-z", "--", *spec])
     if n := len([f for f in out.stdout.split("\0") if f]) if out and out.returncode == 0 else 0:
-        print(f"NOTE: 実行の記録（{"・".join(x[2:] for x in ignore)}）を git がまだ {n} 件追っている。ファイルは消さずに外すには `git ls-files -z -- {' '.join(map(repr, spec))} | xargs -0 git rm --cached -q --` を回す（init は index を変えない）", file=sys.stderr)
+        print(f"NOTE: 実行の記録（{'・'.join(x[2:] for x in ignore)}）を git がまだ {n} 件追っている。ファイルは消さずに外すには `git ls-files -z -- {' '.join(map(repr, spec))} | xargs -0 git rm --cached -q --` を回す（init は index を変えない）", file=sys.stderr)
 
 
 def commit_note(s):
