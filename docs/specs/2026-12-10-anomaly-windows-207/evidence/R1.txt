@@ -1,50 +1,26 @@
-- commit: 03a23b83eaa9da3137317505bc8df2c7623b0949
+- commit: cfcaf97df9300e3ee49e4d1f4cd6e5b88e45061f
 
-$ python3 .autopilot-qa/check.py --real  （R1 の分）
-$ python3 plugins/spec-autopilot/scripts/autopilot.py anomalies .autopilot-qa/work/r1/proj/sess.jsonl
-.autopilot-qa/work/r1/proj/sess.jsonl: 空の turn の block 0、裏で走った agent 0、承認後に人へ問い 2、待ちの poll 0
-$ python3 .autopilot-qa/base/plugins/spec-autopilot/scripts/autopilot.py anomalies .autopilot-qa/work/r1/proj/sess.jsonl
-.autopilot-qa/work/r1/proj/sess.jsonl: 空の turn の block 0、裏で走った agent 0、承認後に人へ問い 5、待ちの poll 0
-# 期待: tip の 承認後に人へ問い 2（base は done の出力が切れて終わりまで数える: 5）
-$ python3 plugins/spec-autopilot/scripts/autopilot.py anomalies .autopilot-qa/work/r1b/proj/sess.jsonl
-.autopilot-qa/work/r1b/proj/sess.jsonl: 空の turn の block 0、裏で走った agent 0、承認後に人へ問い 3、待ちの poll 0
-$ python3 plugins/spec-autopilot/scripts/autopilot.py anomalies .autopilot-qa/work/r1c/proj/sess.jsonl
-.autopilot-qa/work/r1c/proj/sess.jsonl: 空の turn の block 0、裏で走った agent 0、承認後に人へ問い 1、待ちの poll 0
-$ python3 plugins/spec-autopilot/scripts/autopilot.py anomalies .autopilot-qa/work/r1d/proj/sess.jsonl
-.autopilot-qa/work/r1d/proj/sess.jsonl: 空の turn の block 0、裏で走った agent 0、承認後に人へ問い 2、待ちの poll 0
-# command: 'python3 "$P/autopilot.py" block --help' の後に問い。期待 承認後に人へ問い 2
-$ python3 plugins/spec-autopilot/scripts/autopilot.py anomalies .autopilot-qa/work/r1help0/proj/sess.jsonl
-.autopilot-qa/work/r1help0/proj/sess.jsonl: 空の turn の block 0、裏で走った agent 0、承認後に人へ問い 2、待ちの poll 0
-# command: 'python3 "$P/autopilot.py" done --help' の後に問い。期待 承認後に人へ問い 2
-$ python3 plugins/spec-autopilot/scripts/autopilot.py anomalies .autopilot-qa/work/r1help1/proj/sess.jsonl
-.autopilot-qa/work/r1help1/proj/sess.jsonl: 空の turn の block 0、裏で走った agent 0、承認後に人へ問い 2、待ちの poll 0
-# command: 'python3 $A block -h' の後に問い。期待 承認後に人へ問い 2
-$ python3 plugins/spec-autopilot/scripts/autopilot.py anomalies .autopilot-qa/work/r1help2/proj/sess.jsonl
-.autopilot-qa/work/r1help2/proj/sess.jsonl: 空の turn の block 0、裏で走った agent 0、承認後に人へ問い 2、待ちの poll 0
-# command: 'python3 "$P/autopilot.py" done docs/specs/x | tail -5' の後に問い。期待 承認後に人へ問い 1
-$ python3 plugins/spec-autopilot/scripts/autopilot.py anomalies .autopilot-qa/work/r1help3/proj/sess.jsonl
-.autopilot-qa/work/r1help3/proj/sess.jsonl: 空の turn の block 0、裏で走った agent 0、承認後に人へ問い 1、待ちの poll 0
-# command: 'python3 "$P/autopilot.py" block docs/specs/x --req R1 --reason x --evidence y; python3 "$P/autopilot.py" --help 2>&1 | head -30' の後に問い。期待 承認後に人へ問い 1
-$ python3 plugins/spec-autopilot/scripts/autopilot.py anomalies .autopilot-qa/work/r1help4/proj/sess.jsonl
-.autopilot-qa/work/r1help4/proj/sess.jsonl: 空の turn の block 0、裏で走った agent 0、承認後に人へ問い 1、待ちの poll 0
-# command: 'python3 $A done $D | tail -5; du -h docs' の後に問い。期待 承認後に人へ問い 1
-$ python3 plugins/spec-autopilot/scripts/autopilot.py anomalies .autopilot-qa/work/r1help5/proj/sess.jsonl
-.autopilot-qa/work/r1help5/proj/sess.jsonl: 空の turn の block 0、裏で走った agent 0、承認後に人へ問い 1、待ちの poll 0
-# command: 'python3 "$P/autopilot.py" done docs/specs/x | tail -5; python3 "$P/autopilot.py" --help 2>&1 | head -30' の後に問い。期待 承認後に人へ問い 1
-$ python3 plugins/spec-autopilot/scripts/autopilot.py anomalies .autopilot-qa/work/r1help6/proj/sess.jsonl
-.autopilot-qa/work/r1help6/proj/sess.jsonl: 空の turn の block 0、裏で走った agent 0、承認後に人へ問い 2、待ちの poll 0
-# command: 'python3 $A block $D --req R1 --reason x --evidence y 2>&1 | tail -1; grep --help' の後に問い。期待 承認後に人へ問い 1
-$ python3 plugins/spec-autopilot/scripts/autopilot.py anomalies .autopilot-qa/work/r1help7/proj/sess.jsonl
-.autopilot-qa/work/r1help7/proj/sess.jsonl: 空の turn の block 0、裏で走った agent 0、承認後に人へ問い 2、待ちの poll 0
-# command: 'python3 $A block \\\n  --help' の後に問い。期待 承認後に人へ問い 2
-$ python3 plugins/spec-autopilot/scripts/autopilot.py anomalies .autopilot-qa/work/r1help8/proj/sess.jsonl
-.autopilot-qa/work/r1help8/proj/sess.jsonl: 空の turn の block 0、裏で走った agent 0、承認後に人へ問い 2、待ちの poll 0
+$ python3 .autopilot-qa/check.py --real  （R1 の分。4 巡目は fail）
+R1 fail: 'python3 "$P/autopilot.py" done docs/specs/x | tail -5; python3 "$P/autopilot.py" done --help' の後の問い: 承認後に人へ問い 期待 1 実際 2
+# command: 'python3 "$P/autopilot.py" done docs/specs/x | tail -5; python3 "$P/autopilot.py" done --help' の後に問い。期待 承認後に人へ問い 1
+$ python3 plugins/spec-autopilot/scripts/autopilot.py anomalies .autopilot-qa/work/r1help10/proj/sess.jsonl
+.autopilot-qa/work/r1help10/proj/sess.jsonl: 空の turn の block 0、裏で走った agent 0、承認後に人へ問い 2、待ちの poll 0
+# command: 'python3 "$A" done --help | head -3; python3 "$A" done $D | tail -5' の後に問い。期待 承認後に人へ問い 1
+$ python3 plugins/spec-autopilot/scripts/autopilot.py anomalies .autopilot-qa/work/r1help11/proj/sess.jsonl
+.autopilot-qa/work/r1help11/proj/sess.jsonl: 空の turn の block 0、裏で走った agent 0、承認後に人へ問い 2、待ちの poll 0
+# command: 'python3 $A done 2>&1; grep --help' の後に問い。期待 承認後に人へ問い 2
+$ python3 plugins/spec-autopilot/scripts/autopilot.py anomalies .autopilot-qa/work/r1help9/proj/sess.jsonl
+.autopilot-qa/work/r1help9/proj/sess.jsonl: 空の turn の block 0、裏で走った agent 0、承認後に人へ問い 2、待ちの poll 0
+（ほかの 9 件の help・usage の形、r1〜r1d の窓の形は期待どおり。全文は .autopilot-qa/out/R1.txt）
 $ python3 plugins/spec-autopilot/scripts/autopilot.py anomalies <手元の approve を含む transcript>  （tip と base を各 1 回）
-# 手元の approve を含む transcript 519 本（読めない・承認なしの差 0 本）。CLI の時間 tip 16 秒・base 8 秒
+# 手元の approve を含む transcript 519 本（読めない・承認なしの差 0 本）。CLI の時間 tip 14 秒・base 8 秒
 # 合計 base: {'空の turn の block': 52, '裏で走った agent': 726, '承認後に人へ問い': 311, '待ちの poll': 90}
 # 合計 tip : {'空の turn の block': 69, '裏で走った agent': 772, '承認後に人へ問い': 259, '待ちの poll': 171}
 # 承認後に人へ問い+裏で走った agent: base 1037 → tip 1031
-# 見分け方（_FINISH_CMD）に当たった Bash のうち done・block の実行でないもの: 295 件
-# prefix の無い spec-autopilot の agent 名で起動した Agent・Task: {}
-$ python3 .autopilot-qa/usage_cancel.py
-控えを usage で取り消す Bash: 23 件。そのうち done・block の文の外に help の引数があるコマンド: 1 件
+# 見分け方（_FINISH_CMD）に当たった Bash のうち done・block の実行でないもの: 296 件
+$ python3 .autopilot-qa/mixed_help.py
+transcript 519 本。今の _USAGE_OUT で控えを取り消す Bash: 5 件。help の無い done・block の文と help の付いた done・block の文が同じ Bash にあるもの: 1 件
+  cd <repo> && D=docs/specs/***; A="<plugin>/scripts/autopilot.py"; python3 "$A" block --help | head; python3 "$A" block $D --reason "…" 2>&1 | tail -5; …
+$ python3 plugins/spec-autopilot/scripts/autopilot.py done
+usage: autopilot.py done [-h] dir
+autopilot.py done: error: the following arguments are required: dir
