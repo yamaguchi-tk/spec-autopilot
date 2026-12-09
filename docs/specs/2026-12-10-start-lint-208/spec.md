@@ -95,7 +95,7 @@ lineup.py の start で、依る spec の着手（`dep is not None`）のとき�
 ## 自走の範囲
 - 範囲: マージまで
 - QA の環境: 手元の一時の git repo
-- QA の書き込み先: なし
+- QA の書き込み先:
 - デプロイの起動: なし（マージした commit で QA）
 - デプロイの確かめ:
 - ロールバック: revert の PR をマージし、デプロイの完了を確かめる
