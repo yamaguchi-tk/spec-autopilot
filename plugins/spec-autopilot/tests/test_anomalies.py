@@ -792,3 +792,17 @@ def test_done_does_not_count_an_agent_of_another_plugin_as_one_that_ran_in_the_b
     make_done(repo, d)
     r = run(repo, "done", str(d))
     assert r.returncode == 0 and "異常: なし" in r.stdout, r.stdout
+
+
+# --- 評価役の 2 巡目の指摘: help・usage の判定は done・block の文と、その実行の出力にだけ当てる（#207） ---
+
+@pytest.mark.parametrize("command, text", [
+    ('python3 "$P/autopilot.py" block docs/specs/x --req R1 --reason x --evidence y; python3 "$P/autopilot.py" --help 2>&1 | head -30',
+     "blocked: R1 x\nusage: autopilot.py [-h] {approve,done,block} ..."),
+    ("python3 $A done $D | tail -5; du -h docs", "ERROR: x"),
+    ("python3 $A done $D && ls -h", "done: 承認から 12.0 分\nusage: ls [-h]"),
+    ("python3 $A block $D --req R1 --reason x --evidence y || grep --help\npython3 $A --help", "ERROR: x"),
+])
+def test_cli_closes_the_run_when_the_help_is_in_another_statement_than_done_or_block(repo, tmp_path, command, text):
+    path = transcript(tmp_path, *approve_rows(), ask("q1"), *finish("d1", command, text), ask("q2"))
+    assert counts_of(anomalies(repo, path))["承認後に人へ問い"] == 1

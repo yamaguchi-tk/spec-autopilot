@@ -23,8 +23,10 @@ _LONE_SLEEP = re.compile(r"[ \t]*sleep[ \t]+[0-9]+[ \t]*")
 # done・block を回した Bash のコマンド（done の出力は `| tail` などで切れるので、必ず残るコマンドの行で窓の終わりを取る。
 # 間は空白とタブだけ: 改行をまたぐ shell の loop の終わりの done に当てない）
 _FINISH_CMD = re.compile(r"(?:autopilot\.py|\$\{?\w+\}?)[\"']?[ \t]+(?:done|block)[ \t]")
-_HELP_ARG = re.compile(r"(?:^|\s)(?:-h|--help)(?=\s|$)")  # help を見ただけのコマンドは、done・block を回していない
+_HELP_ARG = re.compile(r"(?:^|\s)(?:-h|--help)(?=\s|$)")  # help を見ただけの done・block の文は、done・block を回していない
+_STATEMENT_END = re.compile(r";|&&|\||\n")  # done・block の文の終わり（引用符の中を消した後に当てる）
 _USAGE_OUT = re.compile(r"^usage: ", re.M)  # argparse の help と使い方の誤りの出力（done・block は回っていない）
+_FINISHED_OUT = re.compile(r"done: 承認から|blocked: R")  # done・block が回った出力（後ろの文の usage では取り消さない）
 SPEC_AGENT_PREFIX = "spec-autopilot:"  # 「裏で走った agent」に数える agent（ほかの plugin・skill の agent は、起動の仕方をその手順が決める）
 _QUESTION_TAIL = "*_)）」』"  # 問いの末尾の ？・? の後ろに付く強調・括弧（空白は str.isspace で落とす。選択肢の箇条書きが続く問い・code block で終わる本文は拾わない）
 _NOT_HUMAN = ("<", "Stop hook feedback", "This session is being continued", "[Request interrupted",
@@ -196,8 +198,18 @@ def _tool_use(st, b):
     elif b.get("name") == "Bash" and _polls(inp):
         st["counts"]["待ちの poll"] += 1
     cmd = str(inp.get("command", ""))
-    if st["since"] is None and b.get("name") == "Bash" and bid and _FINISH_CMD.search(cmd) and not _HELP_ARG.search(_unquoted(cmd)):
+    if st["since"] is None and b.get("name") == "Bash" and bid and _runs_finish(cmd):
         st["marks"][bid] = dict(st["counts"])  # この自走の終わり。失敗して回し直したら、最後のもので閉じる。結果が使い方の出力なら取り消す
+
+
+def _runs_finish(cmd):
+    """コマンドに、help の引数の無い done・block の文（当たった位置から次の ;・&&・||・|・改行まで）があるか。"""
+    bare = _unquoted(cmd)  # 長さを変えないので、cmd の位置で読める
+    for m in _FINISH_CMD.finditer(cmd):
+        end = _STATEMENT_END.search(bare, m.end())
+        if not _HELP_ARG.search(bare[m.end():end.start() if end else len(bare)]):
+            return True
+    return False
 
 
 def _asks(text):
@@ -276,7 +288,7 @@ def _tool_results(st, r, content, since):
     """tool の結果の行を読む。since があるとき、done の出力を見たら True。"""
     res = r.get("toolUseResult") if isinstance(r.get("toolUseResult"), dict) else {}
     for tid, body in _results(content):
-        if tid in st["marks"] and _USAGE_OUT.search(body):
+        if tid in st["marks"] and _USAGE_OUT.search(body) and not _FINISHED_OUT.search(body):
             del st["marks"][tid]  # 使い方の誤り・help の出力。done・block は回っていない
         if _ran_in_background(st, r, res.get("status"), tid):
             st["counts"]["裏で走った agent"] += 1
