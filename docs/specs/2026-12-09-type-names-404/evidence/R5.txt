@@ -1,0 +1,12 @@
+- commit: cc209c802e0941a73e30264639cdbc51d9afdd9c
+
+building の spec の state.json を本物の深い入れ子にして、base と tip の agent_gate.record_review_launch を直に呼び、stderr を読んだ。入口（agent_gate.decide の評価役の起動）から通すテストも回した。
+
+$ .venv/bin/python .autopilot-qa/check.py
+R5-deep: base=ValueError rc=None | tip=RecursionError rc=None | tip: 評価役の起動を記録できなかった（RecursionError）: <tmp>/repo/docs/specs/2026-12-09-ga
+R5 pass
+
+$ .venv/bin/python -m pytest plugins/spec-autopilot/tests/test_type_names_404.py plugins/spec-autopilot/tests/test_lineup.py -q -n auto -rA -p no:cacheprovider
+PASSED plugins/spec-autopilot/tests/test_type_names_404.py::test_agent_gate_decide_names_recursion_error_on_stderr_and_passes_when_the_state_json_becomes_deeply_nested_after_the_gate
+PASSED plugins/spec-autopilot/tests/test_type_names_404.py::test_record_review_launch_names_recursion_error_on_stderr_when_the_state_json_is_deeply_nested
+163 passed in 45.76s

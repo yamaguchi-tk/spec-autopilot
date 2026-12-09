@@ -1,0 +1,12 @@
+- commit: cc209c802e0941a73e30264639cdbc51d9afdd9c
+
+block した spec の state.json を、相談役 2 本の記録を置いた後に本物の深い入れ子にして、base と tip の advisor_approval.reply_errors を直に呼んだ。入口（autopilot.main の approve --by-advisor）から通すテストも回した。
+
+$ .venv/bin/python .autopilot-qa/check.py
+R4-deep: base=ValueError rc=None | tip=RecursionError rc=None | tip: 2026-12-09-game の state.json が読めない（RecursionError）ので、block より前の否を数えられない
+R4 pass
+
+$ .venv/bin/python -m pytest plugins/spec-autopilot/tests/test_type_names_404.py plugins/spec-autopilot/tests/test_lineup.py -q -n auto -rA -p no:cacheprovider
+PASSED plugins/spec-autopilot/tests/test_type_names_404.py::test_approve_by_advisor_error_names_recursion_error_when_the_state_json_becomes_deeply_nested_while_counting_refusals
+PASSED plugins/spec-autopilot/tests/test_type_names_404.py::test_reply_errors_names_recursion_error_when_the_state_json_became_deeply_nested
+163 passed in 45.76s
