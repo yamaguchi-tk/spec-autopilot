@@ -85,7 +85,9 @@ def advisor_setting(session=None):
 
 
 def describe(autopilot, d, payload, own):
-    """(このセッションが引き受けた spec か, 状態の文) を返す。知らせない spec は文が None。"""
+    """(このセッションが引き受けた spec か, 状態の文) を返す。知らせない spec は文が None。
+    範囲（Issue #401）: 引き受けた spec の state.json が無いときの文を lineup.py next の skipped の行にそろえ、型名を元の型名にする。
+    想定する脅威: 事故（ブランチの切り替え・worktree の削除）だけ。やらないこと: 知らせる spec の選び方と、再開を止める・止めないの変更。"""
     mine = False  # 場所が読めない spec は、引き受けていないものとして扱う（続ける指示を出さない）
     try:
         mine = d.resolve() in own
@@ -98,10 +100,14 @@ def describe(autopilot, d, payload, own):
             autopilot.pause_since_last_activity(d)
         report = d / "watch-report.md"  # 見回り役が起こせなかった理由
         return True, "\n".join(autopilot.status(d) + ([f"見回り役の報告: {report}（読んでから続ける）"] if report.exists() else []))
-    except Exception as e:
+    except Exception as e:  # 型名は load_state が包む前の元の型名（Issue #401）
+        from state import MISSING, why
+
         if not mine:
-            return False, f"{d}: state.json が読めない（{type(e).__name__}）"
-        return True, f"{d}: state.json か成果物が読めない（{type(e).__name__}）。直してから続ける"
+            return False, f"{d}: state.json が読めない（{why(e)}）"
+        if isinstance(e, MISSING) and not (d / "state.json").exists():  # lineup.py next・Stop hook と同じく飛ばす（Issue #401）
+            return True, f"skipped: {d.name}（state.json が無い。ブランチか worktree を戻すまで行列から飛ばす）"
+        return True, f"{d}: state.json か成果物が読めない（{why(e)}）。直してから続ける"
 
 
 def main():
