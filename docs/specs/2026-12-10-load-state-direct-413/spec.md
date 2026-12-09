@@ -18,12 +18,12 @@
 
 ## 非目標
 - CLI（lint・status・check・done・approve など）で、読めない state.json を traceback でなく 1 行で知らせること（Issue #413 に無く、state.enter の「やらないこと」を変える別の設計）
-- 受け口の `except` から AttributeError を外すこと（AttributeError は object の中の値の形からも出うる）
+- この 2 か所のほかの受け口の `except` から AttributeError を外すこと（AttributeError は object の中の値の形からも出うる。record の受け口は、load_state が object を約束した後は try の中から AttributeError が出ないので外す）
 - 版数を上げること（ほかの直しと合わせて、版数だけの PR で上げる）
 
 ## 影響範囲
-- 変える: plugins/spec-autopilot/hooks/agent_gate.py:96-111（problem）
-  - メモ: json.loads の直読みを autopilot.load_state に替え、受け口の型名を state.why(e) で出す（深い入れ子は今と同じ RecursionError）
+- 変える: plugins/spec-autopilot/hooks/agent_gate.py:96-113（problem）
+  - メモ: json.loads の直読みを autopilot.load_state（120・135 行と同じ呼び方）に替え、受け口は except Exception のまま、型名を state.why(e) で出す（深い入れ子は今と同じ RecursionError）
 - 変える: plugins/spec-autopilot/scripts/consent.py:109-130（record）
   - メモ: flock の中の json.loads の直読みを load_state に替え、受け口を (OSError, ValueError) にして型名を why で出す（state から import する）
 - 呼び出し元: plugins/spec-autopilot/hooks/agent_gate.py:168
