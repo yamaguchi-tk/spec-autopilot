@@ -1,0 +1,22 @@
+- commit: e35fb851f57988851dc95c5b1cd638a10b9a8357
+
+# 回帰テスト: state.json の regression（sha e35fb851f57988851dc95c5b1cd638a10b9a8357・command が spec の回帰テストと同じ・exit 0・passed 319・failed 0・error 0）を tip と照合して回し直しを省いた
+# README の字数の上限（差分が README を変えたので足して回した）
+$ .venv/bin/python -m pytest plugins/spec-autopilot/tests/test_context_budget.py -q
+6 passed in 0.14s
+
+# 記録が同じ session id にあり、R5 の外の agent と引用符の中の sleep を含まない transcript（問い・poll・起こし直しの timer・spec-autopilot の agent の裏の起動・途中の block・2 本目の approve・done の後の問い）を、since を渡す数え方で tip と base で数える
+$ python3 .autopilot-qa/since.py plugins/spec-autopilot/scripts .autopilot-qa/work/r4/proj/sess.jsonl::1796838851.535628
+{".autopilot-qa/work/r4/proj/sess.jsonl": {"空の turn の block": 0, "裏で走った agent": 2, "承認後に人へ問い": 3, "待ちの poll": 2}}
+$ python3 .autopilot-qa/since.py .autopilot-qa/base/plugins/spec-autopilot/scripts .autopilot-qa/work/r4/proj/sess.jsonl::1796838851.535628
+{".autopilot-qa/work/r4/proj/sess.jsonl": {"空の turn の block": 0, "裏で走った agent": 2, "承認後に人へ問い": 3, "待ちの poll": 2}}
+# 期待: tip と base が同じ
+
+$ python3 plugins/spec-autopilot/scripts/autopilot.py anomalies .autopilot-qa/work/r4none/proj/sess.jsonl
+.autopilot-qa/work/r4none/proj/sess.jsonl: 承認なし
+# 期待: CLI の出力の形（`<path>: 型 件数、…`・承認なし）が今と同じ
+
+# 手元の approve を含む transcript を、最初の approve の出力の時刻を since にして tip と base で数える
+$ python3 .autopilot-qa/since.py <tip か base の scripts> <手元の transcript::最初の approve の時刻>  （488 本）
+# 同じ 440 本。tip が base より増えた型の本数 0・減った型の本数 {'待ちの poll': 5, '裏で走った agent': 44, '承認後に人へ問い': 1}（減ったのは R3・R5・R2 の分）
+# いちばん大きい project（session のディレクトリ 27 個）で、別の id の記録の glob 1 回 0.1 ms

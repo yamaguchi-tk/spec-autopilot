@@ -1,0 +1,56 @@
+- commit: e35fb851f57988851dc95c5b1cd638a10b9a8357
+
+# command: "grep 'x\\|sleep 900' f" 期待 待ちの poll 0
+$ python3 plugins/spec-autopilot/scripts/autopilot.py anomalies .autopilot-qa/work/r3_0/proj/sess.jsonl
+.autopilot-qa/work/r3_0/proj/sess.jsonl: 空の turn の block 0、裏で走った agent 0、承認後に人へ問い 0、待ちの poll 0
+# command: 'echo "while true"' 期待 待ちの poll 0
+$ python3 plugins/spec-autopilot/scripts/autopilot.py anomalies .autopilot-qa/work/r3_1/proj/sess.jsonl
+.autopilot-qa/work/r3_1/proj/sess.jsonl: 空の turn の block 0、裏で走った agent 0、承認後に人へ問い 0、待ちの poll 0
+# command: 'echo "until x; do sleep 5; done"' 期待 待ちの poll 0
+$ python3 plugins/spec-autopilot/scripts/autopilot.py anomalies .autopilot-qa/work/r3_2/proj/sess.jsonl
+.autopilot-qa/work/r3_2/proj/sess.jsonl: 空の turn の block 0、裏で走った agent 0、承認後に人へ問い 0、待ちの poll 0
+# command: 'echo "a \\"b\\" sleep 120"' 期待 待ちの poll 0
+$ python3 plugins/spec-autopilot/scripts/autopilot.py anomalies .autopilot-qa/work/r3_3/proj/sess.jsonl
+.autopilot-qa/work/r3_3/proj/sess.jsonl: 空の turn の block 0、裏で走った agent 0、承認後に人へ問い 0、待ちの poll 0
+# command: "git log --grep='sleep 300'" 期待 待ちの poll 0
+$ python3 plugins/spec-autopilot/scripts/autopilot.py anomalies .autopilot-qa/work/r3_4/proj/sess.jsonl
+.autopilot-qa/work/r3_4/proj/sess.jsonl: 空の turn の block 0、裏で走った agent 0、承認後に人へ問い 0、待ちの poll 0
+# command: 'sleep 120' 期待 待ちの poll 1
+$ python3 plugins/spec-autopilot/scripts/autopilot.py anomalies .autopilot-qa/work/r3_5/proj/sess.jsonl
+.autopilot-qa/work/r3_5/proj/sess.jsonl: 空の turn の block 0、裏で走った agent 0、承認後に人へ問い 0、待ちの poll 1
+# command: 'ls; sleep 60' 期待 待ちの poll 1
+$ python3 plugins/spec-autopilot/scripts/autopilot.py anomalies .autopilot-qa/work/r3_6/proj/sess.jsonl
+.autopilot-qa/work/r3_6/proj/sess.jsonl: 空の turn の block 0、裏で走った agent 0、承認後に人へ問い 0、待ちの poll 1
+# command: 'until [ -f x ]; do sleep 5; done' 期待 待ちの poll 1
+$ python3 plugins/spec-autopilot/scripts/autopilot.py anomalies .autopilot-qa/work/r3_7/proj/sess.jsonl
+.autopilot-qa/work/r3_7/proj/sess.jsonl: 空の turn の block 0、裏で走った agent 0、承認後に人へ問い 0、待ちの poll 1
+# command: 'for i in 1 2; do sleep 45; done' 期待 待ちの poll 1
+$ python3 plugins/spec-autopilot/scripts/autopilot.py anomalies .autopilot-qa/work/r3_8/proj/sess.jsonl
+.autopilot-qa/work/r3_8/proj/sess.jsonl: 空の turn の block 0、裏で走った agent 0、承認後に人へ問い 0、待ちの poll 1
+# command: "until grep -q 'done' f; do sleep 5; done" 期待 待ちの poll 1
+$ python3 plugins/spec-autopilot/scripts/autopilot.py anomalies .autopilot-qa/work/r3_9/proj/sess.jsonl
+.autopilot-qa/work/r3_9/proj/sess.jsonl: 空の turn の block 0、裏で走った agent 0、承認後に人へ問い 0、待ちの poll 1
+# command: 'while true; do echo "waiting"; sleep 10; done' 期待 待ちの poll 1
+$ python3 plugins/spec-autopilot/scripts/autopilot.py anomalies .autopilot-qa/work/r3_10/proj/sess.jsonl
+.autopilot-qa/work/r3_10/proj/sess.jsonl: 空の turn の block 0、裏で走った agent 0、承認後に人へ問い 0、待ちの poll 1
+# command: "echo 'a\\' ; sleep 120" 期待 待ちの poll 1
+$ python3 plugins/spec-autopilot/scripts/autopilot.py anomalies .autopilot-qa/work/r3_11/proj/sess.jsonl
+.autopilot-qa/work/r3_11/proj/sess.jsonl: 空の turn の block 0、裏で走った agent 0、承認後に人へ問い 0、待ちの poll 1
+# command: 'echo "x\\\\"; sleep 120' 期待 待ちの poll 1
+$ python3 plugins/spec-autopilot/scripts/autopilot.py anomalies .autopilot-qa/work/r3_12/proj/sess.jsonl
+.autopilot-qa/work/r3_12/proj/sess.jsonl: 空の turn の block 0、裏で走った agent 0、承認後に人へ問い 0、待ちの poll 1
+# command: 'echo \\"; sleep 120' 期待 待ちの poll 1
+$ python3 plugins/spec-autopilot/scripts/autopilot.py anomalies .autopilot-qa/work/r3_13/proj/sess.jsonl
+.autopilot-qa/work/r3_13/proj/sess.jsonl: 空の turn の block 0、裏で走った agent 0、承認後に人へ問い 0、待ちの poll 1
+# command: "echo don't; sleep 120" 期待 待ちの poll 1
+$ python3 plugins/spec-autopilot/scripts/autopilot.py anomalies .autopilot-qa/work/r3_14/proj/sess.jsonl
+.autopilot-qa/work/r3_14/proj/sess.jsonl: 空の turn の block 0、裏で走った agent 0、承認後に人へ問い 0、待ちの poll 1
+# command: 'sleep 30' 期待 待ちの poll 1
+$ python3 plugins/spec-autopilot/scripts/autopilot.py anomalies .autopilot-qa/work/r3_15/proj/sess.jsonl
+.autopilot-qa/work/r3_15/proj/sess.jsonl: 空の turn の block 0、裏で走った agent 0、承認後に人へ問い 0、待ちの poll 1
+# command: 'sleep 29' 期待 待ちの poll 0
+$ python3 plugins/spec-autopilot/scripts/autopilot.py anomalies .autopilot-qa/work/r3_16/proj/sess.jsonl
+.autopilot-qa/work/r3_16/proj/sess.jsonl: 空の turn の block 0、裏で走った agent 0、承認後に人へ問い 0、待ちの poll 0
+# 上の 17 のコマンドを 1 本の transcript にまとめ、since を渡す数え方で数える（期待 待ちの poll 11）
+$ python3 .autopilot-qa/since.py plugins/spec-autopilot/scripts .autopilot-qa/work/r3s/proj/sess.jsonl::1796838851.1358678
+{".autopilot-qa/work/r3s/proj/sess.jsonl": {"空の turn の block": 0, "裏で走った agent": 0, "承認後に人へ問い": 0, "待ちの poll": 11}}
