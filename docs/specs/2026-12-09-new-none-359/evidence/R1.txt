@@ -1,0 +1,41 @@
+- commit: e8f4c827ba1c02b84c647b19b2e6c44307be87ad
+
+一時の git repo（.autopilot-qa/r359-*）に既存の repo の spec を組み、base（e52f4149 を git archive で .autopilot-qa/base に展開）と tip の autopilot.py lint を回した。
+
+$ python3 .autopilot-qa/check_359.py
+R1 pass
+R2 pass
+  R1 ok: '- 新規: なし': base exit 0 変える2=True, tip exit 1 読めない=True
+  R1 ok: '- 新規: `なし`': base exit 0 変える2=True, tip exit 1 読めない=True
+  R1 ok: 両方の行: tip exit 1 読めないの数=2
+  R1 ok: '- 新規:なし\n': tip exit 1 読めない=True
+  R1 ok: '- 新規: なし \t\n': tip exit 1 読めない=True
+  R1 ok: '- 新規:  `なし`  \n': tip exit 1 読めない=True
+  R1 ok: '- 新規: なし.md\n': tip exit 0 変える2=True
+  R1 ok: '- 新規: なし/x.js\n': tip exit 0 変える2=True
+EXIT 0
+
+$ python3 .autopilot-qa/base/plugins/spec-autopilot/scripts/autopilot.py lint <spec>  # base, 影響範囲に '- 新規: なし\n'
+exit 0
+NOTE: 数えた大きさ M（変える 2・呼び出し元 1・別の実装 0）
+
+$ python3 plugins/spec-autopilot/scripts/autopilot.py lint <spec>  # tip, 影響範囲に '- 新規: なし\n'
+exit 1
+ERROR: 影響範囲の行の形が読めない（`- 変える: <path>:<行>（<名前>、…）` か `（全体）`、`- 新規: <path>`、`- 呼び出し元: <path>:<行>` か `なし`、`- 別の実装: <path>:<行>`、`- 同じ入力: <名前>、…` か `なし`、`- 手本:`、`- 回帰テスト:`、`  - メモ:` の形で 1 行に 1 つ）: - 新規: なし
+
+$ python3 .autopilot-qa/base/plugins/spec-autopilot/scripts/autopilot.py lint <spec>  # base, 影響範囲に '- 新規: `なし`\n'
+exit 0
+NOTE: 数えた大きさ M（変える 2・呼び出し元 1・別の実装 0）
+
+$ python3 plugins/spec-autopilot/scripts/autopilot.py lint <spec>  # tip, 影響範囲に '- 新規: `なし`\n'
+exit 1
+ERROR: 影響範囲の行の形が読めない（`- 変える: <path>:<行>（<名前>、…）` か `（全体）`、`- 新規: <path>`、`- 呼び出し元: <path>:<行>` か `なし`、`- 別の実装: <path>:<行>`、`- 同じ入力: <名前>、…` か `なし`、`- 手本:`、`- 回帰テスト:`、`  - メモ:` の形で 1 行に 1 つ）: - 新規: `なし`
+
+変異（.autopilot-qa/mut-R1-3.patch: 新規の正規表現から先読み `(?!`?なし`?[ \t]*$)` を外す）:
+$ python3 -m pytest plugins/spec-autopilot/tests/test_size.py -q -k none   # 変異の前
+8 passed, 33 deselected in 12.37s
+$ python3 -m pytest plugins/spec-autopilot/tests/test_size.py -q -k none   # 変異の後（git apply -R で戻した）
+FAILED plugins/spec-autopilot/tests/test_size.py::test_lint_rejects_none_on_the_new_file_line_as_an_unreadable_line[- 新規: なし]
+FAILED plugins/spec-autopilot/tests/test_size.py::test_lint_rejects_none_on_the_new_file_line_as_an_unreadable_line[- 新規: `なし`]
+FAILED plugins/spec-autopilot/tests/test_size.py::test_lint_asks_for_a_change_or_new_line_when_only_new_none_is_written
+3 failed, 5 passed, 33 deselected in 13.77s

@@ -1,0 +1,24 @@
+- commit: e8f4c827ba1c02b84c647b19b2e6c44307be87ad
+
+一時の git repo に既存の repo の spec を組み、`- 変える:` の行を消して `- 新規: なし` だけを書き、base と tip の autopilot.py lint を回した。
+
+$ python3 .autopilot-qa/check_359.py
+R2 pass
+  R2 ok: 変える無し+新規なし: base exit 0 書く=False, tip exit 1 書く=True
+  R2 ok: 変える無し+新規`なし`: tip exit 1 書く=True
+  R2 ok: 変える無し+新規 src/new.js: 書くの ERROR が出ない=True
+EXIT 0
+
+$ python3 .autopilot-qa/base/plugins/spec-autopilot/scripts/autopilot.py lint <spec>  # base, `- 変える:` 無し、影響範囲に '- 新規: なし\n'
+exit 0
+NOTE: 数えた大きさ S（変える 1・呼び出し元 1・別の実装 0）
+
+$ python3 plugins/spec-autopilot/scripts/autopilot.py lint <spec>  # tip, `- 変える:` 無し、影響範囲に '- 新規: なし\n'
+exit 1
+ERROR: 影響範囲の行の形が読めない（`- 変える: <path>:<行>（<名前>、…）` か `（全体）`、`- 新規: <path>`、`- 呼び出し元: <path>:<行>` か `なし`、`- 別の実装: <path>:<行>`、`- 同じ入力: <名前>、…` か `なし`、`- 手本:`、`- 回帰テスト:`、`  - メモ:` の形で 1 行に 1 つ）: - 新規: なし
+ERROR: 既存の repo では「## 影響範囲」に `- 変える:` か `- 新規:` の行を書く
+
+$ python3 plugins/spec-autopilot/scripts/autopilot.py lint <spec>  # tip, `- 変える:` 無し、影響範囲に '- 新規: `なし`\n'
+exit 1
+ERROR: 影響範囲の行の形が読めない（…）: - 新規: `なし`
+ERROR: 既存の repo では「## 影響範囲」に `- 変える:` か `- 新規:` の行を書く
