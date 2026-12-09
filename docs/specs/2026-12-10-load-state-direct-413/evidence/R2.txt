@@ -1,0 +1,9 @@
+- commit: e289470f0625611d2fd4d190e5d71bee6a4a1089
+（prompt は「<bad> と <good>」。<bad> は init だけの spec で state.json を各形に、<good> は dispatch 済みの building の spec。base は origin/main 7b806f9b の写し）
+$ .venv/bin/python .autopilot-qa/check.py
+R2 [1]: base=('deny', "実装役を起動できない: 判定の途中で例外が出た（AttributeError: 'list' object has no attribute 'get'）。overnight.py dispatch <dir> --task T<n> を打ってから起動する") tip=('pass', None)
+R2 null: base=('deny', "実装役を起動できない: 判定の途中で例外が出た（AttributeError: 'NoneType' object has no attribute 'get'）。overnight.py dispatch <dir> --task T<n> を打ってから起動する") tip=('pass', None)
+R2 "x": base=('deny', "実装役を起動できない: 判定の途中で例外が出た（AttributeError: 'str' object has no attribute 'get'）。overnight.py dispatch <dir> --task T<n> を打ってから起動する") tip=('pass', None)
+R2 {broken: base=('pass', None) tip=('pass', None)
+R2 pass
+（exit=0）

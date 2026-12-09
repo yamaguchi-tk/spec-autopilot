@@ -1,0 +1,12 @@
+- commit: e289470f0625611d2fd4d190e5d71bee6a4a1089
+（<d> は一時の repo の dispatch 済み building の spec のディレクトリ <wt>/.autopilot-qa/tmp/r1/repo/docs/specs/2026-12-10-game。base は origin/main 7b806f9b を git archive で写したもの）
+$ .venv/bin/python .autopilot-qa/check.py
+base 7b806f9b2d609fda6ce9e55193e97d2c2a31627a tip e289470f0625611d2fd4d190e5d71bee6a4a1089
+R1 [1]: base=('deny', "実装役を起動できない: 判定の途中で例外が出た（AttributeError: 'list' object has no attribute 'get'）。overnight.py dispatch <dir> --task T<n> を打ってから起動する") tip=('deny', '実装役を起動できない: <d> の state.json が読めない（ValueError）。overnight.py dispatch <dir> --task T<n> を打ってから起動する')
+R1 null: base=('deny', "実装役を起動できない: 判定の途中で例外が出た（AttributeError: 'NoneType' object has no attribute 'get'）。overnight.py dispatch <dir> --task T<n> を打ってから起動する") tip=('deny', '実装役を起動できない: <d> の state.json が読めない（ValueError）。overnight.py dispatch <dir> --task T<n> を打ってから起動する')
+R1 "x": base=('deny', "実装役を起動できない: 判定の途中で例外が出た（AttributeError: 'str' object has no attribute 'get'）。overnight.py dispatch <dir> --task T<n> を打ってから起動する") tip=('deny', '実装役を起動できない: <d> の state.json が読めない（ValueError）。overnight.py dispatch <dir> --task T<n> を打ってから起動する')
+R1 pass
+（exit=0）
+$ git apply .autopilot-qa/mut-R1-1.patch（problem の load_state を json.loads の直読みに戻す）; python -m pytest plugins/spec-autopilot/tests/test_load_state_object_413.py::test_agent_gate_names_value_error_and_not_an_exception_in_the_middle_of_the_decision_for_a_state_json_that_is_not_an_object -q; git apply -R
+変異の前: 3 passed
+変異の後: AssertionError: 実装役を起動できない: 判定の途中で例外が出た（AttributeError: 'list' object has no attribute 'get'）… test_load_state_object_413.py:150: AssertionError（3 件とも assert で落ちた。戻した後 git diff --quiet HEAD が通った）
