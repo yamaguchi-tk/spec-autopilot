@@ -160,6 +160,7 @@ def test_approve_queue_and_lint_queue_pass_a_recorded_spec_without_state_json_wi
     c = spec(repo, "c")
     r = run(repo, "lint", str(c), "--queue")
     assert "Traceback" not in r.stderr, r.stdout + r.stderr
+    user_says(repo)
     r = run(repo, "approve", str(c), "--by", "OK", "--queue")
     assert r.returncode == 0 and "Traceback" not in r.stderr, r.stdout + r.stderr
     assert state(c)["phase"] == "queued"
@@ -171,6 +172,7 @@ def test_queue_refuses_with_one_error_line_naming_the_spec_whose_state_json_cann
     a, b = two_queued_first_without_state(repo)
     (a / "state.json").write_text(deep if body == "deep" else body, encoding="utf-8")
     c = spec(repo, "c")
+    user_says(repo)
     args = ["approve", str(c), "--by", "OK", "--queue"] if cmd == "approve" else ["lint", str(c), "--queue"]
     r = run(repo, *args)
     out = r.stdout + r.stderr

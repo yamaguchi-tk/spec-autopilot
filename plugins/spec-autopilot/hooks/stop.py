@@ -406,10 +406,39 @@ def overdue(deadline):
     return deadline is not None and time.monotonic() > deadline
 
 
+def present(dirs):
+    """(state.json が無い spec を外した dirs, 外した spec の名前を知らせる 1 行か None)。無い spec は lineup.py next が飛ばすので、読めない理由に数えない（#389）。
+    あるのに読めない spec は残す（judge が読めない理由にする）。"""
+    from state import read_specs
+
+    missing = set(read_specs(dirs)[1])
+    if not missing:
+        return dirs, None
+    return [d for d in dirs if d not in missing], f"skipped: {'・'.join(d.name for d in dirs if d in missing)}（state.json が無い。ブランチか worktree を戻すまで行列から飛ばす）"
+
+
+def readable_rows(autopilot, payload):
+    """記録した spec の (ディレクトリ, state)。state.json の無い spec は外し、あるのに読めない spec があれば例外を上げる（行列の読み手は読めない理由にする）。"""
+    from state import read_specs
+
+    rows, _, broken = read_specs(recorded(autopilot, payload, []))
+    if broken:
+        raise broken[0][1]
+    return rows
+
+
 def decide(autopilot, payload, deadline=None):
     retry = bool(payload.get("stop_hook_active"))
     reasons, unreadable, notices = [], [], []
-    for d in recorded(autopilot, payload, unreadable):
+    dirs = recorded(autopilot, payload, unreadable)
+    try:
+        dirs, skipped = present(dirs)
+    except Exception as e:
+        skipped = None
+        unreadable.append(f"このセッションの spec の記録が読めない（{type(e).__name__}）")
+    if skipped:
+        notices.append(skipped)
+    for d in dirs:
         if overdue(deadline):  # 判定し終えないまま host の timeout で放されないよう、残りは読めない spec に回す
             unreadable.append(f"{d.name}: 時間の上限（{BUDGET_SEC} 秒）までに判定できなかった。続けて、次の停止で判定し直す")
             continue
@@ -459,7 +488,7 @@ def lineup_demand(autopilot, payload):
     import lineup
     import deploy
 
-    rows = [(d, autopilot.load_state(d)) for d in recorded(autopilot, payload, [])]
+    rows = readable_rows(autopilot, payload)
     over = {d for d, s in rows if s.get("phase") == "building" and (lambda v: v[0] > 2 * v[1])(deploy.budget_view(d, s))}
     return lineup.demand(rows, over)
 
@@ -478,7 +507,7 @@ def goal_demand(autopilot, payload, deadline=None):
     parents = goal.recorded_goals(session)
     if not parents:
         return None
-    rows = [(d, autopilot.load_state(d)) for d in recorded(autopilot, payload, [])]
+    rows = readable_rows(autopilot, payload)
     if any(s.get("phase") in ("building", "wait") or lineup.startable(d, s, rows) or (s.get("phase") == "queued" and not lineup.has_spec(d))
            for d, s in rows):
         return None
@@ -606,8 +635,9 @@ def anomaly_notice(autopilot, payload, deadline=None):
     if not isinstance(path, str) or not path:
         return None
     lines = []
-    for d in recorded(autopilot, payload, []):
-        s = autopilot.load_state(d)
+    from state import read_specs
+
+    for d, s in read_specs(recorded(autopilot, payload, []))[0]:  # state.json の無い・読めない spec は飛ばし、残りを知らせる
         if s.get("phase") != "building":
             continue
         try:
