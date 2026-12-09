@@ -298,6 +298,30 @@ def test_reapproving_after_a_block_says_the_wait_was_not_cleared_and_goes_on_whe
     assert state(a)["phase"] == "building" and "NOTE" in out and "消していない" in out, out
 
 
+# --- #400: waits.py の NOTE も元の型名を出す ---
+
+def test_clear_waits_note_names_the_original_type_when_the_pairs_record_is_deeply_nested(repo, deep, capsys):
+    import waits
+    f = Path(os.environ["SPEC_AUTOPILOT_HOME"]) / "lineup-after.json"
+    f.parent.mkdir(parents=True, exist_ok=True)
+    f.write_text(deep, encoding="utf-8")
+    waits.clear_waits_on(spec(repo, "a"))
+    out = capsys.readouterr().out
+    assert "着手待ちの記録を消していない（RecursionError）" in out, out
+
+
+def test_clear_waits_note_names_the_original_type_when_a_later_state_json_is_deeply_nested(repo, deep, capsys):
+    import waits
+    a, b = spec(repo, "a"), spec(repo, "b")
+    f = Path(os.environ["SPEC_AUTOPILOT_HOME"]) / "lineup-after.json"
+    f.parent.mkdir(parents=True, exist_ok=True)
+    f.write_text(json.dumps({str(b.resolve()): str(a.resolve())}), encoding="utf-8")
+    (b / "state.json").write_text(deep, encoding="utf-8")
+    waits.clear_waits_on(a)
+    out = capsys.readouterr().out
+    assert "b の state.json が読めないので、後の spec の着手待ちの記録を消していない（RecursionError）" in out, out
+
+
 # --- #401: SessionStart も、state.json の無い記録済みの spec を lineup.py next と同じ扱いで知らせる ---
 
 def test_session_start_names_a_recorded_spec_without_state_json_as_skipped_like_lineup_next(repo):

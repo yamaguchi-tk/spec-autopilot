@@ -4,18 +4,19 @@ from pathlib import Path
 
 from after import PAIRS_NAME, pairs
 from session import record_spec, recorded_specs
-from state import load_state, save_state
+from state import load_state, save_state, why
 
 
 def clear_waits_on(d):
     """依る spec が d の queued の spec（対の記録で引く）から、「d が block」の待ちの記録 waiting_on を消す。
     d はもう block ではない。A がまた止まれば、次の lineup.py next が書き直して知らせる。
     対の記録か後の spec の state.json が読めないときは、承認・再開を止めずに、消していないことを NOTE で知らせる
-    （d が building の間は next が止まり、古い待ちが残り続けるため。手元のパスは出さず名前だけ）。"""
+    （d が building の間は next が止まり、古い待ちが残り続けるため。手元のパスは出さず名前だけ）。
+    NOTE の型名は why で、load_state・pairs が包む前の元の型名にする（Issue #400。範囲は型名だけで、消す・消さないの扱いは変えない）。"""
     try:
         later = [Path(k) for k, v in pairs().items() if v == str(d.resolve())]
     except (OSError, ValueError) as e:
-        print(f"NOTE: {PAIRS_NAME} が読めないので、後の spec の着手待ちの記録を消していない（{type(e).__name__}）")
+        print(f"NOTE: {PAIRS_NAME} が読めないので、後の spec の着手待ちの記録を消していない（{why(e)}）")
         return
     for b in later:
         try:
@@ -23,7 +24,7 @@ def clear_waits_on(d):
             if s.get("phase") == "queued" and s.pop("waiting_on", None) is not None:
                 save_state(b, s)
         except (OSError, ValueError, AttributeError) as e:
-            print(f"NOTE: {b.name} の state.json が読めないので、後の spec の着手待ちの記録を消していない（{type(e).__name__}）")
+            print(f"NOTE: {b.name} の state.json が読めないので、後の spec の着手待ちの記録を消していない（{why(e)}）")
 
 
 def take_over(d, session, what):
