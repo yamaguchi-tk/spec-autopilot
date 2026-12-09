@@ -625,3 +625,129 @@ def test_done_reports_the_larger_of_the_record_and_the_recount_without_the_stamp
     (d / "state.json").write_text(json.dumps(s, ensure_ascii=False), encoding="utf-8")
     make_done(repo, d)
     assert shown in run(repo, "done", str(d)).stdout
+
+
+# --- spec ごとの自走の間（承認から done か block まで）を足す・別の session id の記録・引用符の中の sleep・数える agent（#207） ---
+
+def counts_of(out):
+    """`<path>: 型 件数、型 件数…` の出力を dict にする。"""
+    return {k: int(v) for k, v in (item.rsplit(" ", 1) for item in out.strip().split(": ", 1)[1].split("、"))}
+
+
+def approve_again(tid):
+    return [tool("Bash", {"command": 'python3 "$P/autopilot.py" approve docs/specs/y --by OK'}, tid=tid),
+            result(tid, "approved: 予算 30 分。ここから自走する")]
+
+
+def ask(tid):
+    return tool("AskUserQuestion", {"questions": []}, tid=tid)
+
+
+def finish(tid, command, text="ERROR: x"):
+    """done・block を回したコマンドの行と、出力が切れて done の行の無い結果。"""
+    return [tool("Bash", {"command": command}, tid=tid), result(tid, text)]
+
+
+DONE_FORMS = ['python3 "$P/autopilot.py" done docs/specs/x | tail -5', "python3 $A done $D",
+              "python3 ${A} block docs/specs/x --req R1 --reason x --evidence y", "python3 '/p/scripts/autopilot.py' block docs/specs/x --req R1"]
+
+
+@pytest.mark.parametrize("command", DONE_FORMS)
+def test_cli_sums_each_specs_run_and_skips_the_talk_after_done(repo, tmp_path, command):
+    """done の出力が切れていても、done の後の発言と次の spec の壁打ちを数えず、承認ごとの件数を足す。"""
+    path = transcript(tmp_path, *approve_rows(), ask("q1"), *finish("d1", command),
+                      reply("次はどうしますか"), say("こっちで"), reply("では"), say("壁打ちの続き"),
+                      *approve_again("ap2"), ask("q2"), *finish("d2", command))
+    assert counts_of(anomalies(repo, path))["承認後に人へ問い"] == 2
+
+
+def test_cli_counts_a_run_without_done_up_to_the_next_approve_and_the_end(repo, tmp_path):
+    path = transcript(tmp_path, *approve_rows(), ask("q1"), *approve_again("ap2"), ask("q2"), reply("確認です"), say("A で"))
+    assert counts_of(anomalies(repo, path))["承認後に人へ問い"] == 3
+
+
+def test_cli_closes_the_run_at_the_last_done_when_a_failed_done_is_run_again(repo, tmp_path):
+    path = transcript(tmp_path, *approve_rows(), ask("q1"), *finish("d1", DONE_FORMS[0]), ask("q2"),
+                      *finish("d2", DONE_FORMS[0]), ask("q3"))
+    assert counts_of(anomalies(repo, path))["承認後に人へ問い"] == 2
+
+
+def test_cli_does_not_close_the_run_at_the_done_that_ends_a_shell_loop(repo, tmp_path):
+    path = transcript(tmp_path, *approve_rows(), ask("q1"),
+                      *finish("l1", "for f in $FILES\ndone\n", "ok"), tool("Bash", {"command": "while true; do echo $x; done"}, tid="l2"), ask("q2"))
+    assert counts_of(anomalies(repo, path))["承認後に人へ問い"] == 2
+
+
+def test_cli_does_not_carry_a_wait_into_the_next_run(repo, tmp_path):
+    path = transcript(tmp_path, *approve_rows(), *finish("w1", 'python3 "$P/autopilot.py" wait docs/specs/x', "wait: 確認を人に 1 通で示す"),
+                      *approve_again("ap2"), reply("確認です"), say("A で"))
+    assert counts_of(anomalies(repo, path))["承認後に人へ問い"] == 1
+
+
+def test_cli_does_not_carry_a_question_into_the_next_run(repo, tmp_path):
+    path = transcript(tmp_path, *approve_rows(), reply("どちらにしますか？"), *approve_again("ap2"),
+                      *on_desktop(launched_as("g1", False)), reply("実装役が進めています"), say("並列で進めて"))
+    agent_rows(path, "a1", 0)
+    assert counts_of(anomalies(repo, path))["承認後に人へ問い"] == 0
+
+
+def test_anomalies_with_since_still_stops_at_the_done_output_and_does_not_split_at_an_approve(tmp_path):
+    rows = [*approve_rows(), ask("q1"), *finish("dn", "python3 autopilot.py done docs/specs/x", "done: 承認から 5.0 分（確認待ちを除く）"),
+            *approve_again("ap2"), ask("q2")]
+    assert tr.anomalies(transcript(tmp_path, *rows), since=time.time() - 3600) == {**ZERO, "承認後に人へ問い": 1}
+
+
+def move_subagents(path, session="other"):
+    """subagent の記録を、transcript と別の session id のディレクトリに移す。"""
+    dst = path.parent / session
+    dst.mkdir()
+    (path.parent / path.stem / "subagents").rename(dst / "subagents")
+    (path.parent / path.stem / "subagents").mkdir()
+
+
+@pytest.mark.parametrize("age_sec, count", [(0, 0), (3600, 1)])
+def test_cli_reads_the_subagent_record_kept_under_another_session_id(repo, tmp_path, age_sec, count):
+    path = waiting(tmp_path, age_sec=age_sec)
+    move_subagents(path)
+    assert counts_of(anomalies(repo, path))["承認後に人へ問い"] == count
+
+
+def test_cli_reads_the_finished_meta_kept_under_another_session_id(repo, tmp_path):
+    path = transcript(tmp_path, *approve_rows(), *on_desktop(launched_as("g1", False, ago=7300)), reply("進めています"), say("並列で進めて", ago=30))
+    agent_rows(path, "a1", 0, finished_ago=3600)  # 発言より前に終わっている
+    move_subagents(path)
+    assert counts_of(anomalies(repo, path))["承認後に人へ問い"] == 1
+
+
+@pytest.mark.parametrize("command, polls", [
+    ("grep 'x\\|sleep 900' f", 0), ('echo "while true"', 0), ('echo "until x; do sleep 5; done"', 0), ("echo 'a'; echo \"b\" 'sleep 300'", 0),
+    ("sleep 120", 1), ("ls; sleep 60", 1), ("for i in 1 2; do sleep 45; done", 1), ("until [ -f x ]; do sleep 5; done", 1),
+    ('echo "x" && sleep 120', 1), ("echo don't; sleep 120", 1),
+])
+def test_cli_counts_a_poll_by_the_command_not_by_the_words_inside_quotes(repo, tmp_path, command, polls):
+    path = transcript(tmp_path, *approve_rows(), tool("Bash", {"command": command}, tid="p1"))
+    assert counts_of(anomalies(repo, path))["待ちの poll"] == polls
+
+
+def launch_as(tid, subagent_type, background, agent):
+    inp = {"description": "x", "prompt": "y", "subagent_type": subagent_type, "run_in_background": background}
+    inp = {k: v for k, v in inp.items() if v is not None}
+    res = {**result(tid, "Async agent launched successfully."),
+           "toolUseResult": {"isAsync": True, "status": "async_launched", "agentId": agent}}
+    return [tool("Agent", inp, tid=tid), res]
+
+
+def test_cli_counts_only_spec_autopilot_agents_as_the_agents_that_ran_in_the_background(repo, tmp_path):
+    path = transcript(tmp_path, *approve_rows(),
+                      *launch_as("g1", "debug-and-review:independent-reviewer", True, "r1"),
+                      *launch_as("g2", "spec-autopilot:autopilot-implementer", None, "a1"),
+                      *launch_as("g3", "plain-writing:document-writer", True, "w1"))
+    assert counts_of(anomalies(repo, path))["裏で走った agent"] == 1
+
+
+def test_cli_does_not_count_the_human_while_an_agent_of_another_plugin_runs_in_the_background(repo, tmp_path):
+    path = transcript(tmp_path, *approve_rows(), *launch_as("g1", "debug-and-review:independent-reviewer", True, "r1"),
+                      reply("レビュー中です"), say("進めて"))
+    agent_rows(path, "r1", 0)
+    counts = counts_of(anomalies(repo, path))
+    assert counts["承認後に人へ問い"] == 0 and counts["裏で走った agent"] == 0
