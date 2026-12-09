@@ -1,0 +1,7 @@
+- commit: 64d739b6a98400eed4367aa56fb15876ecf902a5
+$ S208_TIP_PLUGIN=<start-lint-208>/plugins/spec-autopilot python3 .autopilot-qa/s208/check.py
+[r2a_adr] base: rc=0 phase=blocked reason='着手の時点で lint が通らない: … / ADR docs/adr/2026-01-01-game.md: `- 退けた: 要らなくする（<理由>）` か … の行 / …'
+[r2a_adr] tip: rc=0 phase=blocked reason='着手の時点で lint が通らない: 既存の repo では「## 影響範囲」に … / ADR docs/adr/2026-01-01-game.md: `- 退けた: 要らなくする（<理由>）` か … の行 / …' notes=[]
+[r2b_both] base: rc=0 phase=blocked reason='着手の時点で lint が通らない: `- 変える:` の名前 noSuchName が、照合の起点の commit f282e3885c2d（依る spec の先端）の src/board.js の中に無い / ADR …'
+[r2b_both] tip: rc=0 phase=blocked reason='着手の時点で lint が通らない: ADR docs/adr/2026-01-01-game.md: `- 退けた: 要らなくする（<理由>）` か … の行 / ADR …' notes=[]
+R2 pass
