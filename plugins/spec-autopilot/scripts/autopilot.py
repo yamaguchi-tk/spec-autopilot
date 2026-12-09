@@ -938,7 +938,7 @@ def keep_run_records_out(root, s):
     """docs/specs を追う repo だけ、置き場の .gitignore に実行の記録の行を足し（重ねず、ほかの行は残す）、git がまだ追う分は外し方を NOTE に出す。"""
     if "docs/specs/" in (s.get("uncommitted") or []):
         return
-    ignore = ("*/state.json", "*/awaits.jsonl", "*/handoff.md", "*/watch-report.md")
+    ignore = ("*/state.json", "*/awaits.jsonl", "*/handoff.md", "*/watch-report.md", "*/await.json", "*/.await.json.*", "*/.state.json.*", "*/state.json.consent-broken-*")
     spec = [f":(glob)docs/specs/{ln}" for ln in ignore]  # pathspec の `*` は `/` をまたぐので glob にして .gitignore の行と同じ範囲にする
     p = root / "docs" / "specs" / ".gitignore"
     lines = p.read_text(encoding="utf-8").splitlines() if p.is_file() else []

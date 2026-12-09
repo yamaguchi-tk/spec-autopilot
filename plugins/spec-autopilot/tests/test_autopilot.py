@@ -3676,7 +3676,7 @@ def test_done_says_to_commit_qa_and_tasks_but_not_the_run_records_in_a_repo_that
     assert "state.json・awaits.jsonl は commit しない" in r.stdout and "qa.md・tasks.md を commit する" in r.stdout, r.stdout
 
 
-RUN_RECORD_LINES = ["*/state.json", "*/awaits.jsonl", "*/handoff.md", "*/watch-report.md"]
+RUN_RECORD_LINES = ["*/state.json", "*/awaits.jsonl", "*/handoff.md", "*/watch-report.md", "*/await.json", "*/.await.json.*", "*/.state.json.*", "*/state.json.consent-broken-*"]
 
 
 def specs_ignore_lines(repo):
@@ -3702,6 +3702,23 @@ def test_init_keeps_watch_report_out_of_git_add_all(repo):
     assert "-game/spec.md" in staged and "watch-report.md" not in staged, staged
 
 
+def test_init_keeps_a_leftover_await_file_out_of_git_add_all(repo):
+    """待ちのプロセスが死んで残った await.json と書きかけの .await.json.<pid> と、state.json の書きかけ・退避を git add -A が拾わない（#396）。
+
+    範囲: init が docs/specs/.gitignore に書く実行の記録の組に一時ファイル・退避ファイルの 4 行を足すだけ。想定する脅威: 事故（残ったファイルの commit）だけ。
+    やらないこと: 既に .gitignore を書いた repo の書き直し（次の init が足す）・await.json を消す処理。
+    """
+    r = run(repo, "init", "game")
+    assert r.returncode == 0
+    d = Path(r.stdout.strip())
+    (d / "await.json").write_text("{}\n", encoding="utf-8")
+    (d / ".await.json.12345").write_text("{}\n", encoding="utf-8")
+    (d / ".state.json.12345").write_text("{}\n", encoding="utf-8")
+    (d / "state.json.consent-broken-1").write_text("{}\n", encoding="utf-8")
+    staged = staged_after_add_all(repo)
+    assert "-game/spec.md" in staged and "await.json" not in staged and "state.json" not in staged, staged
+
+
 def test_init_adds_the_run_record_lines_once_and_keeps_other_lines_in_a_repo_that_tracks_specs(repo):
     existing_repo(repo)
     commit_files(repo, {"docs/specs/2026-01-01-old/spec.md": "# old\n", "docs/specs/.gitignore": "keep-me\n*/awaits.jsonl\n"})
@@ -3709,7 +3726,7 @@ def test_init_adds_the_run_record_lines_once_and_keeps_other_lines_in_a_repo_tha
     assert run(repo, "init", "two").returncode == 0
     lines = specs_ignore_lines(repo)
     assert all(lines.count(x) == 1 for x in RUN_RECORD_LINES) and "keep-me" in lines
-    for name in ("state.json", "awaits.jsonl", "handoff.md", "watch-report.md"):
+    for name in ("state.json", "awaits.jsonl", "handoff.md", "watch-report.md", "await.json", ".await.json.1", ".state.json.1", "state.json.consent-broken-1"):
         assert subprocess.run(["git", "check-ignore", "-q", f"docs/specs/2026-01-01-old/{name}"], cwd=repo).returncode == 0
 
 
@@ -3748,7 +3765,7 @@ def test_init_untracking_note_counts_a_tracked_watch_report_and_names_it_in_the_
     before = subprocess.run(["git", "ls-files"], cwd=repo, capture_output=True, text=True).stdout
     note = [ln for ln in run(repo, "init", "game").stderr.splitlines() if "git rm --cached" in ln]
     assert len(note) == 1 and "を git がまだ 1 件追っている" in note[0], note
-    assert ":(glob)docs/specs/*/watch-report.md" in note[0] and "watch-report.md）" in note[0], note
+    assert ":(glob)docs/specs/*/watch-report.md" in note[0] and "・watch-report.md・" in note[0], note
     assert subprocess.run(["git", "ls-files"], cwd=repo, capture_output=True, text=True).stdout == before
 
 

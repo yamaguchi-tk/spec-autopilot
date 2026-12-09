@@ -2,3 +2,7 @@
 */awaits.jsonl
 */handoff.md
 */watch-report.md
+*/await.json
+*/.await.json.*
+*/.state.json.*
+*/state.json.consent-broken-*
