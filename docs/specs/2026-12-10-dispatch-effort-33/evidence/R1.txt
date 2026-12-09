@@ -1,0 +1,16 @@
+- commit: 52e294dd6276ba02bec8f069e77bdd68852bdbcb
+
+$ python3 .autopilot-qa/check.py
+R1: frontmatter ('claude-sonnet-5-5', 'high')
+  rc=0 row={"base": null, "tasks": ["T1"], "reqs": ["R1", "R2"], "agent": "autopilot-implementer", "at": 1796839196.905917, "model": "claude-sonnet-5-5", "effort": "high", "session": "s1"}
+  [R1] ok model/effort=claude-sonnet-5-5,high want=('claude-sonnet-5-5', 'high')
+  prototype rc=0 row={"base": null, "tasks": ["T1"], "reqs": ["R1", "R2"], "agent": "autopilot-implementer", "at": 1796839197.213779, "model": "claude-sonnet-5-5", "effort": "high", "session": "s1", "prototype": true}
+  [R1] ok prototype row
+R1 pass
+
+$ grep -n '^model\|^effort' plugins/spec-autopilot/agents/autopilot-implementer.md
+4:model: claude-sonnet-5-5
+5:effort: high
+
+$ python3 -m pytest plugins/spec-autopilot/tests/test_dispatch_effort.py -q
+6 passed in 8.22s

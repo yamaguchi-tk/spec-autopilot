@@ -1,0 +1,15 @@
+- commit: 52e294dd6276ba02bec8f069e77bdd68852bdbcb
+
+$ python3 .autopilot-qa/check.py
+  [R2] ok missing: rc=0 got=(None, None) want=(None, None) stderr=''
+  [R2] ok is_a_directory: rc=0 got=(None, None) want=(None, None) stderr=''
+  [R2] ok not_utf8: rc=0 got=(None, None) want=(None, None) stderr=''
+  [R2] ok not_utf8_in_frontmatter: rc=0 got=(None, None) want=(None, None) stderr=''
+  [R2] ok no_effort_line: rc=0 got=('sonnet', None) want=('sonnet', None) stderr=''
+  [R2] ok no_model_line: rc=0 got=(None, 'low') want=(None, 'low') stderr=''
+  [R2] ok no_frontmatter: rc=0 got=(None, None) want=(None, None) stderr=''
+  [R2] ok empty: rc=0 got=(None, None) want=(None, None) stderr=''
+R2 pass
+
+$ python3 -m pytest plugins/spec-autopilot/tests/test_dispatch_effort.py -q
+6 passed in 8.22s
