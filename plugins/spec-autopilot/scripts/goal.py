@@ -265,7 +265,7 @@ def cover(parent):
                 raise ValueError("state.json が object でない")
             phase = s.get("phase")
         except (OSError, ValueError) as e:  # UnicodeDecodeError・JSONDecodeError は ValueError
-            unreadable.append((x.name, type(e).__name__))
+            unreadable.append((x.name, type_name(e)))
             continue
         for r in reqs:
             table.setdefault(r, []).append((x.name, phase))
@@ -334,7 +334,7 @@ def cmd(a):
         except (OSError, ValueError) as e:
             if isinstance(e, FileNotFoundError) and not os.path.lexists(d / "state.json"):
                 raise  # state.json の無いディレクトリは、enter が state.missing_line の 1 行にする（Issue 306）
-            return report([f"{d.name} の state.json が読めない（{type(e).__name__}）"], [], "")
+            return report([f"{d.name} の state.json が読めない（{type_name(e)}）"], [], "")
         g = s.get("goal")
         if not isinstance(g, dict):
             return report([f"{d.name} は目的として承認されていない（`approve --goal` の記録が無い）"], [], "")

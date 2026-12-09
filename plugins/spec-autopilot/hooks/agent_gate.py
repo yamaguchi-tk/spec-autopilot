@@ -21,6 +21,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "scripts"))
 import autopilot  # noqa: E402
 import overnight  # noqa: E402
 import review_rules  # noqa: E402
+import state  # noqa: E402
 
 # CLI init が作る spec のディレクトリの名前（<日付>-<英小文字・数字・ハイフン>）を、prompt のパスの手がかりにする
 ANCHOR = re.compile(r"docs/specs/\d{4}-\d{2}-\d{2}-[a-z0-9][a-z0-9-]*")
@@ -135,7 +136,7 @@ def record_review_launch(d):
         s.setdefault("review_launches", []).append(time.time())
         autopilot.save_state(d, s)
     except Exception as e:
-        print(f"評価役の起動を記録できなかった（{type(e).__name__}）: {d}", file=sys.stderr)
+        print(f"評価役の起動を記録できなかった（{state.why(e)}）: {d}", file=sys.stderr)
 
 
 def review_launch(dirs):

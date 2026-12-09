@@ -48,7 +48,7 @@ def remember(d, dep):
         except (OSError, ValueError) as e:
             kept = f.with_name(f"{f.name}.broken-{time.time_ns()}")
             f.replace(kept)
-            print(f"NOTE: {f.name} が読めない（{type(e).__name__}）。元の中身は {kept.name} に残し、空から続ける")
+            print(f"NOTE: {f.name} が読めない（{type(e.__cause__ or e).__name__}）。元の中身は {kept.name} に残し、空から続ける")
             cur = {}
         cur[str(d.resolve())] = str(dep.resolve())
         tmp = f.with_name(f"{f.name}.{os.getpid()}.tmp")
