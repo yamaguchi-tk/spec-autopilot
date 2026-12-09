@@ -11,11 +11,13 @@
 
 ## 要件
 - R1: `overnight.py dispatch` は、state.json の `dispatches[]` に足す行に、渡した agent の定義の model と effort を `model`・`effort` のキーで書く（handoff が照らし合わせる定義の値と同じ）。
-- R2: agent の定義が読めないとき、dispatch は今と同じく記録し、`model`・`effort` は null にする（dispatch を断らない）。
+- R2: agent の定義のファイルが読めないとき、または定義の frontmatter に model・effort の行が無いとき、dispatch は今と同じく記録し、無い値は null にする（dispatch を断らない）。
 - R3: dispatch の行のほかのキーと、dispatch・handoff・review の判定と出力は今と同じにする。
 
 ## 非目標
 - runs.jsonl に effort の欄を足すこと（Issue の直し方の案は dispatch の記録だけ）
+- runs.jsonl に予算と巡の数の欄を足すこと（docs/specs/2026-11-27-ladder-counted-by-script/spec.md の非目標と docs/adr/2026-11-25-implementer-default-high.md の Consequences は #33 に回したと書くが、#33 の本文とコメントは dispatch の記録だけを求め、runs.jsonl の欄は求めていない。要るなら別の Issue にする）
+- 定義を読めない agent を dispatch が断ること（dispatch の判定を変えるので R3 の外）
 - 今までの state.json の dispatch の行を書き直すこと
 - 版数を上げること（ほかの直しと合わせて、版数だけの PR で上げる）
 
@@ -27,7 +29,7 @@
 - 別の実装: plugins/spec-autopilot/scripts/overnight.py:449-459
   - メモ: model_effort_errors が同じ defined(name) を読む（変えない）
 - 同じ入力: dispatches、agent、model、effort
-- 回帰テスト: python3 -m pytest plugins/spec-autopilot/tests/test_overnight.py plugins/spec-autopilot/tests/test_stats.py -q -n auto
+- 回帰テスト: python3 -m pytest plugins/spec-autopilot/tests/test_overnight.py plugins/spec-autopilot/tests/test_stats.py plugins/spec-autopilot/tests/test_overnight_equivalence.py plugins/spec-autopilot/tests/test_ladder.py plugins/spec-autopilot/tests/test_input_kinds.py plugins/spec-autopilot/tests/test_prototype_gate.py plugins/spec-autopilot/tests/test_carry.py plugins/spec-autopilot/tests/test_agent_gate.py plugins/spec-autopilot/tests/test_small_fixes.py -q -n auto
 
 ## 変えない挙動
 - dispatch を打たずに起動した実装役は handoff が断る: plugins/spec-autopilot/tests/test_overnight.py::test_handoff_refuses_when_no_implementer_ran_after_the_dispatch
@@ -45,6 +47,9 @@
   - path: plugins/spec-autopilot/scripts/carry.py:61-70
   - path: plugins/spec-autopilot/scripts/stats.py:26
   - path: plugins/spec-autopilot/scripts/review_rules.py:154
+  - path: plugins/spec-autopilot/hooks/agent_gate.py:105-112
+  - path: plugins/spec-autopilot/scripts/autopilot.py:1349
+  - path: plugins/spec-autopilot/scripts/overnight.py:523-538
 
 ## 作り方
 cmd_dispatch が dispatches[] に足す dict に、`defined(name)` が返す model と effort を足す（docs/adr/2026-12-10-dispatch-effort-33.md）。
@@ -60,8 +65,8 @@ cmd_dispatch が dispatches[] に足す dict に、`defined(name)` が返す mod
 | 要件 | 段 | 確かめ方 | 合格基準 |
 |---|---|---|---|
 | R1 | 手元で実物 | 承認した spec で `overnight.py dispatch` を回し、state.json の最後の dispatch の行を読む | model・effort が agents/autopilot-implementer.md の frontmatter の値と同じ |
-| R2 | 手元で実物 | 定義の無い agent の名前で dispatch の行を作る道（AGENTS を一時の空のディレクトリに向ける）で dispatch を回す | dispatch は rc=0 で記録し、model・effort は null |
-| R3 | 手元で実物 | 回帰テストを回し、dispatch の行のほかのキーを直す前と比べる | 回帰テストが通り、ほかのキーが同じ |
+| R2 | 手元で実物 | 同じプロセスで overnight の main を呼び、AGENTS を一時のディレクトリに向けて dispatch を回す（定義が無いとき・frontmatter に effort の行が無いとき） | dispatch は rc=0 で記録し、無い値は null |
+| R3 | 手元で実物 | 回帰テストを回し、dispatch の行のキーの集まりを直す前と比べる（試作の行も） | 回帰テストが通り、キーの差が model と effort だけ |
 
 - 目的の確かめ: R1
 
