@@ -58,7 +58,7 @@ import morning  # noqa: E402（overnight.py から出した朝の報告と通知
 import review_rules  # noqa: E402（overnight.py から出した review の前提の判定。stages・deploy だけを import する下の層）
 from out import refuse, report  # noqa: E402（goal.py が autopilot に依らないよう下の層に移した名前。テストは autopilot.<名前> で使い続ける）
 from session import open_record, read_recorded, release, session_file  # noqa: E402
-from state import approver_line, enter, load_state, missing_line, read_specs, save_state  # noqa: E402
+from state import approver_line, enter, load_state, missing_line, read_specs, save_state, why  # noqa: E402
 from waits import running_other, take_over  # noqa: E402（自走を引き受けるセッションの記録。light.py は waits.take_over で使う）
 from transcript import _iso_epoch, anomaly_line, cmd_anomalies, done_anomalies, done_usage, transcript_lines, usage_line  # noqa: E402
 
@@ -247,7 +247,7 @@ def require_user_after(d, since, what):
         if not isinstance(path, str) or not path:
             raise ValueError("transcript の場所が記録されていない")
     except (OSError, ValueError, AttributeError, TypeError) as e:
-        sys.exit(f"人の発言を transcript で確かめられない（{type(e).__name__}）。人に示して返事を受けてから実行する")
+        sys.exit(f"人の発言を transcript で確かめられない（{why(e)}）。人に示して返事を受けてから実行する")
     if said is None:
         if trusted:
             return session

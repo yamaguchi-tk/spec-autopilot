@@ -1,7 +1,10 @@
 """#410 の 2 本目: 深い入れ子の JSON（RecursionError）を、autopilot・said・overnight・advisor_approval・preflight の 12 か所が
 壊れた JSON と同じ扱いにする。1 本目（test_json_recursion_410.py）の stages.loads で読む。"""
 import json
+import os
+import subprocess
 import sys
+import time
 from pathlib import Path
 
 import pytest
@@ -13,6 +16,11 @@ import autopilot  # noqa: E402
 import overnight  # noqa: E402
 import preflight  # noqa: E402
 import said  # noqa: E402
+from test_advisor_approval import OK_CHECKER, blocked_spec, both_ran, by_advisor, stamp  # noqa: E402
+from test_autopilot import (TRUST, _append_raw, _gate_args, _trusted_run_at_the_gate, approved, implementer_ran,  # noqa: E402,F401
+                            init_spec, repo, run, state, transcript_of, user_says)
+from test_overnight import FULL, dispatched_and_committed, night, scoped  # noqa: E402
+from test_rollback import approve_text, gdd_marker  # noqa: E402
 
 DEEP = "[" * 200000
 DEEP_ORIGIN = DEEP + '"origin"'  # origin を含む行
@@ -149,3 +157,157 @@ def test_preflight_gdd_plugin_on_returns_true_for_a_deeply_nested_settings_json_
     assert preflight.gdd_plugin_on(root) is False
     f.write_text('{"enabledPlugins": {"gate-driven-development@x": true}}', encoding="utf-8")
     assert preflight.gdd_plugin_on(root) is True
+
+
+# ---- 入口（approve・resume の門、said.py、overnight.py handoff、approve --by-advisor）から通す ----
+# 深い入れ子の入力の結果（rc・stdout）が壊れた入力のときと同じで、Traceback が出ないことを確かめる。
+
+
+def entry_pair(deep, broken, call):
+    """call(body) を深い入れ子と壊れた入力のそれぞれで回し、2 つの結果を返す。"""
+    a, b = call(deep), call(broken)
+    assert "Traceback" not in a.stderr, a.stderr[-500:]
+    assert (a.returncode, a.stdout) == (b.returncode, b.stdout), (a.stdout, b.stdout)
+    return a
+
+
+def subagents_dir():
+    return Path(os.environ["CLAUDE_CONFIG_DIR"]) / "projects" / "p" / "s1" / "subagents"
+
+
+def test_approve_refuses_a_deeply_nested_prompt_record_as_a_broken_one(repo):
+    d = init_spec(repo)
+    user_says(repo)
+    before = state(d)
+    rec = Path(os.environ["SPEC_AUTOPILOT_HOME"]) / "sessions" / "s1.prompt.json"
+
+    def call(body):
+        rec.write_text(body, encoding="utf-8")
+        return run(repo, "approve", str(d), "--by", "OK")
+
+    r = entry_pair(DEEP, "{", call)
+    assert r.returncode != 0 and state(d) == before
+
+
+@pytest.mark.parametrize("command", ["approve", "resume"])
+@pytest.mark.parametrize("trusted", [False, True], ids=["no mark", "mark"])
+def test_gate_stops_for_a_deeply_nested_row_with_origin_and_names_the_recursion_error(repo, monkeypatch, command, trusted):
+    d = _trusted_run_at_the_gate(repo, monkeypatch, command)
+    if trusted:
+        monkeypatch.setenv(TRUST, "1")
+    user_says(repo)
+    lines = transcript_of().read_text(encoding="utf-8")
+    before = state(d)
+
+    def call(bad):
+        transcript_of().write_text(lines, encoding="utf-8")
+        _append_raw(bad)
+        return run(repo, *_gate_args(d, command))
+
+    deep = call(DEEP_ORIGIN)
+    broken = call('{"type": "user", "origin": {"kind": "hu')
+    assert "Traceback" not in deep.stderr, deep.stderr[-500:]
+    assert deep.returncode == broken.returncode != 0 and state(d) == before
+    assert "RecursionError" in deep.stderr and "JSONDecodeError" in broken.stderr
+
+
+@pytest.mark.parametrize("command", ["approve", "resume"])
+@pytest.mark.parametrize("trusted", [False, True], ids=["no mark", "mark"])
+def test_gate_passes_a_deeply_nested_row_without_origin_as_a_broken_one(repo, monkeypatch, command, trusted):
+    d = _trusted_run_at_the_gate(repo, monkeypatch, command)
+    if trusted:
+        monkeypatch.setenv(TRUST, "1")
+    user_says(repo)
+    _append_raw(DEEP_USER)
+    r = run(repo, *_gate_args(d, command))
+    assert "Traceback" not in r.stderr and r.returncode == 0 and state(d)["phase"] == "building", r.stderr[-500:]
+
+
+def test_said_py_counts_a_deeply_nested_row_with_origin_and_keeps_the_other_rows(tmp_path, monkeypatch):
+    monkeypatch.setenv("SPEC_AUTOPILOT_HOME", str(tmp_path / "home"))
+    monkeypatch.setenv("CLAUDE_CODE_SESSION_ID", SESSION)
+    monkeypatch.setenv("CLAUDE_CONFIG_DIR", str(tmp_path / "cfg"))
+    repo_ = tmp_path / "repo"
+    spec = repo_ / "docs" / "specs" / "2026-11-29-demo"
+    spec.mkdir(parents=True)
+    subprocess.run(["git", "init", "-q"], cwd=repo_, check=True)
+    t = tmp_path / "t.jsonl"
+    good = json.dumps({"type": "user", "origin": {"kind": "human"}, "message": {"role": "user", "content": "無事な発言"}}, ensure_ascii=False)
+    f = tmp_path / "home" / "sessions" / "s1.prompt.json"
+    f.parent.mkdir(parents=True)
+    f.write_text(json.dumps({"at": 1.0, "session_id": SESSION, "transcript_path": str(t)}), encoding="utf-8")
+
+    def call(bad):
+        t.write_text(good + "\n" + bad + "\n" + DEEP_USER + "\n", encoding="utf-8")
+        return subprocess.run([sys.executable, str(PLUGIN / "scripts" / "said.py"), str(spec)], capture_output=True, text=True, cwd=repo_)
+
+    r = entry_pair(DEEP_ORIGIN, '{"origin"', call)
+    assert "壊れた行 1 本" in r.stdout
+    assert "無事な発言" in (tmp_path / "home" / "said" / "2026-11-29-demo.s1.md").read_text(encoding="utf-8")
+
+
+@pytest.mark.parametrize("where", ["first", "later"])
+def test_handoff_refuses_a_deeply_nested_implementer_transcript_as_a_broken_one(repo, where):
+    d = dispatched_and_committed(repo)
+    implementer_ran()
+    sub = subagents_dir()
+    (sub / "agent-bad.meta.json").write_text(json.dumps({"agentType": "spec-autopilot:autopilot-implementer"}), encoding="utf-8")
+    head = '{"type":"user","timestamp":"2099-01-01T00:00:00Z"}\n'
+
+    def call(bad):
+        (sub / "agent-bad.jsonl").write_text((bad + "\n") if where == "first" else head + bad, encoding="utf-8")
+        return night(repo, "handoff", str(d), "--task", "T1")
+
+    r = entry_pair(DEEP, '{"type":"assistant","mess', call)
+    assert r.returncode == 1 and "agent-bad" in r.stdout and "読めない" in r.stdout
+
+
+def test_handoff_does_not_count_a_deeply_nested_meta_json_and_passes_on_the_other_records(repo):
+    d = dispatched_and_committed(repo)
+    implementer_ran()
+    sub = subagents_dir()
+    (sub / "agent-bad.jsonl").write_text('{"type":"user","timestamp":"2099-01-01T00:00:00Z"}\n', encoding="utf-8")
+    (sub / "agent-bad.meta.json").write_text(DEEP, encoding="utf-8")
+    r = night(repo, "handoff", str(d), "--task", "T1")
+    assert "Traceback" not in r.stderr and r.returncode == 0 and "handoff: OK" in r.stdout, r.stdout[-300:] + r.stderr[-500:]
+
+
+@pytest.mark.parametrize("what", ["meta", "log"])
+def test_approve_by_advisor_refuses_a_later_deeply_nested_record_as_a_broken_one(repo, what):
+    d = blocked_spec(repo)
+    both_ran(asked=d)
+    sub = subagents_dir()
+    row = json.dumps({"type": "assistant", "timestamp": stamp(), "message": {"content": [{"type": "text", "text": OK_CHECKER}]}})
+
+    def call(bad):
+        (sub / "agent-zz.meta.json").write_text(bad if what == "meta" else json.dumps({"agentType": "spec-autopilot:advice-checker"}), encoding="utf-8")
+        (sub / "agent-zz.jsonl").write_text((row if what == "meta" else bad) + "\n", encoding="utf-8")
+        return by_advisor(repo, d)
+
+    r = entry_pair(DEEP, "{", call)
+    assert r.returncode == 1 and "読めない" in r.stdout and state(d)["phase"] == "blocked"
+
+
+def test_approve_by_advisor_ignores_a_deeply_nested_meta_json_written_before_the_last_change(repo):
+    d = approved(repo)
+    sub = subagents_dir()
+    sub.mkdir(parents=True)
+    (sub / "agent-zzold.meta.json").write_text(DEEP, encoding="utf-8")
+    time.sleep(0.05)
+    assert run(repo, "block", str(d), "--req", "R1", "--reason", "x", "--evidence", "y").returncode == 0
+    time.sleep(0.02)
+    (d / "spec.md").write_text((d / "spec.md").read_text(encoding="utf-8").replace("休憩中に遊べる", "休憩中に手軽に遊べる"), encoding="utf-8")
+    time.sleep(0.02)
+    both_ran(asked=d)
+    r = by_advisor(repo, d)
+    assert r.returncode == 0, r.stdout[-500:] + r.stderr[-500:]
+
+
+def test_approve_refuses_an_active_gdd_marker_when_the_settings_json_is_deeply_nested(repo):
+    f = repo.parent / ".claude-config" / "settings.json"
+    f.parent.mkdir(parents=True, exist_ok=True)
+    f.write_text(DEEP, encoding="utf-8")
+    gdd_marker(repo)
+    _, r = approve_text(repo, scoped(FULL))
+    assert "Traceback" not in r.stderr, r.stderr[-500:]
+    assert r.returncode == 1 and "GDD のワークフローが有効" in r.stdout
