@@ -23,14 +23,18 @@
 - 版数を上げること（ほかの直しと合わせて、版数だけの PR で上げる）
 
 ## 影響範囲
-- 変える: plugins/spec-autopilot/scripts/autopilot.py:135-151（prompt_record、human_said_at、session_transcript）
-  - メモ: 146-150・203-208・1435-1438 の json.loads を stages.loads に替える。autopilot.py は 1508 行で行数を増やさない
+- 変える: plugins/spec-autopilot/scripts/autopilot.py:135-151（prompt_record）
+- 変える: plugins/spec-autopilot/scripts/autopilot.py:193-215（human_said_at）
+- 変える: plugins/spec-autopilot/scripts/autopilot.py:1432-1440（session_transcript）
+  - メモ: 3 つの関数の json.loads を stages.loads に替える（import stages は既にある）。autopilot.py は 1508 行で行数を増やさない
 - 変える: plugins/spec-autopilot/scripts/said.py:24-38（collect）
-- 変える: plugins/spec-autopilot/scripts/overnight.py:112-120（gh_json、launches、read_launch）
-  - メモ: 386・407・410 の json.loads も替える（410 は map の引数）
+  - メモ: said.py は stages を import していないので、先頭の import に `import stages` を足す（stages は carry だけを import するので輪はできない）
+- 変える: plugins/spec-autopilot/scripts/overnight.py:112-120（gh_json）
+- 変える: plugins/spec-autopilot/scripts/overnight.py:378-418（launches、read_launch）
+  - メモ: 386・407・410 の json.loads を替える（410 は map の引数）
 - 変える: plugins/spec-autopilot/scripts/advisor_approval.py:92-117（launches）
 - 変える: plugins/spec-autopilot/scripts/preflight.py:61-195（gdd_plugin_on、load）
-  - メモ: preflight.py に import stages を足す
+  - メモ: preflight.py は stages を関数の中で import する形を使っている（preflight.py:53・133）。gdd_plugin_on と load でも同じ形で関数の中に `import stages` を足す
 - 呼び出し元: plugins/spec-autopilot/scripts/autopilot.py:155
 - 呼び出し元: plugins/spec-autopilot/scripts/autopilot.py:244
 - 呼び出し元: plugins/spec-autopilot/scripts/autopilot.py:247
@@ -53,10 +57,11 @@
 - 同じ入力: transcript_path、agentType、timestamp、startUrl、enabledPlugins
 - 手本: plugins/spec-autopilot/scripts/transcript.py:87-93
   - メモ: 1 本目で stages.loads に替えた形（受け口の except ValueError はそのまま）
-- 回帰テスト: python3 -m pytest plugins/spec-autopilot/tests/test_said.py plugins/spec-autopilot/tests/test_advisor_approval.py plugins/spec-autopilot/tests/test_overnight.py plugins/spec-autopilot/tests/test_watch.py plugins/spec-autopilot/tests/test_import_layers.py plugins/spec-autopilot/tests/test_json_recursion_410.py plugins/spec-autopilot/tests/test_counter_evidence.py plugins/spec-autopilot/tests/test_autopilot.py::test_approve_refuses_when_the_transcript_cannot_be_read plugins/spec-autopilot/tests/test_autopilot.py::test_a_broken_row_without_origin_after_a_human_row_does_not_stop_the_gate plugins/spec-autopilot/tests/test_autopilot.py::test_a_broken_row_that_has_origin_still_stops_the_gate -q -n auto
+- 回帰テスト: python3 -m pytest plugins/spec-autopilot/tests/test_said.py plugins/spec-autopilot/tests/test_advisor_approval.py plugins/spec-autopilot/tests/test_overnight.py plugins/spec-autopilot/tests/test_watch.py plugins/spec-autopilot/tests/test_import_layers.py plugins/spec-autopilot/tests/test_rollback.py plugins/spec-autopilot/tests/test_json_recursion_410.py plugins/spec-autopilot/tests/test_counter_evidence.py plugins/spec-autopilot/tests/test_autopilot.py::test_approve_refuses_when_the_transcript_cannot_be_read plugins/spec-autopilot/tests/test_autopilot.py::test_a_broken_row_without_origin_after_a_human_row_does_not_stop_the_gate plugins/spec-autopilot/tests/test_autopilot.py::test_a_broken_row_that_has_origin_still_stops_the_gate -q -n auto
 
 ## 変えない挙動
 - transcript が読めないとき approve は断る: plugins/spec-autopilot/tests/test_autopilot.py::test_approve_refuses_when_the_transcript_cannot_be_read
+- settings.json が読めないとき GDD の plugin は有効とみなす: plugins/spec-autopilot/tests/test_rollback.py::test_approve_refuses_an_active_gdd_marker_when_a_settings_file_cannot_be_read
 - origin を含まない壊れた行は門を止めない: plugins/spec-autopilot/tests/test_autopilot.py::test_a_broken_row_without_origin_after_a_human_row_does_not_stop_the_gate
 - origin を含む壊れた行は門を止める: plugins/spec-autopilot/tests/test_autopilot.py::test_a_broken_row_that_has_origin_still_stops_the_gate
 - said は origin を含む壊れた行を数えて知らせる: plugins/spec-autopilot/tests/test_said.py::test_a_broken_line_with_origin_is_reported_with_its_count_and_the_rest_is_kept
@@ -86,7 +91,7 @@
   - path: plugins/spec-autopilot/tests/test_import_layers.py:70-75
 
 ## 作り方
-5 ファイルの json.loads を stages.loads に替える（overnight.read_launch の `map(json.loads, lines)` は `map(stages.loads, lines)`）。preflight.py に import stages を足す。読み手の受け口は変えない。autopilot.py の行数は増やさない（docs/adr/2026-12-10-json-recursion-410-2.md）。
+5 ファイルの json.loads を stages.loads に替える（overnight.read_launch の `map(json.loads, lines)` は `map(stages.loads, lines)`）。said.py は先頭の import に `import stages` を足し、preflight.py は今の形（関数の中の import）にそろえて gdd_plugin_on と load の中で import する。読み手の受け口は変えない。autopilot.py の行数は増やさない（docs/adr/2026-12-10-json-recursion-410-2.md）。
 
 ## 要件と作り方
 | 要件 | 作り方 | 満たすか |

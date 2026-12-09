@@ -12,7 +12,7 @@
 2. 12 か所の受け口にそれぞれ RecursionError を足す: 次の読み手でまた漏れる
 
 ## Decision
-1 を選ぶ。1 本目の ADR の決定（読む源で包み、読み手の受け口を変えない）をそのまま当てる。5 つのファイルはどれも stages を import してよい（preflight は今 scripts のモジュールを import していないが、stages は preflight を import しないので輪はできない）。
+1 を選ぶ。1 本目の ADR の決定（読む源で包み、読み手の受け口を変えない）をそのまま当てる。5 つのファイルはどれも stages を import してよい（autopilot・overnight・advisor_approval は先頭で import 済み、preflight は関数の中で stages・deploy を import する形を使っている。said は先頭に足す。stages は carry だけを import するので輪はできない）。
 
 - 直し方: 入力の約束を変える
 - 入力の約束: JSON の文字列は stages.loads で読み、読めない形は ValueError で上げる（1 本目と同じ）
