@@ -56,13 +56,16 @@ MISSING = (FileNotFoundError, NotADirectoryError)  # state.json が無い（読�
 
 
 def load_state(d):
-    """state.json を読む。読めない形は OSError か ValueError で上げる（深い入れ子の RecursionError などは、元の型名を入れた ValueError に包む）。"""
+    """state.json を読む。読めない形は OSError か ValueError で上げる（object でない値は ValueError、深い入れ子の RecursionError などは、元の型名を入れた ValueError に包む）。"""
     try:
-        return json.loads((d / "state.json").read_text(encoding="utf-8"))
+        s = json.loads((d / "state.json").read_text(encoding="utf-8"))
     except (OSError, ValueError):
         raise
     except Exception as e:
         raise ValueError(f"state.json が読めない（{type(e).__name__}）") from e
+    if not isinstance(s, dict):
+        raise ValueError("state.json が object でない")
+    return s
 
 
 def why(e):
@@ -72,14 +75,12 @@ def why(e):
 
 def read_specs(dirs, refuse=None):
     """spec のディレクトリの一覧を、(読めた (ディレクトリ, state) の list, state.json の無いディレクトリの list, 読めない (ディレクトリ, 例外) の list) に分ける。
-    無い（MISSING）は行列から飛ばす側、あるのに読めない（壊れた・dict でない・深い入れ子）は自走中かもしれないので止まる側。
+    無い（MISSING）は行列から飛ばす側、あるのに読めない（壊れた・object でない・深い入れ子）は自走中かもしれないので止まる側。
     refuse（理由の続きの文）があり、読めない spec があれば、その名前を書いた 1 行の ERROR で断る。"""
     rows, missing, broken = [], [], []
     for d in dirs:
         try:
             s = load_state(d)
-            if not isinstance(s, dict):
-                raise ValueError("dict でない")
         except MISSING:
             missing.append(d)
         except Exception as e:

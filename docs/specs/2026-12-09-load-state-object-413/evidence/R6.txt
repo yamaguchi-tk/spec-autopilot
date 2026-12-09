@@ -1,0 +1,28 @@
+- commit: afceae14857e8e8909c5cecf4e7700ed660f6a61
+
+base と tip の写しで、[1]・null・"x" の state.json について、hooks/stop.py に停止の入力、hooks/agent_gate.py に実装役（dispatch 済みの building の spec）と評価役の起動の入力、hooks/session_start.py に開始の入力を渡し、止める・通すを突き合わせた。
+
+$ python3 .autopilot-qa/check.py -v
+  gate|impl|[1]: perm=deny stderr base='' tip=''
+  gate|reviewer|[1]: perm=None stderr base='' tip=''
+  session_start|[1]: base 型名=['AttributeError'] tip 型名=['ValueError']
+  gate|impl|null: perm=deny stderr base='' tip=''
+  gate|reviewer|null: perm=None stderr base='' tip=''
+  session_start|null: base 型名=['AttributeError'] tip 型名=['ValueError']
+  gate|impl|"x": perm=deny stderr base='' tip=''
+  gate|reviewer|"x": perm=None stderr base='' tip=''
+  session_start|"x": base 型名=['AttributeError'] tip 型名=['ValueError']
+  stop|[1]: base=['判定できない（AttributeError）'] tip=['判定できない（ValueError）'] decision=block
+  stop|null: base=['判定できない（AttributeError）'] tip=['判定できない（ValueError）'] decision=block
+  stop|"x": base=['判定できない（AttributeError）'] tip=['判定できない（ValueError）'] decision=block
+R6 pass (15 件)
+（実装役は base も tip も deny、評価役は base も tip も通す、Stop は base も tip も block、SessionStart は型名のほかは同じ文で「直してから続ける」の指示がある）
+
+変異（.autopilot-qa/mut-R6-2.patch: agent_gate.main の例外の受け口で why = None にして deny を外す）:
+$ bash -c '... git apply mut-R6-2.patch; python3 -m pytest plugins/spec-autopilot/tests/test_load_state_object_413.py -k test_agent_gate_denies -q -p no:cacheprovider; git apply -R ...'
+--- 変異の前
+3 passed, 36 deselected in 3.36s
+--- 変異の後
+E       assert None == 'deny'
+3 failed, 36 deselected in 8.79s
+戻した

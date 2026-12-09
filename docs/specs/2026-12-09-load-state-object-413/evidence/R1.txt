@@ -1,0 +1,18 @@
+- commit: afceae14857e8e8909c5cecf4e7700ed660f6a61
+
+base（origin/main）と tip（HEAD）を git archive で .autopilot-qa/{base,tip} に写し、同じ記録用テスト（.autopilot-qa/qa_record_413.py）を両方で回して、hooks/stop.py に停止の入力を渡した結果を突き合わせた。
+spec a を approve（building）か approve --queue（queued）にしてセッションの記録に載せ、a の state.json を [1]・null・"x" にした。
+
+$ python3 .autopilot-qa/check.py -v
+  stop|[1]: base=['判定できない（AttributeError）'] tip=['判定できない（ValueError）'] decision=block
+  stop|null: base=['判定できない（AttributeError）'] tip=['判定できない（ValueError）'] decision=block
+  stop|"x": base=['判定できない（AttributeError）'] tip=['判定できない（ValueError）'] decision=block
+R1 pass (24 件)
+（R1 の 24 件: building と queued の 2 形 × 3 形で、a の phase・tip の理由に「<a>: 判定できない（ValueError）」・base の理由に「<a>: 判定できない（AttributeError）」・decision が base も tip も block）
+
+building の spec（approve 直後）を [1] にしたときの理由の該当部分:
+  stop_building|[1] reason tip: ['2026-12-10-a: 判定できない（ValueError）']
+  stop_building|[1] reason base: ['2026-12-10-a: 判定できない（AttributeError）']
+
+$ python3 -m pytest plugins/spec-autopilot/tests/test_load_state_object_413.py plugins/spec-autopilot/tests/test_autopilot.py plugins/spec-autopilot/tests/test_goal*.py -q -n auto -p no:cacheprovider
+877 passed in 95.44s (0:01:35)

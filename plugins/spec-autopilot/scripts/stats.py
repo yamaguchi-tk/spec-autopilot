@@ -6,7 +6,6 @@
 
 state.json を読むだけで書かない。承認し直した spec は、history の前の巡も足して数える。
 """
-import json
 import sys
 import time
 from pathlib import Path
@@ -14,6 +13,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 import runlog  # noqa: E402
+import state  # noqa: E402
 
 
 def rounds(s):
@@ -52,9 +52,7 @@ def line(d):
     d = Path(d)
     slug = d.resolve().name
     try:
-        s = json.loads((d / "state.json").read_text(encoding="utf-8"))
-        if not isinstance(s, dict):
-            raise ValueError("state.json が object でない")
+        s = state.load_state(d)
     except (OSError, ValueError) as e:
         return f"{slug}\t読めない（{type(e).__name__}: {e}）"
     if s.get("approved_at") is None:

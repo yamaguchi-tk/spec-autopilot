@@ -1,0 +1,25 @@
+- commit: afceae14857e8e8909c5cecf4e7700ed660f6a61
+
+base と tip の写しで、一時の repo の spec の state.json を [1]・null・"x" にして autopilot.py lint・status・check・done・approve --by OK を回し、rc と stderr を突き合わせた。
+
+$ python3 .autopilot-qa/check.py -v
+  cli|lint|[1]: rc base=1 tip=1 base_last="AttributeError: 'list' object has no attribute 'get'" tip_last='ValueError: state.json が object でない'
+  cli|status|[1]: rc base=1 tip=1 base_last="AttributeError: 'list' object has no attribute 'get'" tip_last='ValueError: state.json が object でない'
+  cli|check|[1]: rc base=1 tip=1 base_last="AttributeError: 'list' object has no attribute 'get'" tip_last='ValueError: state.json が object でない'
+  cli|done|[1]: rc base=1 tip=1 base_last="AttributeError: 'list' object has no attribute 'get'" tip_last='ValueError: state.json が object でない'
+  cli|approve|[1]: rc base=1 tip=1 base_last="AttributeError: 'list' object has no attribute 'get'" tip_last='ValueError: state.json が object でない'
+  cli|lint|null: rc base=1 tip=1 base_last="AttributeError: 'NoneType' object has no attribute 'get'" tip_last='ValueError: state.json が object でない'
+  cli|status|null: rc base=1 tip=1 base_last="AttributeError: 'NoneType' object has no attribute 'get'" tip_last='ValueError: state.json が object でない'
+  cli|check|null: rc base=1 tip=1 base_last="AttributeError: 'NoneType' object has no attribute 'get'" tip_last='ValueError: state.json が object でない'
+  cli|done|null: rc base=1 tip=1 base_last="AttributeError: 'NoneType' object has no attribute 'get'" tip_last='ValueError: state.json が object でない'
+  cli|approve|null: rc base=1 tip=1 base_last="AttributeError: 'NoneType' object has no attribute 'get'" tip_last='ValueError: state.json が object でない'
+  cli|lint|"x": rc base=1 tip=1 base_last="AttributeError: 'str' object has no attribute 'get'" tip_last='ValueError: state.json が object でない'
+  cli|status|"x": rc base=1 tip=1 base_last="AttributeError: 'str' object has no attribute 'get'" tip_last='ValueError: state.json が object でない'
+  cli|check|"x": rc base=1 tip=1 base_last="AttributeError: 'str' object has no attribute 'get'" tip_last='ValueError: state.json が object でない'
+  cli|done|"x": rc base=1 tip=1 base_last="AttributeError: 'str' object has no attribute 'get'" tip_last='ValueError: state.json が object でない'
+  cli|approve|"x": rc base=1 tip=1 base_last="AttributeError: 'str' object has no attribute 'get'" tip_last='ValueError: state.json が object でない'
+R2 pass (50 件)
+（tip の stderr に AttributeError が無いこと、壊れた JSON〔{〕の rc 1 と同じことも数えた）
+
+$ python3 -m pytest plugins/spec-autopilot/tests/test_load_state_object_413.py plugins/spec-autopilot/tests/test_autopilot.py plugins/spec-autopilot/tests/test_goal*.py -q -n auto -p no:cacheprovider
+877 passed in 95.44s (0:01:35)

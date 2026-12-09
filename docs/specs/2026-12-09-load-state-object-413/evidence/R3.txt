@@ -1,0 +1,16 @@
+- commit: afceae14857e8e8909c5cecf4e7700ed660f6a61
+
+base と tip の写しで、[1]・null・"x" の state.json について、goal <親>（親・子の state.json）、approve --by-advisor（否を数える途中で state.json を書き換える）、lineup.py next、依る spec（- 依る spec: a）の state.json が読めないときの approve --queue を回し、rc・stdout・ERROR の行・state.json が書き換わらないことを base と tip で突き合わせた（行番号を除き完全一致）。
+
+$ python3 .autopilot-qa/check.py -v
+R3 pass (21 件)
+
+tip の出力の例:
+goal|parent|null rc=1 stdout='ERROR: 2026-12-10-parent の state.json が読めない（ValueError）' kept=True
+goal|child|"x" rc=1 stdout に 'ERROR: 2026-12-10-child0 が読めない（ValueError）' kept=True
+lineup_next|null rc=1 stdout='ERROR: 2026-12-10-a の state.json が読めない（ValueError）。自走中かもしれないので着手しない。直してから next を打ち直す'
+approve_queue|"x" rc=1 errors=['ERROR: 2026-12-10-a の state.json が読めない（ValueError）。自走中かもしれないので、直してから打ち直す']
+by_advisor|null rc=1 stdout='ERROR: 2026-12-10-game の state.json が読めない（ValueError）ので、block より前の否を数えられない'
+
+$ python3 -m pytest plugins/spec-autopilot/tests/test_load_state_object_413.py plugins/spec-autopilot/tests/test_autopilot.py plugins/spec-autopilot/tests/test_goal*.py -q -n auto -p no:cacheprovider
+877 passed in 95.44s (0:01:35)
