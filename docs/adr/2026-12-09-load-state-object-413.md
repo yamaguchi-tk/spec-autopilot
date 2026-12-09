@@ -8,7 +8,7 @@
 load_state は object でない値をそのまま返す。読む側は、object かを確かめる 2 行の写しを 4 か所に持つ読み手と、確かめずに `.get` で AttributeError を出す読み手に分かれ、同じ記録の知らせの型名が読み手によって違う（Issue #413）。#389・#404・#411 と、読み手ごとの直しが 3 本続いた。
 
 ## 選択肢
-1. load_state で object を確かめて ValueError にし、4 か所の写しを外す: 変える行は少なく、写しが減る。受け口を持つ読み手は今の except でそのまま受ける
+1. load_state で object を確かめて ValueError にし、load_state を使う 4 か所の写しを外す（直読みの 3 か所を寄せて stats.line の写しを外すのは、大きさ L を避けて 2 本目の spec にする）: 変える行は少なく、写しが減る。受け口を持つ読み手は今の except でそのまま受ける
 2. 確かめない読み手ごとに 2 行を足す（#411 の形）: 足す行が読み手の数だけ増え、次の読み手でまた漏れる
 
 ## Decision
@@ -22,4 +22,5 @@ load_state は object でない値をそのまま返す。読む側は、object 
 ## Consequences
 - object でない state.json は、どの読み手でも ValueError「state.json が object でない」で扱われる
 - goal.load_object、reply_errors・read_specs・lineup.released の写しが無くなる
-- CLI で読めない state.json が traceback になるのは、壊れた JSON と同じく残る（非目標）
+- 直読みの stats.line・agent_gate.problem・consent.record は 2 本目の spec まで残る
+- CLI で読めない state.json が traceback になるのは、壊れた JSON と同じく残る（非目標。state.enter の「やらないこと」を変える別の設計）
