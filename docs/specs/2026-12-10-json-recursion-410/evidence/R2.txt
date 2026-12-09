@@ -1,0 +1,19 @@
+- commit: a2ce6fdd045e61d95efaf61fad304eac6e83904d
+
+base は git archive origin/main（abed779e）で .autopilot-qa/base に出した写し。runs.jsonl に普通の行・深い入れ子の行（'[' * 200000）・普通の行を置く。
+
+$ python3 .autopilot-qa/check.py
+R2.readable.deep: base=["exc", "RecursionError", "Stack overflow (used 16352 kB) while decoding a JSON array from a unicode string", null] tip=["ok", [{"kind": "done", "n": 1}, {"kind": "block", "n": 2}]]
+R2.readable.broken: base=["ok", [{"kind": "done", "n": 1}, {"kind": "block", "n": 2}]] tip=["ok", [{"kind": "done", "n": 1}, {"kind": "block", "n": 2}]]
+R2.readable.deep_last_without_newline: base=["exc", "RecursionError", "Stack overflow (used 16352 kB) while decoding a JSON array from a unicode string", null] tip=["ok", [{"kind": "done", "n": 1}]]
+R2.record_after_done.deep: base=["ok", false] tip=["ok", true]
+R2.record_after_done.deep.lines: base=2 tip=3
+R2.record_after_done.deep.last_kind: base="bad" tip="merged"
+R2.record_after_done.deep.stdout: base="ERROR: runs.jsonl に書けなかった（RecursionError: Stack overflow (used 16352 kB) while decoding a JSON array from a unicode stri" tip=""
+R2.record_after_done.broken: base=["ok", true] tip=["ok", true]
+R2.record_after_done.broken.lines: base=3 tip=3
+R2 pass
+
+$ python3 -m pytest plugins/spec-autopilot/tests/test_json_recursion_410.py -q
+.........                                                                [100%]
+9 passed in 2.01s

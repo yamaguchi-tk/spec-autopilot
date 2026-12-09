@@ -1,0 +1,44 @@
+- commit: a2ce6fdd045e61d95efaf61fad304eac6e83904d
+
+base は git archive origin/main（abed779e）で .autopilot-qa/base に出した写し。6 か所に壊れた JSON・object・object でない JSON（list・null）を渡し、base と tip の値を比べた。
+
+$ python3 .autopilot-qa/check.py
+R1._record.broken: base=["ok", null] tip=["ok", null]
+R1._record.list: base=["ok", null] tip=["ok", null]
+R1._record.null: base=["ok", null] tip=["ok", null]
+R1._record.obj: base=["ok", {"type": "user"}] tip=["ok", {"type": "user"}]
+R1._record.side: base=["ok", null] tip=["ok", null]
+R1._finished_at.broken: base=["ok", null] tip=["ok", null]
+R1._finished_at.list: base=["ok", null] tip=["ok", null]
+R1._finished_at.null: base=["ok", null] tip=["ok", null]
+R1._finished_at.unfinished: base=["ok", null] tip=["ok", null]
+R1._finished_at.finished: base=["ok", "mtime"] tip=["ok", "mtime"]
+R1._last_row.broken_then_row_then_broken: base=["ok", 1796860800.0] tip=["ok", 1796860800.0]
+R1._last_row.broken_only: base=["ok", null] tip=["ok", null]
+R1._last_row.list_and_null: base=["ok", 1796860800.0] tip=["ok", 1796860800.0]
+R2.readable.broken: base=["ok", [{"kind": "done", "n": 1}, {"kind": "block", "n": 2}]] tip=["ok", [{"kind": "done", "n": 1}, {"kind": "block", "n": 2}]]
+R2.readable.list_null: base=["ok", [{"kind": "done", "n": 1}, {"kind": "block", "n": 2}]] tip=["ok", [{"kind": "done", "n": 1}, {"kind": "block", "n": 2}]]
+R2.record_after_done.broken: base=["ok", true] tip=["ok", true]
+R3.load.broken: base=["ok", {}] tip=["ok", {}]
+R3.load.list: base=["ok", {}] tip=["ok", {}]
+R3.load.null: base=["ok", {}] tip=["ok", {}]
+R3.load.obj: base=["ok", {"pid": 7}] tip=["ok", {"pid": 7}]
+R3.load.missing: base=["ok", {}] tip=["ok", {}]
+R3.limited.broken: base=["ok", false] tip=["ok", false]
+R3.limited.list: base=["ok", false] tip=["ok", false]
+R3.limited.nojson: base=["ok", false] tip=["ok", false]
+R3.limited.is_error: base=["ok", true] tip=["ok", true]
+R3.limited.api: base=["ok", true] tip=["ok", true]
+R3.limited.ok: base=["ok", false] tip=["ok", false]
+R3.limited.non_dict: base=["ok", false] tip=["ok", false]
+anomalies main broken base: (0, '<path>: 空の turn の block 0、裏で走った agent 0、承認後に人へ問い 1、待ちの poll 0', '')
+anomalies main broken tip: (0, '<path>: 空の turn の block 0、裏で走った agent 0、承認後に人へ問い 1、待ちの poll 0', '')
+anomalies agent broken base: (0, '<path>: 空の turn の block 0、裏で走った agent 0、承認後に人へ問い 0、待ちの poll 0', '')
+anomalies agent broken tip: (0, '<path>: 空の turn の block 0、裏で走った agent 0、承認後に人へ問い 0、待ちの poll 0', '')
+stop broken base: (0, 'block', '2026-12-10-game: 自走の異常（手順の約束から外れた動き）: 空の turn の block 1', '自走中の spec が完了の検査を通っていない。人に聞かずに続ける。spec の `- 範囲:` が含む段の操作（範囲が')
+stop broken tip: (0, 'block', '2026-12-10-game: 自走の異常（手順の約束から外れた動き）: 空の turn の block 1', '自走中の spec が完了の検査を通っていない。人に聞かずに続ける。spec の `- 範囲:` が含む段の操作（範囲が')
+tick broken base: (0, '', '')
+tick broken tip: (0, '', '')
+R4 pass
+
+cmd: state.json の regression（a2ce6fdd045e61d95efaf61fad304eac6e83904d）を tip と照合して回帰テストを省いた（command は spec の - 回帰テスト: と同じ、exit 0、passed 482、failed 0、error 0）
