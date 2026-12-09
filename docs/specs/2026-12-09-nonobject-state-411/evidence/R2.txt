@@ -1,0 +1,34 @@
+- commit: cc537ac0389e8678f443e7d09b4cc753b60a2339
+
+$ .venv/bin/python .autopilot-qa/check.py
+R1 pass
+R2 pass
+R3 pass
+
+（check.py は block した spec と相談役 2 段の起動の記録を作り、.autopilot-qa/r2_entry.py で base・tip の autopilot.main(["approve", <dir>, "--by", "前提を直した", "--by-advisor"]) を回す。r2_entry.py は advisor_approval.launches を包み、相談役の記録を読んだ直後に state.json を書き換える。以下は .autopilot-qa/out/check.log の R2 の行。approved は state.json に approved_by「前提を直した」が書かれたか）
+--- approve base array: rc=1 kept=True approved=False
+stderr:     at = (s.get("blocked") or {}).get("at") if s.get("phase") == "blocked" and isinstance(s.get("blocked"), dict) else None
+stderr: AttributeError: 'list' object has no attribute 'get'
+--- approve tip array: kept=True approved=False
+stdout: ERROR: 2026-12-09-game の state.json が読めない（ValueError）ので、block より前の否を数えられない
+stdout: RC=1
+--- approve base null: rc=1 approved=False
+stderr: AttributeError: 'NoneType' object has no attribute 'get'
+--- approve tip null: kept=True approved=False
+stdout: ERROR: 2026-12-09-game の state.json が読めない（ValueError）ので、block より前の否を数えられない
+stdout: RC=1
+--- approve base string: rc=1 approved=False
+stderr: AttributeError: 'str' object has no attribute 'get'
+--- approve tip string: kept=True approved=False
+stdout: ERROR: 2026-12-09-game の state.json が読めない（ValueError）ので、block より前の否を数えられない
+stdout: RC=1
+
+変異（拒否の条件を外す 1 か所: advisor_approval.py の `raise ValueError("state.json が object でない")` を `s = {}` に）:
+$ git apply .autopilot-qa/mut-R2-1.patch && perl -e 'alarm 200; exec @ARGV' -- .venv/bin/python -m pytest "plugins/spec-autopilot/tests/test_nonobject_state_411.py::test_approve_by_advisor_error_names_value_error_and_does_not_approve_when_the_state_json_becomes_an_array_while_counting_refusals" -q -p no:cacheprovider
+（変異の前: 1 passed in 2.12s）
+>       assert rc != 0 and f"ERROR: {d.name} の state.json が読めない（ValueError）ので、block より前の否を数えられない" in out, out
+E       AssertionError: dispatch を引き継がなかった: 前の巡に dispatch が無い
+E       assert (0 != 0)
+1 failed in 2.21s
+$ git apply -R .autopilot-qa/mut-R2-1.patch && git diff --quiet HEAD -- plugins/spec-autopilot/scripts/advisor_approval.py
+（戻した。印 .autopilot-qa/mut-R2-1.applied は消えた）

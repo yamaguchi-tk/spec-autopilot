@@ -37,6 +37,14 @@ def req_ids(text):
     return list(dict.fromkeys(m[0] for m in REQ.findall(body)))
 
 
+def load_object(d):
+    """load_state の結果が object（dict）でなければ ValueError にする（読めない state.json と同じ受け口に流す）。"""
+    s = load_state(d)
+    if not isinstance(s, dict):
+        raise ValueError("state.json が object でない")
+    return s
+
+
 def record(d, by, scope, reqs=None):
     """目的として承認した記録（時刻・要約・自走の範囲の節のハッシュ・親の要件の番号 reqs）を足す。書く直前に state.json を読み直し、goal のキーだけを変える。
     reqs は spec.md が追われないブランチへ切り替えた後も、親の要件を読むため（state.json は git が追わない）。
@@ -161,7 +169,7 @@ def parent_facts(parent):
     """親の (目的の承認の記録 or None, 親の要件の番号の `## 要件` の順のリスト or None)。読めなければ None（親が無い・壊れた）。
     親の spec.md が作業ツリーに無いときだけ、承認のときに goal の記録に残した reqs を使う。"""
     try:
-        g = load_state(parent).get("goal")
+        g = load_object(parent).get("goal")
         g = g if isinstance(g, dict) and isinstance(g.get("scope_sha256"), str) else None
     except (OSError, ValueError):
         g = None
@@ -178,7 +186,7 @@ def child_link(x):
         names, lines = parent_lines(x)
         return names, parse_reqs(lines[0]) if len(lines) == 1 else None
     try:
-        p = load_state(x).get("parent")
+        p = load_object(x).get("parent")
         if isinstance(p, dict) and isinstance(p.get("spec"), str) and valid_reqs(p.get("reqs")):
             return [p["spec"]], p["reqs"]
     except (OSError, ValueError):
@@ -205,7 +213,7 @@ def last_sibling_queued_at(d, name):
         if x.resolve() == d.resolve() or not (x / "state.json").is_file():
             continue
         try:
-            at = load_state(x).get("queued_at")
+            at = load_object(x).get("queued_at")
             if (child_link(x) or ([], None))[0] == [name] and isinstance(at, (int, float)) and not isinstance(at, bool):
                 times.append(float(at))
         except (OSError, ValueError):
@@ -260,10 +268,7 @@ def cover(parent):
             names, reqs = child_link(x) or ([], None)
             if names != [parent.name] or reqs is None:
                 continue
-            s = load_state(x)
-            if not isinstance(s, dict):
-                raise ValueError("state.json が object でない")
-            phase = s.get("phase")
+            phase = load_object(x).get("phase")
         except (OSError, ValueError) as e:  # UnicodeDecodeError・JSONDecodeError は ValueError
             unreadable.append((x.name, type_name(e)))
             continue
@@ -275,7 +280,7 @@ def cover(parent):
 def unreverted(child):
     """子 child の block の記録が、本番を戻していない（no_rollback を持つ）か。読めなければ False。"""
     try:
-        b = load_state(child).get("blocked")
+        b = load_object(child).get("blocked")
     except (OSError, ValueError):
         return False
     return isinstance(b, dict) and bool(b.get("no_rollback"))
@@ -285,7 +290,7 @@ def remaining(parent, session):
     """目的の spec（親）の、いま進める子と要件の ([discovery の子のディレクトリ名], [子の無い親の要件の番号])。
     R1 で断られた子（この子についての否が、親の目的の承認より後にある）は、残る子に数えない。親が discovery の目的の spec でなければ ([], [])。
     state.json が読めなければ OSError・ValueError、親の `## 要件` が読めなければ ValueError を投げる。"""
-    s = load_state(parent)
+    s = load_object(parent)
     g = s.get("goal")
     if s.get("phase") != "discovery" or not isinstance(g, dict):
         return [], []
@@ -330,7 +335,7 @@ def cmd(a):
     try:
         fcntl.flock(fd, fcntl.LOCK_EX)
         try:
-            s = load_state(d)
+            s = load_object(d)
         except (OSError, ValueError) as e:
             if isinstance(e, FileNotFoundError) and not os.path.lexists(d / "state.json"):
                 raise  # state.json の無いディレクトリは、enter が state.missing_line の 1 行にする（Issue 306）
