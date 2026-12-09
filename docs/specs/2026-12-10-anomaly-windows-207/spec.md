@@ -75,6 +75,8 @@
 ## 作り方
 since なしのときだけ、窓を approve の出力ごとに開き、Bash の tool_use のコマンドが `(?:autopilot\.py|\$\{?\w+\}?)["']?[ \t]+(?:done|block)[ \t]`（間は空白とタブだけ。改行をまたぐ loop の終わりの `done` に当てない） に当たる行で、その時点の件数を控え（id が文字列の tool_use だけ。id が文字列でない行は今までどおり読まずに数え続ける。tests/test_anomalies.py:445）、次の approve の出力か終わりで控え（無ければその時点の件数）を足す。失敗した done を回し直すと控えが上書きされるので、最後の done・block で閉じる。subagent の記録は、同じ session id に無ければ同じ project の別の id から読む。poll の判定は、引用符の中を消したコマンドに当てる。Agent・Task はどの型も今までどおり控え（裏の agent が走る間の人の発言を数えないため。transcript.py:233）、「裏で走った agent」の件数に入れるのは subagent_type が `spec-autopilot:` で始まるものだけにする（docs/adr/2026-12-10-anomaly-windows-207.md）。
 
+窓を閉じる印の決め方は docs/adr/2026-12-10-anomaly-windows-207-finish-mark.md で作り直した: 控えは、done・block の文（次の `;`・`&&`・`||`・`|`・改行まで）に `-h`・`--help` が無いときに取り、取り消すのは、出力に autopilot.py の done・block の subcommand の使い方の行（`usage: autopilot.py done …`・`usage: autopilot.py block …`）があり、`done: 承認から`・`blocked: R` が無いときだけにする。ほかの道具の usage とトップレベルの `usage: autopilot.py [-h]` は見ない。
+
 ## 要件と作り方
 | 要件 | 作り方 | 満たすか |
 |---|---|---|
