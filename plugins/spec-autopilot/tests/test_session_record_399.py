@@ -17,6 +17,7 @@ KINDS = [("deep", "RecursionError"), ('{"a": 1}', "ValueError")]
 
 def break_record(body, deep_text):
     f = Path(os.environ["SPEC_AUTOPILOT_HOME"]) / "sessions" / "s1.json"
+    f.parent.mkdir(parents=True, exist_ok=True)
     f.write_text(deep_text if body == "deep" else body, encoding="utf-8")
     return f
 

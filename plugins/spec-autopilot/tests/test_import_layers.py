@@ -214,7 +214,7 @@ def test_premise_grammar_and_at_start_live_in_premises_and_adr_error_in_consent_
     assert "adr_error" not in {n.attr for n in ast.walk(tree("light.py")) if isinstance(n, ast.Attribute) and isinstance(n.value, ast.Name) and n.value.id == "ap"}
 
 
-LOWER = {"state": {"load_state", "save_state", "read_specs"}, "out": {"report", "refuse"}, "session": {"session_file", "recorded_specs", "release"}}
+LOWER = {"state": {"load_state", "save_state", "read_specs"}, "out": {"report", "refuse"}, "session": {"session_file", "read_recorded", "release"}}
 
 
 def test_goal_does_not_import_or_name_autopilot_even_inside_functions():
@@ -428,7 +428,7 @@ def test_morning_functions_stay_within_the_complexity_target_except_the_moved_no
 
 
 ENTRIES = ("light.py", "lineup.py", "overnight.py")
-OWNERS = {"state": {"load_state", "save_state"}, "out": {"refuse", "report"}, "session": {"release", "recorded_specs"}, "building": {"sha"},
+OWNERS = {"state": {"load_state", "save_state"}, "out": {"refuse", "report"}, "session": {"release", "recorded_specs", "read_recorded"}, "building": {"sha"},
           "stages": {"stated_size", "COMMENT_BLOCK", "section", "repo_root", "git_lines", "SESSION_ID", "requirements"}}
 
 

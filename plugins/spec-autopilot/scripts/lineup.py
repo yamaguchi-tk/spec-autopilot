@@ -32,7 +32,7 @@ import stages  # noqa: E402
 import state  # noqa: E402
 from after import NEXT, after_name, pairs  # noqa: E402, F401（autopilot.py から使えるよう下の層に出した。light.py・テストが lineup.<名前> で読む）
 from building import begin, sha  # noqa: E402, F401
-from session import recorded_specs, release  # noqa: E402（引数・局所変数の session と重なるので名前で import する）
+from session import recorded_specs, release, unreadable_line  # noqa: E402（引数・局所変数の session と重なるので名前で import する）
 from stages import masked  # noqa: E402, F401（autopilot.py・overnight.py からも使えるよう下の層に出した。テストが lineup.masked で読む）
 
 WAITING = ("queued", "building", "wait")  # 依る spec がこの phase なら、まだ着手しない
@@ -193,7 +193,11 @@ def specs(session, tell=False):
     """(記録した spec と state の組, 飛ばした spec の名前の集合, 読めない spec の 1 行の list)。
     state.json の無い spec（ブランチを替えた・worktree を消した）は飛ばし、tell なら 1 行出す（Issue #375。自走中にも数えない）。
     state.json があるのに読めない spec（壊れた・dict でない）は自走中かもしれないので飛ばさず、呼び出し元が止まる。"""
-    rows, missing, bad = state.read_specs(recorded_specs(session))
+    try:
+        dirs = recorded_specs(session)
+    except (OSError, ValueError) as e:  # 記録が読めない（深い入れ子・並びでない）。読めない spec と同じく止まる
+        return [], set(), [unreadable_line(session, e)]
+    rows, missing, bad = state.read_specs(dirs)
     if tell:
         for d in missing:
             print(f"skipped: {shown(d)}（state.json が無い。ブランチか worktree を戻すまで行列から飛ばす）")
