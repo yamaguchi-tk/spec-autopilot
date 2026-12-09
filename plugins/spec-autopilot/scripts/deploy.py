@@ -84,32 +84,49 @@ def agent_cannot_rollback(text):
 WORKFLOW_NAME = re.compile(r"^name:[ \t]*(.+?)[ \t]*(?:#.*)?$", re.M)  # 字下げの無い最上位の `name:` だけ
 
 
+WORKFLOW_FILE = re.compile(r"\.ya?ml$")  # overnight.py の WORKFLOW_FILE と同じ。この名前を await はファイルとして照らす
+
+
 def workflow_names(root):
-    """repo の workflow の名前（gh の workflowName。`name:` が無ければ GitHub が付ける workflow のパス）と、
-    ファイル名・その幹からその名前への対応。.github/workflows が無ければ None（GitHub の外の repo では照らさない）。"""
+    """repo の workflow の ({表示名: [ファイル名…]}, {ファイル名とパス})。表示名は gh の workflowName
+    （`name:` の値。無ければ GitHub が付ける workflow のパス）。.github/workflows が無ければ None（GitHub の外の repo では照らさない）。"""
     w = Path(root) / ".github" / "workflows"
     if not w.is_dir():
         return None
-    names, by_file = set(), {}
-    for f in sorted(w.glob("*.y*ml")):
+    by_name, files = {}, set()
+    for f in sorted([*w.glob("*.yml"), *w.glob("*.yaml")]):
         m = WORKFLOW_NAME.search(f.read_text(encoding="utf-8", errors="replace"))
-        name = m.group(1).strip("'\"") if m else f".github/workflows/{f.name}"
-        names.add(name)
-        by_file[f.name] = by_file[f.stem] = name
-    return names, by_file
+        by_name.setdefault(m.group(1).strip("'\"") if m else f".github/workflows/{f.name}", []).append(f.name)
+        files |= {f.name, f".github/workflows/{f.name}"}
+    return by_name, files
+
+
+def _deploy_name_error(n, by_name, files):
+    """`- デプロイの確かめ:` の 1 つの名前の誤り（無ければ None）。await は .yml/.yaml で終わる名前をファイルの ID で、
+    ほかの名前を gh の workflowName で照らす。前者はファイル名・パスだけで、後者は当たるファイルが 1 つのときだけ通す。"""
+    head = f"自走の範囲の `- デプロイの確かめ:` の「{n}」は .github/workflows の"
+    if WORKFLOW_FILE.search(n):
+        return None if n in files else (head + "ファイル名にもパスにも当たらない"
+                                         "（.yml/.yaml で終わる名前は await がファイルとして照らし、`name:` の値は照らさない）")
+    hit = by_name.get(n, [])
+    if len(hit) == 1:
+        return None
+    if hit:
+        return (head + f"{len(hit)} つのファイル（{'・'.join(hit)}）の workflow の名前（`name:` の値）に当たる。"
+                "await は表示名の同じ run を全部数えるので、ファイル名で書く")
+    same_stem = sorted(f for fs in by_name.values() for f in fs if Path(f).stem == n)
+    return (head + "どのファイル名にも workflow の名前（`name:` の値）にも当たらない"
+            + (f"。ファイル名で書くなら {'・'.join(same_stem)}" if same_stem else ""))
 
 
 def deploy_check_lint(text, root):
-    """`- デプロイの確かめ:` の名前が workflow の名前にあるか。await --kind deploy は gh の workflowName で照らし、
-    承認の後は spec を直せないので、合わない名前は承認の前に止める（2026-11-26、ファイル名を書いて記録できなかった事例）。"""
+    """`- デプロイの確かめ:` の名前が、await で 1 つの workflow に決まるか。承認の後は spec を直せないので、
+    決まらない名前は承認の前に止める（2026-11-26、ファイル名を書いて記録できなかった事例。#373・#374）。"""
     known = workflow_names(root) if root else None
     if not known:
         return []
-    names, by_file = known
-    return [f"自走の範囲の `- デプロイの確かめ:` の「{n}」は .github/workflows の workflow の名前に無い"
-            "（await は gh の workflowName〔`name:` の値〕で照らす）"
-            + (f"。ファイル {n} の workflow の名前は `{by_file[n]}`" if n in by_file else "")
-            for n in deploy_workflows(text) if n not in names]
+    errors = (_deploy_name_error(n, *known) for n in deploy_workflows(text))
+    return [e for e in errors if e]
 
 
 # 値の形の検査: 行の名前 -> (誤りか, 誤りの文)。行があるときだけ、この順に見る

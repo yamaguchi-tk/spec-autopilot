@@ -138,7 +138,8 @@ class NotRequired(Exception):
 
 
 # 範囲: await --kind deploy の照合だけ。spec に .yml/.yaml で終わる名前（ファイル名かパス）があれば、その workflow の ID で run を照らす
-# 想定する脅威: 事故だけ（spec は人が承認したもの）。やらないこと: lint（deploy.py の deploy_check_lint）の判定は変えない
+# 想定する脅威: 事故だけ（spec は人が承認したもの）。lint（deploy.py の deploy_check_lint）は、この名前を同じ正規表現でファイル名・パスとして受け、
+# 表示名が 2 つ以上のファイルに当たるものを承認の前に止める（WORKFLOW_FILE は deploy.py のものと同じ）
 WORKFLOW_FILE = re.compile(r"\.ya?ml$")
 
 
