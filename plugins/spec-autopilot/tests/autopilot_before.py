@@ -44,6 +44,8 @@ def impact(root, start, text, commit=True, *, origin_word="init の時点"):
             continue
         if exists is False:
             errors.append(f"`- {role}:` の {path} が 照合の起点の commit {start[:12]}（{origin_word}）に無い（新しく作るなら `- 新規:` に書く）")
+            if role == "変える":
+                decl["paths"].add(path)  # #208: 書いた行は、起点に path が無くても書き漏れに数えない
             continue
         if role == "変える":
             decl["paths"].add(path)
