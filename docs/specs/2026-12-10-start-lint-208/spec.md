@@ -10,14 +10,16 @@ Issue #208 の 2 は、これを仕組み由来の block として挙げ、PR 28
 できあがると、依る spec は、依る spec の先端との突き合わせで初めて出る ERROR では止まらずに着手し、その ERROR を NOTE として出力に残す。main と評価役は、着手の出力でずれを知ったうえで進める。
 
 ## 要件
-- R1: 既存の repo で、`- 依る spec:` を書いた queued の spec を `lineup.py next` で着手するとき、着手の時点の lint の ERROR が、どれも承認の時点と同じ lint（依る spec の先端と突き合わせない lint）では出ないものなら、lineup.py はその spec を block にせずに着手し（phase が building になる）、その ERROR を 1 件ずつ `NOTE: 着手の時点の照合: <ERROR の文>` の行で標準出力に出す。
-- R2: R1 と同じ着手で、着手の時点の lint の ERROR のうち、承認の時点と同じ lint でも出るものが 1 件でもあれば、lineup.py は今までどおりその spec を block にし、理由を「着手の時点で lint が通らない: 」とその ERROR の並びにする。
+- R1: 既存の repo で、`- 依る spec:` を書いた queued の spec を `lineup.py next` で着手するとき、着手の時点の lint の ERROR が、どれも「承認の時点と同じ lint（依る spec の先端と突き合わせない lint）では出ず、文に照合の起点の種類「依る spec の先端」を含む」もの（依る spec の先端に名前・path が無い）なら、lineup.py はその spec を block にせずに着手し（phase が building になる）、その ERROR を 1 件ずつ `NOTE: 着手の時点の照合: <ERROR の文>（前の spec が作るはずのものが無い。tasks.md のタスクのメモに写す）` の行で標準出力に出す。
+- R2: R1 と同じ着手で、着手の時点の lint の ERROR のうち、R1 に当たらないもの（承認の時点と同じ lint でも出るもの、git の失敗・起点の欠け・大きさの食い違いなど、文に「依る spec の先端」を含まないもの）が 1 件でもあれば、lineup.py は今までどおりその spec を block にし、理由を「着手の時点で lint が通らない: 」と R1 に当たらない ERROR の並びにする。
 
 ## 非目標
 - 承認の時点の lint（`lint`・`approve`・`lint --queue`・`approve --queue`）の判定（今のまま）
 - 着手の時点で、承認し直した spec の申告 L を初回の合意として止めること（12/05 以降で 1 件。承認の時点と同じ lint でも出るので、R2 のとおり今のまま止める）
 - 依る spec の無い spec の着手（承認の時点と同じ照合の起点なので、出る ERROR は承認の時点と同じ。今のまま止める）
-- 着手の時点で数えた大きさ L の NOTE（2026-12-06-dep-start-l-note の挙動のまま）
+- 着手の時点で数えた大きさ L の NOTE（2026-12-06-dep-start-l-note の挙動のまま）。影響範囲の ERROR を R1 で NOTE にした着手では、lint が大きさを数えないので、大きさ L の NOTE は出ない（PR の分け方は、今までどおり done と `check --stage pr` の NOTE で知る）
+- 着手の NOTE を state.json や記録に残すこと（main が NOTE の行の指示どおり tasks.md のメモに写し、実装役と評価役は tasks.md で読む）
+- `autopilot.py lint` の判定と README.md の lint の説明（lint は今までどおり ERROR を出す。止めるかを変えるのは lineup.py の着手だけ）
 - spec.md か ADR の先頭が承認の後に変わったときの block と、依る spec の先端が読めないときの block（今のまま）
 
 ## 影響範囲
@@ -25,6 +27,13 @@ Issue #208 の 2 は、これを仕組み由来の block として挙げ、PR 28
 - 呼び出し元: plugins/spec-autopilot/scripts/lineup.py:348
 - 別の実装: plugins/spec-autopilot/scripts/autopilot.py:1020-1030
   - メモ: 依る spec の承認は `lint(d, at_approve=True, base=False)` で回す。着手の時点の「承認の時点と同じ lint」は同じ引数で回す
+- 変える: plugins/spec-autopilot/tests/test_origin_wording.py:24-31（test_next_names_the_dependency_tip_when_a_changed_name_is_not_there）
+  - メモ: R1 で block しなくなる。NOTE の行に起点の commit の sha と「依る spec の先端」があることを確かめる形に直す
+- 変える: plugins/spec-autopilot/tests/test_origin_wording.py:56-65（test_next_names_the_dependency_tip_for_a_premise_path_in_a_new_repo）
+  - メモ: 同上
+- 変える: plugins/spec-autopilot/references/existing-repo.md:7（全体）
+  - メモ: 「依る spec の先端に置き換わる」の後に、合わなくても着手は止めず NOTE にすることを括弧で足す。tests/context-budget.json の上限を足した字数だけ上げる
+- 変える: plugins/spec-autopilot/tests/context-budget.json:29（全体）
 - 変える: plugins/spec-autopilot/tests/test_lineup.py:1280-1297（test_next_still_blocks_a_dependent_spec_counted_large_when_another_lint_error_remains、test_next_blocks_a_dependent_spec_counted_large_when_a_premise_path_is_not_on_the_tip_of_the_dependency）
   - メモ: 2 本は R1 で振る舞いが変わる（block せずに着手し NOTE を出す）。R1 のテストに直す
 - 手本: plugins/spec-autopilot/tests/test_lineup.py:1247-1278
@@ -41,6 +50,7 @@ Issue #208 の 2 は、これを仕組み由来の block として挙げ、PR 28
 - 目的に届く: 12/05 以降の着手の時点の lint の block 6 件のうち、依る spec の先端との突き合わせによる 5 件は止まらなくなる。申告 L の 1 件は残る（非目標）
 - 運用: /autopilot の main が、まとめて承認の spec を `lineup.py next` で 1 本ずつ着手し、着手の出力の NOTE を読んで C の手順で進める
   - path: plugins/spec-autopilot/references/stages/b-agree.md:19
+  - path: plugins/spec-autopilot/scripts/lineup.py:180-182（着手の出力に NOTE の行を並べる。R1 の NOTE の行は、写す先を行の中で言う）
 - 普通のやり方: なし（この plugin の固有の検査）
 - 過去: 2026-12-06-dep-start-l-note は着手の時点の L だけを NOTE にし、ほかの ERROR は非目標として今のまま止めた。Issue #208 のコメント（12/04）は、PR 289 の後に数え直し、まだ出るなら着手の時点の判定を外す案から検討すると決めた。12/10 のコメントで数え直しの結果を書いた
 - 前提: 着手のとき lineup.py は `lint(d, at_approve=True, base=True)` を回し、ERROR があれば「着手の時点で lint が通らない」で block にする
@@ -53,13 +63,13 @@ Issue #208 の 2 は、これを仕組み由来の block として挙げ、PR 28
   - コマンド: `runs.jsonl の at が 12/05 以降で kind が block の行から、blocks の reason に「着手」を含むものを数える` → 6 件（前提の path 4・別の実装の名前 1・大きさ L 1）
 
 ## 作り方
-lineup.py の start で、着手の時点の lint（`base=True`）に ERROR があるときだけ、承認の時点と同じ lint（`base=False`）も回す。両方に出る ERROR があれば、それだけを理由に block にする。どれも `base=False` で出ないなら、block にせずに着手し、ERROR を `NOTE: 着手の時点の照合: ` を付けて着手の出力に出す（docs/adr/2026-12-10-start-lint-208.md）。
+lineup.py の start で、依る spec の着手（`dep is not None`）で着手の時点の lint（`base=True`）に ERROR があるときだけ、承認の時点と同じ lint（`base=False`）も回す。`base=False` に出ず、文に起点の種類 `premises.ORIGIN_TIP`（依る spec の先端）を含む ERROR を NOTE に回し、残りの ERROR が 1 件でもあれば、それだけを理由に block にする。残りが無ければ着手し、NOTE に回した ERROR を `NOTE: 着手の時点の照合: ` と写す先の案内を付けて着手の出力に出す。依る spec の無い着手は今のまま全部の ERROR で block にする（docs/adr/2026-12-10-start-lint-208.md）。
 
 ## 要件と作り方
 | 要件 | 作り方 | 満たすか |
 |---|---|---|
-| R1 | base=False で出ない ERROR は NOTE にして着手する | 全部 |
-| R2 | base=False でも出る ERROR だけで block にする | 全部 |
+| R1 | 依る spec の着手で、base=False で出ず起点が依る spec の先端の ERROR を NOTE にして着手する | 全部 |
+| R2 | R1 に当たらない ERROR だけで block にする | 全部 |
 
 ## QA の方向性
 | 要件 | 段 | 確かめ方 | 合格基準 |
