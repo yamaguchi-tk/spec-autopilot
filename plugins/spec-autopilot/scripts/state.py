@@ -75,14 +75,12 @@ def why(e):
 
 def read_specs(dirs, refuse=None):
     """spec のディレクトリの一覧を、(読めた (ディレクトリ, state) の list, state.json の無いディレクトリの list, 読めない (ディレクトリ, 例外) の list) に分ける。
-    無い（MISSING）は行列から飛ばす側、あるのに読めない（壊れた・dict でない・深い入れ子）は自走中かもしれないので止まる側。
+    無い（MISSING）は行列から飛ばす側、あるのに読めない（壊れた・object でない・深い入れ子）は自走中かもしれないので止まる側。
     refuse（理由の続きの文）があり、読めない spec があれば、その名前を書いた 1 行の ERROR で断る。"""
     rows, missing, broken = [], [], []
     for d in dirs:
         try:
             s = load_state(d)
-            if not isinstance(s, dict):
-                raise ValueError("dict でない")
         except MISSING:
             missing.append(d)
         except Exception as e:

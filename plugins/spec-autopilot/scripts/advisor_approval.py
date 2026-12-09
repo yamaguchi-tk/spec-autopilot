@@ -262,8 +262,6 @@ def reply_errors(session, since, d):
             excused += exc
     try:
         s = state.load_state(Path(d))
-        if not isinstance(s, dict):
-            raise ValueError("state.json が object でない")
     except (OSError, ValueError) as e:
         return errors + [f"{Path(d).name} の state.json が読めない（{state.why(e)}）ので、block より前の否を数えられない"], []
     at = (s.get("blocked") or {}).get("at") if s.get("phase") == "blocked" and isinstance(s.get("blocked"), dict) else None

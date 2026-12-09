@@ -139,8 +139,6 @@ def released(d, name):
     dep = Path(dep)
     try:
         ds = state.load_state(dep)
-        if not isinstance(ds, dict):
-            raise ValueError("dict でない")
     except state.MISSING:
         return []
     except Exception as e:  # read_specs と同じく、読めない形を並べない
@@ -192,7 +190,7 @@ def shown(d):
 def specs(session, tell=False):
     """(記録した spec と state の組, 飛ばした spec の名前の集合, 読めない spec の 1 行の list)。
     state.json の無い spec（ブランチを替えた・worktree を消した）は飛ばし、tell なら 1 行出す（Issue #375。自走中にも数えない）。
-    state.json があるのに読めない spec（壊れた・dict でない）は自走中かもしれないので飛ばさず、呼び出し元が止まる。"""
+    state.json があるのに読めない spec（壊れた・object でない）は自走中かもしれないので飛ばさず、呼び出し元が止まる。"""
     try:
         dirs = recorded_specs(session)
     except (OSError, ValueError) as e:  # 記録が読めない（深い入れ子・並びでない）。読めない spec と同じく止まる
