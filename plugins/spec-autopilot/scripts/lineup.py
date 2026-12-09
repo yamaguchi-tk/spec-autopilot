@@ -129,9 +129,6 @@ def fetch_origin(d):
         print(f"origin の fetch に失敗した（{why}）。手元の ref のまま着手の lint を続ける")
 
 
-MISSING = (FileNotFoundError, NotADirectoryError)  # state.json が無い（読めないとは分ける。specs・released で同じ集合）
-
-
 def released(d, name):
     """記録から外れた依る spec を、承認のときに書いた対から引く（対の先の名前が name と同じときだけ）。[(ディレクトリ, state)] か []。
     対が無い・対の先のディレクトリが消えた（state.json が無い）ときは []。対のファイルか対の先の state.json が壊れているときは、
@@ -144,10 +141,10 @@ def released(d, name):
         ds = state.load_state(dep)
         if not isinstance(ds, dict):
             raise ValueError("dict でない")
-    except MISSING:
+    except state.MISSING:
         return []
-    except Exception as e:  # specs と同じく、読めない形を並べない（RecursionError なども読めない理由にする）
-        raise ValueError(f"依る spec {name} の state.json が読めない（{type(e).__name__}）") from e
+    except Exception as e:  # read_specs と同じく、読めない形を並べない
+        raise ValueError(f"依る spec {name} の state.json が読めない（{state.why(e)}）") from e
     return [(dep, ds)]
 
 
@@ -196,22 +193,12 @@ def specs(session, tell=False):
     """(記録した spec と state の組, 飛ばした spec の名前の集合, 読めない spec の 1 行の list)。
     state.json の無い spec（ブランチを替えた・worktree を消した）は飛ばし、tell なら 1 行出す（Issue #375。自走中にも数えない）。
     state.json があるのに読めない spec（壊れた・dict でない）は自走中かもしれないので飛ばさず、呼び出し元が止まる。"""
-    rows, skipped, broken = [], set(), []
-    for d in recorded_specs(session):
-        try:
-            s = state.load_state(d)
-            if not isinstance(s, dict):
-                raise ValueError("dict でない")
-        except MISSING:
-            skipped.add(d.name)
-            if tell:
-                print(f"skipped: {shown(d)}（state.json が無い。ブランチか worktree を戻すまで行列から飛ばす）")
-            continue
-        except Exception as e:  # 読めない形を並べず、既定を止める側に倒す（RecursionError なども）
-            broken.append(f"ERROR: {shown(d)} の state.json が読めない（{type(e).__name__}）。自走中かもしれないので着手しない。直してから next を打ち直す")
-            continue
-        rows.append((d, s))
-    return rows, skipped, broken
+    rows, missing, bad = state.read_specs(recorded_specs(session))
+    if tell:
+        for d in missing:
+            print(f"skipped: {shown(d)}（state.json が無い。ブランチか worktree を戻すまで行列から飛ばす）")
+    broken = [f"ERROR: {shown(d)} の state.json が読めない（{state.why(e)}）。自走中かもしれないので着手しない。直してから next を打ち直す" for d, e in bad]
+    return rows, {d.name for d in missing}, broken
 
 
 def has_spec(d):
@@ -242,6 +229,14 @@ def demand(rows, over_budget):
         return (f"{'・'.join(d.name for d in building)} は予算の 2 倍を過ぎた。満たせない要件を autopilot.py block で記録してから、"
                 f"{NEXT} で次の spec に着手する（まとめて承認した spec が残っている）")
     return f"まとめて承認した spec が残っている。{NEXT} で次の spec に着手する（人に聞かずに続ける）"
+
+
+def reread(d):
+    """レビュー待ちを再開する直前に読み直した (state, ERROR の 1 行)。消えた・レビュー待ちでなくなったときは (None, None)（再開しない）。読めないときは (None, ERROR)。"""
+    rows, _, bad = state.read_specs([d])
+    if bad:
+        return None, f"ERROR: {shown(d)} の state.json が読めない（{state.why(bad[0][1])}）。自走中かもしれないので再開しない。直してから next を打ち直す"
+    return (rows[0][1] if rows and review_wait(rows[0][1]) else None), None
 
 
 def resume(d, s, why):
@@ -301,8 +296,13 @@ def cmd_next(a):
         return 1
     for d, s in rows:
         if review_wait(s) and approved(s["wait"]):
-            resume(d, s, "レビューの承認が付いた。マージから続ける（references/after-pr.md）")
-            return 0
+            s, err = reread(d)  # 承認の問い合わせの間に、state.json が消えた・書き換わった
+            if err:
+                print(err)
+                return 1
+            if s:
+                resume(d, s, "レビューの承認が付いた。マージから続ける（references/after-pr.md）")
+                return 0
     fetched = set()  # 1 回の next で repo ごとに 1 回だけ fetch する
     for d, _ in rows:
         cur, now_skipped, broken = specs(session)  # 前の spec の block で、依る spec の phase が変わっている
@@ -347,8 +347,13 @@ def cmd_next(a):
             return 0
     for d, s in rows:
         if review_wait(s):
-            resume(d, s, f"着手できる spec が残っていない。overnight.py await {d} --kind review --pr {s['wait']['pr']} で承認を待つ")
-            return 0
+            s, err = reread(d)  # 1 回目の読みの後に、state.json が消えた・書き換わった
+            if err:
+                print(err)
+                return 1
+            if s:
+                resume(d, s, f"着手できる spec が残っていない。overnight.py await {d} --kind review --pr {s['wait']['pr']} で承認を待つ")
+                return 0
     print("着手できる spec は無い")
     return 0
 

@@ -1578,12 +1578,14 @@ def test_stop_hook_blocks_once_when_the_record_is_broken(repo, tmp_path):
     assert '"block"' not in stop_hook(elsewhere, {"stop_hook_active": True}).stdout
 
 
-def test_stop_hook_blocks_when_recorded_spec_vanishes(repo, tmp_path):
+def test_stop_hook_does_not_stop_for_a_recorded_spec_whose_state_json_vanished_and_names_it_in_one_line(repo, tmp_path):
+    """#389: state.json が無い記録済みの spec は、lineup.py next と同じく飛ばし（読めない理由に数えない）、名前を知らせて放す。あるのに読めない spec は止める（test_lineup_missing_state.py）。"""
     d = approved(repo)
     (d / "state.json").unlink()
     elsewhere = tmp_path / "elsewhere"
     elsewhere.mkdir()
-    assert json.loads(stop_hook(elsewhere).stdout)["decision"] == "block"
+    out = json.loads(stop_hook(elsewhere).stdout)
+    assert out.get("decision") != "block" and d.name in out["systemMessage"] and "state.json が無い" in out["systemMessage"], out
 
 
 def test_stop_hook_output_survives_ascii_stdout(repo):

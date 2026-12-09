@@ -1,0 +1,28 @@
+- commit: b1bf85307843f0f268e8fcfab4a943681fb1452b
+
+一時の git repo で spec a・b を approve --queue し、a の state.json を消す・壊す（{broken・深い入れ子 200000 段の本物の RecursionError）してから、3 本目 c に lint --queue と approve --queue を回した。base は git archive c5ca09a6 の写し。worktree のパスは <worktree> に伏せた。
+
+$ python3 .autopilot-qa/check.py tip
+  [R3 無い spec: lint --queue と approve --queue が落ちずに通り、3 本目は queued] ok: {"lint_rc": 0, "approve_rc": 0, "phase": "queued", "approve_err": "NOTE: …\nqueued: 承認した。lineup.py next で承認した順に着手する（人の発言は要らない）\n"}
+  [R3 state.json が壊れた: approve --queue は 1 行の ERROR で断る] ok: {"rc": 1, "errors": ["ERROR: 2026-12-09-a の state.json が読めない（JSONDecodeError）。自走中かもしれないので、直してから打ち直す"], "phase": "discovery"}
+  [R3 state.json が壊れた: lint --queue は 1 行の ERROR で断る] ok: {"rc": 1, "errors": ["ERROR: 2026-12-09-a の state.json が読めない（JSONDecodeError）。自走中かもしれないので、直してから打ち直す"], "phase": "discovery"}
+  [R3 state.json が深い入れ子: approve --queue は 1 行の ERROR で断る] ok: {"rc": 1, "errors": ["ERROR: 2026-12-09-a の state.json が読めない（RecursionError）。自走中かもしれないので、直してから打ち直す"], "phase": "discovery"}
+  [R3 state.json が深い入れ子: lint --queue は 1 行の ERROR で断る] ok: {"rc": 1, "errors": ["ERROR: 2026-12-09-a の state.json が読めない（RecursionError）。自走中かもしれないので、直してから打ち直す"], "phase": "discovery"}
+R3 pass
+（終了コード 0）
+
+$ python3 .autopilot-qa/check.py base
+  [R3 無い spec: lint --queue と approve --queue が落ちずに通り、3 本目は queued] NG: {"lint_rc": 1, "approve_rc": 1, "phase": "discovery", "approve_err": "…FileNotFoundError: [Errno 2] No such file or directory: '<worktree>/.autopilot-qa/work/base/r3a/repo/docs/specs/2026-12-09-a/state.json'"}
+  [R3 state.json が壊れた: approve --queue は 1 行の ERROR で断る] NG: {"rc": 1, "errors": [], "tail": "…json.decoder.JSONDecodeError: Expecting property name enclosed in double quotes: line 1 column 2 (char 1)\n"}
+  [R3 state.json が壊れた: lint --queue は 1 行の ERROR で断る] NG: {"rc": 1, "errors": [], "tail": "…json.decoder.JSONDecodeError: …"}
+  [R3 state.json が深い入れ子: approve --queue は 1 行の ERROR で断る] NG: {"rc": 1, "errors": [], "tail": "…RecursionError: Stack overflow (used 16352 kB) while decoding a JSON array from a unicode string\n"}
+  [R3 state.json が深い入れ子: lint --queue は 1 行の ERROR で断る] NG: {"rc": 1, "errors": [], "tail": "…RecursionError: Stack overflow …"}
+（終了コード 1）
+
+変異（拒否の条件を外す）: ahead_minutes の read_specs から refuse の引数を外す patch を当てて証拠のテストを回し、戻した。
+$ git apply .autopilot-qa/mut-R3-1.patch && python3 -m pytest plugins/spec-autopilot/tests/test_lineup_missing_state.py::test_queue_refuses_with_one_error_line_naming_the_spec_whose_state_json_cannot_be_read -q -p no:randomly; git apply -R .autopilot-qa/mut-R3-1.patch
+（変異の前: 6 passed）
+plugins/spec-autopilot/tests/test_lineup_missing_state.py:179: AssertionError
+6 failed in 16.33s
+$ git diff --quiet HEAD -- plugins && echo clean
+clean

@@ -118,6 +118,18 @@ def test_wakes_a_session_with_queued_specs_and_nothing_building(repo, bin_dir):
     assert len(calls(bin_dir, "claude", 1)) == 1 and woken() == ["s1"]
 
 
+def test_wakes_a_session_when_one_recorded_spec_has_no_state_json_and_another_is_queued(repo, bin_dir):
+    """#389: state.json の無い記録済みの spec は、lineup.py next が飛ばすので、見回り役も読めない理由にせず、残る queued の spec のために起こす。"""
+    a, b = init_spec(repo, "a"), init_spec(repo, "b")
+    user_says(repo)
+    for d in (a, b):
+        assert run(repo, "approve", str(d), "--by", "OK", "--queue").returncode == 0
+    (a / "state.json").unlink()
+    host(repo)
+    watch(bin_dir)
+    assert len(calls(bin_dir, "claude", 1)) == 1 and woken() == ["s1"]
+
+
 def test_does_not_wake_a_session_that_only_has_the_goal_demand(repo, bin_dir, tmp_path):
     """目的の spec の残りの子の求め（R2）は、人の返事待ちで止まったセッションを起こし続けないよう、見回り役は読まない。"""
     from test_goal_child import child_spec, parent_goal

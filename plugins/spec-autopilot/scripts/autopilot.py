@@ -59,7 +59,7 @@ import morning  # noqa: E402（overnight.py から出した朝の報告と通知
 import review_rules  # noqa: E402（overnight.py から出した review の前提の判定。stages・deploy だけを import する下の層）
 from out import refuse, report  # noqa: E402（goal.py が autopilot に依らないよう下の層に移した名前。テストは autopilot.<名前> で使い続ける）
 from session import open_record, recorded_specs, release, session_file  # noqa: E402
-from state import approver_line, enter, load_state, missing_line, save_state  # noqa: E402
+from state import approver_line, enter, load_state, missing_line, read_specs, save_state  # noqa: E402
 from waits import running_other, take_over  # noqa: E402（自走を引き受けるセッションの記録。light.py は waits.take_over で使う）
 from transcript import _iso_epoch, anomaly_line, cmd_anomalies, done_anomalies, done_usage, transcript_lines, usage_line  # noqa: E402
 
@@ -1002,7 +1002,7 @@ def session_of(d):
 
 
 def ahead_minutes(d):  # このセッションで d の前に並ぶ spec（queued と building）の見込みの合計。lint --queue と approve --queue が使う
-    return sum(queue_minutes(x) for x in recorded_specs(session_of(d)) if x.resolve() != d.resolve() and load_state(x).get("phase") in ("queued", "building"))
+    return sum(queue_minutes(x) for x, s in read_specs(recorded_specs(session_of(d)), "自走中かもしれないので、直してから打ち直す")[0] if x.resolve() != d.resolve() and s.get("phase") in ("queued", "building"))
 
 
 def dependency_dirs(d, name, session):

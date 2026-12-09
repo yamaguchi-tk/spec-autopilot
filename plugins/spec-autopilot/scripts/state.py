@@ -52,8 +52,43 @@ def enter(fn, a, detached_ok=False):
         sys.exit(missing_line(d))
 
 
+MISSING = (FileNotFoundError, NotADirectoryError)  # state.json が無い（読めないとは分ける。read_specs・lineup.released で同じ集合）
+
+
 def load_state(d):
-    return json.loads((d / "state.json").read_text(encoding="utf-8"))
+    """state.json を読む。読めない形は OSError か ValueError で上げる（深い入れ子の RecursionError などは、元の型名を入れた ValueError に包む）。"""
+    try:
+        return json.loads((d / "state.json").read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        raise
+    except Exception as e:
+        raise ValueError(f"state.json が読めない（{type(e).__name__}）") from e
+
+
+def why(e):
+    """読めない理由の型名（load_state が包んだ RecursionError などは、元の型名）。"""
+    return type(e.__cause__ or e).__name__
+
+
+def read_specs(dirs, refuse=None):
+    """spec のディレクトリの一覧を、(読めた (ディレクトリ, state) の list, state.json の無いディレクトリの list, 読めない (ディレクトリ, 例外) の list) に分ける。
+    無い（MISSING）は行列から飛ばす側、あるのに読めない（壊れた・dict でない・深い入れ子）は自走中かもしれないので止まる側。
+    refuse（理由の続きの文）があり、読めない spec があれば、その名前を書いた 1 行の ERROR で断る。"""
+    rows, missing, broken = [], [], []
+    for d in dirs:
+        try:
+            s = load_state(d)
+            if not isinstance(s, dict):
+                raise ValueError("dict でない")
+        except MISSING:
+            missing.append(d)
+        except Exception as e:
+            broken.append((d, e))
+        else:
+            rows.append((d, s))
+    if refuse and broken:
+        sys.exit("ERROR: " + "・".join(f"{d.name} の state.json が読めない（{why(e)}）" for d, e in broken) + "。" + refuse)
+    return rows, missing, broken
 
 
 def save_state(d, s):

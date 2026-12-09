@@ -29,7 +29,7 @@ def pairs():
         return {}
     try:
         v = json.loads(f.read_text(encoding="utf-8"))
-    except (OSError, ValueError) as e:
+    except Exception as e:  # 深い入れ子の RecursionError なども、読めない形として ValueError に包む
         raise ValueError(f"{f.name} が読めない（{type(e).__name__}）") from e  # block の理由は state.json に入るので、パスは書かず名前だけ
     if not isinstance(v, dict) or not all(isinstance(k, str) and isinstance(x, str) for k, x in v.items()):
         raise ValueError(f"{f.name} の形が読めない")
