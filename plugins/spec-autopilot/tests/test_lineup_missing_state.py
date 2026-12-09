@@ -9,7 +9,7 @@ from pathlib import Path
 
 import pytest
 
-from test_autopilot import PLUGIN, repo, run, state, user_says  # noqa: F401
+from test_autopilot import PLUGIN, context, repo, run, session_start, state, user_says  # noqa: F401
 from test_lineup import (building_with_pr, decision, dependent_pair, finish, line, queue, set_phase, spec,  # noqa: F401
                          waits_with)
 from test_overnight import gh  # noqa: F401
@@ -296,3 +296,19 @@ def test_reapproving_after_a_block_says_the_wait_was_not_cleared_and_goes_on_whe
     out = r.stdout + r.stderr
     assert r.returncode == 0 and "Traceback" not in r.stderr, out
     assert state(a)["phase"] == "building" and "NOTE" in out and "消していない" in out, out
+
+
+# --- #401: SessionStart も、state.json の無い記録済みの spec を lineup.py next と同じ扱いで知らせる ---
+
+def test_session_start_names_a_recorded_spec_without_state_json_as_skipped_like_lineup_next(repo):
+    a, b = two_queued_first_without_state(repo)
+    text = context(session_start(repo))
+    assert f"skipped: {a.name}（state.json が無い。ブランチか worktree を戻すまで行列から飛ばす）" in text, text
+    assert "直してから続ける" not in text and str(b) in text, text
+
+
+def test_session_start_still_asks_to_fix_a_recorded_spec_whose_state_json_exists_but_is_deeply_nested(repo, deep):
+    a, b = two_queued_first_without_state(repo)
+    (a / "state.json").write_text(deep, encoding="utf-8")
+    text = context(session_start(repo))
+    assert f"{a}: state.json か成果物が読めない（RecursionError）。直してから続ける" in text, text
