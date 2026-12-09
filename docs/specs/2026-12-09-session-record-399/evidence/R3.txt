@@ -1,0 +1,13 @@
+- commit: 14a4ef9f106c68f5b266f6a27d476695491f78a9
+
+R1 と同じ実物の記録で、hooks/stop.py に停止の入力（session_id s1）を子のプロセスで渡した。
+
+$ python3 .autopilot-qa/check.py
+  [tip] R3 ok: deep: decision=block reason_part='い）。\n\nこのセッションの spec の記録が読めない（RecursionError）'
+  [tip] R3 ok: notlist: decision=block reason_part='い）。\n\nこのセッションの spec の記録が読めない（ValueError）'
+R3 pass
+
+base も同じく止める（今までどおり）:
+$ python3 .autopilot-qa/check.py .autopilot-qa/base/plugins/spec-autopilot
+  [base] R3 ok: deep: decision=block
+  [base] R3 ok: notlist: decision=block

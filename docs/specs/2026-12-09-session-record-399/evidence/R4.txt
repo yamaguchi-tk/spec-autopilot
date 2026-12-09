@@ -1,0 +1,12 @@
+- commit: 14a4ef9f106c68f5b266f6a27d476695491f78a9
+
+a・b を queue → lineup.py next で a に着手 → autopilot.py block a --outside → sessions/s1.json を実物の深い入れ子（'[' 200000 個）にし → 人の発言 → autopilot.py approve a --by OK を子のプロセスで回した。
+
+$ python3 .autopilot-qa/check.py
+  [tip] R4 ok: deep reapprove: rc=0 traceback=False phase=building record=['2026-12-09-a'] tail=approved: 予算 30 分。ここから自走する
+R4 pass
+
+base（承認し直しの後も記録は深い入れ子のまま残り、検査が記録を読むところで落ちる）:
+$ python3 .autopilot-qa/check.py .autopilot-qa/base/plugins/spec-autopilot
+RecursionError: Stack overflow (used 16352 kB) while decoding a JSON array from a unicode string
+rc=1

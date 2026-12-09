@@ -161,10 +161,12 @@ def find_root(start):
 
 def recorded(autopilot, payload, unreadable):
     """このセッションが自走を引き受けた spec（Stop hook が止める理由にするのはこれだけ）。"""
+    from session import recorded_specs
+
     try:
-        return _unique(autopilot.recorded_specs(payload.get("session_id")), unreadable)
+        return _unique(recorded_specs(payload.get("session_id")), unreadable)
     except Exception as e:
-        unreadable.append(f"このセッションの spec の記録が読めない（{type(e).__name__}）")
+        unreadable.append(f"このセッションの spec の記録が読めない（{why(e)}）")
         return []
 
 

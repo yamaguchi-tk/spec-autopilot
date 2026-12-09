@@ -1,0 +1,16 @@
+- commit: 14a4ef9f106c68f5b266f6a27d476695491f78a9
+
+実物の深い入れ子（'[' 200000 個）と {"a": 1} の記録で、discovery の spec c に autopilot.py approve --queue と lint --queue を子のプロセスで回した。
+
+$ python3 .autopilot-qa/check.py
+  [tip] R2 ok: deep approve --queue: rc=1 traceback=False errors=['ERROR: このセッションの spec の記録が読めない（RecursionError）: <worktree>/.autopilot-qa/tmp/tip-2/.autopilot-home/sessions/s1.json。自走中の spec が分からないので進めない。記録の中身を直してから打ち直す'] phase=discovery
+  [tip] R2 ok: deep lint --queue: rc=1 traceback=False errors=['ERROR: このセッションの spec の記録が読めない（RecursionError）: ...'] phase=discovery
+  [tip] R2 ok: notlist approve --queue: rc=1 traceback=False errors=['ERROR: このセッションの spec の記録が読めない（ValueError）: ...'] phase=discovery
+  [tip] R2 ok: notlist lint --queue: rc=1 traceback=False errors=['ERROR: このセッションの spec の記録が読めない（ValueError）: ...'] phase=discovery
+R2 pass
+
+$ python3 .autopilot-qa/check.py .autopilot-qa/base/plugins/spec-autopilot
+  [base] R2 NG: deep approve --queue: rc=1 traceback=True errors=[] phase=discovery tail=RecursionError: Stack overflow (used 16352 kB) while decoding a JSON array from a unicode string
+  [base] R2 NG: deep lint --queue: rc=1 traceback=True errors=[] phase=discovery tail=RecursionError: Stack overflow ...
+  [base] R2 NG: notlist approve --queue: rc=1 traceback=True errors=[] phase=discovery tail=ValueError: <worktree>/.autopilot-qa/tmp/base-5/.autopilot-home/sessions/s1.json の形が読めない
+  [base] R2 NG: notlist lint --queue: rc=1 traceback=True errors=[] phase=discovery tail=ValueError: ... の形が読めない
