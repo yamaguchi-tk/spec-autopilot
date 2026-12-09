@@ -509,6 +509,70 @@ def test_next_keeps_a_spec_without_spec_md_on_this_branch_queued_with_the_reason
     assert state(b)["phase"] == "building"
 
 
+def test_next_skips_a_recorded_spec_without_state_json_with_the_reason_and_starts_the_following_one(repo):
+    """Issue 375: 記録した spec の state.json が無い（ブランチを替えた・worktree を消した）と traceback で落ち、残りも止まる。
+    どの spec かと理由を 1 行出して飛ばし、次の spec に着手する。
+    範囲: lineup.py の specs（next の行列の読み方）。想定する脅威: 事故（ブランチの切り替え・worktree の削除）だけ。
+    やらないこと: Stop hook・autopilot.py など、ほかの記録の読み手は直さない。"""
+    a, b = spec(repo, "a"), spec(repo, "b")
+    queue(repo, a, b)
+    (a / "state.json").unlink()
+    r = line(repo, "next")
+    assert r.returncode == 0, r.stdout + r.stderr
+    assert "Traceback" not in r.stderr, r.stderr
+    assert any(a.name in x and "state.json" in x for x in r.stdout.splitlines()), r.stdout
+    assert state(b)["phase"] == "building"
+
+
+@pytest.mark.parametrize("body", ["{broken", "[]", "", "null", "dir"], ids=["broken", "not_dict", "empty", "null", "a_directory"])
+def test_next_stops_without_starting_anything_when_a_recorded_state_json_is_unreadable(repo, body):
+    """state.json があるのに読めない（壊れた・dict でない・ディレクトリ）spec は自走中かもしれないので、飛ばさずに ERROR の 1 行で止まる（traceback にしない）。"""
+    a, b = spec(repo, "a"), spec(repo, "b")
+    queue(repo, a, b)
+    (a / "state.json").unlink()
+    if body == "dir":
+        (a / "state.json").mkdir()
+    else:
+        (a / "state.json").write_text(body, encoding="utf-8")
+    r = line(repo, "next")
+    assert r.returncode == 1 and "Traceback" not in r.stderr, r.stdout + r.stderr
+    assert any(x.startswith("ERROR") and a.name in x and "state.json" in x for x in r.stdout.splitlines()), r.stdout
+    assert state(b)["phase"] == "queued"
+
+
+def test_next_skips_a_recorded_spec_whose_directory_became_a_file(repo):
+    """記録したパスがファイルになった（NotADirectoryError）spec も、state.json が無い spec と同じく飛ばす。"""
+    a, b = spec(repo, "a"), spec(repo, "b")
+    queue(repo, a, b)
+    shutil.rmtree(a)
+    a.write_text("", encoding="utf-8")
+    r = line(repo, "next")
+    assert r.returncode == 0 and "Traceback" not in r.stderr, r.stdout + r.stderr
+    assert any(x.startswith("skipped") and a.name in x for x in r.stdout.splitlines()), r.stdout
+    assert state(b)["phase"] == "building"
+
+
+def test_next_keeps_the_spec_depending_on_a_skipped_spec_queued_with_the_reason_until_it_returns(repo):
+    """依る spec の state.json が無いときは、戻らない block にせず、その理由で queued のまま待たせる。戻して依る spec が終われば着手する。"""
+    subprocess.run([*GIT, "commit", "-q", "--allow-empty", "-m", "c0"], cwd=repo, check=True)
+    a = spec(repo, "a")
+    queue(repo, a)
+    b = spec(repo, "b", after=a, size="M")
+    queue(repo, b)
+    saved = (a / "state.json").read_text(encoding="utf-8")
+    (a / "state.json").unlink()
+    r = line(repo, "next")
+    assert r.returncode == 0 and "Traceback" not in r.stderr, r.stdout + r.stderr
+    assert state(b)["phase"] == "queued", state(b)
+    waits_with(b, "state.json")
+    assert a.name in state(b)["waiting_on"]["reason"]
+    (a / "state.json").write_text(saved, encoding="utf-8")
+    set_phase(a, phase="done", done_at=time.time())
+    r = line(repo, "next")
+    assert r.returncode == 0, r.stdout + r.stderr
+    assert state(b)["phase"] == "building" and not state(b).get("waiting_on"), state(b)
+
+
 def test_next_waits_on_the_missing_spec_md_before_the_blocked_dependency(repo):
     """spec.md の無い spec に block の依る spec があっても、知らせ（spec.md を読む）に届く前に spec.md の理由で待たせる。"""
     a = spec(repo, "a")
@@ -949,13 +1013,65 @@ def test_next_keeps_queued_when_the_pair_written_at_the_queue_names_another_spec
     waits_with(b, "2026-01-01-no-such-spec")
 
 
-def test_next_blocks_when_the_dependency_directory_of_the_pair_is_gone(repo, tmp_path):
+@pytest.mark.parametrize("as_file", [False, True], ids=["removed", "became_a_file"])
+def test_next_blocks_when_the_dependency_directory_of_the_pair_is_gone(repo, tmp_path, as_file):
+    """記録から外れた依る spec の state.json が無い（ディレクトリが消えた・ファイルになった）ときは、戻らない待ちとして、その事実を理由に block する。"""
     a, b = dependent_pair(repo, tmp_path, True)
     finish(repo, a)
     shutil.rmtree(a)
+    if as_file:
+        a.write_text("", encoding="utf-8")
     r = line(repo, "next")
     assert r.returncode == 0, r.stdout + r.stderr
-    assert state(b)["phase"] == "blocked" and a.name in state(b)["blocked"]["reason"]
+    reason = state(b)["blocked"]["reason"]
+    assert state(b)["phase"] == "blocked" and a.name in reason and "state.json が無い" in reason and "1 本に決められない" not in reason, reason
+
+
+@pytest.mark.parametrize("how", ["broken", "removed"])
+def test_next_reads_each_row_again_when_a_state_json_changes_after_the_first_read(repo, monkeypatch, how):
+    """1 回目の読みの後に state.json が壊れたら、何にも着手せずに ERROR で止まる。消えたら、それを飛ばし、それに依る spec を待たせる。"""
+    sys.path.insert(0, str(PLUGIN / "scripts"))
+    import lineup
+
+    subprocess.run([*GIT, "commit", "-q", "--allow-empty", "-m", "c0"], cwd=repo, check=True)
+    a = spec(repo, "a")
+    queue(repo, a)
+    b = spec(repo, "b", after=a, size="M")
+    queue(repo, b)
+    real, calls = lineup.specs, []
+
+    def change_after_first(session, tell=False):
+        got = real(session, tell)
+        calls.append(1)
+        if len(calls) == 1:
+            if how == "broken":
+                (a / "state.json").write_text("{broken", encoding="utf-8")
+            else:
+                (a / "state.json").unlink()
+        return got
+
+    monkeypatch.setattr(lineup, "specs", change_after_first)
+    r = line(repo, "next")
+    assert "Traceback" not in r.stderr, r.stdout + r.stderr
+    if how == "broken":
+        assert r.returncode == 1 and any(x.startswith("ERROR") and a.name in x for x in r.stdout.splitlines()), r.stdout
+        assert state(b)["phase"] == "queued"
+    else:
+        assert r.returncode == 0, r.stdout + r.stderr
+        assert any(x.startswith("skipped") and a.name in x for x in r.stdout.splitlines()), r.stdout
+        assert state(b)["phase"] == "queued"
+        waits_with(b, "state.json")
+
+
+def test_next_stops_on_a_deeply_nested_state_json_without_a_traceback(repo):
+    """深い入れ子の state.json も ERROR の 1 行で止まる（今の Python の json.loads は JSONDecodeError を上げる。版で RecursionError になっても、specs は Exception で受ける）。"""
+    a, b = spec(repo, "a"), spec(repo, "b")
+    queue(repo, a, b)
+    (a / "state.json").write_text("[" * 100000, encoding="utf-8")
+    r = line(repo, "next")
+    assert r.returncode == 1 and "Traceback" not in r.stderr, r.stdout + r.stderr
+    assert any(x.startswith("ERROR") and a.name in x for x in r.stdout.splitlines()), r.stdout
+    assert state(b)["phase"] == "queued"
 
 
 def test_demand_does_not_count_a_dependent_spec_whose_dependency_directory_of_the_pair_is_gone(repo, tmp_path):
