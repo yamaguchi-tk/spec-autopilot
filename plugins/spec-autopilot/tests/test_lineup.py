@@ -1305,7 +1305,7 @@ def test_next_starts_a_dependent_spec_with_a_note_when_a_premise_path_is_not_on_
     notes = tip_notes(r.stdout)
     assert len(notes) == 1 and "src/nowhere.js" in notes[0] and "依る spec の先端" in notes[0], r.stdout
     assert "照合の起点の commit " + state(b)["start"][:12] in notes[0] and notes[0].endswith(TIP_NOTE_END), notes[0]
-    assert "NOTE: 大きさが L になった" not in r.stdout
+    assert "NOTE: 大きさが L になった" in r.stdout  # 前提の path の ERROR では lint は大きさを数える（数えないのは影響範囲の ERROR のとき）
 
 
 # --- レビュー待ち ---
