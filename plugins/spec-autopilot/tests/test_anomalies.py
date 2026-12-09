@@ -729,12 +729,12 @@ def test_cli_counts_a_poll_by_the_command_not_by_the_words_inside_quotes(repo, t
     assert counts_of(anomalies(repo, path))["待ちの poll"] == polls
 
 
-def launch_as(tid, subagent_type, background, agent):
+def launch_as(tid, subagent_type, background, agent, ago=30):
     inp = {"description": "x", "prompt": "y", "subagent_type": subagent_type, "run_in_background": background}
     inp = {k: v for k, v in inp.items() if v is not None}
-    res = {**result(tid, "Async agent launched successfully."),
+    res = {**result(tid, "Async agent launched successfully.", ago=ago),
            "toolUseResult": {"isAsync": True, "status": "async_launched", "agentId": agent}}
-    return [tool("Agent", inp, tid=tid), res]
+    return [tool("Agent", inp, ago=ago, tid=tid), res]
 
 
 def test_cli_counts_only_spec_autopilot_agents_as_the_agents_that_ran_in_the_background(repo, tmp_path):
@@ -751,3 +751,44 @@ def test_cli_does_not_count_the_human_while_an_agent_of_another_plugin_runs_in_t
     agent_rows(path, "r1", 0)
     counts = counts_of(anomalies(repo, path))
     assert counts["承認後に人へ問い"] == 0 and counts["裏で走った agent"] == 0
+
+
+# --- 評価役の指摘: done・block の見分け方が、実行でないコマンド（help・使い方の誤り）に当たらない（#207） ---
+
+USAGE = "usage: autopilot.py block [-h] --req REQ --reason REASON --evidence EVIDENCE\n                          dir\nautopilot.py block: error: the following arguments are required: --req"
+
+
+@pytest.mark.parametrize("command", ['python3 "$P/autopilot.py" block --help', 'python3 "$P/autopilot.py" done -h', "python3 $A block -h",
+                                     'python3 "$P/autopilot.py" done --help | head -5'])
+def test_cli_does_not_close_the_run_at_a_help_command(repo, tmp_path, command):
+    path = transcript(tmp_path, *approve_rows(), ask("q1"), *finish("h1", command, "usage: autopilot.py done [-h] dir"), ask("q2"))
+    assert counts_of(anomalies(repo, path))["承認後に人へ問い"] == 2
+
+
+def test_cli_does_not_close_the_run_at_a_usage_error(repo, tmp_path):
+    path = transcript(tmp_path, *approve_rows(), ask("q1"),
+                      *finish("u1", 'python3 "$P/autopilot.py" block docs/specs/x', USAGE), ask("q2"))
+    assert counts_of(anomalies(repo, path))["承認後に人へ問い"] == 2
+
+
+def test_cli_keeps_the_earlier_done_when_a_later_done_only_printed_the_usage(repo, tmp_path):
+    path = transcript(tmp_path, *approve_rows(), ask("q1"), *finish("d1", DONE_FORMS[0]), ask("q2"),
+                      *finish("u1", "python3 $A done", USAGE), ask("q3"))
+    assert counts_of(anomalies(repo, path))["承認後に人へ問い"] == 2
+
+
+def test_cli_still_closes_the_run_at_a_done_that_failed_with_an_error(repo, tmp_path):
+    path = transcript(tmp_path, *approve_rows(), ask("q1"), *finish("d1", DONE_FORMS[0], "ERROR: R1 の証拠が無い"), ask("q2"))
+    assert counts_of(anomalies(repo, path))["承認後に人へ問い"] == 1
+
+
+def test_done_does_not_count_an_agent_of_another_plugin_as_one_that_ran_in_the_background(repo, tmp_path):
+    path = transcript(tmp_path)
+    d = approved(repo)
+    prompt_with_transcript(repo, path)
+    with path.open("a", encoding="utf-8") as f:
+        for row in launch_as("g1", "debug-and-review:independent-reviewer", True, "r1", ago=-2):
+            f.write(json.dumps(row, ensure_ascii=False) + "\n")
+    make_done(repo, d)
+    r = run(repo, "done", str(d))
+    assert r.returncode == 0 and "異常: なし" in r.stdout, r.stdout
