@@ -806,3 +806,26 @@ def test_done_does_not_count_an_agent_of_another_plugin_as_one_that_ran_in_the_b
 def test_cli_closes_the_run_when_the_help_is_in_another_statement_than_done_or_block(repo, tmp_path, command, text):
     path = transcript(tmp_path, *approve_rows(), ask("q1"), *finish("d1", command, text), ask("q2"))
     assert counts_of(anomalies(repo, path))["承認後に人へ問い"] == 1
+
+
+# --- 評価役の 3 巡目の指摘: 控えを取り消すのは、autopilot.py の done・block の使い方の行だけ（#207） ---
+
+TOP_USAGE = "usage: autopilot.py [-h]\n                    {init,done,status,approve,block,anomalies} ..."
+GREP_USAGE = "usage: grep [-abcdDEFGHhIiJLlMmnOopqRSsUVvwXxZz] [-A num] [-B num] [-C[num]]"
+
+
+@pytest.mark.parametrize("command, text, asks", [
+    # 出力を切った done の後ろの文で、autopilot.py のトップレベルの help を見る（done の行は tail で切れている）
+    ('python3 "$P/autopilot.py" done docs/specs/x | tail -5; python3 "$P/autopilot.py" --help 2>&1 | head -30',
+     f"  R1: pass\n  R2: pass\nPR: #1\n次: マージ\n\n{TOP_USAGE}", 1),
+    # 出力を切った block の後ろの文で、別の道具の help を見る
+    ("python3 $A block $D --req R1 --reason x --evidence y 2>&1 | tail -1; grep --help", f"  R1: x\n{GREP_USAGE}", 1),
+    # 改行で続けた block の help は、block の使い方の行で取り消す
+    ("python3 $A block \\\n  --help", "usage: autopilot.py block [-h] --req REQ --reason REASON --evidence EVIDENCE\n                          dir", 2),
+    # 使い方を誤った done は、後ろの文が別の道具の usage を出しても、done の使い方の行で取り消す
+    ("python3 $A done 2>&1; grep --help",
+     f"usage: autopilot.py done [-h] dir\nautopilot.py done: error: the following arguments are required: dir\n{GREP_USAGE}", 2),
+])
+def test_cli_cancels_the_close_only_at_the_usage_line_of_autopilot_done_or_block(repo, tmp_path, command, text, asks):
+    path = transcript(tmp_path, *approve_rows(), ask("q1"), *finish("d1", command, text), ask("q2"))
+    assert counts_of(anomalies(repo, path))["承認後に人へ問い"] == asks

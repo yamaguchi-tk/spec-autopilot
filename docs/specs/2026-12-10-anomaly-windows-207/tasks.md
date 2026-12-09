@@ -11,6 +11,6 @@
   - メモ: low: transcript.py の _agent_file の届かない `except OSError: pass` を外す（Path.glob は読めないディレクトリで例外を出さない）。Stop hook か done の入口から、R5 の外の agent を「裏で走った agent」に数えないことを確かめるテストを 1 本足す
 - [x] T4: 評価役の 2 巡目の high を直す（help・usage の判定がコマンドと出力の全体に当たる） [R1]
   - メモ: `-h`・`--help` の判定は、done・block のコマンドに当たった位置から、次の `;`・`&&`・`||`・`|`・改行までの文だけに当てる（`... block ...; python3 "$P/autopilot.py" --help` と `$A done $D | tail -5; du -h docs` では窓を閉じる）。`usage:` による取り消しは、出力に `done: 承認から` か `blocked: R` があるときはしない。評価役の再現（inputs/R1.md の fail の 2 行）をテストにして先に落ちることを確かめる。断られた block でも控えを取るのは spec の作り方どおりなので変えない（PR 本文の限界に書く）
-- [ ] T5: 評価役の 3 巡目の high を直す（後ろの文の usage で、切れた出力の done・block の控えが取り消される） [R1]
+- [x] T5: 評価役の 3 巡目の high を直す（後ろの文の usage で、切れた出力の done・block の控えが取り消される） [R1]
   - メモ: 作り直し（docs/adr/2026-12-10-anomaly-windows-207-finish-mark.md）。前提: コマンドの全体と出力の全体から done・block が回ったかを推し量れる → 崩れた（1 つの Bash の別の文が `-h` と `usage:` を出す。評価役の 2・3 巡目の再現）
   - メモ: `usage:` による取り消しを、done・block の subcommand の usage の行（`^usage: autopilot\.py (?:done|block)\b`）があるときだけにする。トップレベルの `usage: autopilot.py [-h]` と、別の道具の usage では取り消さない（評価役の実測で、手元の 519 本の取り消し 23 件のうち、この形に当たらなくなるものは 0 件）。評価役の再現（inputs/R1.md の 9・10 行目）をテストにして先に落ちることを確かめる

@@ -25,7 +25,9 @@ _LONE_SLEEP = re.compile(r"[ \t]*sleep[ \t]+[0-9]+[ \t]*")
 _FINISH_CMD = re.compile(r"(?:autopilot\.py|\$\{?\w+\}?)[\"']?[ \t]+(?:done|block)[ \t]")
 _HELP_ARG = re.compile(r"(?:^|\s)(?:-h|--help)(?=\s|$)")  # help を見ただけの done・block の文は、done・block を回していない
 _STATEMENT_END = re.compile(r";|&&|\||\n")  # done・block の文の終わり（引用符の中を消した後に当てる）
-_USAGE_OUT = re.compile(r"^usage: ", re.M)  # argparse の help と使い方の誤りの出力（done・block は回っていない）
+# autopilot.py 自身が出す done・block の使い方の行（help と使い方の誤り。done・block は回っていない）。同じ Bash のほかの文が出す
+# トップレベルの `usage: autopilot.py [-h]` と、ほかの道具の usage は見ない
+_USAGE_OUT = re.compile(r"^usage: autopilot\.py (?:done|block)\b", re.M)
 _FINISHED_OUT = re.compile(r"done: 承認から|blocked: R")  # done・block が回った出力（後ろの文の usage では取り消さない）
 SPEC_AGENT_PREFIX = "spec-autopilot:"  # 「裏で走った agent」に数える agent（ほかの plugin・skill の agent は、起動の仕方をその手順が決める）
 _QUESTION_TAIL = "*_)）」』"  # 問いの末尾の ？・? の後ろに付く強調・括弧（空白は str.isspace で落とす。選択肢の箇条書きが続く問い・code block で終わる本文は拾わない）
@@ -289,7 +291,7 @@ def _tool_results(st, r, content, since):
     res = r.get("toolUseResult") if isinstance(r.get("toolUseResult"), dict) else {}
     for tid, body in _results(content):
         if tid in st["marks"] and _USAGE_OUT.search(body) and not _FINISHED_OUT.search(body):
-            del st["marks"][tid]  # 使い方の誤り・help の出力。done・block は回っていない
+            del st["marks"][tid]  # done・block の使い方の誤り・help の出力。done・block は回っていない
         if _ran_in_background(st, r, res.get("status"), tid):
             st["counts"]["裏で走った agent"] += 1
         agent = res.get("agentId") if tid in st["agents"] and res.get("status") == "async_launched" else (
