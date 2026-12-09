@@ -3759,7 +3759,7 @@ def test_init_untracking_note_counts_a_tracked_watch_report_and_names_it_in_the_
     before = subprocess.run(["git", "ls-files"], cwd=repo, capture_output=True, text=True).stdout
     note = [ln for ln in run(repo, "init", "game").stderr.splitlines() if "git rm --cached" in ln]
     assert len(note) == 1 and "を git がまだ 1 件追っている" in note[0], note
-    assert ":(glob)docs/specs/*/watch-report.md" in note[0] and "watch-report.md）" in note[0], note
+    assert ":(glob)docs/specs/*/watch-report.md" in note[0] and "・watch-report.md・" in note[0], note
     assert subprocess.run(["git", "ls-files"], cwd=repo, capture_output=True, text=True).stdout == before
 
 
