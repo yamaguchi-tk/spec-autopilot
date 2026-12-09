@@ -1,4 +1,4 @@
-- commit: b1bf85307843f0f268e8fcfab4a943681fb1452b
+- commit: ed1b1af90173df039d4d70236f594965f1e7285c
 
 一時の git repo（.autopilot-qa/work/<版>/ の下）で spec を approve --queue し、state.json を消す・壊してから hooks/stop.py に停止の入力を渡した。tip は worktree の plugins/spec-autopilot、base は git archive c5ca09a6 で出した写し。worktree のパスは <worktree> に伏せた。block の reason の頭の定型文は省いた。
 
@@ -10,7 +10,7 @@ $ python3 .autopilot-qa/check.py tip
   [R1 記録したパスがファイルになった: 無い spec と同じ] ok: {"decision": "block", "reason": "…\n\nまとめて承認した spec が残っている。lineup.py next で次の…
   [R1 state.json が壊れた: 今までどおり読めない理由で止める] ok: {"decision": "block", "reason": "…\n\n2026-12-09-a: 判定できない（JSONDecodeError）。s…
   [R1 state.json がdict でない: 今までどおり読めない理由で止める] ok: {"decision": "block", "reason": "…\n\n2026-12-09-a: 判定できない（AttributeError）。st…
-  [R1 state.json が深い入れ子: 今までどおり読めない理由で止める] ok: {"decision": "block", "reason": "…\n\n2026-12-09-a: 判定できない（ValueError）。state.…
+  [R1 state.json が深い入れ子: 今までどおり読めない理由で止める] ok: {"decision": "block", "reason": "…\n\n2026-12-09-a: 判定できない（RecursionError）。st…
 R1 pass
 （終了コード 0）
 
@@ -24,3 +24,6 @@ $ python3 .autopilot-qa/check.py base
   [R1 state.json が深い入れ子: 今までどおり読めない理由で止める] ok: …2026-12-09-a: 判定できない（RecursionError）…
 R1 fail: 無い spec と queued の spec: lineup.py next を求め、無い spec を読めない理由にしない / 無い spec だけ: 止めず、飛ばした名前を 1 行知らせる / 記録したパスがファイルになった: 無い spec と同じ
 （終了コード 1）
+
+$ python3 -m pytest plugins/spec-autopilot/tests/test_lineup_missing_state.py -q -n auto
+30 passed in 12.79s
