@@ -1,0 +1,26 @@
+- commit: cc209c802e0941a73e30264639cdbc51d9afdd9c
+
+壊れた JSON（{broken）・非 UTF-8（\xff\xfe\x00{）・object でない（[1]）・無い state.json で、同じ 5 か所を base と tip で回し、型名と rc を比べた。after.py の 2 行（R1-broken・R1-nonutf8）が base と違う（park に積んだ件）。
+
+$ .venv/bin/python .autopilot-qa/check.py
+R1-broken: base=ValueError rc=0 | tip=JSONDecodeError rc=0
+R1-missing: base=None rc=0 | tip=None rc=0
+R1-nonobject: base=ValueError rc=0 | tip=ValueError rc=0
+R1-nonutf8: base=ValueError rc=0 | tip=UnicodeDecodeError rc=0
+R2-broken: base=JSONDecodeError rc=1 | tip=JSONDecodeError rc=1
+R2-missing: base=None rc=1 | tip=None rc=1
+R2-nonobject: base=ValueError rc=1 | tip=ValueError rc=1
+R2-nonutf8: base=UnicodeDecodeError rc=1 | tip=UnicodeDecodeError rc=1
+R3-broken: base=JSONDecodeError rc=1 | tip=JSONDecodeError rc=1
+R3-missing: base=None rc=1 | tip=None rc=1
+R3-nonobject: base=None rc=1 | tip=None rc=1
+R3-nonutf8: base=UnicodeDecodeError rc=1 | tip=UnicodeDecodeError rc=1
+R4-broken: base=JSONDecodeError | tip=JSONDecodeError
+R4-missing: base=FileNotFoundError | tip=FileNotFoundError
+R4-nonobject: base=raised:AttributeError | tip=raised:AttributeError
+R4-nonutf8: base=UnicodeDecodeError | tip=UnicodeDecodeError
+R5-broken: base=JSONDecodeError | tip=JSONDecodeError
+R5-missing: base=FileNotFoundError | tip=FileNotFoundError
+R5-nonobject: base=AttributeError | tip=AttributeError
+R5-nonutf8: base=UnicodeDecodeError | tip=UnicodeDecodeError
+R6 fail: base と tip で型名か rc が違う: ['R1-broken', 'R1-nonutf8']

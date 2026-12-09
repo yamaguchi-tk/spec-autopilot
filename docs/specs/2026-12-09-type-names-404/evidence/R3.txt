@@ -1,0 +1,11 @@
+- commit: cc209c802e0941a73e30264639cdbc51d9afdd9c
+
+親の state.json を本物の深い入れ子（RecursionError）にして、base と tip の autopilot.py goal <親> を回した。
+
+$ .venv/bin/python .autopilot-qa/check.py
+R3-deep: base=ValueError rc=1 | tip=RecursionError rc=1 | tip: ERROR: 2026-12-09-parent の state.json が読めない（RecursionError）
+R3 pass
+
+$ .venv/bin/python -m pytest plugins/spec-autopilot/tests/test_type_names_404.py plugins/spec-autopilot/tests/test_lineup.py -q -n auto -rA -p no:cacheprovider
+PASSED plugins/spec-autopilot/tests/test_type_names_404.py::test_goal_names_the_parent_with_a_deeply_nested_state_json_by_recursion_error
+163 passed in 45.76s

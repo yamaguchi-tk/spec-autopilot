@@ -1,0 +1,13 @@
+- commit: cc209c802e0941a73e30264639cdbc51d9afdd9c
+
+base（origin/main）と tip（HEAD）の plugin を git archive で .autopilot-qa/base・tip に写し、同じ探り（一時の repo と SPEC_AUTOPILOT_HOME、本物の json.loads の深い入れ子で RecursionError）で、依る spec が 1 本の後の spec に approve --by .. --queue を回した。
+
+$ .venv/bin/python .autopilot-qa/check.py
+R1-deep: base=ValueError rc=0 | tip=RecursionError rc=0 | tip: NOTE: lineup-after.json が読めない（RecursionError）。元の中身は lineup-after.json.broken-1796825504427680000 に残し、空から続ける
+R1 pass
+
+$ .venv/bin/python -m pytest plugins/spec-autopilot/tests/test_type_names_404.py plugins/spec-autopilot/tests/test_lineup.py -q -n auto -rA -p no:cacheprovider
+PASSED plugins/spec-autopilot/tests/test_type_names_404.py::test_approve_queue_note_names_recursion_error_when_lineup_after_json_is_deeply_nested
+163 passed in 45.76s
+
+cmd: state.json の regression（cc209c802e0941a73e30264639cdbc51d9afdd9c）を tip と照合して回帰テストを省いた（command は spec の回帰テストと同じ、exit 0、passed 272、failed 0、error 0）
