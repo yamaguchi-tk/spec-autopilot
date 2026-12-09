@@ -23,7 +23,7 @@ from pathlib import Path
 
 from after import after_name
 from stages import repo_root
-from state import load_state
+from state import load_state, why
 
 ADR_LINE = re.compile(r"^- ADR:\s*(\S+)\s*$", re.M)
 OWN_ADR = "\0ADR\0"  # 本文に素では書けない置き換え記号
@@ -124,10 +124,10 @@ def record(d):
     try:
         fcntl.flock(fd, fcntl.LOCK_EX)
         try:
-            s = json.loads(f.read_text(encoding="utf-8"))
+            s = load_state(d)
             phase = s.get("phase")
-        except (OSError, ValueError, AttributeError) as e:
-            return [f"state.json が読めない（{type(e).__name__}）ので、承認の中身の記録は残さない"]
+        except (OSError, ValueError) as e:
+            return [f"state.json が読めない（{why(e)}）ので、承認の中身の記録は残さない"]
         if phase not in GATED:
             return notes
         cur = s.get("consent")

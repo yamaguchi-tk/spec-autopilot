@@ -96,9 +96,9 @@ def spec_dirs(prompt, cwd):
 def problem(d, name):
     """この spec で起動を通せない理由（通せるなら None）。"""
     try:
-        s = json.loads((d / "state.json").read_text(encoding="utf-8"))
+        s = autopilot.load_state(d)
     except Exception as e:
-        return f"{d} の state.json が読めない（{type(e).__name__}）"
+        return f"{d} の state.json が読めない（{state.why(e)}）"
     small, why = overnight.prototype_ok(d, s) if s.get("phase") == "discovery" else (False, None)
     if not (s.get("phase") == "building" or small):
         return f"{d} は building でない（{s.get('phase')}。discovery は試作を許す大きさ S か新しく作る repo の M だけ）" + (f"。{why}" if why else "")
