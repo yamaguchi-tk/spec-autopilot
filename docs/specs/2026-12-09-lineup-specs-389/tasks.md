@@ -1,6 +1,6 @@
 # タスク
 
-- [ ] T1: 再現の手順を、落ちる自動テストにして先に commit する [R1, R2, R3, R4, R5]
+- [x] T1: 再現の手順を、落ちる自動テストにして先に commit する [R1, R2, R3, R4, R5]
   - メモ: base で落ちることを確かめてから commit する。R1 は Stop hook（state.json を消した spec と、壊した spec の 2 つ）、R2 は見回り役が起こすこと、R3 は approve --queue と lint --queue、R4 は承認の問い合わせの間に state.json を消したレビュー待ち、R5 は深い入れ子の lineup-after.json と依る spec・後の spec の state.json（json.loads が RecursionError を上げない版では差し替える）。R1 は飛ばした spec の名前の知らせも見る。tests/test_lineup.py:512-552 の形を借りる
 - [ ] T2: 根本の原因を直す [R1, R2, R3, R4, R5]
   - メモ: state.py に、ディレクトリの一覧から「state の組・state.json の無い spec・読めない spec」を返す関数を置き、MISSING を移す。lineup.specs・stop.py の decide・lineup_demand・goal_demand・autopilot.ahead_minutes をそこに寄せる。ahead_minutes は読めない spec で 1 行の ERROR で断る。load_state と after.pairs が読めない形を ValueError に包む（包むのは OSError でも ValueError でもない例外〔RecursionError など〕だけ。MISSING の判定と、JSONDecodeError の型名を出す今の文〔tests/test_goal_done.py:130〕を変えない。文に元の型名を入れる）。R3 の ERROR は lint --queue でも traceback にしない（cmd_lint は OSError しか受けない。autopilot.py:980）。cmd_next のレビュー待ちの再開は直前に読み直し、新しい state で review_wait を確かめ直してから、その新しい state を resume に渡す（古い s で書かない）。読めなければ ERROR で止まる。autopilot.py は行数を増やさない。否定された仮説から足したコードは戻す
