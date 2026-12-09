@@ -21,7 +21,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 import advisor_approval  # noqa: E402
 from out import refuse, report  # noqa: E402
-from session import release, session_file  # noqa: E402
+from session import release, session_file, type_name  # noqa: E402
 import stages  # noqa: E402
 from stages import COMMENT_BLOCK, REQ, repo_root, section, try_git  # noqa: E402
 from state import load_state, save_state  # noqa: E402
@@ -85,14 +85,16 @@ def goals_file(session):
 
 
 def recorded_goals(session):
-    """記録した親のディレクトリ。記録が無ければ []、形が読めなければ ValueError（Stop hook が 1 回止める）。"""
+    """記録した親のディレクトリ。記録が無ければ []、形が読めなければ OSError か ValueError（Stop hook が 1 回止める）。深い入れ子の RecursionError などは、元の型名を入れた ValueError に包む。"""
     f = goals_file(session)
     if f is None or not f.exists():
         return []
     try:
         paths = json.loads(f.read_text(encoding="utf-8"))
-    except UnicodeDecodeError as e:
-        raise ValueError(f"{f.name} が読めない") from e
+    except (OSError, ValueError):
+        raise
+    except Exception as e:
+        raise ValueError(f"{f.name} が読めない（{type(e).__name__}）") from e
     if not isinstance(paths, list) or not all(isinstance(x, str) for x in paths):
         raise ValueError(f"{f.name} の形が読めない")
     return [Path(x) for x in paths]
@@ -112,7 +114,7 @@ def add_goal(d, session):
         except (OSError, ValueError) as e:
             kept = f.with_name(f"{f.name}.broken-{time.time_ns()}")
             f.replace(kept)
-            print(f"NOTE: {f.name} が読めなかった（{type(e).__name__}）。中身は {kept.name} に残し、今の親だけで続ける")
+            print(f"NOTE: {f.name} が読めなかった（{type_name(e)}）。中身は {kept.name} に残し、今の親だけで続ける")
             paths = []
         if str(d.resolve()) not in paths:
             paths.append(str(d.resolve()))

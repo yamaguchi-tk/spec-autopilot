@@ -1,0 +1,14 @@
+- commit: 72d59acaac9af8dc3733cd5cf2736baa2b6af438
+
+$ python3 .autopilot-qa/check.py
+（base 1151f132 と tip の hooks/stop.py に、親〔R1・R2〕と子 c1 done・c2 discovery の一時の repo で、sessions/s1.goals.json を '[' 200000 個〔本物の json.loads〕にして、人の行の transcript と停止の入力を渡した）
+base stop-deep: decision=block 理由の行: 目的の spec の記録（goals.json か親の state.json）を読めない（RecursionError）。親の state.json と sessions/<id>.goals.json を確かめる
+tip  stop-deep: decision=block 理由の行: 目的の spec の記録（goals.json か親の state.json）を読めない（RecursionError）。親の state.json と sessions/<id>.goals.json を確かめる
+base stop-nonutf8: decision=block（UnicodeDecodeError） / tip stop-nonutf8: decision=block（UnicodeDecodeError）（同じ）
+R1 pass
+R2 pass
+R1-nonutf8 pass
+exit=0
+
+$ python3 -m pytest plugins/spec-autopilot/tests/test_goals_record_407.py plugins/spec-autopilot/tests/test_goal_done.py plugins/spec-autopilot/tests/test_lineup_missing_state.py -q -n auto
+57 passed in 9.98s
