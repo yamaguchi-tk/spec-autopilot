@@ -18,7 +18,7 @@
 - R2: 裏の agent の記録が、transcript と別の session id の側にだけあっても、その agent が走っていた間の人の発言を「承認後に人へ問い」に数えない（記録がどこにも無いときは今までどおり数える）。
 - R3: 「待ちの poll」は、引用符（`'…'`・`"…"`）の中の `sleep`・`until`・`while` を数えない。コマンドの位置の `sleep`（`sleep 120`、`; sleep 60`、`do sleep 5`）は今までどおり数える。
 - R5: 「裏で走った agent」は、spec-autopilot の agent（subagent_type が `spec-autopilot:` で始まるもの）だけを数える。ほかの plugin・skill の agent（pre-pr-review の independent-reviewer など）は、起動の仕方をその skill の手順が決めるので数えない。spec-autopilot の agent で前景を明示しなかったものは今までどおり数える。
-- R4: since を渡す数え方（Stop hook・done・block）の窓、R5 の外の型の数え方、CLI の出力の形は今と同じにする。
+- R4: since を渡す数え方（Stop hook・done・block）の窓と、CLI の出力の形は今と同じにする。R2・R3・R5 の判定は、since を渡す数え方にも同じ関数で効く。
 
 ## 非目標
 - Stop hook が待つ agent を決める判定（plugins/spec-autopilot/hooks/stop.py:369-393 の _running）を、別の session id の記録で決めること（hook の判定を変えるので、別の Issue にする）
@@ -30,7 +30,7 @@
 - 変える: plugins/spec-autopilot/scripts/transcript.py:80-85（_polls）
   - メモ: 引用符の中を空白に置き換えてから、_LOOP・_LOOP_SLEEP・_SLEEP_SEC を当てる（R3）。起こし直しの timer の判定（_LONE_SLEEP）は元のコマンドで見る
 - 変える: plugins/spec-autopilot/scripts/transcript.py:151-164（_tool_use）
-  - メモ: since なしのとき、Bash の done・block のコマンドで、その時点の件数を窓の控えにする（R1）。Agent・Task は subagent_type が `spec-autopilot:` で始まるものだけを控える（R5）
+  - メモ: since なしのとき、Bash の done・block のコマンドで、その時点の件数を窓の控えにする（R1）。Agent・Task はどの型も今までどおり控え（裏の agent が走る間の人の発言を数えないため。transcript.py:233）、「裏で走った agent」の件数に入れるのは subagent_type が `spec-autopilot:` で始まるものだけにする（R5）
 - 変える: plugins/spec-autopilot/scripts/transcript.py:214-241（_own_output、_tool_results）
   - メモ: since なしのとき、窓の中の approve の出力で窓を閉じて新しい窓を開き、done の出力では返さない。since があるときは今と同じく done の出力で返す（R4）
 - 変える: plugins/spec-autopilot/scripts/transcript.py:269-301（_finished_at、_last_row）
@@ -73,7 +73,7 @@
   - path: plugins/spec-autopilot/tests/test_anomalies.py:50
 
 ## 作り方
-since なしのときだけ、窓を approve の出力ごとに開き、Bash の tool_use のコマンドが `(?:autopilot\.py|\$\{?\w+\}?)["']?[ \t]+(?:done|block)[ \t]`（間は空白とタブだけ。改行をまたぐ loop の終わりの `done` に当てない） に当たる行で、その時点の件数を控え（id が文字列の tool_use だけ。id が文字列でない行は今までどおり読まずに数え続ける。tests/test_anomalies.py:445）、次の approve の出力か終わりで控え（無ければその時点の件数）を足す。失敗した done を回し直すと控えが上書きされるので、最後の done・block で閉じる。subagent の記録は、同じ session id に無ければ同じ project の別の id から読む。poll の判定は、引用符の中を消したコマンドに当てる。「裏で走った agent」は、Agent・Task の subagent_type が `spec-autopilot:` で始まるものだけを控える（docs/adr/2026-12-10-anomaly-windows-207.md）。
+since なしのときだけ、窓を approve の出力ごとに開き、Bash の tool_use のコマンドが `(?:autopilot\.py|\$\{?\w+\}?)["']?[ \t]+(?:done|block)[ \t]`（間は空白とタブだけ。改行をまたぐ loop の終わりの `done` に当てない） に当たる行で、その時点の件数を控え（id が文字列の tool_use だけ。id が文字列でない行は今までどおり読まずに数え続ける。tests/test_anomalies.py:445）、次の approve の出力か終わりで控え（無ければその時点の件数）を足す。失敗した done を回し直すと控えが上書きされるので、最後の done・block で閉じる。subagent の記録は、同じ session id に無ければ同じ project の別の id から読む。poll の判定は、引用符の中を消したコマンドに当てる。Agent・Task はどの型も今までどおり控え（裏の agent が走る間の人の発言を数えないため。transcript.py:233）、「裏で走った agent」の件数に入れるのは subagent_type が `spec-autopilot:` で始まるものだけにする（docs/adr/2026-12-10-anomaly-windows-207.md）。
 
 ## 要件と作り方
 | 要件 | 作り方 | 満たすか |
@@ -90,8 +90,8 @@ since なしのときだけ、窓を approve の出力ごとに開き、Bash の
 | R1 | 手元で実物 | approve → 問い → `python3 "$P/autopilot.py" done … \| tail -5`（引用符を挟む形。done の行の無い出力）→ 人の発言 → 2 本目の壁打ちの発言 → approve → 問い → 同じ形の block のコマンド、の transcript を作り、`autopilot.py anomalies` を回す | 承認後に人へ問い 2（各窓の問い 1 つずつ。done の後と壁打ちの発言を数えない） |
 | R2 | 手元で実物 | 裏の agent の記録を別の session id のディレクトリにだけ置き、agent が走る間に人が話す transcript で CLI を回す | 走る間の発言を数えない（記録が無いときは今までどおり数える） |
 | R3 | 手元で実物 | `grep 'x\|sleep 900' f`、`echo "while true"` と、`sleep 120`・`do sleep 5` の transcript で CLI を回す | 引用符の中は数えず、コマンドの位置は数える |
-| R5 | 手元で実物 | `debug-and-review:independent-reviewer` を `run_in_background: true` で、`spec-autopilot:autopilot-implementer` を前景の明示なしで起動した transcript で CLI を回す | 裏で走った agent 1（implementer だけ） |
-| R4 | 手元で実物 | 回帰テストを回し、Stop hook と done の件数を直す前と比べる | 回帰テストが通り、記録が同じ session id にあり R5 の外の agent を含まないとき、since がある数え方の件数が同じ |
+| R5 | 手元で実物 | `debug-and-review:independent-reviewer` を `run_in_background: true` で、`spec-autopilot:autopilot-implementer` を前景の明示なしで起動した transcript で CLI を回す | 裏で走った agent 1（implementer だけ）。independent-reviewer が裏で走る間に人が話しても、承認後に人へ問い 0 |
+| R4 | 手元で実物 | 回帰テストを回し、Stop hook と done の件数を直す前と比べる | 回帰テストが通り、記録が同じ session id にあり、R5 の外の agent と引用符の中の sleep を含まないとき、since がある数え方の件数が同じ |
 | R1 | 手元で実物 | 手元の approve を含む transcript を、直す前と後の `autopilot.py anomalies` で数える | 承認後に人へ問いと裏で走った agent の合計が減り、spec-autopilot の agent の裏の起動の件数は残る。見分け方に当たった Bash のうち、done・block の実行でないもの（出力に `done: 承認から`・`blocked: R` も、done・block の ERROR も無いもの）の件数を出す |
 
 - 目的の確かめ: R1
