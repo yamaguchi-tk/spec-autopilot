@@ -1,9 +1,9 @@
-- commit: a5f3338f09e5afb0a82f04d8e02f1ac7d44e2fc2
+- commit: 03a23b83eaa9da3137317505bc8df2c7623b0949
 
 $ python3 .autopilot-qa/check.py --real  （R4 の分）
-$ python3 .autopilot-qa/since.py plugins/spec-autopilot/scripts .autopilot-qa/work/r4/proj/sess.jsonl::1796839755.1274428
+$ python3 .autopilot-qa/since.py plugins/spec-autopilot/scripts .autopilot-qa/work/r4/proj/sess.jsonl::1796840205.932642
 {".autopilot-qa/work/r4/proj/sess.jsonl": {"空の turn の block": 0, "裏で走った agent": 2, "承認後に人へ問い": 3, "待ちの poll": 2}}
-$ python3 .autopilot-qa/since.py .autopilot-qa/base/plugins/spec-autopilot/scripts .autopilot-qa/work/r4/proj/sess.jsonl::1796839755.1274428
+$ python3 .autopilot-qa/since.py .autopilot-qa/base/plugins/spec-autopilot/scripts .autopilot-qa/work/r4/proj/sess.jsonl::1796840205.932642
 {".autopilot-qa/work/r4/proj/sess.jsonl": {"空の turn の block": 0, "裏で走った agent": 2, "承認後に人へ問い": 3, "待ちの poll": 2}}
 # 期待: since を渡す数え方の件数が base と同じ（tip {'空の turn の block': 0, '裏で走った agent': 2, '承認後に人へ問い': 3, '待ちの poll': 2} / base {'空の turn の block': 0, '裏で走った agent': 2, '承認後に人へ問い': 3, '待ちの poll': 2}）
 $ python3 plugins/spec-autopilot/scripts/autopilot.py anomalies .autopilot-qa/work/r4none/proj/sess.jsonl
@@ -11,4 +11,4 @@ $ python3 plugins/spec-autopilot/scripts/autopilot.py anomalies .autopilot-qa/wo
 # 期待: 承認の無い transcript は `承認なし`、出力の形は `<path>: 型 件数、…`
 $ python3 .autopilot-qa/since.py <tip か base の scripts> <手元の transcript::最初の approve の時刻>  （488 本）
 # 同じ 440 本。tip が増えた型の本数 {}・減った型の本数 {'待ちの poll': 5, '裏で走った agent': 44, '承認後に人へ問い': 1}
-# いちばん大きい project（session のディレクトリ 27 個）で、別の id の記録の glob 1 回 0.3 ms
+# いちばん大きい project（session のディレクトリ 27 個）で、別の id の記録の glob 1 回 0.1 ms
