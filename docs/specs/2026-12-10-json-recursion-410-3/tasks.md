@@ -9,4 +9,4 @@
 - [x] T3: 同じ種類の箇所を洗い出し、同じ直しを当てる（当てないなら理由をメモに書く） [R1, R2, R3, R4]
   - メモ: scripts・hooks 全体で json.loads を直に呼ぶ箇所を git grep で洗い、残る箇所ごとに当てない理由をこのメモに書き足す（deploy.py には 0 件にする。stop.py の 373・683 行は `except Exception` で受けているので当てない）
 
-  - 洗い出し（git grep json.loads、scripts・hooks）: deploy.py は 0 件にした。残りの当てない理由: hooks/agent_gate.py:177・hooks/stop.py:684 は stdin の payload を `except Exception` で受ける。hooks/session_start.py:127・hooks/user_prompt.py:33 は外側の `except Exception` で受け、再開・人の発言を止めない。hooks/stop.py:374 は `except Exception` で False を返す。scripts/after.py:31 は `except Exception` で ValueError に包む。scripts/goal.py:93・scripts/session.py:29 は自前の包みで ValueError にする（非目標）
+  - メモ: 洗い出し（git grep json.loads、scripts・hooks）: deploy.py は 0 件にした。残りの当てない理由: hooks/agent_gate.py:177・hooks/stop.py:684 は stdin の payload を `except Exception` で受ける。hooks/session_start.py:127・hooks/user_prompt.py:33 は外側の `except Exception` で受け、再開・人の発言を止めない。hooks/stop.py:374 は `except Exception` で False を返す。scripts/after.py:31 は `except Exception` で ValueError に包む。scripts/goal.py:93・scripts/session.py:29 は自前の包みで ValueError にする（非目標）
