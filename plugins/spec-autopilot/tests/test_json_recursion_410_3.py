@@ -6,7 +6,7 @@ import time
 
 import pytest
 
-from test_autopilot import PLUGIN, alive, launched, load_stop, repo, run, state, stop_hook, timer, transcript  # noqa: F401（repo は fixture）
+from test_autopilot import PLUGIN, alive, approved, launched, load_stop, repo, run, state, stop_hook, timer, transcript  # noqa: F401（repo は fixture）
 from test_batch_wait_readers import hook_reason, watch_reason
 from test_overnight import full_spec
 
@@ -112,6 +112,19 @@ def test_wait_state_releases_for_a_deeply_nested_row_before_the_agent_and_timer_
         path.write_text("\n".join([bad, *rows]) + "\n", encoding="utf-8")
         got.append(stop.wait_state({"transcript_path": str(path)}))
     assert got == ["release", "release"]
+
+
+def test_stop_hook_releases_for_a_deeply_nested_transcript_row_as_for_a_broken_one(repo, tmp_path):
+    approved(repo)
+    got = []
+    for i, bad in enumerate(("{", DEEP)):
+        path = transcript(tmp_path, launched("a1", ago=300), *timer(ago=0), session=f"s{i}")
+        alive(path, "a1")
+        rows = path.read_text(encoding="utf-8").splitlines()
+        path.write_text("\n".join([bad, *rows]) + "\n", encoding="utf-8")
+        got.append(outcome(stop_hook(repo, {"transcript_path": str(path)})))
+    assert got[0] == got[1]
+    assert got[1][0] == 0 and '"block"' not in got[1][1] and "RecursionError" not in got[1][2], got[1]
 
 
 # --- R4: 壊れた JSON・object・object でない JSON の値と例外は今のまま ---
