@@ -6,3 +6,6 @@
 - [x] T2: transcript.py の窓・記録の探し方・poll の判定・数える agent を直す [R1, R2, R3, R4, R5]
   - メモ: README.md:36 の `anomalies <transcript>...` の説明に、spec ごとの自走の間を数えて足すことと、裏で走った agent は spec-autopilot の agent だけを数えることを書く
   - メモ: 窓は since なしのときだけ作り、since があるときの道は変えない。transcript.py は 467 行で、1500 行の目安の中
+- [ ] T3: 評価役の指摘を直す（done・block の見分け方が実行でないコマンドに当たる high と、low 2 件） [R1, R2, R4]
+  - メモ: high（R1）: `done --help`・`block --help`・`$A block -h` で窓を閉じない。コマンドに `-h`・`--help` の引数があれば控えを取らない。あわせて、そのコマンドの tool_result の本文に argparse の `usage:` の行があれば（使い方の誤りと help）控えを取らない。控えは tool_use の行で取るので、結果の行で取り消すか、結果の行で控えを取る形にする（id が文字列でない行は今までどおり控えない）。評価役の再現: `python3 "$P/autopilot.py" block --help` の後の問いが数えられること。テストを先に足して落ちることを確かめてから直す
+  - メモ: low: transcript.py の _agent_file の届かない `except OSError: pass` を外す（Path.glob は読めないディレクトリで例外を出さない）。Stop hook か done の入口から、R5 の外の agent を「裏で走った agent」に数えないことを確かめるテストを 1 本足す
