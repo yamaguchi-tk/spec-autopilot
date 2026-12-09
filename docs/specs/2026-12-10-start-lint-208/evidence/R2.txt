@@ -1,7 +1,10 @@
-- commit: 64d739b6a98400eed4367aa56fb15876ecf902a5
-$ S208_TIP_PLUGIN=<start-lint-208>/plugins/spec-autopilot python3 .autopilot-qa/s208/check.py
+- commit: 6a4ab16de98f316135c96bb9c307988b7ed8dd19
+$ python3 .autopilot-qa/s208/check.py   （start-lint-208 の worktree の直下で）
 [r2a_adr] base: rc=0 phase=blocked reason='着手の時点で lint が通らない: … / ADR docs/adr/2026-01-01-game.md: `- 退けた: 要らなくする（<理由>）` か … の行 / …'
-[r2a_adr] tip: rc=0 phase=blocked reason='着手の時点で lint が通らない: 既存の repo では「## 影響範囲」に … / ADR docs/adr/2026-01-01-game.md: `- 退けた: 要らなくする（<理由>）` か … の行 / …' notes=[]
-[r2b_both] base: rc=0 phase=blocked reason='着手の時点で lint が通らない: `- 変える:` の名前 noSuchName が、照合の起点の commit f282e3885c2d（依る spec の先端）の src/board.js の中に無い / ADR …'
-[r2b_both] tip: rc=0 phase=blocked reason='着手の時点で lint が通らない: ADR docs/adr/2026-01-01-game.md: `- 退けた: 要らなくする（<理由>）` か … の行 / ADR …' notes=[]
+[r2a_adr] tip: rc=0 phase=blocked reason='着手の時点で lint が通らない: ADR docs/adr/2026-01-01-game.md: `- 退けた: 要らなくする（<理由>）` か … の行 / …' notes=[]
+[r2b_both] base: rc=0 phase=blocked reason='着手の時点で lint が通らない: `- 変える:` の名前 noSuchName が、照合の起点の commit b83e401f7efd（依る spec の先端）の … / ADR …'
+[r2b_both] tip: rc=0 phase=blocked reason='着手の時点で lint が通らない: ADR docs/adr/2026-01-01-game.md: `- 退けた: …` の行 / ADR …' notes=[]
 R2 pass
+$ （変異 mut-R2-5: lineup.py の `if errors:` → `if errors and dep is None:`）python3 -m pytest plugins/spec-autopilot/tests/test_origin_wording.py::test_next_blocks_with_only_the_errors_that_do_not_name_the_dependency_tip_when_both_kinds_remain plugins/spec-autopilot/tests/test_consent_adr.py::test_a_queued_spec_whose_adr_lacks_the_lines_is_blocked_at_start -q
+変異の前: 2 passed
+変異の後: E  assert 'building' == 'blocked' / 1 failed, 1 passed（戻した）
