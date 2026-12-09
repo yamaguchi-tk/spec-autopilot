@@ -19,9 +19,9 @@
 - 版数を上げること（ほかの直しと合わせて、版数だけの PR で上げる）
 
 ## 影響範囲
-- 変える: plugins/spec-autopilot/scripts/goal.py:87-122（recorded_goals、add_goal）
+- 変える: plugins/spec-autopilot/scripts/goal.py:87-124（recorded_goals、add_goal）
   - メモ: recorded_goals は、読めない形（RecursionError を含む）を元の型名を書いた ValueError に包む（session.recorded_specs と同じ形。OSError・ValueError はそのまま上げる）。add_goal の NOTE の型名は session.type_name で元の型名にする
-- 呼び出し元: plugins/spec-autopilot/scripts/goal.py:125-140
+- 呼び出し元: plugins/spec-autopilot/scripts/goal.py:127-140
   - メモ: approve（approve --goal）が add_goal を呼ぶ
 - 呼び出し元: plugins/spec-autopilot/hooks/stop.py:505-516
   - メモ: goal_demand が recorded_goals を呼ぶ。呼び出し元の decide は Exception を受け、型名を why で出すので変えない
