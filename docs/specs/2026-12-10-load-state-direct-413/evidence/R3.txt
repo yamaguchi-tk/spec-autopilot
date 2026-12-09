@@ -1,0 +1,12 @@
+- commit: e289470f0625611d2fd4d190e5d71bee6a4a1089
+（consent.record を別のプロセスで base〔origin/main 7b806f9b の写し〕と tip の scripts から呼ぶ。deep は "[" * 200000 で、手元の Python 3.14 の json.loads が本当に RecursionError を上げる。tip は 2 回呼び、state.json のバイト列が変わらないことも比べた）
+$ .venv/bin/python .autopilot-qa/check.py
+R3 [1]: base={'ok': ['state.json が読めない（AttributeError）ので、承認の中身の記録は残さない']} tip={'ok': ['state.json が読めない（ValueError）ので、承認の中身の記録は残さない']}
+R3 null: base={'ok': ['state.json が読めない（AttributeError）ので、承認の中身の記録は残さない']} tip={'ok': ['state.json が読めない（ValueError）ので、承認の中身の記録は残さない']}
+R3 "x": base={'ok': ['state.json が読めない（AttributeError）ので、承認の中身の記録は残さない']} tip={'ok': ['state.json が読めない（ValueError）ので、承認の中身の記録は残さない']}
+R3 deep: base={'raised': 'RecursionError'} tip={'ok': ['state.json が読めない（RecursionError）ので、承認の中身の記録は残さない']}
+R3 pass
+（exit=0）
+$ git apply .autopilot-qa/mut-R3-1.patch（record の why(e) を type(e).__name__ に戻す）; python -m pytest plugins/spec-autopilot/tests/test_load_state_object_413.py::test_consent_record_names_recursion_error_for_a_deeply_nested_state_json_and_does_not_raise -q; git apply -R
+変異の前: 1 passed
+変異の後: At index 0 diff: 'state.json が読めない（ValueError）ので、承認の中身の記録は残さない' != 'state.json が読めない（RecursionError）ので、承認の中身の記録は残さない' … test_load_state_object_413.py:190: AssertionError / 1 failed（戻した後 git diff --quiet HEAD が通った）

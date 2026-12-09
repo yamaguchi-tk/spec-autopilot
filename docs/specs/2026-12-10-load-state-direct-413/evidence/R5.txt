@@ -1,0 +1,8 @@
+- commit: e289470f0625611d2fd4d190e5d71bee6a4a1089
+（残る 1 行は stdin の payload を読む行で、state.json を読む行は tip で 0 件、base で 2 件）
+$ git grep -n "json.loads" e289470f -- plugins/spec-autopilot/hooks/agent_gate.py plugins/spec-autopilot/scripts/consent.py
+e289470f:plugins/spec-autopilot/hooks/agent_gate.py:177:        why = decide(json.loads(sys.stdin.buffer.read() or b"{}"))
+$ git grep -n "json.loads" origin/main -- plugins/spec-autopilot/hooks/agent_gate.py plugins/spec-autopilot/scripts/consent.py
+origin/main:plugins/spec-autopilot/hooks/agent_gate.py:99:        s = json.loads((d / "state.json").read_text(encoding="utf-8"))
+origin/main:plugins/spec-autopilot/hooks/agent_gate.py:177:        why = decide(json.loads(sys.stdin.buffer.read() or b"{}"))
+origin/main:plugins/spec-autopilot/scripts/consent.py:127:            s = json.loads(f.read_text(encoding="utf-8"))

@@ -1,0 +1,20 @@
+- commit: e289470f0625611d2fd4d190e5d71bee6a4a1089
+（<d> は一時の repo の dispatch 済み building の spec。base は origin/main 7b806f9b の写し。同じ state.json から base と tip を回し、出力と回した後の state.json〔review_launches は件数、consent.at は伏せて〕を比べた。reason の長い行は「base == tip」の判定だけを残す）
+$ .venv/bin/python .autopilot-qa/check.py
+R4 gate object autopilot-implementer: base=('pass', None) tip=('pass', None) state_same=True
+R4 gate object autopilot-reviewer: base=('deny', '評価役を起動できない: <d>: 最後の dispatch を、今の HEAD（無い）で overnight.py handoff が閉じていない。…') tip=（base と同じ文） state_same=True
+R4 gate broken autopilot-implementer: base=('deny', '実装役を起動できない: <d> の state.json が読めない（JSONDecodeError）。…') tip=（base と同じ文） state_same=True
+R4 gate broken autopilot-reviewer: base=('pass', None) tip=('pass', None) state_same=True
+R4 gate non-utf8 autopilot-implementer: base=('deny', '実装役を起動できない: <d> の state.json が読めない（UnicodeDecodeError）。…') tip=（base と同じ文） state_same=True
+R4 gate non-utf8 autopilot-reviewer: base=('pass', None) tip=('pass', None) state_same=True
+R4 gate deep autopilot-implementer: base=('deny', '実装役を起動できない: <d> の state.json が読めない（RecursionError）。…') tip=（base と同じ文） state_same=True
+R4 gate deep autopilot-reviewer: base=('pass', None) tip=('pass', None) state_same=True
+R4 gate missing autopilot-implementer: base=('deny', '実装役を起動できない: prompt に spec のディレクトリ（state.json があるもの）が無いので、dispatch を確かめられない。…') tip=（base と同じ文） state_same=True
+R4 gate missing autopilot-reviewer: base=('pass', None) tip=('pass', None) state_same=True
+R4 record object: base={'ok': []} tip={'ok': []} state_same=True
+R4 record broken: base={'ok': ['state.json が読めない（JSONDecodeError）ので、承認の中身の記録は残さない']} tip={'ok': ['state.json が読めない（JSONDecodeError）ので、承認の中身の記録は残さない']} state_same=True
+R4 record non-utf8: base={'ok': ['state.json が読めない（UnicodeDecodeError）ので、承認の中身の記録は残さない']} tip={'ok': ['state.json が読めない（UnicodeDecodeError）ので、承認の中身の記録は残さない']} state_same=True
+R4 record missing: base={'ok': []} tip={'ok': []} state_same=True
+R4 record object-building-no-consent: base={'ok': []} tip={'ok': []} state_same=True has_consent=True
+R4 pass
+（exit=0）
