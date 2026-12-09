@@ -3703,7 +3703,11 @@ def test_init_keeps_watch_report_out_of_git_add_all(repo):
 
 
 def test_init_keeps_a_leftover_await_file_out_of_git_add_all(repo):
-    """待ちのプロセスが死んで残った await.json と書きかけの .await.json.<pid> を git add -A が拾わない（#396）。"""
+    """待ちのプロセスが死んで残った await.json と書きかけの .await.json.<pid> を git add -A が拾わない（#396）。
+
+    範囲: init が docs/specs/.gitignore に書く実行の記録の組に 2 行を足すだけ。想定する脅威: 事故（残ったファイルの commit）だけ。
+    やらないこと: 既に .gitignore を書いた repo の書き直し（次の init が足す）・await.json を消す処理。
+    """
     r = run(repo, "init", "game")
     assert r.returncode == 0
     d = Path(r.stdout.strip())
