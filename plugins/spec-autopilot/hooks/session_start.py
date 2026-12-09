@@ -106,10 +106,14 @@ def describe(autopilot, d, payload, own):
 
         if not mine:
             return False, f"{d}: state.json が読めない（{why(e)}）"
-        try:  # 有無を確かめられなければ、ある側（直してから続ける）に倒す
-            gone = isinstance(e, MISSING) and not (d / "state.json").exists()
-        except OSError:
-            gone = False
+        gone = False  # 有無を確かめられなければ、ある側（直してから続ける）に倒す（Path.exists は版により OSError を False にするので stat で分ける）
+        if isinstance(e, MISSING):
+            try:
+                (d / "state.json").stat()
+            except MISSING:
+                gone = True
+            except (OSError, ValueError):
+                pass
         if gone:  # lineup.py next・Stop hook と同じく飛ばす（Issue #401）。続ける spec には数えない
             return SKIPPED, f"skipped: {d.name}（state.json が無い。ブランチか worktree を戻すまで行列から飛ばす）"
         return True, f"{d}: state.json か成果物が読めない（{why(e)}）。直してから続ける"
