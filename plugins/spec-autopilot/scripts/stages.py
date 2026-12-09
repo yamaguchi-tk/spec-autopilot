@@ -9,12 +9,24 @@
 `- 結果: Confirmed` を 1 本ずつ書いたものだけを数える。unverified は、`- unverified の承認: R<n>（<理由>）` の行か、
 その要件を積んだ park があるときだけ通す。行の形だけを読み、自由文は解釈しない。
 """
+import json
 import re
 import subprocess
 from pathlib import Path
 
 import carry
 from carry import GATE_DIFF  # noqa: F401（門の diff のフラグ。stages を読む層から引く）
+
+def loads(text, what="JSON"):
+    """JSON の文字列を読む。壊れた JSON の ValueError（JSONDecodeError を含む）はそのまま上げ、深い入れ子の RecursionError など
+    それ以外の例外は、元の型名を入れた ValueError（`{what} が読めない（<型名>）`、__cause__ が元の例外）に包む。"""
+    try:
+        return json.loads(text)
+    except ValueError:
+        raise
+    except Exception as e:
+        raise ValueError(f"{what} が読めない（{type(e).__name__}）") from e
+
 
 LOCAL, DEPLOYED, STAND_IN = "手元で実物", "デプロイ後", "代役"
 STAGES = (LOCAL, DEPLOYED, STAND_IN)
