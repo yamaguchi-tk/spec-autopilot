@@ -10,7 +10,6 @@
 - origin を含む壊れた行は読み飛ばし、数を出力の行に足す
 - 発言は公開の repo に入れない。書き先は SPEC_AUTOPILOT_HOME の下だけで、毎回 transcript から全部書き直す
 """
-import json
 import os
 import re
 import sys
@@ -18,6 +17,7 @@ import tempfile
 from pathlib import Path
 
 import autopilot
+import stages
 from transcript import _text, transcript_lines
 
 
@@ -30,7 +30,7 @@ def collect(path):
         if '"origin"' not in line:
             continue
         try:
-            o = json.loads(line)
+            o = stages.loads(line, "transcript の行")
         except ValueError:
             broken += 1
             continue

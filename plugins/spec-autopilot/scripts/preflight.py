@@ -16,7 +16,6 @@
   設定なので agent は変えず、人に委ねる）。
 """
 import configparser
-import json
 import os
 import re
 import shutil
@@ -61,12 +60,13 @@ def overnight_run(text, now):
 def gdd_plugin_on(root):
     """Claude Code の設定（user → project → local の順に後が勝つ）で GDD の plugin が有効か。読めない設定は有効とみなす。"""
     user = Path(os.environ.get("CLAUDE_CONFIG_DIR") or Path.home() / ".claude")
+    import stages
     on = {}
     for f in (user / "settings.json", root / ".claude" / "settings.json", root / ".claude" / "settings.local.json"):
         if not f.is_file():
             continue
         try:
-            plugins = json.loads(f.read_text(encoding="utf-8")).get("enabledPlugins", {})
+            plugins = stages.loads(f.read_text(encoding="utf-8"), "settings.json").get("enabledPlugins", {})
             on.update({k: v for k, v in plugins.items() if k.startswith("gate-driven-development@")})
         except (OSError, ValueError, AttributeError):
             return True
@@ -188,8 +188,9 @@ def start_url(profile):
 
 
 def load(f):
+    import stages
     try:
-        v = json.loads(f.read_text(encoding="utf-8"))
+        v = stages.loads(f.read_text(encoding="utf-8"), "SSO のキャッシュ")
         return v if isinstance(v, dict) else {}
     except (OSError, ValueError):
         return {}

@@ -15,7 +15,6 @@
 - 想定するのは事故（main が人の返事も相談役の検証も無いまま承認し直すこと）。subagent の記録の偽造は守らない
 """
 import glob
-import json
 import os
 import re
 import sys
@@ -97,7 +96,7 @@ def launches(session, since):
     out = []
     for meta in home.glob(f"projects/*/{glob.escape(session)}/subagents/*.meta.json"):
         try:
-            name = json.loads(meta.read_text(encoding="utf-8"))["agentType"].split(":")[-1]
+            name = stages.loads(meta.read_text(encoding="utf-8"), "meta.json")["agentType"].split(":")[-1]
         except READ_ERRORS:
             if _written_since(meta, since):
                 raise ValueError(f"{meta.name} の記録が読めない") from None
@@ -107,7 +106,7 @@ def launches(session, since):
             continue
         log = meta.with_name(meta.name[: -len(".meta.json")] + ".jsonl")
         try:
-            rows = [json.loads(x) for x in log.read_bytes().decode("utf-8").split("\n") if x.strip()]  # "\n" だけで割る（本文の U+2028 で割らない）
+            rows = [stages.loads(x, "transcript の行") for x in log.read_bytes().decode("utf-8").split("\n") if x.strip()]  # "\n" だけで割る（本文の U+2028 で割らない）
             start = datetime.fromisoformat(rows[0]["timestamp"].replace("Z", "+00:00")).timestamp()
             if start >= since:
                 out.append((role, start, reply_of(rows), prompt_of(rows[0])))

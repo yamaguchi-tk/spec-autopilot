@@ -33,7 +33,6 @@ import datetime
 import functools
 import glob
 import hashlib
-import json
 import os
 import re
 import shutil
@@ -144,7 +143,7 @@ def prompt_record(d):
         g = git_dir(d)
         f = g / PROMPT_FILE if g else None
     try:
-        rec = json.loads(f.read_text(encoding="utf-8")) if f else {}
+        rec = stages.loads(f.read_text(encoding="utf-8"), "人の発言の記録") if f else {}
         return rec if isinstance(rec, dict) else {}
     except (OSError, ValueError):
         return {}
@@ -201,7 +200,7 @@ def human_said_at(path, trusted=False):
         if not with_origin and not (trusted and ('"user"' in line or "queued_command" in line)):
             continue
         try:
-            o = json.loads(line)
+            o = stages.loads(line, "transcript の行")
         except ValueError:
             if with_origin:
                 raise
@@ -1433,7 +1432,7 @@ def session_transcript():
     """このセッション（CLAUDE_CODE_SESSION_ID）の transcript の場所。UserPromptSubmit hook が人の発言ごとに記録する。無ければ None。"""
     f = prompt_file(os.environ.get("CLAUDE_CODE_SESSION_ID"))
     try:
-        p = json.loads(f.read_text(encoding="utf-8")).get("transcript_path") if f else None
+        p = stages.loads(f.read_text(encoding="utf-8"), "人の発言の記録").get("transcript_path") if f else None
     except (OSError, ValueError, AttributeError):
         return None
     p = find_transcript(p, os.environ.get("CLAUDE_CODE_SESSION_ID"))  # EnterWorktree で移った後は、記録のパスが古い
