@@ -1,32 +1,42 @@
-- commit: e35fb851f57988851dc95c5b1cd638a10b9a8357
+- commit: a5f3338f09e5afb0a82f04d8e02f1ac7d44e2fc2
 
-# QA の 1 行目: approve → 問い → `python3 "$P/autopilot.py" done … | tail -5`（done の行の無い出力）→ 人の発言 → 2 本目の壁打ちの発言 → approve → 問い → 同じ形の block、の transcript
+$ python3 .autopilot-qa/check.py --real  （R1 の分）
 $ python3 plugins/spec-autopilot/scripts/autopilot.py anomalies .autopilot-qa/work/r1/proj/sess.jsonl
 .autopilot-qa/work/r1/proj/sess.jsonl: 空の turn の block 0、裏で走った agent 0、承認後に人へ問い 2、待ちの poll 0
 $ python3 .autopilot-qa/base/plugins/spec-autopilot/scripts/autopilot.py anomalies .autopilot-qa/work/r1/proj/sess.jsonl
 .autopilot-qa/work/r1/proj/sess.jsonl: 空の turn の block 0、裏で走った agent 0、承認後に人へ問い 5、待ちの poll 0
 # 期待: tip の 承認後に人へ問い 2（base は done の出力が切れて終わりまで数える: 5）
-
-# done も block も無い自走は次の承認か終わりまで（問い 1 + 問い 1 + 本文の問いへの返事 1）
 $ python3 plugins/spec-autopilot/scripts/autopilot.py anomalies .autopilot-qa/work/r1b/proj/sess.jsonl
 .autopilot-qa/work/r1b/proj/sess.jsonl: 空の turn の block 0、裏で走った agent 0、承認後に人へ問い 3、待ちの poll 0
-
-# 前の自走の wait（確認待ち）を次の自走に持ち越さない（次の自走の返事を数える: 1）
 $ python3 plugins/spec-autopilot/scripts/autopilot.py anomalies .autopilot-qa/work/r1c/proj/sess.jsonl
 .autopilot-qa/work/r1c/proj/sess.jsonl: 空の turn の block 0、裏で走った agent 0、承認後に人へ問い 1、待ちの poll 0
-
-# 1 行目と同じ transcript で done の行が残っているとき（切れても件数が同じ: 2）
 $ python3 plugins/spec-autopilot/scripts/autopilot.py anomalies .autopilot-qa/work/r1d/proj/sess.jsonl
 .autopilot-qa/work/r1d/proj/sess.jsonl: 空の turn の block 0、裏で走った agent 0、承認後に人へ問い 2、待ちの poll 0
-
-# QA の 6 行目: 手元の approve を含む transcript を、直す前（origin/main）と後の anomalies で数える
-$ python3 plugins/spec-autopilot/scripts/autopilot.py anomalies <手元の approve を含む transcript 519 本>  （tip と base を各 1 回）
-# 読めない・承認なしの差 0 本。CLI の時間 tip 13 秒・base 8 秒
+# command: 'python3 "$P/autopilot.py" block --help' の後に問い。期待 承認後に人へ問い 2
+$ python3 plugins/spec-autopilot/scripts/autopilot.py anomalies .autopilot-qa/work/r1help0/proj/sess.jsonl
+.autopilot-qa/work/r1help0/proj/sess.jsonl: 空の turn の block 0、裏で走った agent 0、承認後に人へ問い 2、待ちの poll 0
+# command: 'python3 "$P/autopilot.py" done --help' の後に問い。期待 承認後に人へ問い 2
+$ python3 plugins/spec-autopilot/scripts/autopilot.py anomalies .autopilot-qa/work/r1help1/proj/sess.jsonl
+.autopilot-qa/work/r1help1/proj/sess.jsonl: 空の turn の block 0、裏で走った agent 0、承認後に人へ問い 2、待ちの poll 0
+# command: 'python3 $A block -h' の後に問い。期待 承認後に人へ問い 2
+$ python3 plugins/spec-autopilot/scripts/autopilot.py anomalies .autopilot-qa/work/r1help2/proj/sess.jsonl
+.autopilot-qa/work/r1help2/proj/sess.jsonl: 空の turn の block 0、裏で走った agent 0、承認後に人へ問い 2、待ちの poll 0
+# command: 'python3 "$P/autopilot.py" done docs/specs/x | tail -5' の後に問い。期待 承認後に人へ問い 1
+$ python3 plugins/spec-autopilot/scripts/autopilot.py anomalies .autopilot-qa/work/r1help3/proj/sess.jsonl
+.autopilot-qa/work/r1help3/proj/sess.jsonl: 空の turn の block 0、裏で走った agent 0、承認後に人へ問い 1、待ちの poll 0
+# command: 'python3 "$P/autopilot.py" block docs/specs/x --req R1 --reason x --evidence y; python3 "$P/autopilot.py" --help 2>&1 | head -30' の後に問い。期待 承認後に人へ問い 1
+$ python3 plugins/spec-autopilot/scripts/autopilot.py anomalies .autopilot-qa/work/r1help4/proj/sess.jsonl
+.autopilot-qa/work/r1help4/proj/sess.jsonl: 空の turn の block 0、裏で走った agent 0、承認後に人へ問い 2、待ちの poll 0
+$ python3 plugins/spec-autopilot/scripts/autopilot.py anomalies <手元の approve を含む transcript>  （tip と base を各 1 回）
+# 手元の approve を含む transcript 519 本（読めない・承認なしの差 0 本）。CLI の時間 tip 15 秒・base 8 秒
 # 合計 base: {'空の turn の block': 52, '裏で走った agent': 726, '承認後に人へ問い': 311, '待ちの poll': 90}
 # 合計 tip : {'空の turn の block': 69, '裏で走った agent': 772, '承認後に人へ問い': 259, '待ちの poll': 171}
-# 承認後に人へ問い+裏で走った agent: base 1037 → tip 1031（減った。tip の 裏で走った agent 772 は spec-autopilot の agent の裏の起動で、残っている）
-# 見分け方（_FINISH_CMD）に当たった Bash のうち done・block の実行でないもの（出力に done: 承認から・blocked: R・ERROR が無い）: 293 件
-#   内訳の上位: block の usage error 34・merged の出力 19・$A done の Exit code 13・phase で断られた block 12・--help 10・ready の出力 10
-# done・block の出力を返した Bash 762 件のうち、見分け方に当たらないコマンド 31 件（テスト・grep・python の heredoc）
-# prefix の無い spec-autopilot の agent 名で起動した Agent・Task: 0 件
-# 型ごとの合計が base より増えたものは、2 本目以降の spec の自走の間を数えるようになったため（base は最初の窓だけ）
+# 承認後に人へ問い+裏で走った agent: base 1037 → tip 1031
+# 見分け方（_FINISH_CMD）に当たった Bash のうち done・block の実行でないもの: 294 件
+# prefix の無い spec-autopilot の agent 名で起動した Agent・Task: {}
+$ python3 .autopilot-qa/dropped_runs.py
+done・block の出力を返した Bash 706 件。_HELP_ARG で控えを取らない 1 件、_USAGE_OUT で取り消す 0 件
+# 当たった 1 件の形: python3 "$A" block <spec> --req R3 --reason "…" … ; python3 "$A" --help 2>&1 | head -30（block は回り、出力に blocked: R がある）
+$ python3 .autopilot-qa/refused_effect.py
+tip: {'空の turn の block': 69, '裏で走った agent': 772, '承認後に人へ問い': 259, '待ちの poll': 171}
+断られた block で閉じない: {'空の turn の block': 69, '裏で走った agent': 763, '承認後に人へ問い': 256, '待ちの poll': 171}

@@ -1,20 +1,17 @@
-- commit: e35fb851f57988851dc95c5b1cd638a10b9a8357
+- commit: a5f3338f09e5afb0a82f04d8e02f1ac7d44e2fc2
 
-# Desktop で spec-autopilot の implementer を裏で起動し、走る間に人が話す。記録は別の session id（other-session）のディレクトリにだけ置く
+$ python3 .autopilot-qa/check.py --real  （R2 の分）
 $ python3 plugins/spec-autopilot/scripts/autopilot.py anomalies .autopilot-qa/work/r2/proj/sess.jsonl
 .autopilot-qa/work/r2/proj/sess.jsonl: 空の turn の block 0、裏で走った agent 0、承認後に人へ問い 0、待ちの poll 0
 $ python3 .autopilot-qa/base/plugins/spec-autopilot/scripts/autopilot.py anomalies .autopilot-qa/work/r2/proj/sess.jsonl
 .autopilot-qa/work/r2/proj/sess.jsonl: 空の turn の block 0、裏で走った agent 0、承認後に人へ問い 1、待ちの poll 0
 # 期待: 記録が別の session id の側だけ → tip の 承認後に人へ問い 0（base 1）
-
 $ python3 plugins/spec-autopilot/scripts/autopilot.py anomalies .autopilot-qa/work/r2none/proj/sess.jsonl
 .autopilot-qa/work/r2none/proj/sess.jsonl: 空の turn の block 0、裏で走った agent 0、承認後に人へ問い 1、待ちの poll 0
-# 期待: 記録がどこにも無い → 承認後に人へ問い 1（今までどおり）
-
+# 期待: 記録がどこにも無い → 承認後に人へ問い 1
 $ python3 plugins/spec-autopilot/scripts/autopilot.py anomalies .autopilot-qa/work/r2old/proj/sess.jsonl
 .autopilot-qa/work/r2old/proj/sess.jsonl: 空の turn の block 0、裏で走った agent 0、承認後に人へ問い 1、待ちの poll 0
 # 期待: 別の id の記録の最後の行が 1 時間前（走っていない） → 承認後に人へ問い 1
-
-$ python3 .autopilot-qa/since.py plugins/spec-autopilot/scripts .autopilot-qa/work/r2/proj/sess.jsonl::1796838831.738503
+$ python3 .autopilot-qa/since.py plugins/spec-autopilot/scripts .autopilot-qa/work/r2/proj/sess.jsonl::1796839753.009992
 {".autopilot-qa/work/r2/proj/sess.jsonl": {"空の turn の block": 0, "裏で走った agent": 0, "承認後に人へ問い": 0, "待ちの poll": 0}}
-# 期待: since を渡す数え方（Stop hook・done が呼ぶ transcript.anomalies）でも 承認後に人へ問い 0
+# 期待: since を渡す数え方でも 承認後に人へ問い 0

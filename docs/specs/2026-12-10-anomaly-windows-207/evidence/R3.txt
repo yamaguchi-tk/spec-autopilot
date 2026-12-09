@@ -1,5 +1,6 @@
-- commit: e35fb851f57988851dc95c5b1cd638a10b9a8357
+- commit: a5f3338f09e5afb0a82f04d8e02f1ac7d44e2fc2
 
+$ python3 .autopilot-qa/check.py --real  （R3 の分）
 # command: "grep 'x\\|sleep 900' f" 期待 待ちの poll 0
 $ python3 plugins/spec-autopilot/scripts/autopilot.py anomalies .autopilot-qa/work/r3_0/proj/sess.jsonl
 .autopilot-qa/work/r3_0/proj/sess.jsonl: 空の turn の block 0、裏で走った agent 0、承認後に人へ問い 0、待ちの poll 0
@@ -51,6 +52,6 @@ $ python3 plugins/spec-autopilot/scripts/autopilot.py anomalies .autopilot-qa/wo
 # command: 'sleep 29' 期待 待ちの poll 0
 $ python3 plugins/spec-autopilot/scripts/autopilot.py anomalies .autopilot-qa/work/r3_16/proj/sess.jsonl
 .autopilot-qa/work/r3_16/proj/sess.jsonl: 空の turn の block 0、裏で走った agent 0、承認後に人へ問い 0、待ちの poll 0
-# 上の 17 のコマンドを 1 本の transcript にまとめ、since を渡す数え方で数える（期待 待ちの poll 11）
-$ python3 .autopilot-qa/since.py plugins/spec-autopilot/scripts .autopilot-qa/work/r3s/proj/sess.jsonl::1796838851.1358678
+$ python3 .autopilot-qa/since.py plugins/spec-autopilot/scripts .autopilot-qa/work/r3s/proj/sess.jsonl::1796839754.733147
 {".autopilot-qa/work/r3s/proj/sess.jsonl": {"空の turn の block": 0, "裏で走った agent": 0, "承認後に人へ問い": 0, "待ちの poll": 11}}
+# 期待: since を渡す数え方でも 待ちの poll 11

@@ -9,3 +9,5 @@
 - [x] T3: 評価役の指摘を直す（done・block の見分け方が実行でないコマンドに当たる high と、low 2 件） [R1, R2, R4]
   - メモ: high（R1）: `done --help`・`block --help`・`$A block -h` で窓を閉じない。コマンドに `-h`・`--help` の引数があれば控えを取らない。あわせて、そのコマンドの tool_result の本文に argparse の `usage:` の行があれば（使い方の誤りと help）控えを取らない。控えは tool_use の行で取るので、結果の行で取り消すか、結果の行で控えを取る形にする（id が文字列でない行は今までどおり控えない）。評価役の再現: `python3 "$P/autopilot.py" block --help` の後の問いが数えられること。テストを先に足して落ちることを確かめてから直す
   - メモ: low: transcript.py の _agent_file の届かない `except OSError: pass` を外す（Path.glob は読めないディレクトリで例外を出さない）。Stop hook か done の入口から、R5 の外の agent を「裏で走った agent」に数えないことを確かめるテストを 1 本足す
+- [ ] T4: 評価役の 2 巡目の high を直す（help・usage の判定がコマンドと出力の全体に当たる） [R1]
+  - メモ: `-h`・`--help` の判定は、done・block のコマンドに当たった位置から、次の `;`・`&&`・`||`・`|`・改行までの文だけに当てる（`... block ...; python3 "$P/autopilot.py" --help` と `$A done $D | tail -5; du -h docs` では窓を閉じる）。`usage:` による取り消しは、出力に `done: 承認から` か `blocked: R` があるときはしない。評価役の再現（inputs/R1.md の fail の 2 行）をテストにして先に落ちることを確かめる。断られた block でも控えを取るのは spec の作り方どおりなので変えない（PR 本文の限界に書く）
