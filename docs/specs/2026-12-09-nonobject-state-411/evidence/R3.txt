@@ -1,0 +1,30 @@
+- commit: cc537ac0389e8678f443e7d09b4cc753b60a2339
+
+$ .venv/bin/python .autopilot-qa/check.py
+R1 pass
+R2 pass
+R3 pass
+
+（R3 は object（書き換えない）・壊れた JSON `{broken`・非 UTF-8 `\xff\xfe{`・深い入れ子 `[`*200000 の 4 形で、goal <親> と approve --by-advisor を base・tip で回し、rc・stdout・stderr〔パスを伏せた後〕が同じことを比べた。以下は .autopilot-qa/out/check.log の行で、base と tip は同じ）
+--- goal base/tip object: rc=0
+stdout: goal: 2026-12-09-parent を done にした（要件 2 件を、子が全部 done で受け持った）
+--- goal base/tip broken: rc=1
+stdout: ERROR: 2026-12-09-parent の state.json が読めない（JSONDecodeError）
+--- goal base/tip nonutf8: rc=1
+stdout: ERROR: 2026-12-09-parent の state.json が読めない（UnicodeDecodeError）
+--- goal base/tip deep: rc=1
+stdout: ERROR: 2026-12-09-parent の state.json が読めない（RecursionError）
+--- approve base/tip object: approved=True
+stdout: approved: 予算 30 分。ここから自走する
+stdout: RC=0
+--- approve base/tip broken: approved=False
+stdout: ERROR: 2026-12-09-game の state.json が読めない（JSONDecodeError）ので、block より前の否を数えられない
+stdout: RC=1
+--- approve base/tip nonutf8: approved=False
+stdout: ERROR: 2026-12-09-game の state.json が読めない（UnicodeDecodeError）ので、block より前の否を数えられない
+stdout: RC=1
+--- approve base/tip deep: approved=False
+stdout: ERROR: 2026-12-09-game の state.json が読めない（RecursionError）ので、block より前の否を数えられない
+stdout: RC=1
+
+cmd: state.json の regression（cc537ac0389e8678f443e7d09b4cc753b60a2339）を tip と照合して回帰テストを省いた（command は spec の `- 回帰テスト:` と同じ、exit 0・passed 114・failed 0・error 0。変えない挙動の 3 本はこのコマンドのファイルに入る）

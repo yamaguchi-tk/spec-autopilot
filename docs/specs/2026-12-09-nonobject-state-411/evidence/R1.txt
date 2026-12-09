@@ -1,0 +1,27 @@
+- commit: cc537ac0389e8678f443e7d09b4cc753b60a2339
+
+$ .venv/bin/python .autopilot-qa/check.py
+R1 pass
+R2 pass
+R3 pass
+
+（check.py は一時の repo を .autopilot-qa/work に作り、目的の spec（親）と done の子を作ってから、親の state.json を書き換えて、base〔origin/main を git archive で .autopilot-qa/base に展開〕と tip の scripts/autopilot.py goal <親> を回す。以下は .autopilot-qa/out/check.log の R1 の行）
+--- goal base array: rc=1 kept=True
+stderr:     g = s.get("goal")
+stderr:         ^^^^^
+stderr: AttributeError: 'list' object has no attribute 'get'
+--- goal tip array: rc=1 kept=True
+stdout: ERROR: 2026-12-09-parent の state.json が読めない（ValueError）
+--- goal base null: rc=1 kept=True
+stderr: AttributeError: 'NoneType' object has no attribute 'get'
+--- goal tip null: rc=1 kept=True
+stdout: ERROR: 2026-12-09-parent の state.json が読めない（ValueError）
+--- goal base string: rc=1 kept=True
+stderr: AttributeError: 'str' object has no attribute 'get'
+--- goal tip string: rc=1 kept=True
+stdout: ERROR: 2026-12-09-parent の state.json が読めない（ValueError）
+
+（kept=True は state.json のバイト列が回す前と同じ。tip の出力に Traceback は無く、ERROR の行は 1 本）
+
+$ .venv/bin/python -m pytest plugins/spec-autopilot/tests/test_nonobject_state_411.py -q -n auto -p no:cacheprovider
+12 passed in 17.92s
