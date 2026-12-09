@@ -137,6 +137,13 @@ def test_stop_hook_stops_for_the_reason_unreadable_when_a_recorded_state_json_is
     assert out.get("decision") == "block" and "判定できない" in out["reason"] and a.name in out["reason"], out
 
 
+def test_stop_hook_names_the_original_type_recursion_error_in_the_reason_unreadable_for_a_deeply_nested_state_json(repo, deep):
+    a, b = two_queued_first_without_state(repo)
+    (a / "state.json").write_text(deep, encoding="utf-8")
+    reason = decision(repo)["reason"]
+    assert "判定できない（RecursionError）" in reason and "判定できない（ValueError）" not in reason, reason
+
+
 def test_anomaly_notice_skips_the_spec_without_state_json_and_keeps_the_notice_of_the_others(repo, tmp_path, monkeypatch):
     from test_autopilot import approved, launched, transcript
     sys.path.insert(0, str(PLUGIN / "hooks"))

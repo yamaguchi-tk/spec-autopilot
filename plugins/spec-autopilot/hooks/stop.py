@@ -406,6 +406,13 @@ def overdue(deadline):
     return deadline is not None and time.monotonic() > deadline
 
 
+def why(e):
+    """読めない理由の型名（load_state が ValueError に包んだ RecursionError などは、元の型名）。"""
+    from state import why as _why
+
+    return _why(e)
+
+
 def present(dirs):
     """(state.json が無い spec を外した dirs, 外した spec の名前を知らせる 1 行か None)。無い spec は lineup.py next が飛ばすので、読めない理由に数えない（#389）。
     あるのに読めない spec は残す（judge が読めない理由にする）。"""
@@ -435,7 +442,7 @@ def decide(autopilot, payload, deadline=None):
         dirs, skipped = present(dirs)
     except Exception as e:
         skipped = None
-        unreadable.append(f"このセッションの spec の記録が読めない（{type(e).__name__}）")
+        unreadable.append(f"このセッションの spec の記録が読めない（{why(e)}）")
     if skipped:
         notices.append(skipped)
     for d in dirs:
@@ -445,7 +452,7 @@ def decide(autopilot, payload, deadline=None):
         try:
             reason, notice = judge(autopilot, d)
         except Exception as e:  # 1 件の破損でほかの spec を放さない
-            unreadable.append(f"{d.name}: 判定できない（{type(e).__name__}）。state.json と成果物を直す")
+            unreadable.append(f"{d.name}: 判定できない（{why(e)}）。state.json と成果物を直す")
             continue
         if reason:
             reasons.append(reason)
@@ -456,12 +463,12 @@ def decide(autopilot, payload, deadline=None):
             nxt = lineup_demand(autopilot, payload)
         except Exception as e:
             nxt = None
-            unreadable.append(f"まとめて承認した spec の行列を読めない（{type(e).__name__}）。lineup.py next を回して確かめる")
+            unreadable.append(f"まとめて承認した spec の行列を読めない（{why(e)}）。lineup.py next を回して確かめる")
         if not nxt and not unreadable:
             try:
                 nxt = goal_demand(autopilot, payload, deadline)
             except Exception as e:
-                unreadable.append(f"目的の spec の記録（goals.json か親の state.json）を読めない（{type(e).__name__}）。親の state.json と sessions/<id>.goals.json を確かめる")
+                unreadable.append(f"目的の spec の記録（goals.json か親の state.json）を読めない（{why(e)}）。親の state.json と sessions/<id>.goals.json を確かめる")
         if nxt:
             reasons.append(nxt)
     if unreadable and retry:
