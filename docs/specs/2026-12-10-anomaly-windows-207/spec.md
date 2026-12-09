@@ -36,7 +36,7 @@
   - メモ: 記録のファイルを、同じ session id のディレクトリになければ、同じ project のディレクトリの `*/subagents/` から探す（R2）
 - 変える: plugins/spec-autopilot/scripts/transcript.py:349-377（anomalies）
   - メモ: since なしのとき、窓ごとの件数（控えがあれば控え）を足して返す
-- 変える: plugins/spec-autopilot/README.md:36（自走の異常と `scripts/autopilot.py anomalies`）
+- 変える: plugins/spec-autopilot/README.md:36（anomalies）
   - メモ: `anomalies <transcript>...` の説明に、spec ごとの自走の間（承認から done か block まで）を数えて足すと書く
 - 呼び出し元: plugins/spec-autopilot/scripts/transcript.py:402-411
   - メモ: cmd_anomalies（`autopilot.py anomalies`。since なし）
