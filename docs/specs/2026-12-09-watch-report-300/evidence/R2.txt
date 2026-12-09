@@ -1,0 +1,11 @@
+- commit: 9fe26865
+
+docs/specs/2026-01-01-old/watch-report.md を 1 件 commit した一時の repo（.autopilot-qa/work/r2-base・r2-tip）で init を回し、tip の NOTE の外し方のコマンドをそのまま回した。
+
+$ python3 .autopilot-qa/check.py
+[R2 base] init exit=0 NOTE=[]
+[R2 tip] init exit=0 NOTE=["NOTE: 実行の記録（state.json・awaits.jsonl・handoff.md・watch-report.md）を git がまだ 1 件追っている。ファイルは消さずに外すには `git ls-files -z -- ':(glob)docs/specs/*/state.json' ':(glob)docs/specs/*/awaits.jsonl' ':(glob)docs/specs/*/handoff.md' ':(glob)docs/specs/*/watch-report.md' | xargs -0 git rm --cached -q --` を回す（init は index を変えない）"]
+[R2 tip] $ git ls-files -z -- ':(glob)docs/specs/*/state.json' ':(glob)docs/specs/*/awaits.jsonl' ':(glob)docs/specs/*/handoff.md' ':(glob)docs/specs/*/watch-report.md' | xargs -0 git rm --cached -q -- -> exit=0
+[R2 tip] index から外れた=True 手元に残る=True spec.md は追うまま=True
+R2 pass
+（init の前後の git ls-files が同じことも check.py が確かめた）

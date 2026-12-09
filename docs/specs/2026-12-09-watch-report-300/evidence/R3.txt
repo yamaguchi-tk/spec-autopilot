@@ -1,0 +1,12 @@
+- commit: 9fe26865
+
+$ git ls-files 'docs/specs/*/watch-report.md'
+（出力なし。0 件）
+
+$ git check-ignore docs/specs/2026-12-01-batch-approval-texts/watch-report.md
+docs/specs/2026-12-01-batch-approval-texts/watch-report.md
+（exit 0）
+
+$ python3 .autopilot-qa/check.py
+[R3] ls-files=[] check-ignore exit=0 gitignore=['*/state.json', '*/awaits.jsonl', '*/handoff.md', '*/watch-report.md']
+R3 pass

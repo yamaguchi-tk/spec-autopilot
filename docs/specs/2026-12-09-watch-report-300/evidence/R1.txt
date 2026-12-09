@@ -1,0 +1,8 @@
+- commit: 9fe26865
+
+docs/specs を追う一時の git repo（.autopilot-qa/work/r1-base・r1-tip）で、base 014ef456 と tip の autopilot.py init を 2 回ずつ回し、新しい spec と既存の spec のディレクトリに watch-report.md を置いて git add -A した。
+
+$ python3 .autopilot-qa/check.py
+[R1 base] init exit=0,0 staged watch-report=['docs/specs/2026-01-01-old/watch-report.md', 'docs/specs/2026-12-09-game/watch-report.md'] gitignore=['*/state.json', '*/awaits.jsonl', '*/handoff.md']
+[R1 tip] init exit=0,0 staged watch-report=[] gitignore=['*/state.json', '*/awaits.jsonl', '*/handoff.md', '*/watch-report.md']
+R1 pass
