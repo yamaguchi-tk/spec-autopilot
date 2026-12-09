@@ -1,0 +1,22 @@
+- commit: 9d3143610a01030b97c881c7051515f09127e8c3
+
+cmd: state.json の regression（9d3143610a01030b97c881c7051515f09127e8c3）を tip と照合して回帰テストを省いた（exit 0・passed 329・failed 0・error 0）
+
+$ QA_TESTS=$PWD/plugins/spec-autopilot/tests .venv/bin/python -m pytest plugins/spec-autopilot/tests/test_json_recursion_410_3.py .autopilot-qa/test_qa_entries.py -q -rA -p no:cacheprovider -n auto
+PASSED plugins/spec-autopilot/tests/test_json_recursion_410_3.py::test_await_record_returns_none_for_a_deeply_nested_record_as_for_a_broken_one
+PASSED plugins/spec-autopilot/tests/test_json_recursion_410_3.py::test_status_says_the_same_for_a_deeply_nested_await_record_as_for_a_broken_one
+PASSED .autopilot-qa/test_qa_entries.py::test_r2_status_says_the_same_for_a_deep_await_record_as_for_a_broken_one
+PASSED .autopilot-qa/test_qa_entries.py::test_r2_stop_hook_says_the_same_for_a_deep_await_record_as_for_a_broken_one
+22 passed in 3.63s
+
+（base = origin/main の写しに同じテストを当てる。Stop hook は base でも awaiting の except Exception が受けていたので通る）
+$ cd .autopilot-qa/base/plugins/spec-autopilot/tests && QA_TESTS=$PWD ../../../../../.venv/bin/python -m pytest test_json_recursion_410_3.py ../../../../test_qa_entries.py -q -p no:cacheprovider -n auto
+FAILED test_json_recursion_410_3.py::test_await_record_returns_none_for_a_deeply_nested_record_as_for_a_broken_one
+FAILED test_json_recursion_410_3.py::test_status_says_the_same_for_a_deeply_nested_await_record_as_for_a_broken_one
+FAILED ../../../../test_qa_entries.py::test_r2_status_says_the_same_for_a_deep_await_record_as_for_a_broken_one
+E           RecursionError: Stack overflow (used 16352 kB) while decoding a JSON array from a unicode string
+12 failed, 10 passed in 3.66s
+
+$ .venv/bin/python .autopilot-qa/check.py
+R2 pass
+(rc=0)

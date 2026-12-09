@@ -1,5 +1,4 @@
 """範囲・デプロイ・本番・ロールバックの判定と、待ちの記録と予算（overnight.py から移した。Stop hook・status・lint・check・watch も読む）。"""
-import json
 import os
 import re
 import subprocess
@@ -683,7 +682,7 @@ def _awaits(d, strict=True):
         if not line.strip():
             continue
         try:
-            r = json.loads(line.decode("utf-8"))
+            r = stages.loads(line.decode("utf-8"), "待ちの記録の行")
         except ValueError:  # UnicodeDecodeError（マルチバイトの途中で切れた行）も ValueError の子
             r = None
         if not (isinstance(r, dict) and isinstance(r.get("at"), (int, float))):
@@ -736,7 +735,7 @@ def budget_view(d, s):
 def await_record(d):
     """生きているかもしれない待ちの記録 {pid, started_at, deadline, dir}。無い・読めなければ None。"""
     try:
-        r = json.loads((d / AWAIT_FILE).read_text(encoding="utf-8"))
+        r = stages.loads((d / AWAIT_FILE).read_text(encoding="utf-8"), AWAIT_FILE)
     except (OSError, ValueError):
         return None
     if not isinstance(r, dict):
