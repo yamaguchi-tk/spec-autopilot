@@ -1277,24 +1277,35 @@ def test_next_starts_a_dependent_spec_counted_large_at_start_and_says_to_split_t
     assert "started:" in r.stdout and "大きさ L の spec は 1 本のまま合意しない" not in r.stdout
 
 
-def test_next_still_blocks_a_dependent_spec_counted_large_when_another_lint_error_remains(repo, tmp_path):
+TIP_NOTE = "NOTE: 着手の時点の照合: "
+TIP_NOTE_END = "（依る spec の先端と合わない。tasks.md のタスクのメモに写す）"
+
+
+def tip_notes(out):
+    """着手の出力の、依る spec の先端との照合の NOTE の行。"""
+    return [x for x in out.splitlines() if x.startswith(TIP_NOTE)]
+
+
+def test_next_starts_a_dependent_spec_with_a_note_when_a_changed_path_is_not_on_the_tip_and_does_not_count_large(repo, tmp_path):
     _, b = large_dependent_on_a_done_spec(repo, tmp_path, extra_impact="- 変える: `src/nowhere.js:1`（`g`）\n")
     r = line(repo, "next")
     assert r.returncode == 0, r.stdout + r.stderr
-    reason = state(b)["blocked"]["reason"]
-    assert state(b)["phase"] == "blocked" and "着手の時点で lint が通らない" in reason, reason
-    assert "大きさ L の spec は 1 本のまま合意しない" not in reason, reason
-    assert "NOTE: 大きさが L になった" not in r.stdout
+    assert state(b)["phase"] == "building", state(b).get("blocked")
+    notes = tip_notes(r.stdout)
+    assert len(notes) == 1 and "src/nowhere.js" in notes[0] and "依る spec の先端" in notes[0], r.stdout
+    assert "照合の起点の commit " + state(b)["start"][:12] in notes[0] and notes[0].endswith(TIP_NOTE_END), notes[0]
+    assert "started:" in r.stdout and "NOTE: 大きさが L になった" not in r.stdout  # 影響範囲の ERROR があると lint は大きさを数えない
 
 
-def test_next_blocks_a_dependent_spec_counted_large_when_a_premise_path_is_not_on_the_tip_of_the_dependency(repo, tmp_path):
+def test_next_starts_a_dependent_spec_with_a_note_when_a_premise_path_is_not_on_the_tip_of_the_dependency(repo, tmp_path):
     _, b = large_dependent_on_a_done_spec(repo, tmp_path, premise="- 前提: 盤面は消える\n  - path: src/nowhere.js")
     r = line(repo, "next")
     assert r.returncode == 0, r.stdout + r.stderr
-    reason = state(b)["blocked"]["reason"]
-    assert state(b)["phase"] == "blocked" and "src/nowhere.js" in reason and "依る spec の先端" in reason, reason
-    assert "大きさ L の spec は 1 本のまま合意しない" not in reason, reason
-    assert "NOTE: 大きさが L になった" not in r.stdout
+    assert state(b)["phase"] == "building", state(b).get("blocked")
+    notes = tip_notes(r.stdout)
+    assert len(notes) == 1 and "src/nowhere.js" in notes[0] and "依る spec の先端" in notes[0], r.stdout
+    assert "照合の起点の commit " + state(b)["start"][:12] in notes[0] and notes[0].endswith(TIP_NOTE_END), notes[0]
+    assert "NOTE: 大きさが L になった" in r.stdout  # 前提の path の ERROR では lint は大きさを数える（数えないのは影響範囲の ERROR のとき）
 
 
 # --- レビュー待ち ---

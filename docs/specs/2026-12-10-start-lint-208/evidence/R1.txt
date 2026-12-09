@@ -1,0 +1,15 @@
+- commit: 2d6e5c1ec76c181c9e5c40489aaa437890b5e4da
+$ python3 .autopilot-qa/s208/check.py   （base=21905e6f・tip=2d6e5c1e の写しで、本物の lineup.py next を一時の git repo で回す）
+[r1_premise base] rc=0 phase=blocked reason='着手の時点で lint が通らない: `- 前提:` の確かめ方の src/nowhere.js が 照合の起点の commit c4ecce8f69d5（依る spec の先端）に無い / `- 変える:` の src/lines.js が 照合の起点の commit c4ecce8f69d5（依る spec の先端）に無い（新しく作るなら `- 新規:` に書く） / 既存の repo では「## 影響範囲」に `- 変える:` か `- 新規:` の行を書く'
+[r1_premise tip ] rc=0 phase=building reason=''
+[r1_premise tip ]   NOTE: 着手の時点の照合: `- 前提:` の確かめ方の src/nowhere.js が 照合の起点の commit e51fe76a0e86（依る spec の先端）に無い（依る spec の先端と合わない。tasks.md のタスクのメモに写す）
+[r1_premise tip ]   NOTE: 着手の時点の照合: `- 変える:` の src/lines.js が 照合の起点の commit e51fe76a0e86（依る spec の先端）に無い（新しく作るなら `- 新規:` に書く）（依る spec の先端と合わない。tasks.md のタスクのメモに写す）
+[r1_only_changed_path base] rc=0 phase=blocked reason='着手の時点で lint が通らない: `- 変える:` の src/lines.js が 照合の起点の commit 5663babd9af0（依る spec の先端）に無い（新しく作るなら `- 新規:` に書く） / 既存の repo では「## 影響範囲」に `- 変える:` か `- 新規:` の行を書く'
+[r1_only_changed_path tip ] rc=0 phase=building reason=''
+[r1_only_changed_path tip ]   NOTE: 着手の時点の照合: `- 変える:` の src/lines.js が 照合の起点の commit 442bd47f0a3a（依る spec の先端）に無い（新しく作るなら `- 新規:` に書く）（依る spec の先端と合わない。tasks.md のタスクのメモに写す）
+[r2_adr base] rc=0 phase=blocked reason='着手の時点で lint が通らない: ADR docs/adr/2026-01-01-game.md: `- 退けた: 要らなくする（<理由>）` か `- 要件の文で退けた: 要らなくする（R<n> の「<要件の語>」）` の行 / ADR docs/adr/2026-01-01-game.md: `- 退けた: 入力の約束を変える（<理由>）` か `- 要件の文で退けた: 入力の約束を変える（R<n> の「<要件の語>」）` の行'
+[r2_adr tip ] rc=0 phase=blocked reason='着手の時点で lint が通らない: ADR docs/adr/2026-01-01-game.md: `- 退けた: 要らなくする（<理由>）` か `- 要件の文で退けた: 要らなくする（R<n> の「<要件の語>」）` の行 / ADR docs/adr/2026-01-01-game.md: `- 退けた: 入力の約束を変える（<理由>）` か `- 要件の文で退けた: 入力の約束を変える（R<n> の「<要件の語>」）` の行'
+[r2_adr_and_tip base] rc=0 phase=blocked reason='着手の時点で lint が通らない: `- 変える:` の名前 noSuchName が、照合の起点の commit ed1383b7f8ac（依る spec の先端）の src/board.js の中に無い / ADR docs/adr/2026-01-01-game.md: `- 退けた: 要らなくする（<理由>）` か `- 要件の文で退けた: 要らなくする（R<n> の「<要件の語>」）` の行 / ADR docs/adr/2026-01-01-game.md: `- 退けた: 入力の約束を変える（<理由>）` か `- 要件の文で退けた: 入力の約束を変える（R<n> の「<要件の語>」）` の行'
+[r2_adr_and_tip tip ] rc=0 phase=blocked reason='着手の時点で lint が通らない: ADR docs/adr/2026-01-01-game.md: `- 退けた: 要らなくする（<理由>）` か `- 要件の文で退けた: 要らなくする（R<n> の「<要件の語>」）` の行 / ADR docs/adr/2026-01-01-game.md: `- 退けた: 入力の約束を変える（<理由>）` か `- 要件の文で退けた: 入力の約束を変える（R<n> の「<要件の語>」）` の行'
+R1 pass
+R2 pass

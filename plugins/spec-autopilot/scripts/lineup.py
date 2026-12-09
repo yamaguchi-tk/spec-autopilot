@@ -28,6 +28,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import autopilot as ap  # noqa: E402
 import goal  # noqa: E402
 import out  # noqa: E402
+import premises  # noqa: E402
 import stages  # noqa: E402
 import state  # noqa: E402
 from after import NEXT, after_name, pairs  # noqa: E402, F401（autopilot.py から使えるよう下の層に出した。light.py・テストが lineup.<名前> で読む）
@@ -172,13 +173,17 @@ def start(d, s, dep, ds):
         s["start"] = base
         state.save_state(d, s)
     errors, notes = ap.lint(d, at_approve=True, base=True)
+    tip = premises.origin(s.get("start"), premises.ORIGIN_TIP) if dep is not None else None  # 依る spec の先端との照合でだけ出る ERROR は止めず NOTE にする
+    on_tip = [e for e in errors if tip and tip in e]
+    errors = [e for e in errors if e not in on_tip]
     if errors:
         block(d, s, "着手の時点で lint が通らない: " + " / ".join(errors))
         return False
     budget = begin(d, s, s.get("approved_by"), s.get("queued_from", "discovery"))
     state.save_state(d, s)
     split = [f"NOTE: {n}" for n in notes if n.startswith(ap.SPLIT_PR)]  # 依る spec の着手で数えた大きさ L。PR の分け方は C の 5 で決める
-    print("\n".join([f"started: {d}。予算 {budget} 分。/autopilot の C の手順で進める", *split, *goal.handoff_lines(d)]))
+    tips = [f"NOTE: 着手の時点の照合: {e}（依る spec の先端と合わない。tasks.md のタスクのメモに写す）" for e in on_tip]
+    print("\n".join([f"started: {d}。予算 {budget} 分。/autopilot の C の手順で進める", *split, *tips, *goal.handoff_lines(d)]))
     return True
 
 

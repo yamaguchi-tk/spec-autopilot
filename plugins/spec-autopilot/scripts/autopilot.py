@@ -292,13 +292,13 @@ def _path_row(found, start, o, role, m, decl):
     """`- 変える:`・`- 新規:`・`- 呼び出し元:`・`- 別の実装:` の 1 行を読み、ERROR の一覧を返す。"""
     path = os.path.normpath(m.group("path"))
     exists = found("cat-file", "-e", f"{start}:{path}")
+    if role in ("新規", "変える"):
+        decl["paths"].add(path)  # 書いた行は、起点に path が無くても書き漏れに数えない
     if role == "新規":
-        decl["paths"].add(path)
         return [f"`- 新規:` の {path} は {o}にもうある（`- 変える:` に書く）"] if exists else []
     if exists is False:
         return [f"`- {role}:` の {path} が {o}に無い（新しく作るなら `- 新規:` に書く）"]
     if role == "変える":
-        decl["paths"].add(path)
         return _changed_names(found, start, o, path, m, decl)
     decl["callers" if role == "呼び出し元" else "others"].add(path)
     return []
