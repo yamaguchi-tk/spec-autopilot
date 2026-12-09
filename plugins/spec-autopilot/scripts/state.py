@@ -56,13 +56,16 @@ MISSING = (FileNotFoundError, NotADirectoryError)  # state.json が無い（読�
 
 
 def load_state(d):
-    """state.json を読む。読めない形は OSError か ValueError で上げる（深い入れ子の RecursionError などは、元の型名を入れた ValueError に包む）。"""
+    """state.json を読む。読めない形は OSError か ValueError で上げる（object でない値は ValueError、深い入れ子の RecursionError などは、元の型名を入れた ValueError に包む）。"""
     try:
-        return json.loads((d / "state.json").read_text(encoding="utf-8"))
+        s = json.loads((d / "state.json").read_text(encoding="utf-8"))
     except (OSError, ValueError):
         raise
     except Exception as e:
         raise ValueError(f"state.json が読めない（{type(e).__name__}）") from e
+    if not isinstance(s, dict):
+        raise ValueError("state.json が object でない")
+    return s
 
 
 def why(e):
