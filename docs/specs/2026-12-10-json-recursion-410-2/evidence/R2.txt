@@ -1,0 +1,63 @@
+- commit: f99261e5027b1a85660798fbf2c667b3d4c3ae49
+$ source .venv/bin/activate && python3 .autopilot-qa/check.py && python3 -m pytest plugins/spec-autopilot/tests/test_json_recursion_410_2.py -q
+  prompt_record/deep: base=raise RecursionError: Stack overflow (used 16352 kB) while d tip={} broken={}
+  session_transcript/deep: base=raise RecursionError: Stack overflow (used 16352 kB) while d tip=None broken=None
+  human_said_at/deep-origin/before/trusted=False: base=raise RecursionError: Stack overflow (used 16352 kB) while d tip=raise parse-ValueError broken=raise parse-ValueError
+  human_said_at/deep-origin/before/trusted=True: base=raise RecursionError: Stack overflow (used 16352 kB) while d tip=raise parse-ValueError broken=raise parse-ValueError
+  collect/deep-origin/before: base=raise RecursionError: Stack overflow (used 16352 kB) while d tip=(['発言'], 1) broken=(['発言'], 1)
+  human_said_at/deep-origin/after/trusted=False: base=raise RecursionError: Stack overflow (used 16352 kB) while d tip=raise parse-ValueError broken=raise parse-ValueError
+  human_said_at/deep-origin/after/trusted=True: base=raise RecursionError: Stack overflow (used 16352 kB) while d tip=raise parse-ValueError broken=raise parse-ValueError
+  collect/deep-origin/after: base=raise RecursionError: Stack overflow (used 16352 kB) while d tip=(['発言'], 1) broken=(['発言'], 1)
+  human_said_at/deep-origin/alone/trusted=False: base=raise RecursionError: Stack overflow (used 16352 kB) while d tip=raise parse-ValueError broken=raise parse-ValueError
+  human_said_at/deep-origin/alone/trusted=True: base=raise RecursionError: Stack overflow (used 16352 kB) while d tip=raise parse-ValueError broken=raise parse-ValueError
+  collect/deep-origin/alone: base=raise RecursionError: Stack overflow (used 16352 kB) while d tip=(None, 1) broken=(None, 1)
+  human_said_at/deep-user/before/trusted=False: base=2 tip=2 broken=2
+  human_said_at/deep-user/before/trusted=True: base=raise RecursionError: Stack overflow (used 16352 kB) while d tip=2 broken=2
+  collect/deep-user/before: base=(['発言'], 0) tip=(['発言'], 0) broken=(['発言'], 0)
+  human_said_at/deep-user/after/trusted=False: base=2 tip=2 broken=2
+  human_said_at/deep-user/after/trusted=True: base=raise RecursionError: Stack overflow (used 16352 kB) while d tip=2 broken=2
+  collect/deep-user/after: base=(['発言'], 0) tip=(['発言'], 0) broken=(['発言'], 0)
+  human_said_at/deep-user/alone/trusted=False: base=None tip=None broken=None
+  human_said_at/deep-user/alone/trusted=True: base=raise RecursionError: Stack overflow (used 16352 kB) while d tip=None broken=None
+  collect/deep-user/alone: base=(None, 0) tip=(None, 0) broken=(None, 0)
+  gh_json/deep: base=raise RecursionError: Stack overflow (used 16352 kB) while d tip=raise RuntimeError: gh pr view が読めない（exit 0）: err broken=raise RuntimeError: gh pr view が読めない（exit 0）: err
+  overnight.launches/meta/deep: base=raise RecursionError: Stack overflow (used 16352 kB) while d tip=[] broken=[]
+  advisor.launches/meta/deep/since=0: base=raise RecursionError: Stack overflow (used 16352 kB) while d tip=raise ValueError: agent-m.meta.json の記録が読めない broken=raise ValueError: agent-m.meta.json の記録が読めない
+  advisor.launches/meta/deep/since=9000000000000.0: base=raise RecursionError: Stack overflow (used 16352 kB) while d tip=[] broken=[]
+  advisor.launches/log/deep/first/since=0: base=raise RecursionError: Stack overflow (used 16352 kB) while d tip=raise ValueError: agent-m の記録が読めない broken=raise ValueError: agent-m の記録が読めない
+  advisor.launches/log/deep/first/since=9000000000000.0: base=raise RecursionError: Stack overflow (used 16352 kB) while d tip=[] broken=[]
+  overnight.launches/log/deep/first: base=raise RecursionError: Stack overflow (used 16352 kB) while d tip=[('autopilot-implementer', set(), set(), 'agent-m')] broken=[('autopilot-implementer', set(), set(), 'agent-m')]
+  advisor.launches/log/deep/later/since=0: base=raise RecursionError: Stack overflow (used 16352 kB) while d tip=raise ValueError: agent-m の記録が読めない broken=raise ValueError: agent-m の記録が読めない
+  advisor.launches/log/deep/later/since=9000000000000.0: base=raise RecursionError: Stack overflow (used 16352 kB) while d tip=[] broken=[]
+  overnight.launches/log/deep/later: base=raise RecursionError: Stack overflow (used 16352 kB) while d tip=[('autopilot-implementer', set(), set(), 'agent-m')] broken=[('autopilot-implementer', set(), set(), 'agent-m')]
+  preflight.load/deep: base=raise RecursionError: Stack overflow (used 16352 kB) while d tip={} broken={}
+  gdd_plugin_on/deep: base=raise RecursionError: Stack overflow (used 16352 kB) while d tip=True broken=True
+  base で RecursionError の深い入れ子のケース: 26 / 32
+  R6 で比べたケース: 140
+  入口 tip: test_R1_approve_with_a_deep_prompt_record=PASSED, test_R2_gate_with_a_deep_row_without_origin[nomark-resume]=PASSED, test_R2_gate_with_a_deep_row_without_origin[mark-resume]=PASSED, test_R3_handoff_skips_a_deep_meta_json=PASSED, test_R2_gate_with_a_deep_row_with_origin[mark-resume]=PASSED, test_R2_gate_with_a_deep_row_with_origin[nomark-resume]=PASSED, test_R4_approve_by_advisor_refuses_a_later_deep_record[log]=PASSED, test_R2_said_counts_a_deep_row_with_origin=PASSED, test_R3_handoff_refuses_a_deep_implementer_transcript[first]=PASSED, test_R2_gate_with_a_deep_row_with_origin[nomark-approve]=PASSED, test_R2_gate_with_a_deep_row_without_origin[mark-approve]=PASSED, test_R2_gate_with_a_deep_row_without_origin[nomark-approve]=PASSED, test_R2_gate_with_a_deep_row_with_origin[mark-approve]=PASSED, test_R5_approve_refuses_an_active_gdd_marker_with_a_deep_settings_json=PASSED, test_R4_approve_by_advisor_refuses_a_later_deep_record[meta]=PASSED, test_R4_approve_by_advisor_ignores_an_earlier_deep_meta_json=PASSED, test_R3_handoff_refuses_a_deep_implementer_transcript[later]=PASSED
+  入口 base: test_R2_gate_with_a_deep_row_without_origin[nomark-resume]=PASSED, test_R2_gate_with_a_deep_row_without_origin[nomark-approve]=PASSED, test_R1_approve_with_a_deep_prompt_record=FAILED, test_R3_handoff_skips_a_deep_meta_json=FAILED, test_R2_gate_with_a_deep_row_without_origin[mark-resume]=FAILED, test_R2_gate_with_a_deep_row_with_origin[mark-resume]=FAILED, test_R2_gate_with_a_deep_row_with_origin[nomark-resume]=FAILED, test_R3_handoff_refuses_a_deep_implementer_transcript[first]=FAILED, test_R4_approve_by_advisor_refuses_a_later_deep_record[log]=FAILED, test_R2_said_counts_a_deep_row_with_origin=FAILED, test_R2_gate_with_a_deep_row_with_origin[nomark-approve]=FAILED, test_R2_gate_with_a_deep_row_without_origin[mark-approve]=FAILED, test_R2_gate_with_a_deep_row_with_origin[mark-approve]=FAILED, test_R5_approve_refuses_an_active_gdd_marker_with_a_deep_settings_json=FAILED, test_R4_approve_by_advisor_refuses_a_later_deep_record[meta]=FAILED, test_R4_approve_by_advisor_ignores_an_earlier_deep_meta_json=FAILED, test_R3_handoff_refuses_a_deep_implementer_transcript[later]=FAILED
+    base test_R2_gate_with_a_deep_row_without_origin[nomark-resume]: PASSED
+    base test_R2_gate_with_a_deep_row_without_origin[nomark-approve]: PASSED
+    base test_R1_approve_with_a_deep_prompt_record: FAILED
+    base test_R3_handoff_skips_a_deep_meta_json: FAILED
+    base test_R2_gate_with_a_deep_row_without_origin[mark-resume]: FAILED
+    base test_R2_gate_with_a_deep_row_with_origin[mark-resume]: FAILED
+    base test_R2_gate_with_a_deep_row_with_origin[nomark-resume]: FAILED
+    base test_R3_handoff_refuses_a_deep_implementer_transcript[first]: FAILED
+    base test_R4_approve_by_advisor_refuses_a_later_deep_record[log]: FAILED
+    base test_R2_said_counts_a_deep_row_with_origin: FAILED
+    base test_R2_gate_with_a_deep_row_with_origin[nomark-approve]: FAILED
+    base test_R2_gate_with_a_deep_row_without_origin[mark-approve]: FAILED
+    base test_R2_gate_with_a_deep_row_with_origin[mark-approve]: FAILED
+    base test_R5_approve_refuses_an_active_gdd_marker_with_a_deep_settings_json: FAILED
+    base test_R4_approve_by_advisor_refuses_a_later_deep_record[meta]: FAILED
+    base test_R4_approve_by_advisor_ignores_an_earlier_deep_meta_json: FAILED
+    base test_R3_handoff_refuses_a_deep_implementer_transcript[later]: FAILED
+R1 pass
+R2 pass
+R3 pass
+R4 pass
+R5 pass
+R6 pass
+..........................                                               [100%]
+26 passed in 16.27s
