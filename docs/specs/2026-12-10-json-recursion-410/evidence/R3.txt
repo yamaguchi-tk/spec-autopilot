@@ -1,0 +1,20 @@
+- commit: a2ce6fdd045e61d95efaf61fad304eac6e83904d
+
+base は git archive origin/main（abed779e）で .autopilot-qa/base に出した写し。host の記録は '[' * 200000、起こしのログは '{"a":' * 200000 + '1' + '}' * 200000。tick は一時の SPEC_AUTOPILOT_HOME（.autopilot-qa/work/tick-*/home）で回した。
+
+$ python3 .autopilot-qa/check.py
+R3.load.deep: base=["exc", "RecursionError", "Stack overflow (used 16352 kB) while decoding a JSON array from a unicode string", null] tip=["ok", {}]
+R3.load.broken: base=["ok", {}] tip=["ok", {}]
+R3.limited.deep_object: base=["exc", "RecursionError", "Stack overflow (used 16352 kB) while decoding a JSON object from a unicode string", null] tip=["ok", false]
+R3.limited.deep_in_text: base=["exc", "RecursionError", "Stack overflow (used 16352 kB) while decoding a JSON object from a unicode string", null] tip=["ok", false]
+R3.limited.broken: base=["ok", false] tip=["ok", false]
+--- 入口: watch.py tick
+tick deep base: (0, '', 's1: RecursionError: Stack overflow (used 16352 kB) while decoding a JSON array from a unicode string')
+tick deep tip: (0, '', '')
+tick broken base: (0, '', '')
+tick broken tip: (0, '', '')
+R3 pass
+
+$ python3 -m pytest plugins/spec-autopilot/tests/test_json_recursion_410.py -q
+.........                                                                [100%]
+9 passed in 2.01s

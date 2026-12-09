@@ -1,0 +1,29 @@
+- commit: a2ce6fdd045e61d95efaf61fad304eac6e83904d
+
+base は git archive origin/main（abed779e）で .autopilot-qa/base に出した写し。深い入れ子は '[' * 200000。
+
+$ python3 .autopilot-qa/check.py
+R1._record.deep: base=["exc", "RecursionError", "Stack overflow (used 16352 kB) while decoding a JSON array from a unicode string", null] tip=["ok", null]
+R1._record.broken: base=["ok", null] tip=["ok", null]
+R1._finished_at.deep: base=["exc", "RecursionError", "Stack overflow (used 16352 kB) while decoding a JSON array from a unicode string", null] tip=["ok", null]
+R1._finished_at.broken: base=["ok", null] tip=["ok", null]
+R1._last_row.deep_then_row_then_deep: base=["exc", "RecursionError", "Stack overflow (used 16352 kB) while decoding a JSON array from a unicode string", null] tip=["ok", 1796860800.0]
+R1._last_row.broken_then_row_then_broken: base=["ok", 1796860800.0] tip=["ok", 1796860800.0]
+R1._last_row.deep_only: base=["exc", "RecursionError", "Stack overflow (used 16352 kB) while decoding a JSON array from a unicode string", null] tip=["ok", null]
+R1._last_row.broken_only: base=["ok", null] tip=["ok", null]
+--- 入口: autopilot.py anomalies
+anomalies main deep base: (1, '', 'RecursionError: Stack overflow (used 16352 kB) while decoding a JSON array from a unicode string')
+anomalies main deep tip: (0, '<path>: 空の turn の block 0、裏で走った agent 0、承認後に人へ問い 1、待ちの poll 0', '')
+anomalies main broken tip: (0, '<path>: 空の turn の block 0、裏で走った agent 0、承認後に人へ問い 1、待ちの poll 0', '')
+anomalies agent deep base: (1, '', 'RecursionError: Stack overflow (used 16352 kB) while decoding a JSON array from a unicode string')
+anomalies agent deep tip: (0, '<path>: 空の turn の block 0、裏で走った agent 0、承認後に人へ問い 0、待ちの poll 0', '')
+anomalies agent broken tip: (0, '<path>: 空の turn の block 0、裏で走った agent 0、承認後に人へ問い 0、待ちの poll 0', '')
+--- 入口: Stop hook
+stop deep base: (0, 'block', '', '自走中の spec が完了の検査を通っていない。人に聞かずに続ける。spec の `- 範囲:` が含む段の操作（範囲が')
+stop deep tip: (0, 'block', '2026-12-10-game: 自走の異常（手順の約束から外れた動き）: 空の turn の block 1', '自走中の spec が完了の検査を通っていない。人に聞かずに続ける。spec の `- 範囲:` が含む段の操作（範囲が')
+stop broken tip: (0, 'block', '2026-12-10-game: 自走の異常（手順の約束から外れた動き）: 空の turn の block 1', '自走中の spec が完了の検査を通っていない。人に聞かずに続ける。spec の `- 範囲:` が含む段の操作（範囲が')
+R1 pass
+
+$ python3 -m pytest plugins/spec-autopilot/tests/test_json_recursion_410.py -q
+.........                                                                [100%]
+9 passed in 2.01s

@@ -4,6 +4,8 @@ import os
 import sys
 import time
 
+import stages
+
 ADVISOR_MARK = "相談役（"  # advisor_approval.BY_PREFIX の頭（approved_by が相談役の承認か見分ける。テストが BY_PREFIX と突き合わせる）
 LIGHT_MARK = "軽量フロー（人の承認なし）"  # light.py が approved_by の頭に書く文（同上）
 APPROVER = {ADVISOR_MARK: "相談役（人は承認していない）", LIGHT_MARK: "軽量フロー（人の承認なし）"}
@@ -58,7 +60,7 @@ MISSING = (FileNotFoundError, NotADirectoryError)  # state.json が無い（読�
 def load_state(d):
     """state.json を読む。読めない形は OSError か ValueError で上げる（object でない値は ValueError、深い入れ子の RecursionError などは、元の型名を入れた ValueError に包む）。"""
     try:
-        s = json.loads((d / "state.json").read_text(encoding="utf-8"))
+        s = stages.loads((d / "state.json").read_text(encoding="utf-8"), "state.json")
     except (OSError, ValueError):
         raise
     except Exception as e:

@@ -31,7 +31,7 @@ sys.path.insert(0, str(HERE.parent))
 sys.path.insert(0, str(HERE.parents[1] / "hooks"))
 
 from session import recorded_specs, session_file  # noqa: E402（sys.path に置き場を足した後。関数の引数・局所変数の session と重なるので名前で import する）
-from stages import repo_root  # noqa: E402
+from stages import loads, repo_root  # noqa: E402
 from state import load_state  # noqa: E402
 
 MODES = ("auto", "acceptEdits")
@@ -58,7 +58,7 @@ def host_file(session):
 
 def load(f):
     try:
-        v = json.loads(Path(f).read_text(encoding="utf-8"))
+        v = loads(Path(f).read_text(encoding="utf-8"), "host の記録")
         return v if isinstance(v, dict) else {}
     except (OSError, ValueError):
         return {}
@@ -210,7 +210,7 @@ def limited(log):
     """前の起こしが利用の上限・API の失敗で返ったか（数えない）。"""
     try:
         m = re.search(r"\{.*\}", Path(log).read_text(encoding="utf-8", errors="replace"), re.S)
-        v = json.loads(m.group(0)) if m else {}
+        v = loads(m.group(0), "起こしのログ") if m else {}
     except (OSError, ValueError, TypeError):
         return False
     return bool(v.get("is_error")) or bool(v.get("api_error_status"))

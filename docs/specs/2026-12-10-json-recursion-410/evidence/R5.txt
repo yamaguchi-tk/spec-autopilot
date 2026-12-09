@@ -1,0 +1,25 @@
+- commit: a2ce6fdd045e61d95efaf61fad304eac6e83904d
+
+base は git archive origin/main（abed779e）で .autopilot-qa/base に出した写し。値は [結果, 例外の型, 文, __cause__ の型]。
+
+$ python3 .autopilot-qa/check.py
+R5.load_state.object: base=["ok", {"phase": "building"}] tip=["ok", {"phase": "building"}]
+R5.load_state.broken: base=["exc", "JSONDecodeError", "Expecting property name enclosed in double quotes: line 1 column 2 (char 1)", null] tip=["exc", "JSONDecodeError", "Expecting property name enclosed in double quotes: line 1 column 2 (char 1)", null]
+R5.why.broken: base="JSONDecodeError" tip="JSONDecodeError"
+R5.load_state.non_utf8: base=["exc", "UnicodeDecodeError", "'utf-8' codec can't decode byte 0xff in position 0: invalid start byte", null] tip=["exc", "UnicodeDecodeError", "'utf-8' codec can't decode byte 0xff in position 0: invalid start byte", null]
+R5.why.non_utf8: base="UnicodeDecodeError" tip="UnicodeDecodeError"
+R5.load_state.deep: base=["exc", "ValueError", "state.json が読めない（RecursionError）", "RecursionError"] tip=["exc", "ValueError", "state.json が読めない（RecursionError）", "RecursionError"]
+R5.why.deep: base="RecursionError" tip="RecursionError"
+R5.load_state.list: base=["exc", "ValueError", "state.json が object でない", null] tip=["exc", "ValueError", "state.json が object でない", null]
+R5.why.list: base="ValueError" tip="ValueError"
+R5.load_state.null: base=["exc", "ValueError", "state.json が object でない", null] tip=["exc", "ValueError", "state.json が object でない", null]
+R5.why.null: base="ValueError" tip="ValueError"
+R5.load_state.empty: base=["exc", "JSONDecodeError", "Expecting value: line 1 column 1 (char 0)", null] tip=["exc", "JSONDecodeError", "Expecting value: line 1 column 1 (char 0)", null]
+R5.why.empty: base="JSONDecodeError" tip="JSONDecodeError"
+R5.load_state.missing: base=["exc", "FileNotFoundError", "[Errno 2] No such file or directory: '<work>/nostate/state.json'", null] tip=["exc", "FileNotFoundError", "[Errno 2] No such file or directory: '<work>/nostate/state.json'", null]
+R5.why.missing: base="FileNotFoundError" tip="FileNotFoundError"
+R5 pass
+
+$ python3 -m pytest plugins/spec-autopilot/tests/test_json_recursion_410.py -q
+.........                                                                [100%]
+9 passed in 2.01s
