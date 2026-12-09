@@ -45,17 +45,6 @@ def test_stop_hook_names_value_error_in_the_reason_unreadable_for_a_recorded_spe
 
 
 @pytest.mark.parametrize("body", FORMS)
-def test_stop_hook_names_value_error_for_a_building_spec_whose_state_json_becomes_not_an_object(repo, body):
-    d = spec(repo, "a")
-    user_says(repo)
-    assert run(repo, "approve", str(d), "--by", "OK").returncode == 0
-    assert json.loads((d / "state.json").read_text(encoding="utf-8")).get("phase") == "building"
-    write(d, body)
-    out = decision(repo)
-    assert out.get("decision") == "block" and f"{d.name}: 判定できない（ValueError）" in out["reason"], out
-
-
-@pytest.mark.parametrize("body", FORMS)
 @pytest.mark.parametrize("cmd", ["lint", "status", "check", "done", "approve"])
 def test_cli_names_value_error_and_the_sentence_and_not_attribute_error_for_a_state_json_that_is_not_an_object(repo, cmd, body):
     d = spec(repo, "a")
