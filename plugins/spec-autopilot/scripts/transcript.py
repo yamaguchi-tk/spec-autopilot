@@ -23,6 +23,8 @@ _LONE_SLEEP = re.compile(r"[ \t]*sleep[ \t]+[0-9]+[ \t]*")
 # done・block を回した Bash のコマンド（done の出力は `| tail` などで切れるので、必ず残るコマンドの行で窓の終わりを取る。
 # 間は空白とタブだけ: 改行をまたぐ shell の loop の終わりの done に当てない）
 _FINISH_CMD = re.compile(r"(?:autopilot\.py|\$\{?\w+\}?)[\"']?[ \t]+(?:done|block)[ \t]")
+_HELP_ARG = re.compile(r"(?:^|\s)(?:-h|--help)(?=\s|$)")  # help を見ただけのコマンドは、done・block を回していない
+_USAGE_OUT = re.compile(r"^usage: ", re.M)  # argparse の help と使い方の誤りの出力（done・block は回っていない）
 SPEC_AGENT_PREFIX = "spec-autopilot:"  # 「裏で走った agent」に数える agent（ほかの plugin・skill の agent は、起動の仕方をその手順が決める）
 _QUESTION_TAIL = "*_)）」』"  # 問いの末尾の ？・? の後ろに付く強調・括弧（空白は str.isspace で落とす。選択肢の箇条書きが続く問い・code block で終わる本文は拾わない）
 _NOT_HUMAN = ("<", "Stop hook feedback", "This session is being continued", "[Request interrupted",
@@ -193,8 +195,9 @@ def _tool_use(st, b):
         st["counts"]["承認後に人へ問い"] += 1
     elif b.get("name") == "Bash" and _polls(inp):
         st["counts"]["待ちの poll"] += 1
-    if st["since"] is None and b.get("name") == "Bash" and bid and _FINISH_CMD.search(str(inp.get("command", ""))):
-        st["mark"] = dict(st["counts"])  # この自走の終わり。失敗して回し直したら、最後のもので閉じる
+    cmd = str(inp.get("command", ""))
+    if st["since"] is None and b.get("name") == "Bash" and bid and _FINISH_CMD.search(cmd) and not _HELP_ARG.search(_unquoted(cmd)):
+        st["marks"][bid] = dict(st["counts"])  # この自走の終わり。失敗して回し直したら、最後のもので閉じる。結果が使い方の出力なら取り消す
 
 
 def _asks(text):
@@ -247,9 +250,9 @@ def _ran_in_background(st, r, status, tid):
 def _close(st):
     """今の窓の件数（done・block のコマンドで控えたものがあれば控え）を total に足し、窓ごとの状態を空にする。
     前の自走の本文の問い・確認待ち・走っている agent は、次の自走に持ち越さない。"""
-    for k, v in (st["mark"] or st["counts"]).items():
+    for k, v in (next(reversed(st["marks"].values()), None) or st["counts"]).items():
         st["total"][k] += v
-    st.update(counts=dict.fromkeys(ANOMALY_KINDS, 0), mark=None, agents={}, spec_agents=set(), running=set(),
+    st.update(counts=dict.fromkeys(ANOMALY_KINDS, 0), marks={}, agents={}, spec_agents=set(), running=set(),
               tools=0, streak=0, waiting=False, ended=False, asked=False)
 
 
@@ -273,6 +276,8 @@ def _tool_results(st, r, content, since):
     """tool の結果の行を読む。since があるとき、done の出力を見たら True。"""
     res = r.get("toolUseResult") if isinstance(r.get("toolUseResult"), dict) else {}
     for tid, body in _results(content):
+        if tid in st["marks"] and _USAGE_OUT.search(body):
+            del st["marks"][tid]  # 使い方の誤り・help の出力。done・block は回っていない
         if _ran_in_background(st, r, res.get("status"), tid):
             st["counts"]["裏で走った agent"] += 1
         agent = res.get("agentId") if tid in st["agents"] and res.get("status") == "async_launched" else (
@@ -316,10 +321,7 @@ def _agent_file(st, name):
     ディレクトリから探す（host は agent の記録を、別の session id のディレクトリに書くことがある）。どこにも無ければ同じ session id の側の path。"""
     own = st["subagents"] / name
     if st.get("project") and not own.exists():
-        try:
-            return next(iter(sorted(st["project"].glob(f"*/subagents/{name}"))), own)
-        except OSError:
-            pass
+        return next(iter(sorted(st["project"].glob(f"*/subagents/{name}"))), own)
     return own
 
 
@@ -411,7 +413,7 @@ def anomalies(path, since=None, deadline=None, asks=None):
     裏の agent が走っていたので数えなかったもの（alive）の時刻（epoch）の並びを、その dict に入れる。"""
     asks = {} if asks is None else asks
     asks.update(counted=[], alive=[])
-    st = {"counts": dict.fromkeys(ANOMALY_KINDS, 0), "total": dict.fromkeys(ANOMALY_KINDS, 0), "mark": None, "since": since,
+    st = {"counts": dict.fromkeys(ANOMALY_KINDS, 0), "total": dict.fromkeys(ANOMALY_KINDS, 0), "marks": {}, "since": since,
           "on": False, "own": {}, "agents": {}, "spec_agents": set(), "project": Path(path).parent,
           "tools": 0, "streak": 0,
           "waiting": False,  # wait（1 操作ごとの確認）から resume までの人の返事は、問いに数えない

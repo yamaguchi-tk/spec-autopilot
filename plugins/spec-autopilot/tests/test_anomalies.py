@@ -774,7 +774,7 @@ def test_cli_does_not_close_the_run_at_a_usage_error(repo, tmp_path):
 def test_cli_keeps_the_earlier_done_when_a_later_done_only_printed_the_usage(repo, tmp_path):
     path = transcript(tmp_path, *approve_rows(), ask("q1"), *finish("d1", DONE_FORMS[0]), ask("q2"),
                       *finish("u1", "python3 $A done", USAGE), ask("q3"))
-    assert counts_of(anomalies(repo, path))["承認後に人へ問い"] == 2
+    assert counts_of(anomalies(repo, path))["承認後に人へ問い"] == 1
 
 
 def test_cli_still_closes_the_run_at_a_done_that_failed_with_an_error(repo, tmp_path):
