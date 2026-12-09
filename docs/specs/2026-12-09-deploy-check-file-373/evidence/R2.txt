@@ -1,0 +1,16 @@
+- commit: 79e9969a8f8e02559ebb68ffa622e742c3a87381
+
+# base (25c3de35912cdae6a3494869e8e7396a678493da)。repo: .autopilot-qa/work/r2-base、.github/workflows: apply-stg.yaml=`name: apply`, apply-prd.yaml=`name: apply`、- デプロイの確かめ: apply
+$ python3 .autopilot-qa/base/plugins/spec-autopilot/scripts/autopilot.py lint .autopilot-qa/work/r2-base/docs/specs/2026-12-09-qa
+（デプロイの確かめの行は無し）
+exit: 0
+
+# tip (79e9969a8f8e02559ebb68ffa622e742c3a87381)。repo: .autopilot-qa/work/r2-tip、.github/workflows: apply-stg.yaml=`name: apply`, apply-prd.yaml=`name: apply`、- デプロイの確かめ: apply
+$ python3 plugins/spec-autopilot/scripts/autopilot.py lint .autopilot-qa/work/r2-tip/docs/specs/2026-12-09-qa
+ERROR: 自走の範囲の `- デプロイの確かめ:` の「apply」は .github/workflows の2 つのファイル（apply-prd.yaml・apply-stg.yaml）の workflow の名前（`name:` の値）に当たる。await は表示名の同じ run を全部数えるので、ファイル名で書く
+exit: 1
+
+# tip (79e9969a8f8e02559ebb68ffa622e742c3a87381)。repo: .autopilot-qa/work/r2q-tip、.github/workflows: a.yml=`name: 'apply'`, b.yaml=`name: apply # prd`、- デプロイの確かめ: apply
+$ python3 plugins/spec-autopilot/scripts/autopilot.py lint .autopilot-qa/work/r2q-tip/docs/specs/2026-12-09-qa
+ERROR: 自走の範囲の `- デプロイの確かめ:` の「apply」は .github/workflows の2 つのファイル（a.yml・b.yaml）の workflow の名前（`name:` の値）に当たる。await は表示名の同じ run を全部数えるので、ファイル名で書く
+exit: 1
