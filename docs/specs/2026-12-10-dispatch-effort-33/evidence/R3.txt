@@ -1,0 +1,23 @@
+- commit: 52e294dd6276ba02bec8f069e77bdd68852bdbcb
+
+cmd: state.json の regression（52e294dd6276ba02bec8f069e77bdd68852bdbcb）を tip と照合して回帰テストを省いた（command は spec の - 回帰テスト: と同じ、exit 0、passed 580、failed 0、error 0）
+
+$ git archive origin/main plugins/spec-autopilot | tar -x -C .autopilot-qa/base   (origin/main = c6155de95c2c94fec7443cf04b613a105a91e085)
+$ python3 .autopilot-qa/check.py
+  building: base=['agent', 'at', 'base', 'reqs', 'session', 'tasks'] tip=['agent', 'at', 'base', 'effort', 'model', 'reqs', 'session', 'tasks']
+  [R3] ok building key diff=['effort', 'model']
+  [R3] ok building dispatch rc/agent line same: base=0 tip=0
+  prototype: base=['agent', 'at', 'base', 'prototype', 'reqs', 'session', 'tasks'] tip=['agent', 'at', 'base', 'effort', 'model', 'prototype', 'reqs', 'session', 'tasks']
+  [R3] ok prototype key diff=['effort', 'model']
+  [R3] ok prototype dispatch rc/agent line same: base=0 tip=0
+  handoff base/normal: rc=0 traceback=False out='handoff: OK。評価役に進む ...'
+  [R3] ok base handoff normal passes
+  handoff base/not_utf8: rc=1 traceback=True err="...UnicodeDecodeError: 'utf-8' codec can't decode byte 0xff in position 22: invalid start byte"
+  handoff tip/normal: rc=0 traceback=False out='handoff: OK。評価役に進む ...'
+  [R3] ok tip handoff normal passes
+  handoff tip/not_utf8: rc=1 traceback=False out='ERROR: autopilot-implementer が model claude-sonnet-5-5 で動いた（定義は None）。起動のときに model を渡さない\nERROR: autopilot-implementer が effort high で動いた（定義は None）'
+  [R3] ok tip handoff not_utf8 refuses with 定義は None
+R3 pass
+
+$ python3 -m pytest plugins/spec-autopilot/tests/test_dispatch_effort.py -q
+6 passed in 8.22s

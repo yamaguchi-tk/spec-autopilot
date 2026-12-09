@@ -332,7 +332,9 @@ def cmd_dispatch(a):
         print("dispatch: 最後のレビューの high の要件に、入力の種類の表が足りない。記録しない\n" + "\n".join(f"- {x}" for x in bad))
         return 1
     base = head(stages.repo_root(d))
+    model, effort = defined(name)  # handoff が照らし合わせる定義の値を、行に残す（読めなければ None）
     s.setdefault("dispatches", []).append({"base": base, "tasks": a.task, "reqs": reqs, "agent": name, "at": time.time(),
+                                           "model": model, "effort": effort,
                                            "session": os.environ.get("CLAUDE_CODE_SESSION_ID"),
                                            **({"prototype": True} if s.get("phase") == "discovery" else {})})
     state.save_state(d, s)
@@ -365,7 +367,7 @@ def defined(name):
     try:
         head = re.match(r"---\n(.*?\n)---\n", (AGENTS / f"{name}.md").read_text(encoding="utf-8"), re.S)
         fm = dict(re.findall(r"^(model|effort): *(\S+)", head.group(1) if head else "", re.M))  # 本文の行頭の model: などは読まない
-    except OSError:
+    except (OSError, ValueError):  # UnicodeDecodeError は ValueError の子
         return None, None
     return fm.get("model"), fm.get("effort")
 
