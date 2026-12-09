@@ -1,0 +1,24 @@
+- commit: 4c47539a1693aa0e4ffbedb2b6f0f618b5c9f185
+
+cmd: state.json の regression（4c47539a1693aa0e4ffbedb2b6f0f618b5c9f185）を tip と照合して回帰テストを省いた（exit 0・passed 329・failed 0・error 0）
+
+$ .venv/bin/python -m pytest plugins/spec-autopilot/tests/test_json_recursion_410_3.py -q -rA -p no:cacheprovider -n auto
+PASSED plugins/spec-autopilot/tests/test_json_recursion_410_3.py::test_scan_skips_a_deeply_nested_row_and_reads_the_rows_after_it_as_for_a_broken_one
+PASSED plugins/spec-autopilot/tests/test_json_recursion_410_3.py::test_wait_state_releases_for_a_deeply_nested_row_before_the_agent_and_timer_rows_as_for_a_broken_one
+PASSED plugins/spec-autopilot/tests/test_json_recursion_410_3.py::test_stop_hook_releases_for_a_deeply_nested_transcript_row_as_for_a_broken_one
+19 passed in 2.67s
+
+（base = origin/main c6155de9 の写しに、Stop hook の子プロセスに transcript_path を渡す新しいテストを当てる。壊れた行では放し、深い入れ子の行では block する）
+$ cd .autopilot-qa/base/plugins/spec-autopilot/tests && QA_TESTS=$PWD ../../../../../.venv/bin/python -m pytest "test_json_recursion_410_3.py::test_stop_hook_releases_for_a_deeply_nested_transcript_row_as_for_a_broken_one" -q -p no:cacheprovider
+E       assert (0, '', '') == (0, '{"decisi...ff09"}\n', '')
+E         At index 1 diff: '' != '{"decision": "block", "reason": "..."}'
+1 failed in 1.43s
+
+$ .venv/bin/python .autopilot-qa/check.py
+--- tip test_stop_hook_releases_for_a_deeply_nested_transcript_row_as_for_a_broken_one: PASSED（ほか R1〜R4 の 23 件も PASSED）
+--- base test_stop_hook_releases_for_a_deeply_nested_transcript_row_as_for_a_broken_one: FAILED（R3 の 4 件とも FAILED）
+R1 pass
+R2 pass
+R3 pass
+R4 pass
+(rc=0)

@@ -1,0 +1,23 @@
+- commit: 9d3143610a01030b97c881c7051515f09127e8c3
+
+cmd: state.json の regression（9d3143610a01030b97c881c7051515f09127e8c3）を tip と照合して回帰テストを省いた（exit 0・passed 329・failed 0・error 0）
+
+$ QA_TESTS=$PWD/plugins/spec-autopilot/tests .venv/bin/python -m pytest plugins/spec-autopilot/tests/test_json_recursion_410_3.py .autopilot-qa/test_qa_entries.py -q -rA -p no:cacheprovider -n auto
+PASSED plugins/spec-autopilot/tests/test_json_recursion_410_3.py::test_awaits_keeps_raising_for_a_broken_or_non_record_row_and_returns_a_good_row[cut]
+PASSED plugins/spec-autopilot/tests/test_json_recursion_410_3.py::test_awaits_keeps_raising_for_a_broken_or_non_record_row_and_returns_a_good_row[not-an-object]
+PASSED plugins/spec-autopilot/tests/test_json_recursion_410_3.py::test_awaits_keeps_raising_for_a_broken_or_non_record_row_and_returns_a_good_row[no-at]
+PASSED plugins/spec-autopilot/tests/test_json_recursion_410_3.py::test_await_record_keeps_returning_none_for_a_broken_or_non_record_json[{]
+PASSED plugins/spec-autopilot/tests/test_json_recursion_410_3.py::test_await_record_keeps_returning_none_for_a_broken_or_non_record_json[[1]]
+PASSED plugins/spec-autopilot/tests/test_json_recursion_410_3.py::test_await_record_keeps_returning_none_for_a_broken_or_non_record_json["x"]
+PASSED plugins/spec-autopilot/tests/test_json_recursion_410_3.py::test_await_record_keeps_returning_none_for_a_broken_or_non_record_json[{}]
+PASSED plugins/spec-autopilot/tests/test_json_recursion_410_3.py::test_await_record_keeps_returning_none_for_a_broken_or_non_record_json[{"pid": true, "started_at": 1, "deadline": 9}]
+PASSED plugins/spec-autopilot/tests/test_json_recursion_410_3.py::test_scan_keeps_skipping_a_broken_or_non_object_row_and_reading_the_rest
+22 passed in 3.63s
+
+（base = origin/main の写しに同じテストを当てる。上の 9 件は base でも全部通り、落ちた 12 件は深い入れ子の件だけ）
+$ cd .autopilot-qa/base/plugins/spec-autopilot/tests && QA_TESTS=$PWD ../../../../../.venv/bin/python -m pytest test_json_recursion_410_3.py ../../../../test_qa_entries.py -q -p no:cacheprovider -n auto
+12 failed, 10 passed in 3.66s
+
+$ .venv/bin/python .autopilot-qa/check.py
+R4 pass
+(rc=0)
