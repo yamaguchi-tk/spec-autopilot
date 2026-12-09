@@ -18,6 +18,7 @@ sys.path.insert(0, str(PLUGIN / "scripts"))
 sys.path.insert(0, str(PLUGIN / "hooks"))
 import advisor_approval  # noqa: E402
 import agent_gate  # noqa: E402
+import autopilot  # noqa: E402
 
 
 def write_state(d, body):
@@ -98,3 +99,37 @@ def test_record_review_launch_keeps_json_decode_error_on_stderr_for_a_broken_sta
     write_state(d, "{broken")
     agent_gate.record_review_launch(d)
     assert f"評価役の起動を記録できなかった（JSONDecodeError）: {d}" in capsys.readouterr().err
+
+
+def test_approve_by_advisor_error_names_recursion_error_when_the_state_json_becomes_deeply_nested_while_counting_refusals(repo, deep, monkeypatch, capsys):
+    """入口（autopilot.main の approve --by-advisor）から通す。相談役の記録を読む間に state.json が深い入れ子に壊れた形。"""
+    d = blocked_spec(repo)
+    both_ran(asked=d)
+    real = advisor_approval.launches
+
+    def launches_then_break(session, since):
+        found = real(session, since)
+        write_state(d, deep)
+        return found
+
+    monkeypatch.setattr(advisor_approval, "launches", launches_then_break)
+    monkeypatch.setenv("CLAUDE_CODE_SESSION_ID", "s1")
+    monkeypatch.chdir(repo)
+    rc = autopilot.main(["approve", str(d), "--by", "前提を直した", "--by-advisor"])
+    out = capsys.readouterr().out
+    assert rc != 0 and f"ERROR: {d.name} の state.json が読めない（RecursionError）ので、block より前の否を数えられない" in out, out
+
+
+def test_agent_gate_decide_names_recursion_error_on_stderr_and_passes_when_the_state_json_becomes_deeply_nested_after_the_gate(repo, deep, monkeypatch, capsys):
+    """入口（agent_gate.decide の評価役の起動）から通す。review_gate_of が読めた直後に state.json が深い入れ子に壊れた形。"""
+    d = closed(repo)
+
+    def gate_then_break(spec_dir):
+        write_state(Path(spec_dir), deep)
+        return (None,)
+
+    monkeypatch.setattr(agent_gate, "review_gate_of", gate_then_break)
+    payload = {"tool_name": "Agent", "tool_input": {"subagent_type": "spec-autopilot:autopilot-reviewer", "prompt": f"spec: {d}"}, "cwd": str(repo)}
+    assert agent_gate.decide(payload) is None
+    err = capsys.readouterr().err
+    assert err.strip() == f"評価役の起動を記録できなかった（RecursionError）: {d}", err
