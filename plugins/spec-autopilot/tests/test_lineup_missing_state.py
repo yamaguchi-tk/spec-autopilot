@@ -332,13 +332,13 @@ def test_session_start_asks_to_fix_when_it_cannot_tell_whether_state_json_exists
     d = spec(repo, "a")
     queue(repo, d)
     (d / "state.json").unlink()
-    real = Path.exists
+    real = Path.stat
 
-    def exists(self, *a, **k):
+    def stat(self, *a, **k):
         if self.name == "state.json":
             raise PermissionError("denied")
         return real(self, *a, **k)
-    monkeypatch.setattr(Path, "exists", exists)
+    monkeypatch.setattr(Path, "stat", stat)
     ok, text = hook.describe(autopilot, d, {}, {d.resolve()})
     assert ok is True and text == f"{d}: state.json か成果物が読めない（FileNotFoundError）。直してから続ける", text
 
