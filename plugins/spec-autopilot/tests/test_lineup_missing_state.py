@@ -9,7 +9,7 @@ from pathlib import Path
 
 import pytest
 
-from test_autopilot import PLUGIN, repo, run, state, user_says  # noqa: F401
+from test_autopilot import PLUGIN, approved, context, repo, run, session_start, state, user_says  # noqa: F401
 from test_lineup import (building_with_pr, decision, dependent_pair, finish, line, queue, set_phase, spec,  # noqa: F401
                          waits_with)
 from test_overnight import gh  # noqa: F401
@@ -320,3 +320,55 @@ def test_clear_waits_note_names_the_original_type_when_a_later_state_json_is_dee
     waits.clear_waits_on(a)
     out = capsys.readouterr().out
     assert "b の state.json が読めないので、後の spec の着手待ちの記録を消していない（RecursionError）" in out, out
+
+
+# --- #401: SessionStart も、state.json の無い記録済みの spec を lineup.py next と同じ扱いで知らせる ---
+
+def test_session_start_names_a_recorded_spec_without_state_json_as_skipped_like_lineup_next(repo):
+    a, b = two_queued_first_without_state(repo)
+    text = context(session_start(repo))
+    skipped = [x for x in line(repo, "next").stdout.splitlines() if x.startswith("skipped:")]
+    assert skipped and skipped[0] in text and a.name in skipped[0], (skipped, text)
+    assert "直してから続ける" not in text and str(b) in text, text
+
+
+def test_session_start_does_not_say_continue_when_the_only_recorded_spec_has_no_state_json(repo):
+    """記録済みの spec が state.json の無いものだけなら、「続きのある spec がある」と言わず、飛ばしたことだけを知らせる（Stop hook も止めない）。"""
+    a = spec(repo, "a")
+    queue(repo, a)
+    (a / "state.json").unlink()
+    text = context(session_start(repo))
+    assert f"skipped: {a.name}" in text and "続きのある spec がある" not in text, text
+
+
+def test_session_start_still_asks_to_fix_a_spec_whose_artifact_is_missing_while_its_state_json_exists(repo):
+    d = approved(repo)
+    (d / "tasks.md").unlink(missing_ok=True)
+    text = context(session_start(repo))
+    assert f"{d}: state.json か成果物が読めない（FileNotFoundError）。直してから続ける" in text and "skipped:" not in text, text
+
+
+def test_session_start_asks_to_fix_when_it_cannot_tell_whether_state_json_exists(repo, monkeypatch):
+    """state.json の有無を確かめる呼び出しが OSError を上げても、describe を抜けず、ある側（直してから続ける）に倒す。"""
+    sys.path.insert(0, str(PLUGIN / "hooks"))
+    import autopilot
+    import session_start as hook
+    d = spec(repo, "a")
+    queue(repo, d)
+    (d / "state.json").unlink()
+    real = Path.stat
+
+    def stat(self, *a, **k):
+        if self.name == "state.json":
+            raise PermissionError("denied")
+        return real(self, *a, **k)
+    monkeypatch.setattr(Path, "stat", stat)
+    ok, text = hook.describe(autopilot, d, {}, {d.resolve()})
+    assert ok is True and text == f"{d}: state.json か成果物が読めない（FileNotFoundError）。直してから続ける", text
+
+
+def test_session_start_still_asks_to_fix_a_recorded_spec_whose_state_json_exists_but_is_deeply_nested(repo, deep):
+    a, b = two_queued_first_without_state(repo)
+    (a / "state.json").write_text(deep, encoding="utf-8")
+    text = context(session_start(repo))
+    assert f"{a}: state.json か成果物が読めない（RecursionError）。直してから続ける" in text, text

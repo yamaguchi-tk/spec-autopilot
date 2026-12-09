@@ -20,6 +20,7 @@ HEADER = ("spec-autopilot: 続きのある spec がある。状態は repo の�
           "会話の記憶に頼らず、下の状態から続ける。手順は /autopilot の command 本文、行き詰まりは references/dead-end.md。")
 SHOWN = ("discovery", "building", "wait", "blocked", "queued")
 RECORDED = ("building", "wait", "queued")
+SKIPPED = "skipped"  # describe の 1 つ目: 引き受けた spec だが state.json が無く、行列から飛ばした（HEADER の「続ける」に入れない）
 PAUSING = ("startup", "resume")  # セッションの外で止まっていた時間がある起動。compaction・clear は同じセッションの続き
 OTHERS = ("spec-autopilot: このセッションが自走を引き受けていない spec がある（fork・同じ repo の別のセッションなど）。"
           "このセッションでは続けず、Stop hook も止めない。人がこのセッションで引き継ぐと言ったときだけ、"
@@ -85,7 +86,9 @@ def advisor_setting(session=None):
 
 
 def describe(autopilot, d, payload, own):
-    """(このセッションが引き受けた spec か, 状態の文) を返す。知らせない spec は文が None。"""
+    """(このセッションが引き受けた spec か〔state.json が無く飛ばした spec は SKIPPED〕, 状態の文) を返す。知らせない spec は文が None。
+    範囲（Issue #401）: 引き受けた spec の state.json が無いときの文を lineup.py next の skipped の行にそろえ、型名を元の型名にする。
+    想定する脅威: 事故（ブランチの切り替え・worktree の削除）だけ。やらないこと: 知らせる spec の選び方と、再開を止める・止めないの変更。"""
     mine = False  # 場所が読めない spec は、引き受けていないものとして扱う（続ける指示を出さない）
     try:
         mine = d.resolve() in own
@@ -98,10 +101,22 @@ def describe(autopilot, d, payload, own):
             autopilot.pause_since_last_activity(d)
         report = d / "watch-report.md"  # 見回り役が起こせなかった理由
         return True, "\n".join(autopilot.status(d) + ([f"見回り役の報告: {report}（読んでから続ける）"] if report.exists() else []))
-    except Exception as e:
+    except Exception as e:  # 型名は load_state が包む前の元の型名（Issue #401）
+        from state import MISSING, why
+
         if not mine:
-            return False, f"{d}: state.json が読めない（{type(e).__name__}）"
-        return True, f"{d}: state.json か成果物が読めない（{type(e).__name__}）。直してから続ける"
+            return False, f"{d}: state.json が読めない（{why(e)}）"
+        gone = False  # 有無を確かめられなければ、ある側（直してから続ける）に倒す（Path.exists は版により OSError を False にするので stat で分ける）
+        if isinstance(e, MISSING):
+            try:
+                (d / "state.json").stat()
+            except MISSING:
+                gone = True
+            except (OSError, ValueError):
+                pass
+        if gone:  # lineup.py next・Stop hook と同じく飛ばす（Issue #401）。続ける spec には数えない
+            return SKIPPED, f"skipped: {d.name}（state.json が無い。ブランチか worktree を戻すまで行列から飛ばす）"
+        return True, f"{d}: state.json か成果物が読めない（{why(e)}）。直してから続ける"
 
 
 def main():
@@ -117,13 +132,14 @@ def main():
             __import__("watch").record_host(payload)
         except Exception:
             pass
-        mine = [p for ok, p in found if ok and p] + unreadable
+        mine = [p for ok, p in found if ok is True and p] + unreadable
+        skipped = [p for ok, p in found if ok == SKIPPED]
         others = [p for ok, p in found if not ok and p]
         try:  # 設定が読めなくても再開を止めない
             setting = advisor_setting(payload.get("session_id"))
         except Exception as e:
             setting = f"spec-autopilot: 手元の設定を読めなかった（{type(e).__name__}）。`ladder.py show` で確かめる。"
-        blocks = [ADVISE] + ([setting] if setting else []) + ([HEADER + "\n\n" + "\n\n".join(mine)] if mine else []) + (
+        blocks = [ADVISE] + ([setting] if setting else []) + ([HEADER + "\n\n" + "\n\n".join(mine)] if mine else []) + (["\n".join(skipped)] if skipped else []) + (
             [OTHERS + "\n\n" + "\n\n".join(others)] if others else [])
         out = {"hookSpecificOutput": {"hookEventName": "SessionStart",
                                       "additionalContext": "\n\n".join(blocks)}}
