@@ -13,7 +13,7 @@
 3. handoff で、実際に動いた model と effort（transcript から読む）を記録する: 起動しなかった dispatch や、handoff の前に止まった dispatch には残らない
 
 ## Decision
-1 を選ぶ。dispatch の時点で、渡した agent の定義の値がそのまま残る。defined は読めなければ (None, None) を返すので、記録は null にして dispatch は断らない（記録を足すだけで、判定は変えない）。
+1 を選ぶ。dispatch の時点で、渡した agent の定義の値がそのまま残る。defined は読めなければ (None, None) を返すので、記録は null にして dispatch は断らない（記録を足すだけで、判定は変えない）。defined は UTF-8 として読めない定義で UnicodeDecodeError を上げるので、受ける例外に ValueError を足して (None, None) にそろえる（dispatch が新しく traceback で落ちる道を作らない。handoff は同じ定義で、traceback の代わりに「定義は None」で断る）。
 
 - 直し方: 入力の約束を変える
 - 入力の約束: dispatch の行は、渡した agent の定義の model と effort を持つ（読めなければ null）
