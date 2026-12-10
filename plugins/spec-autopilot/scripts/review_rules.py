@@ -3,7 +3,7 @@ overnight.py（dispatch・handoff）・autopilot.py の check と hooks/agent_ga
 import re
 from pathlib import Path
 
-from deploy import head
+from deploy import head, stacked_head
 import stages
 from stages import SPEC_FILES, git_lines, only_tests_and_docs, repo_root
 
@@ -122,7 +122,8 @@ def sha_errors(d, s):
     reviews = s.get("reviews") or []
     if not reviews or "sha" not in reviews[-1]:
         return []  # レビューが無いことは ladder_errors が言う。sha の無い旧い記録は今までどおり
-    root, now = repo_root(d), head(repo_root(d))
+    root = repo_root(d)
+    now = stacked_head(d, s) or head(root)  # 同じ worktree で後の spec のブランチに進んだ後は、PR の head で判定する
     if reviews[-1]["sha"] == now or only_tests_and_docs(root, reviews[-1]["sha"], now):
         return []
     merges = s.get("merges") or []
