@@ -829,3 +829,23 @@ GREP_USAGE = "usage: grep [-abcdDEFGHhIiJLlMmnOopqRSsUVvwXxZz] [-A num] [-B num]
 def test_cli_cancels_the_close_only_at_the_usage_line_of_autopilot_done_or_block(repo, tmp_path, command, text, asks):
     path = transcript(tmp_path, *approve_rows(), ask("q1"), *finish("d1", command, text), ask("q2"))
     assert counts_of(anomalies(repo, path))["承認後に人へ問い"] == asks
+
+
+# --- 評価役の 4 巡目の指摘: 同じ Bash の help の文が出した使い方の行の分は、控えの取り消しに数えない（#207） ---
+
+DONE_HELP = "usage: autopilot.py done [-h] dir\n\npositional arguments:\n  dir"
+BLOCK_HELP = "usage: autopilot.py block [-h] --req REQ --reason REASON --evidence EVIDENCE\n                          [--no-rollback NO_ROLLBACK] [--outside]"
+
+
+@pytest.mark.parametrize("command, text, asks", [
+    # 出力を切った done の後ろの文で、done の help を見る（done の行は tail で切れている）
+    ('python3 "$P/autopilot.py" done docs/specs/x | tail -5; python3 "$P/autopilot.py" done --help',
+     f"  R1: pass\n  R2: pass\nPR: #1\n次: マージ\n\n{DONE_HELP}", 1),
+    # 先に done の help を見てから、出力を切った done を回す
+    ('python3 "$A" done --help | head -3; python3 "$A" done $D | tail -5', f"{DONE_HELP}\n  R1: pass\nPR: #1\n次: マージ", 1),
+    # 手元の実物 1 件の並び: block の help の後の block が --req 抜けで使い方を誤る（使い方の行が help の文の数より多い）
+    ('python3 "$A" block --help | head -2; python3 "$A" block $D --reason x --evidence y', f"{BLOCK_HELP}\n{USAGE}", 2),
+])
+def test_cli_cancels_the_close_only_at_more_usage_lines_than_the_help_statements(repo, tmp_path, command, text, asks):
+    path = transcript(tmp_path, *approve_rows(), ask("q1"), *finish("d1", command, text), ask("q2"))
+    assert counts_of(anomalies(repo, path))["承認後に人へ問い"] == asks

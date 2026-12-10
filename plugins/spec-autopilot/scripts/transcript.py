@@ -25,8 +25,9 @@ _LONE_SLEEP = re.compile(r"[ \t]*sleep[ \t]+[0-9]+[ \t]*")
 _FINISH_CMD = re.compile(r"(?:autopilot\.py|\$\{?\w+\}?)[\"']?[ \t]+(?:done|block)[ \t]")
 _HELP_ARG = re.compile(r"(?:^|\s)(?:-h|--help)(?=\s|$)")  # help を見ただけの done・block の文は、done・block を回していない
 _STATEMENT_END = re.compile(r";|&&|\||\n")  # done・block の文の終わり（引用符の中を消した後に当てる）
-# autopilot.py 自身が出す done・block の使い方の行（help と使い方の誤り。done・block は回っていない）。同じ Bash のほかの文が出す
-# トップレベルの `usage: autopilot.py [-h]` と、ほかの道具の usage は見ない
+# autopilot.py 自身が出す done・block の使い方の行（help と使い方の誤り）。同じ Bash のほかの文が出すトップレベルの
+# `usage: autopilot.py [-h]` と、ほかの道具の usage は見ない。help の付いた done・block の文は 1 本ずつ出すので、その数より多いときだけ、
+# 使い方を誤って done・block が回らなかったとみなす
 _USAGE_OUT = re.compile(r"^usage: autopilot\.py (?:done|block)\b", re.M)
 _FINISHED_OUT = re.compile(r"done: 承認から|blocked: R")  # done・block が回った出力（後ろの文の usage では取り消さない）
 SPEC_AGENT_PREFIX = "spec-autopilot:"  # 「裏で走った agent」に数える agent（ほかの plugin・skill の agent は、起動の仕方をその手順が決める）
@@ -202,16 +203,22 @@ def _tool_use(st, b):
     cmd = str(inp.get("command", ""))
     if st["since"] is None and b.get("name") == "Bash" and bid and _runs_finish(cmd):
         st["marks"][bid] = dict(st["counts"])  # この自走の終わり。失敗して回し直したら、最後のもので閉じる。結果が使い方の出力なら取り消す
+        st["helps"][bid] = _finish_helps(cmd).count(True)
 
 
 def _runs_finish(cmd):
-    """コマンドに、help の引数の無い done・block の文（当たった位置から次の ;・&&・||・|・改行まで）があるか。"""
+    """コマンドに、help の引数の無い done・block の文があるか。"""
+    return False in _finish_helps(cmd)
+
+
+def _finish_helps(cmd):
+    """コマンドの done・block の文（当たった位置から次の ;・&&・||・|・改行まで）ごとに、help の引数が付いているかを並べる。"""
     bare = _unquoted(cmd)  # 長さを変えないので、cmd の位置で読める
+    out = []
     for m in _FINISH_CMD.finditer(cmd):
         end = _STATEMENT_END.search(bare, m.end())
-        if not _HELP_ARG.search(bare[m.end():end.start() if end else len(bare)]):
-            return True
-    return False
+        out.append(bool(_HELP_ARG.search(bare[m.end():end.start() if end else len(bare)])))
+    return out
 
 
 def _asks(text):
@@ -290,8 +297,8 @@ def _tool_results(st, r, content, since):
     """tool の結果の行を読む。since があるとき、done の出力を見たら True。"""
     res = r.get("toolUseResult") if isinstance(r.get("toolUseResult"), dict) else {}
     for tid, body in _results(content):
-        if tid in st["marks"] and _USAGE_OUT.search(body) and not _FINISHED_OUT.search(body):
-            del st["marks"][tid]  # done・block の使い方の誤り・help の出力。done・block は回っていない
+        if tid in st["marks"] and len(_USAGE_OUT.findall(body)) > st["helps"][tid] and not _FINISHED_OUT.search(body):
+            del st["marks"][tid]  # help の文の分を超える使い方の行は、done・block の使い方の誤り。done・block は回っていない
         if _ran_in_background(st, r, res.get("status"), tid):
             st["counts"]["裏で走った agent"] += 1
         agent = res.get("agentId") if tid in st["agents"] and res.get("status") == "async_launched" else (
@@ -428,6 +435,7 @@ def anomalies(path, since=None, deadline=None, asks=None):
     asks = {} if asks is None else asks
     asks.update(counted=[], alive=[])
     st = {"counts": dict.fromkeys(ANOMALY_KINDS, 0), "total": dict.fromkeys(ANOMALY_KINDS, 0), "marks": {}, "since": since,
+          "helps": {},  # done・block のコマンドの id ごとの、help の付いた done・block の文の数
           "on": False, "own": {}, "agents": {}, "spec_agents": set(), "project": Path(path).parent,
           "tools": 0, "streak": 0,
           "waiting": False,  # wait（1 操作ごとの確認）から resume までの人の返事は、問いに数えない
