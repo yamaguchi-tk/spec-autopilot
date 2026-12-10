@@ -56,7 +56,6 @@ NEW_REPO_SPECS = {
     "premise_without_how": swap("- 前提: なし（新しく作るので、頼る既存の振る舞いが無い）", "- 前提: 盤面は src/board.js が持つ"),
     "operation_note_unconfirmed": swap("- 運用: なし（手元のブラウザで開くだけで、配る手順が無い）", "- 運用: 手元で開く\n  - 未確認: 人に聞いていない"),
     "size_line_unreadable": swap("- 大きさ: S", "- 大きさ: X"),
-    "size_L_on_first_agreement": swap("- 大きさ: S", "- 大きさ: L"),
     "unknown_playbook": swap("- playbook: feature", "- playbook: nothing"),
     "own_adr_word_in_body": swap("休憩中に遊べるゲームが欲しい。", "休憩中に遊べるゲームが欲しい。docs/adr/2026-01-01-game.md を見る。"),
     "vague_word": swap("その列を消す。", "その列を適切に消す。"),
@@ -98,12 +97,15 @@ def test_lint_with_an_after_spec_reads_the_phase_the_same(repo, phase):
 
 
 @pytest.mark.parametrize("phase", ["discovery", "building"])
-def test_lint_size_L_with_a_goal_way_matches_the_original(repo, phase):
+def test_lint_size_L_differs_from_the_original_only_by_the_split_error_becoming_a_note(repo, phase):
+    """L を止めていた写しとの違いは、L の ERROR が stacked PR の NOTE に変わることだけ（ほかの ERROR と NOTE は同じ順）。"""
     d = init_spec(repo)
     (d / "spec.md").write_text(GOOD_SPEC.replace("- 大きさ: S", "- 大きさ: L"), encoding="utf-8")
     set_phase(d, phase)
-    got = same(autopilot.lint, autopilot_before.lint, d)
-    assert got[0] == "return"
+    now, before = autopilot.lint(d), autopilot_before.lint(d)
+    assert (phase == "discovery") == any(e.startswith(autopilot_before.SPLIT_L) for e in before[0])
+    assert now[0] == [e for e in before[0] if not e.startswith(autopilot_before.SPLIT_L)]
+    assert any(n.startswith(autopilot.SPLIT_PR) for n in now[1])
 
 
 def test_lint_raises_the_same_when_spec_md_is_missing_or_state_is_broken(repo):
@@ -174,7 +176,6 @@ EXISTING_SPECS = {
     "no_size_line": dict(size=""),
     "size_S_without_a_prototype": dict(),
     "size_M_declared": dict(size="- 大きさ: M"),
-    "size_L_declared": dict(size="- 大きさ: L"),
     "size_unreadable": dict(size="- 大きさ: X"),
     "size_S_but_two_files_changed": dict(changed={"src/board.js": "x\n", "src/game.js": "y\n"}),
     "size_M_and_two_files_changed": dict(size="- 大きさ: M", changed={"src/board.js": "x\n", "src/game.js": "y\n"}),

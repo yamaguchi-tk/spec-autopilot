@@ -165,24 +165,50 @@ def six_changed_files(repo):
     write_files(repo, {f"src/m{i}.js": "x\n" for i in range(6)})
 
 
-@pytest.mark.parametrize("stated", ["S", "M", "L"])
-def test_a_large_count_does_not_pass_the_first_agreement_and_says_to_split(repo, stated):
-    """初回の合意（discovery）では、数えた大きさが L なら申告によらず lint・approve とも止め、申告を L に上げる案内ではなく spec を分ける案内を出す。"""
+@pytest.mark.parametrize("stated", ["M", "L"])
+def test_a_large_count_passes_the_first_agreement_with_a_stacked_pr_note(repo, stated):
+    """初回の合意（discovery）でも、数えた大きさが L なら ERROR にせず、PR を stacked PR に分ける NOTE を出して承認できる。"""
     d = existing_spec(repo, size=f"- 大きさ: {stated}")
+    six_changed_files(repo)
+    user_says(repo, prompt="OK")
+    r = run(repo, "lint", str(d))
+    assert r.returncode == 0, r.stdout
+    assert "NOTE: 大きさが L になった。PR は 1 本にせず" in r.stdout and "数えた大きさ L" in r.stdout, r.stdout
+    r = run(repo, "approve", str(d), "--by", "OK")
+    assert r.returncode == 0, r.stdout + r.stderr
+    assert state(d)["phase"] == "building"
+
+
+def test_a_declared_small_size_with_a_large_count_stops_only_the_first_agreement_of_size_s(repo):
+    """申告 S は、数えた大きさが L でも discovery の lint・approve で今までどおり ERROR（試作の前に書くコードを広げない）。数えた大きさの M に上げる案内を出す。"""
+    d = existing_spec(repo, size="- 大きさ: S")
     six_changed_files(repo)
     user_says(repo, prompt="OK")
     for r in (run(repo, "lint", str(d)), run(repo, "approve", str(d), "--by", "OK")):
         assert r.returncode == 1, r.stdout
-        assert "spec を分け" in r.stdout and "`- 大きさ: L` に直し" not in r.stdout, r.stdout
+        assert "大きさ S は数えた大きさ L" in r.stdout and "`- 大きさ: L`" in r.stdout, r.stdout
     assert state(d)["phase"] == "discovery"
 
 
-def test_a_declared_large_size_does_not_pass_even_when_the_count_is_smaller(repo):
+@pytest.mark.parametrize("phase", ["queued", "blocked"])
+def test_a_declared_small_size_s_with_a_large_count_is_a_note_after_the_first_agreement(repo, phase):
+    """申告 S の ERROR は phase が discovery のときだけ。着手（queued）と承認し直し（blocked）では数えた大きさを NOTE に出す。"""
+    d = existing_spec(repo, size="- 大きさ: S")
+    six_changed_files(repo)
+    s = state(d)
+    s.update(phase=phase, queued_from="discovery")
+    (d / "state.json").write_text(json.dumps(s), encoding="utf-8")
+    r = run(repo, "lint", str(d))
+    assert r.returncode == 0, r.stdout
+    assert "NOTE: 大きさが L になった。PR は 1 本にせず" in r.stdout and "申告 S・数えた大きさ L" in r.stdout, r.stdout
+
+
+def test_a_declared_large_size_passes_even_when_the_count_is_smaller(repo):
     d = existing_spec(repo, size="- 大きさ: L")
     write_files(repo, {"src/board.js": "x\n", "src/game.js": "y\n"})
     r = run(repo, "lint", str(d))
-    assert r.returncode == 1, r.stdout
-    assert "spec を分け" in r.stdout
+    assert r.returncode == 0, r.stdout
+    assert "NOTE: 大きさが L になった。PR は 1 本にせず" in r.stdout and "申告 L" in r.stdout, r.stdout
 
 
 def new_repo_spec(repo, size_lines):
@@ -192,10 +218,15 @@ def new_repo_spec(repo, size_lines):
     return d
 
 
-def test_a_new_repo_spec_declared_large_does_not_pass_lint(repo):
-    r = run(repo, "lint", str(new_repo_spec(repo, "- 大きさ: L")))
-    assert r.returncode == 1, r.stdout
-    assert "spec を分け" in r.stdout
+def test_a_new_repo_spec_declared_large_passes_lint_and_approve_with_a_stacked_pr_note(repo):
+    d = new_repo_spec(repo, "- 大きさ: L")
+    r = run(repo, "lint", str(d))
+    assert r.returncode == 0, r.stdout
+    assert "NOTE: 大きさが L になった。PR は 1 本にせず" in r.stdout, r.stdout
+    user_says(repo, prompt="OK")
+    r = run(repo, "approve", str(d), "--by", "OK")
+    assert r.returncode == 0, r.stdout + r.stderr
+    assert state(d)["phase"] == "building"
 
 
 @pytest.mark.parametrize("size_lines", ["- 大きさ: L（分けない）", "- 大きさ: l", "- 大きさ: Ｌ", "- 大きさ: **L**", "- 大きさ: M\n- 大きさ: L"])
@@ -372,3 +403,48 @@ def test_check_prints_a_spec_md_missing_error_for_an_approved_spec_without_trace
             assert r.returncode == 1 and r.stderr.startswith("ERROR: ") and "spec.md が作業ツリーに無い" in r.stderr, (phase, args, r.stdout + r.stderr)
             assert "Traceback" not in r.stderr, (phase, args, r.stderr)
         (d / "spec.md.bak").rename(d / "spec.md")
+
+
+# --- R4: 承認の後に「## 制約」の大きさの行だけを書き換えても、承認し直しにしない ---
+
+def test_the_approval_hashes_ignore_only_the_size_line_in_the_constraints():
+    import sys
+    from test_autopilot import GOOD_SPEC, PLUGIN
+    sys.path.insert(0, str(PLUGIN / "scripts"))
+    import consent
+    base = consent.content_sha(GOOD_SPEC)
+    assert consent.content_sha(GOOD_SPEC.replace("- 大きさ: S", "- 大きさ: L")) == base
+    assert consent.content_sha(GOOD_SPEC.replace("- 予算: 30 分", "- 予算: 40 分")) != base  # 予算の行は外さない
+    assert consent.content_sha(GOOD_SPEC.replace("- 目的に届く:", "- 大きさ: M\n- 目的に届く:", 1)) != base  # ほかの節の中の行は外さない
+    assert consent.content_sha(GOOD_SPEC.replace("- 大きさ: S", "- 大きさ: L").replace("休憩中に遊べる", "休憩中に手軽に遊べる")) != base
+
+
+def test_check_does_not_stop_when_only_the_size_line_changed_after_approval_but_stops_on_other_lines(repo):
+    from test_autopilot import approved, make_done
+    d = approved(repo)
+    make_done(repo, d)
+    spec = d / "spec.md"
+    text = spec.read_text(encoding="utf-8")
+    spec.write_text(text.replace("- 大きさ: S", "- 大きさ: L"), encoding="utf-8")
+    r = run(repo, "check", str(d))
+    assert "承認の後に変わった" not in r.stdout, r.stdout
+    spec.write_text(text.replace("- 大きさ: S", "- 大きさ: L").replace("- 予算: 30 分", "- 予算: 40 分"), encoding="utf-8")
+    r = run(repo, "check", str(d))
+    assert r.returncode == 1 and "承認の後に変わった" in r.stdout and "`- 大きさ:` の行" in r.stdout, r.stdout
+
+
+def test_the_advisor_record_before_a_block_does_not_come_back_after_only_the_size_line_changed(repo):
+    """大きさの行だけの書き換えでは承認の起点が動かないが、block の前の相談役の記録は block の時刻で切られ、承認し直しを通さない。"""
+    import time
+    from test_advisor_approval import both_ran
+    from test_autopilot import approved
+    d = approved(repo)
+    both_ran(asked=d)
+    time.sleep(0.02)
+    assert run(repo, "block", str(d), "--req", "R1", "--reason", "x", "--evidence", "y").returncode == 0
+    time.sleep(0.02)
+    spec = d / "spec.md"
+    spec.write_text(spec.read_text(encoding="utf-8").replace("- 大きさ: S", "- 大きさ: M"), encoding="utf-8")
+    r = run(repo, "approve", str(d), "--by", "大きさを直した", "--by-advisor")
+    assert r.returncode == 1 and "fable-advisor" in r.stdout, r.stdout
+    assert state(d)["phase"] == "blocked"

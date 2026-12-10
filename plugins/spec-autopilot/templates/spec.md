@@ -52,7 +52,7 @@
 
 ## 制約
 - 予算: <分> 分
-- 大きさ: <S|M><!-- 既存の repo では lint が数えた大きさより小さくしない（lint が ERROR にする）。S は承認の前の試作の差分で確かめる。L になるなら塊ごとに spec を分ける（初回の合意では lint が L を ERROR にする） -->
+- 大きさ: <S|M|L><!-- 既存の repo では数えた大きさより小さくしない（初回の合意の申告 S だけ lint が ERROR、ほかは NOTE）。S は承認の前の試作の差分で確かめる。L は止めず、PR を塊ごとに stacked PR に分ける -->
 - playbook: <名前>[、<名前>]<!-- references/stages/prepare-a.md の A の 0 の索引から選ぶ（references/playbooks/ のファイル名。例: feature、external-service）。当たるものが無ければ `なし（<理由>）` -->
 
 ## モデル

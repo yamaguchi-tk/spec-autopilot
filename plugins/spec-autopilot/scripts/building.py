@@ -5,7 +5,7 @@ import time
 
 import carry
 import deploy
-from consent import numberless
+from consent import numberless, without_size_line
 from stages import TASK, budgets, repo_root, section_span, strip_multiline_comments
 
 
@@ -22,10 +22,11 @@ def head_and_body(text):
 def sha(d):
     """承認の対象のハッシュ。作り方の節は、自走中に作り直してよい（ADR に残す）ので外す。
     先頭の `- ADR:` 行の連番の桁は、並行の branch との番号の取り合いで改番されるので外す（ディレクトリと slug は残す）。
+    「## 制約」の `- 大きさ:` の行は、大きさを止める理由にしないので外す（M と L の入れ替わりで承認し直しにしない。予算の行は外さない）。
     本文は正規化しない。本文が自分の連番の ADR を名前・番号で書くのは lint が承認の前に止める。ADR があるかは check が確かめる。"""
     head, body = head_and_body((d / "spec.md").read_text(encoding="utf-8"))
 
-    return hashlib.sha256((numberless(head) + body).encode("utf-8")).hexdigest()
+    return hashlib.sha256((numberless(head) + without_size_line(body)).encode("utf-8")).hexdigest()
 
 
 RECHECK_NOTE = ("確かめ直しの巡: 前の巡の dispatch を handoff が閉じたことを確かめてあり（確かめ直しの巡の続きなら、その巡が確かめている）、tasks.md は全部 [x]。dispatch を打たずに評価役を起動し、"

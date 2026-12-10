@@ -436,11 +436,7 @@ def counted_size(d, text, tip=None):
     return size, diffed, f"数えた大きさ {size}（" + "・".join(f"{k} {v}" for k, v in counts.items()) + "）", errors
 
 
-# L の ERROR の文。範囲: 文だけを変え、出す条件は変えない。想定する脅威: なし（案内の文）。やらないこと: 目的の spec の道で ERROR を消すこと
 DEPENDENT_SMALL = "依る spec のある spec は、承認の時点で S の試作を作れない。大きさを M 以上にする"
-SPLIT_L = "大きさ L の spec は 1 本のまま合意しない。呼び出しの関係でまとまるファイルの塊ごとに spec を分け、それぞれを S か M にする"
-GOAL_WAY = ("。目的の spec にするなら、ほかの ERROR を 0 にし、/autopilot の A の 3 の L の項のとおり照合役を回して 1 本のまま示し、"
-            "`approve <dir> --by \"<返事の要約>\" --goal` で承認する（子へ分けるのは承認の後）")  # --goal を案内する spec（申告 L・discovery で、依る spec も親 spec も無い。子は --queue --by-advisor で承認する）にだけ足す
 SPLIT_PR = "大きさが L になった。PR は 1 本にせず、呼び出しの関係でまとまるファイルの塊ごとに stacked PR に分ける"
 
 
@@ -464,9 +460,10 @@ def size_notes(d, s):
     return out
 
 
-def size_errors(d, impact_text, stated, first_agreement, at_approve, goal_way="", at_start=False):
-    """既存の repo の、申告した大きさと数えた大きさを突き合わせる。(errors, warnings) を返す。大きさは申告と数えた大きさの大きい側だけで決め、人の発言では小さくしない。L は初回の合意（first_agreement）でだけ止める。
-    at_start は依る spec の着手の時点。spec を分けられる時点は過ぎているので、L は止めずに SPLIT_PR の NOTE にする（申告が数えた大きさより小さいときの ERROR も L では出さない）。"""
+def size_errors(d, impact_text, stated, at_approve):
+    """既存の repo の、申告した大きさと数えた大きさを突き合わせる。(errors, warnings) を返す。大きさは申告と数えた大きさの大きい側だけで決め、人の発言では小さくしない。
+    大きさは止める理由にしない。L は SPLIT_PR の NOTE にし、申告が小さいときも数えた大きさを NOTE にする。ERROR にするのは、phase が discovery の申告 S だけ
+    （S は承認の前に試作を書いてよい大きさなので、数えた大きさが大きいまま通すと、承認の前に書くコードが広がる）。"""
     if stated is None:
         return ["既存の repo では「## 制約」に `- 大きさ: <S|M|L>` を書く"], []
     try:
@@ -475,17 +472,17 @@ def size_errors(d, impact_text, stated, first_agreement, at_approve, goal_way=""
         return [str(e)], []
     if errors:
         return errors, []
-    if at_start and "L" in (stated, size):
-        return [], [f"{SPLIT_PR}（申告 {stated}・{detail}）"]
-    if first_agreement and "L" in (stated, size):  # 合意し直しでは L を理由には止めない。実装はもう同じブランチにあり、spec を分けても PR は分かれない。PR は check --stage pr か done の NOTE で分けさせる
-        return [f"{SPLIT_L}（申告 {stated}・{detail}）{goal_way}"], []
     if stated == "S" and diffed == 0:
         if at_approve:
             return ["大きさ S を確かめる試作の差分が無い。承認の前に試作を作って数えるか、大きさを M 以上にする"], []
         return [], [f"大きさ S は試作の差分がまだ無いので確かめていない（試作を作ったら lint を回し直す）。{detail}"]
+    if stated == "S" and size != "S" and load_state(d).get("phase") == "discovery":
+        return [f"大きさ S は{detail}より小さい。「## 制約」を `- 大きさ: {size}` に直し、予算と実装の分け方も合わせる"], []
+    if "L" in (stated, size):
+        return [], [f"{SPLIT_PR}（申告 {stated}・{detail}）"]
     if SIZES.index(stated) >= SIZES.index(size):
         return [], [detail]
-    return [f"大きさ {stated} は{detail}より小さい。「## 制約」を `- 大きさ: {size}` に直し、予算と実装の分け方も合わせる"], []
+    return [], [f"大きさ {stated} は{detail}より小さい。数えた大きさで進める（「## 制約」を `- 大きさ: {size}` に直してもよい）"]
 
 
 def _requirement_errors(text):
@@ -527,12 +524,6 @@ def _premise_lint(d, text, base):
     return premises.check(repo_root(d), load_state(d).get("start"), premise_text, commit=base, origin_word=premises.origin_kind(load_state(d)))
 
 
-def _goal_way(d, stated):
-    """申告が L より小さいと --goal の lint が申告の小ささで止める。目的の spec に分ける道を示すのは、L の初回の合意で依る spec も親も無いときだけ。"""
-    return GOAL_WAY if (stated == "L" and load_state(d).get("phase") == "discovery" and not after_name(d)
-                        and not goal.parent_lines(d)[0]) else ""
-
-
 def _existing_sections(text):
     """既存の repo の節と回帰テストの行の検査。(ERROR の一覧, 影響範囲の本文) を返す。"""
     errors = []
@@ -546,19 +537,18 @@ def _existing_sections(text):
 
 
 def _existing_repo_lint(d, text, stated, size_err, flags):
-    """既存の repo の節と大きさの検査。(ERROR の一覧, NOTE の一覧) を返す。flags は (base, first_agreement, at_approve, goal_way, at_start)。"""
-    base, first_agreement, at_approve, goal_way, at_start = flags
+    """既存の repo の節と大きさの検査。(ERROR の一覧, NOTE の一覧) を返す。flags は (base, at_approve)。"""
+    base, at_approve = flags
     errors, impact_text = _existing_sections(text)
     if size_err:
         return errors, []
     if base:
-        more_err, size_warn = size_errors(d, impact_text, stated, first_agreement, at_approve, goal_way, at_start)
+        more_err, size_warn = size_errors(d, impact_text, stated, at_approve)
         return errors + more_err, size_warn
     # 依る spec の承認: 数えるのは着手のとき。行の形と申告だけを見る
     errors += impact(repo_root(d), None, impact_text, commit=False)[1]
     errors += ["既存の repo では「## 制約」に `- 大きさ: <S|M|L>` を書く"] if stated is None else []
-    errors += [SPLIT_L + goal_way] if first_agreement and stated == "L" else []
-    return errors, []
+    return errors, [f"{SPLIT_PR}（申告 L）"] if stated == "L" else []
 
 
 def _own_adr_errors(text):
@@ -585,7 +575,7 @@ def _closing_lint(d, text, warnings, first_agreement, night):
 
 
 def lint(d, at_approve=False, preflight=False, base=None, ahead=0, goal=False):
-    """(errors, warnings) を返す。goal なら大きさ L を理由に止めない（目的の spec の承認）。base が偽なら init の時点との突き合わせを外し、書式だけを見る（依る spec の着手で回す）。
+    """(errors, warnings) を返す。大きさ L は止めず、stacked PR に分ける NOTE にする。base が偽なら init の時点との突き合わせを外し、書式だけを見る（依る spec の着手で回す）。
     base が None なら、着手の前の依る spec（「## 制約」に `- 依る spec:`）だけ外す。ahead は前に並ぶ spec の分。"""
     text = (d / "spec.md").read_text(encoding="utf-8")
     if base is None:
@@ -598,16 +588,14 @@ def lint(d, at_approve=False, preflight=False, base=None, ahead=0, goal=False):
     constraints = COMMENT_BLOCK.sub("", section(text, "制約") or "")
     stated, size_err = stated_size(constraints)
     errors += ([size_err] if size_err else []) + __import__("playbooks").lint(constraints)
-    first_agreement = ((st := load_state(d)).get("phase") == "discovery" or (st.get("phase") == "queued" and st.get("queued_from", "discovery") == "discovery")) and not goal  # L を止めるのは初回の合意だけ（queued_from は queue に入れる前の phase。承認し直しは数えない）。目的の spec（--goal）は止めない
-    goal_way = _goal_way(d, stated)
-    at_start = bool(base and load_state(d).get("phase") == "queued" and after_name(d))  # 依る spec の着手（承認の lint は base が偽）
+    first_agreement = ((st := load_state(d)).get("phase") == "discovery" or (st.get("phase") == "queued" and st.get("queued_from", "discovery") == "discovery")) and not goal  # 初回の合意だけ（queued_from は queue に入れる前の phase。承認し直しは数えない）。目的の spec（--goal）は数えない
     errors += [DEPENDENT_SMALL] if first_agreement and stated == "S" and after_name(d) else []  # 前の spec の変更が載っていない木には試作を作れない
     if not is_new_repo(load_state(d)):
-        more_err, more_warn = _existing_repo_lint(d, text, stated, size_err, (base, first_agreement, at_approve, goal_way, at_start))
+        more_err, more_warn = _existing_repo_lint(d, text, stated, size_err, (base, at_approve))
         errors += more_err
         warnings += more_warn
-    elif first_agreement and stated == "L":
-        errors.append(SPLIT_L + goal_way)
+    elif stated == "L":
+        warnings.append(f"{SPLIT_PR}（申告 L）")
     errors += _own_adr_errors(text) + __import__("undecided").lint(COMMENT_BLOCK.sub("", text))
     method_err, method_note = _method_lint(text, reqs)
     errors += method_err
@@ -719,7 +707,7 @@ def check(d, stage="all"):
     if sha(d) != s.get("spec_sha256"):
         errors.append("spec.md の要件・QA の方向性・制約などが承認の後に変わった。"
                       "spec.md を承認の時点に戻す。1 つの要件だけを変える必要があるなら `overnight.py park` でその要件を積む。"
-                      "どの要件も進められないときだけ block する（直してよいのは「## 作り方」の節と、先頭の `- ADR:` 行の番号〔改番〕だけ。「## 要件と作り方」の節は直さない）")
+                      "どの要件も進められないときだけ block する（直してよいのは「## 作り方」の節と、先頭の `- ADR:` 行の番号〔改番〕と、「## 制約」の `- 大きさ:` の行だけ。「## 要件と作り方」の節は直さない）")
     adr = adr_error(d)
     if adr:
         errors.append(f"{adr}（ADR を改番したなら、先頭の `- ADR:` 行をファイルの名前に合わせる）")
