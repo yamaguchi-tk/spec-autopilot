@@ -6,9 +6,9 @@
 
 ## 機械の待ち（await）
 
-- `NIGHT await <dir> --kind ci --pr <n>`、`NIGHT await <dir> --kind review --pr <n>`（レビューの承認）か `NIGHT await <dir> --kind deploy`（spec の `デプロイの確かめ:` に並べた workflow を全部待つ）を、Bash の `run_in_background: true` で 1 本だけ起動し、ほかの tool を呼ばずに turn を終える。終わりの通知で起きる。待つ間は Stop hook が止めない（待ちのプロセスが生きていて期限の内にある間だけ。死んでいれば止めるので、同じコマンドで起動し直す）。待った時間は予算に数えない
-- 終わり方は exit のコードで読む。0 は全部が通った。1 は 1 本でも落ちた（残りを待たずに起きる）。2 は上限を過ぎた（積んだものとして記録した。範囲のほかの段を進める）。3 は flake の型の 1 回目の失敗で、出力の `gh run rerun <id> --failed` を main の Bash で打ってから、await を起動し直す（2 回目に落ちたら 1 になる）。`--kind review` の 1 は CHANGES_REQUESTED（レビューのスレッドを読み、ループの 1 の直し方で直す）で、出力が `not_required` の 1 は、その PR にレビューの承認が要らない（待たずにマージに進む）
-- 対象の repo の hook が待ち方を決めているとき（`gh pr checks --watch` を拒む、`wait-until.py` を使えなど）でも、`NIGHT await` は gh を poll するだけなので、まず起動してみる。拒まれたら、拒まれた操作を記録して、その repo が指定する道具で同じ待ちをする
+- `NIGHT await <dir> --kind ci --pr <n>`、`NIGHT await <dir> --kind review --pr <n>`（レビューの承認）か `NIGHT await <dir> --kind deploy`（`デプロイの確かめ:` の workflow を待つ。マージから 10 分たって run が無いものは「起動しなかった」として待たない）を、Bash の `run_in_background: true` で 1 本だけ起動し、ほかの tool を呼ばずに turn を終える。終わりの通知で起きる。待つ間は Stop hook が止めない（待ちのプロセスが生きていて期限の内にある間だけ。死んでいれば止めるので、同じコマンドで起動し直す）。待った時間は予算に数えない
+- 終わり方は exit のコードで読む。0 は起動したものが全部通った（全部が起動しなかったときも）。1 は 1 本でも落ちた（残りを待たずに起きる）。2 は上限を過ぎた（積んだものとして記録した。範囲のほかの段を進める）。3 は flake の型の 1 回目の失敗で、出力の `gh run rerun <id> --failed` を main の Bash で打ってから、await を起動し直す（2 回目に落ちたら 1 になる）。`--kind review` の 1 は CHANGES_REQUESTED（レビューのスレッドを読み、ループの 1 の直し方で直す）で、出力が `not_required` の 1 は、その PR にレビューの承認が要らない（待たずにマージに進む）
+- 対象の repo の hook が待ち方を決めているときでも、`NIGHT await` は gh を poll するだけなので、まず起動してみる。拒まれたら、その操作を記録し、その repo が指定する道具で同じ待ちをする
 
 ## ループ
 
