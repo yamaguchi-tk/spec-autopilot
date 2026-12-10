@@ -548,7 +548,7 @@ def _existing_repo_lint(d, text, stated, size_err, flags):
     # 依る spec の承認: 数えるのは着手のとき。行の形と申告だけを見る
     errors += impact(repo_root(d), None, impact_text, commit=False)[1]
     errors += ["既存の repo では「## 制約」に `- 大きさ: <S|M|L>` を書く"] if stated is None else []
-    return errors, []
+    return errors, [f"{SPLIT_PR}（申告 L）"] if stated == "L" else []
 
 
 def _own_adr_errors(text):

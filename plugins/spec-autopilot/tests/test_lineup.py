@@ -14,7 +14,7 @@ from pathlib import Path
 import pytest
 
 from test_autopilot import (EXISTING_SECTIONS, GOOD_SPEC, PLUGIN, existing_repo, existing_spec, init_spec, make_done, repo, run, state,  # noqa: F401
-                           stop_hook, user_says)
+                           stop_hook, user_says, write_files)
 from test_size import six_changed_files
 from test_overnight import FULL, GIT, gh, scoped  # noqa: F401
 from test_rollback import NIGHT_NOTES, aws_home, fake_mac, gdd_on, night_mac, with_budget
@@ -394,6 +394,26 @@ def test_next_starts_a_small_declared_spec_counted_large_with_a_note(repo):
     assert r.returncode == 0, r.stdout + r.stderr
     assert state(d)["phase"] == "building", state(d).get("blocked")
     assert "NOTE: 大きさが L になった。PR は 1 本にせず" in r.stdout and "申告 S・数えた大きさ L" in r.stdout, r.stdout
+
+
+def test_next_starts_a_small_declared_spec_counted_medium_and_tells_the_counted_size_in_a_note(repo):
+    """申告 S・数えた大きさ M の spec の着手は、block にせず、数えた大きさを NOTE に出す（R3）。"""
+    d = existing_spec(repo, size="- 大きさ: S")
+    (repo / "src" / "board.js").write_text("// 試作\n", encoding="utf-8")
+    queue(repo, d)
+    write_files(repo, {"src/board.js": "x\n", "src/game.js": "y\n"})
+    r = line(repo, "next")
+    assert r.returncode == 0, r.stdout + r.stderr
+    assert state(d)["phase"] == "building", state(d).get("blocked")
+    assert "NOTE: 大きさ S は数えた大きさ M" in r.stdout and "数えた大きさで進める" in r.stdout, r.stdout
+
+
+def test_lint_of_a_dependent_large_spec_gives_the_split_pr_note_without_an_error(repo):
+    """依る spec のある既存の repo の申告 L の spec は、lint が ERROR を出さず、stacked PR に分ける NOTE を出す（R1）。"""
+    _, b = dependent(repo, size="- 大きさ: L")
+    r = run(repo, "lint", str(b))
+    assert r.returncode == 0, r.stdout + r.stderr
+    assert "NOTE: 大きさが L になった。PR は 1 本にせず" in r.stdout and "申告 L" in r.stdout, r.stdout
 
 
 def test_approve_in_discovery_still_starts_the_spec_while_another_is_building(repo):
