@@ -1,0 +1,19 @@
+- commit: ccdffc4c
+（spec のディレクトリに handoff.md を置いてから打った）
+$ python3 <wt>/plugins/spec-autopilot/scripts/autopilot.py status <run>/r5/docs/specs/2026-12-11-a
+rc=0
+[stdout]
+<run>/r5/docs/specs/2026-12-11-a: phase=discovery
+壁打ち中: /autopilot の A・B の手順で spec を詰める
+次に読む: <wt>/plugins/spec-autopilot/references/stages/b-agree.md
+$ python3 <wt>/plugins/spec-autopilot/scripts/autopilot.py approve <run>/r5/docs/specs/2026-12-11-a --by OK --queue
+rc=0
+[stdout]
+queued: 承認した。lineup.py next で承認した順に着手する（人の発言は要らない）
+$ python3 <wt>/plugins/spec-autopilot/scripts/lineup.py next
+rc=0
+[stdout]
+origin の fetch に失敗した（終了コード 128）。手元の ref のまま着手の lint を続ける
+started: <run>/r5/docs/specs/2026-12-11-a。予算 30 分。/autopilot の C の手順で進める
+（どちらにも「引き継ぎのメモ」・handoff.md の行が無く、.git/info/exclude にも handoff.md が足されていない）
+R5 pass

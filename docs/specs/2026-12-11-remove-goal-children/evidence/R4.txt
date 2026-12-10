@@ -1,0 +1,6 @@
+- commit: ccdffc4c
+（一時の repo に親 spec〔state.json に goal の記録〕と、`- 親 spec:`・`- 親の要件: R1` の子 spec〔discovery〕を置き、SPEC_AUTOPILOT_HOME/sessions/s1.goals.json に親のパスを書き、人の発言 1 行の transcript を渡した）
+$ echo '{"cwd": "<run>/r4", "stop_hook_active": false, "session_id": "s1", "transcript_path": "<run>/r4-main.jsonl"}' | python3 <wt>/plugins/spec-autopilot/hooks/stop.py
+rc=0
+（stdout は空。decision: block も「目的の spec」の求めも出ない）
+R4 pass
