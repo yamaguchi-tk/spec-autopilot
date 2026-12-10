@@ -904,6 +904,132 @@ def test_check_requires_a_review_of_the_current_code(repo):
     assert r.returncode == 1 and "レビュー" in r.stdout
 
 
+# --- 同じ worktree で後の spec のブランチに進んだ後の check（Issue #208 の 1） ---
+
+def branch_of(repo):
+    return subprocess.run(["git", "branch", "--show-current"], cwd=repo, capture_output=True, text=True).stdout.strip()
+
+
+def commit_code(repo, name="later.js", text="later spec\n"):
+    (repo / name).write_text(text, encoding="utf-8")
+    subprocess.run([*GIT, "add", name], cwd=repo, check=True)
+    subprocess.run([*GIT, "commit", "-q", "-m", f"add {name}"], cwd=repo, check=True)
+
+
+def go_to_next_spec_branch(repo):
+    """同じ worktree で、後の spec のブランチに進み、そこで commit する。"""
+    subprocess.run(["git", "checkout", "-q", "-b", "next-spec"], cwd=repo, check=True)
+    commit_code(repo)
+
+
+def stacked_ci(repo, gh, d, head=None, name=None):
+    """マージを積み、CI の待ちだけを記録した spec（12/05〜12/07 の 5 本の形）。"""
+    assert night(repo, "park", str(d), "--kind", "merge", "--op", "gh pr merge 7", "--reason", "必須レビュー").returncode == 0
+    gh.answers("pr view", [{"out": {"headRefOid": head or git_head(repo), "headRefName": name or branch_of(repo)}}])
+    gh.answers("pr checks", [checks("pass")])
+    r = ci_await(repo, d)
+    assert r.returncode == 0, r.stdout + r.stderr
+
+
+def stacked_merged(repo, gh, d):
+    gh.answers("pr view", [{"out": {**merged_pr(git_head(repo))["out"], "headRefName": branch_of(repo)}}])
+    r = night(repo, "merged", str(d), "--pr", "7")
+    assert r.returncode == 0, r.stdout + r.stderr
+
+
+def test_merged_and_await_ci_record_the_head_branch_of_the_pr(repo, gh):
+    d = full_spec(repo, "マージまで")
+    make_done(repo, d)
+    stacked_ci(repo, gh, d)
+    assert awaits(d)[-1]["head_branch"] == branch_of(repo)
+    stacked_merged(repo, gh, d)
+    assert state(d)["merges"][-1]["head_branch"] == branch_of(repo)
+    assert state(d)["merges"][-1]["head"] == git_head(repo)  # 今までの記録の値は変えない
+    assert all("headRefName" in c for c in gh.calls() if c.startswith("pr view"))
+
+
+def test_check_judges_a_stacked_spec_by_the_pr_head_from_the_ci_await_record(repo, gh):
+    d = full_spec(repo, "マージまで")
+    make_done(repo, d)
+    stacked_ci(repo, gh, d)
+    assert run(repo, "check", str(d)).returncode == 0
+    go_to_next_spec_branch(repo)
+    calls = len(gh.calls())
+    r = run(repo, "check", str(d))
+    assert r.returncode == 0, r.stdout
+    assert len(gh.calls()) == calls  # check は GitHub に問い合わせない
+
+
+def test_check_judges_a_stacked_spec_by_the_merge_record_head(repo, gh):
+    d = full_spec(repo, "マージまで")
+    make_done(repo, d)
+    stacked_merged(repo, gh, d)
+    go_to_next_spec_branch(repo)
+    calls = len(gh.calls())
+    r = run(repo, "check", str(d))
+    assert r.returncode == 0, r.stdout
+    assert "マージを確かめていない" not in r.stdout and len(gh.calls()) == calls
+
+
+def test_check_accepts_a_stacked_spec_whose_pr_head_differs_from_the_review_only_by_tests_and_docs(repo, gh):
+    d = full_spec(repo, "マージまで")
+    make_done(repo, d)
+    commit_code(repo, "extra.test.js", "test('x', () => {})\n")
+    stacked_ci(repo, gh, d)
+    go_to_next_spec_branch(repo)
+    r = run(repo, "check", str(d))
+    assert r.returncode == 0, r.stdout
+
+
+def test_check_still_fails_a_stacked_spec_whose_pr_head_changed_code_after_the_review(repo, gh):
+    d = full_spec(repo, "マージまで")
+    make_done(repo, d)
+    commit_code(repo, "core.js", "changed after review\n")
+    stacked_ci(repo, gh, d)
+    go_to_next_spec_branch(repo)
+    r = run(repo, "check", str(d))
+    assert r.returncode == 1 and "最後のレビューの後に、テスト・文書の外のコードが変わった" in r.stdout
+
+
+def test_check_still_fails_code_committed_after_the_review_on_the_recorded_branch(repo, gh):
+    d = full_spec(repo, "マージまで")
+    make_done(repo, d)
+    stacked_ci(repo, gh, d)
+    commit_code(repo)  # 記録したブランチのまま、レビューの後にコードを足した
+    r = run(repo, "check", str(d))
+    assert r.returncode == 1 and "最後のレビューの後に、テスト・文書の外のコードが変わった" in r.stdout
+
+
+def test_check_judges_by_head_when_the_record_has_no_branch_or_head_is_detached(repo, gh):
+    d = full_spec(repo, "マージまで")
+    make_done(repo, d)
+    stacked_ci(repo, gh, d)
+    log = d / "awaits.jsonl"
+    old = [json.loads(x) for x in log.read_text(encoding="utf-8").splitlines()]
+    for r in old:
+        r.pop("head_branch")  # この直しの前に書いた記録
+    log.write_text("".join(json.dumps(r) + "\n" for r in old), encoding="utf-8")
+    go_to_next_spec_branch(repo)
+    r = run(repo, "check", str(d))
+    assert r.returncode == 1 and "最後のレビューの後に、テスト・文書の外のコードが変わった" in r.stdout
+    for r in old:  # ブランチを戻し、detached HEAD にする
+        r["head_branch"] = "next-spec"
+    log.write_text("".join(json.dumps(r) + "\n" for r in old), encoding="utf-8")
+    subprocess.run(["git", "checkout", "-q", "--detach"], cwd=repo, check=True)
+    r = run(repo, "check", str(d))
+    assert r.returncode == 1 and "最後のレビューの後に、テスト・文書の外のコードが変わった" in r.stdout
+
+
+def test_check_judges_by_head_when_the_merge_record_has_no_branch(repo, gh):
+    d = full_spec(repo, "マージまで")
+    make_done(repo, d)
+    gh.answers("pr view", [merged_pr(git_head(repo))])  # headRefName の無い旧い記録
+    assert night(repo, "merged", str(d), "--pr", "7").returncode == 0
+    go_to_next_spec_branch(repo)
+    r = run(repo, "check", str(d))
+    assert r.returncode == 1 and "最後のレビューの後に、テスト・文書の外のコードが変わった" in r.stdout
+
+
 # --- 朝の報告 ---
 
 def test_done_prints_the_morning_report_with_what_waits_for_a_human(repo):
