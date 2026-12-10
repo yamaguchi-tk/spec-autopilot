@@ -195,14 +195,15 @@ def deploy_target(d, s, a):
 
 
 def await_target(d, s, a):
-    """(待つ commit, 待つ workflow)。--kind ci は PR の head の commit、deploy は記録だけでない最後のマージの commit、review は commit を使わない。"""
+    """(待つ commit, 待つ workflow, PR の head のブランチ)。--kind ci は PR の head の commit とブランチ、deploy は記録だけでない最後のマージの commit、review は commit を使わない。"""
     if a.kind in ("ci", "review") and a.pr is None:
         sys.exit(f"--kind {a.kind} には --pr が要る")
     if a.kind == "ci":
-        return gh_json("pr", "view", str(a.pr), "--json", "headRefOid").get("headRefOid"), a.workflow
+        v = gh_json("pr", "view", str(a.pr), "--json", "headRefOid,headRefName")
+        return v.get("headRefOid"), a.workflow, v.get("headRefName")
     if a.kind == "deploy":
-        return deploy_target(d, s, a)
-    return None, a.workflow
+        return (*deploy_target(d, s, a), None)
+    return None, a.workflow, None
 
 
 def failed_verdict(failed):
@@ -265,7 +266,7 @@ def cmd_await(a):
     s = state.load_state(d)
     if s.get("phase") != "building":
         out.refuse(s, "await は自走中（building）だけ受ける")
-    sha, workflows = await_target(d, s, a)
+    sha, workflows, branch = await_target(d, s, a)
     timeout = (a.timeout_min if a.timeout_min is not None else DEFAULT_TIMEOUT[a.kind]) * 60
     started = time.time()
     tmp = d / f".{AWAIT_FILE}.{os.getpid()}"  # 書き終えてから置き換え、読む側（Stop hook・見回り役・status）に書きかけを見せない
@@ -281,8 +282,8 @@ def cmd_await(a):
     try:
         result, detail = await_result(a, sha, workflows, started, timeout)
     finally:
-        append_await_log(d, {"kind": a.kind, "pr": a.pr, "sha": sha, "result": result, "started_at": started,
-                             "at": time.time(), "detail": detail})
+        append_await_log(d, {"kind": a.kind, "pr": a.pr, "sha": sha, **({"head_branch": branch} if branch else {}),
+                             "result": result, "started_at": started, "at": time.time(), "detail": detail})
         (d / AWAIT_FILE).unlink(missing_ok=True)
     print(f"await {a.kind}: {result}\n- " + "\n- ".join(detail))
     if result == "flake":
@@ -754,13 +755,13 @@ def cmd_merged(a):
     if any(m.get("pr") == a.pr for m in merges):
         print(f"merged: PR {a.pr} は記録済み")
         return 0
-    v = gh_json("pr", "view", str(a.pr), "--json", "state,mergedAt,mergeCommit,headRefOid,files,changedFiles")
+    v = gh_json("pr", "view", str(a.pr), "--json", "state,mergedAt,mergeCommit,headRefOid,headRefName,files,changedFiles")
     if v.get("state") != "MERGED" or not v.get("mergedAt"):
         print(f"ERROR: PR {a.pr} はマージされていない（state={v.get('state')}）。branch protection に断られたら回避せず park する")
         return 1
     sha = got(v, "mergeCommit", {}).get("oid")
     at = iso_time(v["mergedAt"]) if s.get("phase") == "done" else time.time()  # done の後は人が先にマージしているので GitHub の時刻。自走中は予算の時計なので打った時刻
-    entry = {"pr": a.pr, "at": at, "sha": sha, "head": v.get("headRefOid")}
+    entry = {"pr": a.pr, "at": at, "sha": sha, "head": v.get("headRefOid"), "head_branch": v.get("headRefName")}
     if records_only(v):
         entry["records_only"] = True  # デプロイの確かめは、このマージを最後のマージに数えない
     if s.get("phase") == "done":

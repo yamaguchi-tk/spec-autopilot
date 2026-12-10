@@ -1,0 +1,12 @@
+- commit: 216b265d
+
+$ .venv/bin/python .autopilot-qa/check.py   # 本物の gh pr view 428 --json headRefName,headRefOid の答えで、一時の git repo に await --kind ci と merged を記録する
+real gh: {"headRefName": "claude/anomaly-windows-207", "headRefOid": "0fc4e27e031f76c9e73e7bbbbd180f5c50b7bac1"}
+records: {"await_branch": "claude/anomaly-windows-207", "await_sha": "0fc4e27e031f76c9e73e7bbbbd180f5c50b7bac1", "merge_branch": "claude/anomaly-windows-207", "merge_head": "0fc4e27e031f76c9e73e7bbbbd180f5c50b7bac1", "merge_sha": "m1", "pr_view_calls": ["pr view 7 --json headRefOid,headRefName", "pr view 7 --json state,mergedAt,mergeCommit,headRefOid,headRefName,files,changedFiles"]}
+.
+1 passed in 3.37s
+
+R6 pass
+
+$ .venv/bin/python -m pytest plugins/spec-autopilot/tests/test_overnight_equivalence.py plugins/spec-autopilot/tests/test_small_fixes_2.py （ほか merged・await を回すテストのファイル 16 本） -q -n auto
+1120 passed in 128.92s (0:02:08)
