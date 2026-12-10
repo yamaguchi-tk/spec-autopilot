@@ -1,20 +1,30 @@
-- commit: 777e8a44
-（どちらの spec も、spec.md を書いた後に fable-advisor の「承認: 可」と advice-checker の「反証なし」の subagent の記録〔prompt に spec のディレクトリの行〕を置いてから打った）
-$ python3 <wt>/plugins/spec-autopilot/scripts/autopilot.py approve <run>/r3/docs/specs/2026-12-11-noparent --by 子 OK --queue --by-advisor
+- commit: 40c5f6ae317ecf4d1d403a32ae9a7aecb0c73070
+（#442 の取り込みで cmd_approve の advisor_gate_errors の引数に d が足されたので、tip で確かめ直した。どちらの spec も、spec.md を書いた後に fable-advisor の「承認: 可」と advice-checker の「反証なし」の subagent の記録〔prompt に spec のディレクトリの行〕を置いてから打った。一時の repo は .autopilot-qa/r3/repo）
+$ python3 .autopilot-qa/check.py
+$ python3 plugins/spec-autopilot/scripts/autopilot.py approve <repo>/docs/specs/2026-12-11-noparent --by 子 OK --queue --by-advisor
 rc=1
 [stdout]
 ERROR: 相談役で承認し直せるのは、承認を記録した spec（人の承認の無い軽量フローの spec を含む）の block の後だけ（phase=discovery）。人の返事が要る
-$ python3 <wt>/plugins/spec-autopilot/scripts/autopilot.py approve <run>/r3/docs/specs/2026-12-11-withparent --by 子 OK --queue --by-advisor
+[phase] discovery
+$ python3 plugins/spec-autopilot/scripts/autopilot.py approve <repo>/docs/specs/2026-12-11-withparent --by 子 OK --queue --by-advisor
 rc=1
 [stdout]
 ERROR: 相談役で承認し直せるのは、承認を記録した spec（人の承認の無い軽量フローの spec を含む）の block の後だけ（phase=discovery）。人の返事が要る
-（withparent の spec.md の制約に `- 親 spec: 2026-01-01-parent` と `- 親の要件: R1` がある。2 本とも同じ ERROR で、phase は discovery のまま）
+[phase] discovery
 R3 pass
+（withparent の spec.md の制約に `- 親 spec: 2026-01-01-parent` と `- 親の要件: R1` がある。2 本とも同じ ERROR で、phase は discovery のまま）
 
-変異（門の条件を外す: discovery の --queue のときに advisor_gate_errors を飛ばす）
-$ bash .autopilot-qa/mut.sh .autopilot-qa/mut-R3-1.patch plugins/spec-autopilot/scripts/autopilot.py 777e8a44... "plugins/spec-autopilot/tests/test_remove_goal_children.py::test_discovery_queue_by_advisor_asks_for_a_human_reply_with_or_without_a_parent_line"
-2 passed in 13.21s   （変異の前）
+変異（門の条件を外す: discovery の --queue のときに advisor_gate_errors を飛ばす。.autopilot-qa/mut-R3-1.patch）
+$ bash .autopilot-qa/mut.sh .autopilot-qa/mut-R3-1.patch plugins/spec-autopilot/scripts/autopilot.py 40c5f6ae317ecf4d1d403a32ae9a7aecb0c73070 "plugins/spec-autopilot/tests/test_remove_goal_children.py::test_discovery_queue_by_advisor_asks_for_a_human_reply_with_or_without_a_parent_line"
+2 passed in 12.52s
+（変異の前） rc=0
 E       AssertionError: queued: 承認した。lineup.py next で承認した順に着手する（人の発言は要らない）
 plugins/spec-autopilot/tests/test_remove_goal_children.py:40: AssertionError
-2 failed in 2.20s
-mutant pytest rc=1   （戻した後 git status に変更なし、applied の印なし）
+2 failed in 2.34s
+mutant pytest rc=1
+印なし
+（戻した後 git status に変更なし）
+
+回帰テスト（state.json の regression は exit が null・passed が 0 で記録に足りないので自分で回した。spec の `- 回帰テスト:` のコマンドに test_remove_goal_children.py を足して 1 回）
+$ python3 -m pytest <回帰テストの 18 ファイル> plugins/spec-autopilot/tests/test_remove_goal_children.py -q -n auto
+1737 passed in 161.64s (0:02:41)
