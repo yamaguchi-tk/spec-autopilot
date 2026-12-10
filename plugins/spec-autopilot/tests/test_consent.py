@@ -249,7 +249,7 @@ def test_concurrent_lints_keep_the_other_keys_and_the_first_seen_time(repo):
     assert not list(d.glob("*.lock")) and not list(d.glob(".state.json*"))  # ロック用のファイルや一時ファイルを spec のディレクトリに残さない
 
 
-# --- R3: --by-advisor の承認し直しと、目的の spec の子の承認も、同じ起点を使う ---
+# --- R3: --by-advisor の承認し直しも、同じ起点を使う ---
 
 def blocked_numbered(repo, slug="game", text=NUMBERED):
     """連番の ADR を指す spec を lint で通して人が承認し、block した後。相談役 2 本はこの後に起動する側で回す。"""
