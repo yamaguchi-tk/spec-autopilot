@@ -1,0 +1,11 @@
+- commit: 93bfd06a
+
+$ gh pr checks 435 --json name,bucket,link   # 読み取りだけ
+[{"bucket":"pass","link":"https://github.com/yamaguchi-tk/spec-autopilot/actions/runs/48490554356/job/148960122395","name":"spec-autopilot (1)"},{"bucket":"pass","link":"https://github.com/yamaguchi-tk/spec-autopilot/actions/runs/48490554356/job/148960122380","name":"spec-autopilot (2)"},{"bucket":"pass","link":"https://github.com/yamaguchi-tk/spec-autopilot/actions/runs/48490554356/job/148960122284","name":"spec-autopilot (3)"},{"bucket":"pass","link":"https://github.com/yamaguchi-tk/spec-autopilot/actions/runs/48490554356/job/148960122321","name":"spec-autopilot (4)"},{"bucket":"pass","link":"https://github.com/yamaguchi-tk/spec-autopilot/actions/runs/48490554356/job/148960121943","name":"python-lower-bound"}]
+
+$ .venv/bin/python .autopilot-qa/check.py   # 上の答え（と 1 本を fail・pending にした形）を偽の gh で返し、await --kind ci を base と tip で回して exit・stdout・待ちの記録（時刻を除く）を比べる
+  [R5] ok  本物の gh pr checks 435: exit 0 [{"bucket":"pass",...
+  [R5] ok  ci の real: base=0/success tip=0/success 同じ=True
+  [R5] ok  ci の fail: base=1/failure tip=1/failure 同じ=True
+  [R5] ok  ci の pending: base=2/timeout tip=2/timeout 同じ=True
+R5 pass

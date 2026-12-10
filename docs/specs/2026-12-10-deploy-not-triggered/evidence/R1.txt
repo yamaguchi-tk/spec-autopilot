@@ -1,0 +1,17 @@
+- commit: 93bfd06a
+
+$ .venv/bin/python .autopilot-qa/check.py   # 一時の git repo（.autopilot-qa/run）で spec のマージを記録し、記録の時刻を書き換え、偽の gh で run を返して await --kind deploy を base（git archive d43b9ba2）と tip で回す
+  [R1] ok  merge 11 分前・deploy の run は 6 分前に終わった [base]: exit 2（期待 2） result=timeout detail=['deploy: ok', 'other: pending'] not_started=None
+  [R1] ok  merge 11 分前・deploy の run は 6 分前に終わった [tip]: exit 0（期待 0） result=success detail=['deploy', 'other: 起動しなかった'] not_started=['other']
+  [R1] ok  merge 9.8 分前（10 分の手前） [tip]: exit 2（期待 2） result=timeout detail=['deploy: ok', 'other: pending'] not_started=None
+  [R1] ok  merge 10.2 分前（10 分の後） [tip]: exit 0（期待 0） result=success detail=['deploy', 'other: 起動しなかった'] not_started=['other']
+  [R1] ok  並べていない ci の run が 4.8 分前に終わった [tip]: exit 2（期待 2） result=timeout detail=['deploy: ok', 'other: pending'] not_started=None
+  [R1] ok  並べていない ci の run が 5.2 分前に終わった [tip]: exit 0（期待 0） result=success detail=['deploy', 'other: 起動しなかった'] not_started=['other']
+  [R1] ok  並べていない ci の run が queued [tip]: exit 2（期待 2） result=timeout detail=['deploy: ok', 'other: pending'] not_started=None
+  [R1] ok  終わりの時刻が壊れた run [tip]: exit 2（期待 2） result=timeout detail=['deploy: ok', 'other: pending'] not_started=None
+  [R1] ok  終わりの時刻の欄が無い run [tip]: exit 2（期待 2） result=timeout detail=['deploy: ok', 'other: pending'] not_started=None
+  [R1] ok  run が 0 本・merge 10.2 分前（5 分の条件なし） [tip]: exit 0（期待 0） result=success detail=['deploy: 起動しなかった', 'other: 起動しなかった'] not_started=['deploy', 'other']
+R1 pass
+
+$ .venv/bin/python -m pytest plugins/spec-autopilot/tests/test_deploy_not_triggered.py plugins/spec-autopilot/tests/test_small_fixes_2.py -q -n auto
+24 passed in 9.85s

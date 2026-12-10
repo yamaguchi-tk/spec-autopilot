@@ -67,9 +67,9 @@ def test_await_writes_its_record_by_replacing_a_finished_file(tmp_path, monkeypa
     replaced = []
     real = os.replace
     monkeypatch.setattr(overnight.state, "load_state", lambda _d: {"phase": "building"})
-    monkeypatch.setattr(overnight, "await_target", lambda *_: ("abc", [], None))
+    monkeypatch.setattr(overnight, "await_target", lambda *_: ("abc", [], None, None))
     monkeypatch.setattr(overnight, "await_result", lambda *_: (
-        "success", [json.loads((d / "await.json").read_text(encoding="utf-8"))["kind"]]))
+        "success", [json.loads((d / "await.json").read_text(encoding="utf-8"))["kind"]], {}))
     monkeypatch.setattr(overnight.os, "replace", lambda src, dst: (replaced.append(os.fspath(dst)), real(src, dst)))
     a = Namespace(dir=str(d), kind="ci", pr=7, timeout_min=1)
     assert overnight.cmd_await(a) == 0
@@ -83,7 +83,7 @@ def test_await_leaves_no_temporary_file_when_writing_fails(tmp_path, monkeypatch
     d = tmp_path / "spec"
     d.mkdir()
     monkeypatch.setattr(overnight.state, "load_state", lambda _d: {"phase": "building"})
-    monkeypatch.setattr(overnight, "await_target", lambda *_: ("abc", [], None))
+    monkeypatch.setattr(overnight, "await_target", lambda *_: ("abc", [], None, None))
     if where == "write":
         real = Path.write_text
 

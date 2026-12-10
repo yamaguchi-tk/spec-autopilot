@@ -1,0 +1,6 @@
+- commit: 93bfd06a
+
+$ .venv/bin/python .autopilot-qa/check.py   # マージの記録を 11 分前にし、run を 1 本も返さずに base と tip で回す
+  [R3] ok  run 0 本・merge 11 分前 [base]: exit 2（期待 2） result=timeout detail=['deploy: pending', 'other: pending'] not_started=None
+  [R3] ok  run 0 本・merge 11 分前 [tip]: exit 0（期待 0） result=success detail=['deploy: 起動しなかった', 'other: 起動しなかった'] not_started=['deploy', 'other'] stdout='await deploy: success\n- deploy: 起動しなかった\n- other: 起動しなかった'
+R3 pass

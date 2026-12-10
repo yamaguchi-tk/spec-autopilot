@@ -1,0 +1,28 @@
+- commit: 11651041
+
+$ .venv/bin/python -m pytest plugins/spec-autopilot/tests/test_deploy_not_triggered.py -q -n auto
+..................                                                       [100%]
+18 passed in 11.59s
+
+$ .venv/bin/python -m pytest .autopilot-qa/check_r4.py -q -s -p no:cacheprovider -n 0   # 偽の gh と一時の git repo で await --kind deploy を回す。[prev] は前の巡の tip（43ba1ac8）の scripts を git archive で写したもの
+[tip] command-broken-9min: R4 pass :: await deploy: timeout | - deploy: ok | - other: pending |
+[tip] command-broken-11min: R4 pass :: await deploy: timeout | - deploy: ok | - other: pending |
+[tip] command-notobject-11min: R4 pass :: await deploy: timeout | - deploy: ok | - other: pending |
+[tip] command-noat-11min: R4 pass :: await deploy: timeout | - deploy: ok | - other: pending |
+[tip] command-prevfail-11min: R4 pass :: await deploy: timeout | - deploy: ok | - other: pending |
+[tip] auto-broken-11min: R4 pass :: .../awaits.jsonl:2 の待ちの記録が読めないので、数えずに止める。行は人が直すか消す（agent が消すと数え漏…
+[tip] auto-rollback-broken-11min: R4 pass :: await deploy: timeout | - deploy: ok | - other: pending | WARN: .../awaits.jsonl:2 …
+[tip] auto-clean-11min: R4 pass :: await deploy: success | - deploy | - other: 起動しなかった |
+[tip] auto-prevfail-11min: R4 pass :: await deploy: timeout | - deploy: ok | - other: pending |
+[prev] command-broken-9min: R4 fail: 期待 exit 2、実際 exit 1 :: .../awaits.jsonl:2 の待ちの記録が読めないので、数えずに止める。…
+[prev] command-broken-11min: R4 fail: 期待 exit 2、実際 exit 1 :: .../awaits.jsonl:2 の待ちの記録が読めないので、数えずに止める。…
+[prev] command-notobject-11min: R4 fail: 期待 exit 2、実際 exit 1 :: .../awaits.jsonl:2 の待ちの記録が読めないので、数えずに止める。…
+[prev] command-noat-11min: R4 fail: 期待 exit 2、実際 exit 1 :: .../awaits.jsonl:2 の待ちの記録が読めないので、数えずに止める。…
+[prev] command-prevfail-11min: R4 pass :: await deploy: timeout | - deploy: ok | - other: pending |
+[prev] auto-broken-11min: R4 pass :: .../awaits.jsonl:2 の待ちの記録が読めないので、数えずに止める。…
+[prev] auto-rollback-broken-11min: R4 pass :: await deploy: timeout | - deploy: ok | - other: pending | WARN: .../awaits.jsonl:2 …
+[prev] auto-clean-11min: R4 pass :: await deploy: success | - deploy | - other: 起動しなかった |
+[prev] auto-prevfail-11min: R4 pass :: await deploy: timeout | - deploy: ok | - other: pending |
+18 passed in 42.09s
+
+cmd: state.json の regression（116510414ed4effcf3e2b8e69f28b3e0a55447a5）を tip と照合して回帰テストを省いた（exit 0・passed 664・failed 0・error 0）

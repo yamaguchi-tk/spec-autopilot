@@ -14,7 +14,8 @@
   overnight.py await <dir> --kind ci --pr <n>       CI を待つ（background の Bash で 1 本だけ起動する）
   overnight.py await <dir> --kind deploy   記録だけでない最後のマージの commit で、spec の `- デプロイの確かめ:` の workflow を全部待つ
       1 本でも失敗したら、すぐに exit 1。失敗のログが flake の型（run の 1 回目）なら exit 3 で返し、再実行は main が打つ。
-      全部が通れば exit 0（run が 0 本のうちは通ったとみなさない）。上限（--timeout-min）を過ぎたら park として exit 2。
+      全部が通れば exit 0（run が 0 本のうちは通ったとみなさない）。起動がマージで自動の spec は、マージの記録から 10 分・その commit の run が全部終わって 5 分たっても run が無い workflow を
+      「起動しなかった」として待たず、起動したものが全部通れば（全部が起動しなかったときも）exit 0 にし、名前を出力と待ちの記録の not_started に残す。上限（--timeout-min）を過ぎたら park として exit 2。
       phase は building のまま。待ちの記録は spec の await.json と awaits.jsonl に書き、state.json には書かない。
       Stop hook は、このプロセスが host の子孫として生きていて期限の内にある間だけ放す。待った時間は予算に数えない
   overnight.py await <dir> --kind review --pr <n>   レビューの承認を待つ（gh pr merge が承認の要件で断られたときだけ。既定の上限 600 分）
@@ -52,9 +53,9 @@ import state  # noqa: E402
 import ladder  # noqa: E402
 import stages  # noqa: E402
 from deploy import (  # noqa: E402
-    AWAITS_LOG, AWAIT_FILE, DEFAULT_TIMEOUT, FLAKE, GRACE_SEC, MAX_DEPLOY_FIXES, OK, PARK_KINDS,
+    AUTO_DEPLOY, AWAITS_LOG, AWAIT_FILE, DEFAULT_TIMEOUT, FLAKE, GRACE_SEC, MAX_DEPLOY_FIXES, OK, PARK_KINDS,
     PENDING, RUN_ID, SKIP, SMOKE, UNREADABLE_PROD, UnreadableAwaits, awaits, contains, deploy_exhausted,
-    PR, deploy_floor, deploy_workflows, head, last_deploy_merge, no_deploy, parked_ops, records_only, scope_of,
+    PR, deploy_floor, deploy_workflows, head, last_deploy_merge, last_deploy_position, no_deploy, parked_ops, records_only, scope_of, scope_rows,
     WORKFLOW_FILE, agent_cannot_rollback, production_errors, production_label, rollback_cmd, rollback_error,
 )
 from light_rules import EMPTY_TREE  # noqa: E402
@@ -142,9 +143,32 @@ class NotRequired(Exception):
 # 表示名が 2 つ以上のファイルに当たるものを承認の前に止める（WORKFLOW_FILE は deploy.py のものを import して使う）
 
 
-def poll(kind, pr, sha, workflows):
-    """[(名前, 状態, run の id)]。状態は ok・pending・fail のどれか（許可リストの外は fail）。
-    deploy の workflows は {spec の名前: workflow の ID か None}。ID のある名前は ID で、無い名前は gh の workflowName で照らす。"""
+NOT_STARTED = "not_started"  # poll の状態。GitHub が起動しなかった workflow（_state の skip〔起動して skipped にした run〕とは別）
+GATE_START_SEC = 10 * 60  # マージの記録からこの秒数までは、run の無い workflow が起きるのを待つ
+GATE_QUIET_SEC = 5 * 60  # その commit の run が全部終わってからこの秒数までは、workflow_run で起動するものを待つ
+
+
+def updated_at(row):
+    """run の終わりの時刻（gh の updatedAt）。読めなければ None。"""
+    try:
+        return datetime.fromisoformat(str(row.get("updatedAt")).replace("Z", "+00:00")).timestamp()
+    except ValueError:
+        return None
+
+
+def not_started_now(rows, gate):
+    """待つ commit の run の様子から、run の無い workflow を「起動しなかった」と決めてよいか。
+    マージの記録から 10 分たち、run が 0 本、または全部終わって（終わりの時刻が全部読めて）5 分たったとき。"""
+    if not gate or not gate["auto"] or time.time() - gate["at"] < GATE_START_SEC:
+        return False
+    ends = [updated_at(r) if r.get("status") == "completed" else None for r in rows]
+    return all(e is not None and time.time() - e >= GATE_QUIET_SEC for e in ends)
+
+
+def poll(kind, pr, sha, workflows, gate=None):
+    """[(名前, 状態, run の id)]。状態は ok・pending・fail・not_started のどれか（許可リストの外は fail）。
+    deploy の workflows は {spec の名前: workflow の ID か None}。ID のある名前は ID で、無い名前は gh の workflowName で照らす。
+    gate は deploy の {at: 待つマージの記録の時刻, auto: 起動がマージで自動か, failing: 前のマージで落ちたままの名前}。"""
     if kind == "review":
         v = gh_json("pr", "view", str(pr), "--json", "reviewDecision,headRefOid")
         decision = v.get("reviewDecision") or ""
@@ -156,12 +180,13 @@ def poll(kind, pr, sha, workflows):
         return [(r.get("name"), _state(r.get("bucket")), (RUN_ID.search(r.get("link") or "") or [None, None])[1])
                 for r in rows]
     rows = gh_json("run", "list", "--commit", sha, "--limit", "1000", "--json",
-                   "databaseId,workflowName,workflowDatabaseId,status,conclusion")
+                   "databaseId,workflowName,workflowDatabaseId,status,conclusion,updatedAt")
     out = [(w, _state(r.get("conclusion") if r.get("status") == "completed" else r.get("status")), str(r.get("databaseId")))
            for r in rows for w, wid in workflows.items()
            if (r.get("workflowDatabaseId") == wid if wid is not None else r.get("workflowName") == w)]
     seen = {n for n, _, _ in out}
-    return out + [(w, "pending", None) for w in workflows if w not in seen]  # まだ起きていない workflow は待つ
+    gone = not_started_now(rows, gate)  # まだ起きていない workflow は待つ（上の条件を満たしたら、前のマージで落ちたままのもの以外は起動しなかったとする）
+    return out + [(w, NOT_STARTED if gone and w not in gate["failing"] else "pending", None) for w in workflows if w not in seen]
 
 
 def workflow_ids(names):
@@ -179,8 +204,24 @@ def workflow_ids(names):
     return ids
 
 
+def failing_before(d, s, names):
+    """待つ commit より前のこの spec のマージで、最後の結果が failure のままの workflow の名前（待ちの記録の順に、success は起動して通った名前を、
+    failure は failed の名前を足し引きする。failed の欄が無い古い記録は全部）。読めない行があれば UnreadableAwaits を上げる（呼び出し側が行を名指しして止める）。"""
+    shas = {m.get("sha") for m in (s.get("merges") or [])[:last_deploy_position(s) - 1] if m.get("sha")}
+    recs = sorted((r for r in awaits(d, s) if r.get("kind") == "deploy" and r.get("sha") in shas
+                   and r.get("result") in ("success", "failure")), key=lambda r: r["at"])
+    failing = set()
+    for r in recs:
+        if r["result"] == "success":
+            failing -= set(names) - set(r.get("not_started") or [])
+        else:
+            failing |= set(r["failed"]) if isinstance(r.get("failed"), list) else set(names)
+    return failing & set(names)
+
+
 def deploy_target(d, s, a):
-    """--kind deploy の (待つ commit, 待つ workflow)。マージの記録・引数・spec が待てる形かを確かめて、足りなければ止める。"""
+    """--kind deploy の (待つ commit, 待つ workflow, gate)。マージの記録・引数・spec が待てる形かを確かめて、足りなければ止める。
+    gate は poll に渡す、マージの記録の時刻・起動がマージで自動か・前のマージで落ちたままの名前。"""
     last = last_deploy_merge(s)
     if not last or not last.get("sha"):
         sys.exit("マージの記録が無い。先に overnight.py merged <dir> --pr <n>")
@@ -191,61 +232,77 @@ def deploy_target(d, s, a):
     workflows = deploy_workflows((d / "spec.md").read_text(encoding="utf-8"))
     if not workflows:
         sys.exit("spec の `- デプロイの確かめ:` に待つ workflow の名前が無い（`、` で並べる）")
-    return last["sha"], workflows
+    auto = (scope_rows((d / "spec.md").read_text(encoding="utf-8")) or {}).get("デプロイの起動") == AUTO_DEPLOY
+    try:
+        failing = failing_before(d, s, workflows) if auto else set()  # 「起動しなかった」の判定に使うとき（マージで自動）だけ待ちの記録を読む
+    except UnreadableAwaits as e:  # 読めない行を黙って「落ちたまま」に倒さず、ファイルと行番号を名指しする
+        if not last.get("rollback"):
+            sys.exit(str(e))
+        print(f"WARN: {e}（戻しのマージの待ちなので止めず、並べた workflow を全部待つ）", file=sys.stderr)  # 壊れた本番の戻しは最後まで回す
+        failing = set(workflows)
+    return last["sha"], workflows, {"at": float(last.get("at", 0)), "auto": auto, "failing": failing}
 
 
 def await_target(d, s, a):
-    """(待つ commit, 待つ workflow, PR の head のブランチ)。--kind ci は PR の head の commit とブランチ、deploy は記録だけでない最後のマージの commit、review は commit を使わない。"""
+    """(待つ commit, 待つ workflow, PR の head のブランチ, deploy の gate)。--kind ci は PR の head の commit とブランチ、deploy は記録だけでない最後のマージの commit、review は commit を使わない。"""
     if a.kind in ("ci", "review") and a.pr is None:
         sys.exit(f"--kind {a.kind} には --pr が要る")
     if a.kind == "ci":
         v = gh_json("pr", "view", str(a.pr), "--json", "headRefOid,headRefName")
-        return v.get("headRefOid"), a.workflow, v.get("headRefName")
+        return v.get("headRefOid"), a.workflow, v.get("headRefName"), None
     if a.kind == "deploy":
-        return (*deploy_target(d, s, a), None)
-    return None, a.workflow, None
+        sha, workflows, gate = deploy_target(d, s, a)
+        return sha, workflows, None, gate
+    return None, a.workflow, None, None
 
 
 def failed_verdict(failed):
-    """1 本でも落ちたときの (result, detail)。落ちたもの全部が flake の型（run の 1 回目で、ログが flake）なら flake。"""
+    """1 本でも落ちたときの (result, detail, 待ちの記録に足す欄)。落ちたもの全部が flake の型（run の 1 回目で、ログが flake）なら flake。"""
     flaky = [r for r in failed if r[2] and first_attempt(r[2]) and FLAKE.search(gh("run", "view", r[2], "--log-failed")[1])]
+    extra = {"failed": [r[0] for r in failed]}
     if len(flaky) == len(failed):
-        return "flake", [f"gh run rerun {r[2]} --failed" for r in flaky]
-    return "failure", [f"{r[0]}: 失敗（run {r[2]}）" for r in failed if r not in flaky]
+        return "flake", [f"gh run rerun {r[2]} --failed" for r in flaky], extra
+    return "failure", [f"{r[0]}: 失敗（run {r[2]}）" for r in failed if r not in flaky], extra
 
 
 def all_passed(runs):
-    """1 本は ok で、残りは ok か skip（run が 0 本、skip だけのうちは通ったとみなさない）。"""
-    return any(r[1] == "ok" for r in runs) and all(r[1] in ("ok", "skip") for r in runs)
+    """起動したもの（起動しなかったものを除く）は、1 本は ok で残りは ok か skip。起動したものが 1 本も無く、全部が起動しなかったときも通る
+    （run が 0 本、skip だけのうちは通ったとみなさない）。"""
+    started = [r for r in runs if r[1] != NOT_STARTED]
+    if not started:
+        return bool(runs)
+    return any(r[1] == "ok" for r in started) and all(r[1] in ("ok", "skip") for r in started)
 
 
-def await_round(a, sha, workflows, started, timeout):
-    """gh を 1 回読んだ判定。決まれば (result, detail)、まだなら None。"""
-    runs = poll(a.kind, a.pr, sha, workflows)
+def await_round(a, sha, workflows, started, timeout, gate=None):
+    """gh を 1 回読んだ判定。決まれば (result, detail, 待ちの記録に足す欄)、まだなら None。"""
+    runs = poll(a.kind, a.pr, sha, workflows, gate)
     failed = [r for r in runs if r[1] == "fail"]
     if failed:  # 1 本でも落ちたら、残りを待たずに main を起こす
-        return failed_verdict(failed)
+        result, detail, extra = failed_verdict(failed)
+        return result, detail, extra if a.kind == "deploy" else {}  # ci・review の待ちの記録は変えない
     if all_passed(runs):
-        return "success", [r[0] for r in runs]
+        gone = [r[0] for r in runs if r[1] == NOT_STARTED]
+        return "success", [r[0] for r in runs if r[1] != NOT_STARTED] + [f"{n}: 起動しなかった" for n in gone], ({"not_started": gone} if gone else {})
     if time.time() - started >= timeout:
-        return "timeout", [f"{n}: {st}" for n, st, _ in runs] or ["run がまだ 1 本も無い"]
+        return "timeout", [f"{n}: {'起動しなかった' if st == NOT_STARTED else st}" for n, st, _ in runs] or ["run がまだ 1 本も無い"], {}
     return None
 
 
-def await_result(a, sha, workflows, started, timeout):
-    """結果が決まるまで interval ごとに読んで、(result, detail) を返す。"""
+def await_result(a, sha, workflows, started, timeout, gate=None):
+    """結果が決まるまで interval ごとに読んで、(result, detail, 待ちの記録に足す欄) を返す。"""
     try:
         if a.kind == "deploy":
             workflows = workflow_ids(workflows)
         while True:
-            verdict = await_round(a, sha, workflows, started, timeout)
+            verdict = await_round(a, sha, workflows, started, timeout, gate)
             if verdict:
                 return verdict
             time.sleep(a.interval)
     except NotRequired as e:
-        return "not_required", [str(e)]
+        return "not_required", [str(e)], {}
     except Exception as e:  # 読めないときは失敗として main を起こす（黙って待ち続けない）
-        return "error", [f"{type(e).__name__}: {e}"]
+        return "error", [f"{type(e).__name__}: {e}"], {}
 
 
 def append_await_log(d, entry):
@@ -266,7 +323,7 @@ def cmd_await(a):
     s = state.load_state(d)
     if s.get("phase") != "building":
         out.refuse(s, "await は自走中（building）だけ受ける")
-    sha, workflows, branch = await_target(d, s, a)
+    sha, workflows, branch, gate = await_target(d, s, a)
     timeout = (a.timeout_min if a.timeout_min is not None else DEFAULT_TIMEOUT[a.kind]) * 60
     started = time.time()
     tmp = d / f".{AWAIT_FILE}.{os.getpid()}"  # 書き終えてから置き換え、読む側（Stop hook・見回り役・status）に書きかけを見せない
@@ -278,12 +335,12 @@ def cmd_await(a):
         tmp.unlink(missing_ok=True)
         raise
     signal.signal(signal.SIGTERM, lambda *_: sys.exit(143))
-    result, detail = "error", []
+    result, detail, extra = "error", [], {}
     try:
-        result, detail = await_result(a, sha, workflows, started, timeout)
+        result, detail, extra = await_result(a, sha, workflows, started, timeout, gate)
     finally:
         append_await_log(d, {"kind": a.kind, "pr": a.pr, "sha": sha, **({"head_branch": branch} if branch else {}),
-                             "result": result, "started_at": started, "at": time.time(), "detail": detail})
+                             "result": result, "started_at": started, "at": time.time(), "detail": detail, **extra})
         (d / AWAIT_FILE).unlink(missing_ok=True)
     print(f"await {a.kind}: {result}\n- " + "\n- ".join(detail))
     if result == "flake":

@@ -1,0 +1,7 @@
+- commit: 93bfd06a
+
+$ .venv/bin/python .autopilot-qa/check.py   # R1 の形で返す 1 本の run を success にする。skip だけの run の形も回す
+  [R2] ok  deploy は success、other は run 無し [tip]: exit 0（期待 0） result=success detail=['deploy', 'other: 起動しなかった'] not_started=['other'] stdout='await deploy: success\n- deploy\n- other: 起動しなかった' 本番='本番: デプロイした（本番の中身は確かめていない）'
+  [R2] ok  deploy は skipped だけ、other は run 無し（skip だけは通ったと数えない） [tip]: exit 2（期待 2） result=timeout detail=['deploy: skip', 'other: 起動しなかった'] not_started=None
+  [R2] ok  deploy は neutral だけ、other は run 無し [tip]: exit 2（期待 2） result=timeout detail=['deploy: skip', 'other: 起動しなかった'] not_started=None
+R2 pass

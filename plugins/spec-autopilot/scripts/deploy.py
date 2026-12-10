@@ -418,14 +418,20 @@ def deploy_smoke(d, s):
 
 def deploy_view(d, s):
     """デプロイ後の要件が無い spec の朝の報告の「本番:」の値（production() が None のとき）。
-    積んだことを「デプロイが起きなかった」と読むのは、起動がコマンドのときだけ（マージで自動なら、落ちて積んだ）。"""
+    積んだことを「デプロイが起きなかった」と読むのは、起動がコマンドのときだけ（マージで自動なら、落ちて積んだ）。
+    最後の success の記録が、spec に並べた workflow を全部「起動しなかった」としていれば、その旨を返す。"""
     last = last_deploy_merge(s)
     by_command = bool(ROLLBACK_CMD.match((scope_rows((d / "spec.md").read_text(encoding="utf-8")) or {}).get("デプロイの起動") or ""))
     if not deploy_stage(d) or not last or (by_command and deploy_parked(s)):
         return None
     sha = last.get("sha")
-    results = [a.get("result") for a in awaits(d, s) if a.get("kind") == "deploy" and a.get("sha") == sha]
+    records = [a for a in awaits(d, s) if a.get("kind") == "deploy" and a.get("sha") == sha]
+    results = [a.get("result") for a in records]
     failed, smoke = deploy_smoke(d, s)
+    successes = [a for a in records if a.get("result") == "success"]
+    gone = set(successes[-1].get("not_started") or []) if successes else set()
+    if gone and gone >= set(deploy_workflows((d / "spec.md").read_text(encoding="utf-8"))):
+        return "デプロイは起動しなかった（この commit の run が無い）"  # 待ちの記録の not_started の欄で読む（detail の文は読まない）
     if "success" in results:
         return "デプロイした（" + (f"落ちた後の smoke: {smoke or '記録なし'}）" if failed else "本番の中身は確かめていない）")
     if "failure" in results:
