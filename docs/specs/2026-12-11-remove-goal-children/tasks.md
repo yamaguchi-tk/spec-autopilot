@@ -8,4 +8,5 @@
   - メモ: 既存のテストは、goal・子のテストを消すほかは書き換えて通さない。1 本目の PR に入る commit にする
 - [x] T4: README・references・agents・session_start.py・user_prompt.py の目的の spec・子の spec・--goal・親 spec・親の要件を手順として名指しする文を消すか直す [R7]
   - メモ: 2 本目の PR に入る commit にする（T3 の commit と混ぜない）
-- [ ] T5: 変えた後の行数と goal の参照の件数を同じコマンドで測り、前と並べる [R6]
+- [x] T5: 変えた後の行数と goal の参照の件数を同じコマンドで測り、前と並べる [R6]
+  - 測定（変えた後。T1 と同じ measure.sh）: goal.py 426 → 0 行、goal 専用テスト 2,114 → 0 行、scripts と hooks の goal を含む行 103 → 0、それ以外のテストの goal を含む行 106 → 14（足した test_remove_goal_children.py の 12 と、等価性・import 層のテストの各 1）。scripts・hooks・tests・文書の差分（f954b079 から）は 56 ファイル、+204 -2,991 行
