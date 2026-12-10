@@ -366,15 +366,17 @@ def _sleeping(procs, host, timer, now):
     return False
 
 
-def _running(subagents, agent, launched_at, now, interim=False):
+def _running(st, agent, now):
     """host の meta.json があり、起動・再開より後の finished が無く、transcript が新しい。読めなければ False。
-    途中の完了の知らせが最後に届いた agent（interim）は、finished が真でも終わりとみなさない（host は途中でも finished を書く）。"""
+    記録は同じ project の全 session id の側から、transcript.py の 1 つの規則（いちばん大きい写し）で選ぶ。
+    途中の完了の知らせが最後に届いた agent（st の interim）は、finished が真でも終わりとみなさない（host は途中でも finished を書く）。"""
+    import transcript
+
     try:
-        meta = subagents / f"agent-{agent}.meta.json"
-        d = json.loads(meta.read_text(encoding="utf-8"))
-        if d.get("finished") not in (None, False) and meta.stat().st_mtime >= launched_at and not interim:
+        meta = transcript._agent_file(st, f"agent-{agent}.meta.json")
+        if not isinstance(json.loads(meta.read_text(encoding="utf-8")), dict) or transcript._finished_at(st, agent) is not None:
             return False
-        return now - (subagents / f"agent-{agent}.jsonl").stat().st_mtime < ALIVE_SEC
+        return now - transcript._agent_file(st, f"agent-{agent}.jsonl").stat().st_mtime < ALIVE_SEC
     except Exception:
         return False
 
@@ -389,8 +391,10 @@ def wait_state(payload, now=None, processes=_processes, deadline=None):
         fixed = now
         now = time.time() if now is None else now
         agents, timers, fresh, interim = scan(path, deadline)
-        subagents = Path(path).parent / Path(path).stem / "subagents"
-        if not any(_running(subagents, a, at, now, a in interim) for a, at in agents.items()):
+        import transcript
+
+        st = transcript.agent_state(path, interim, agents, deadline)  # 索引は 1 回だけ作り、全部の agent で使い回す
+        if not any(_running(st, a, now) for a in agents):
             return None
         timers = [t for t in timers if t[1] <= now < t[1] + t[3]]  # 時計の上で切れた timer は数えない
         if any(t[0] == fresh for t in timers):

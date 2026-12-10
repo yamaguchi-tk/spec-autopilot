@@ -338,29 +338,70 @@ def _finish(st, r):
     st["running"] -= ended
 
 
+def agent_state(path, interim, started, deadline=None):
+    """subagent の記録を読む st（Stop hook と anomalies が同じ形で作る）。subagents は transcript と同じ session id の側、
+    project は同じ project の全 session id の側を探す元。interim・started は scan が読んだ途中の完了と起動・再開の時刻。"""
+    p = Path(path)
+    return {"subagents": p.parent / p.stem / "subagents", "project": p.parent, "interim": interim, "started": started,
+            "rows": {}, "deadline": deadline}
+
+
+def _copies(st, name):
+    """同じ名前の記録の写し（host は 1 つの agent の記録を、複数の session id のディレクトリに写すことがある）。
+    同じ project の `*/subagents/agent-*` は、st ごとに 1 回だけ glob して索引にする（agent ごとに glob すると予算を超える）。"""
+    if not st.get("project"):
+        return []
+    if "index" not in st:
+        index = {}
+        try:
+            for p in st["project"].glob("*/subagents/agent-*"):
+                index.setdefault(p.name, []).append(p)
+        except OSError:
+            pass
+        st["index"] = index
+    return st["index"].get(name, [])
+
+
 def _agent_file(st, name):
-    """subagent の記録のファイル。transcript と同じ session id のディレクトリに無ければ、同じ project の別の session id の
-    ディレクトリから探す（host は agent の記録を、別の session id のディレクトリに書くことがある）。どこにも無ければ同じ session id の側の path。"""
-    own = st["subagents"] / name
-    if st.get("project") and not own.exists():
-        return next(iter(sorted(st["project"].glob(f"*/subagents/{name}"))), own)
-    return own
+    """subagent の記録のファイル。同じ名前の写しのうち、いちばん大きいもの（jsonl は追記だけで、写しは写した時点の中身なので、
+    いちばん大きい写しが中身もいちばん新しい。大きさが同じなら更新が新しいもの、それも同じなら path が後のもの）。
+    写しが無ければ transcript と同じ session id の側の path。"""
+    best = None
+    for p in _copies(st, name):
+        try:
+            s = p.stat()
+        except OSError:
+            continue
+        key = (s.st_size, s.st_mtime, str(p))
+        if best is None or key > best[0]:
+            best = (key, p)
+    return best[1] if best else st["subagents"] / name
 
 
 def _finished_at(st, agent):
-    """meta.json の finished が真なら、それを書いた時刻（meta.json の mtime）。起動・再開より前のものと、途中の完了の知らせが
-    最後に届いた agent のもの（host は途中でも finished を書く）は終わりとみなさず None。stop.py の _running と同じ扱い。"""
+    """meta.json（_agent_file が選んだ写し）の finished が真なら、終わった時刻。写した時刻でずらさないよう、中身が同じ写しのうち
+    いちばん古い mtime にする。起動・再開より前のものと、途中の完了の知らせが最後に届いた agent のもの（host は途中でも
+    finished を書く）は終わりとみなさず None。stop.py の _running もこれで終わりを決める。"""
     if agent in st["interim"]:
         return None
-    meta = _agent_file(st, f"agent-{agent}.meta.json")
+    name = f"agent-{agent}.meta.json"
+    meta = _agent_file(st, name)
     try:
-        d = stages.loads(meta.read_text(encoding="utf-8"), "meta.json")
-        at = meta.stat().st_mtime
+        text = meta.read_text(encoding="utf-8")
+        d = stages.loads(text, "meta.json")
     except (OSError, ValueError):
         return None
-    if not isinstance(d, dict) or d.get("finished") in (None, False) or at < st["started"].get(agent, 0.0):
+    if not isinstance(d, dict) or d.get("finished") in (None, False):
         return None
-    return at
+    times = []
+    for p in _copies(st, name) or [meta]:
+        try:
+            if p == meta or p.read_text(encoding="utf-8") == text:
+                times.append(p.stat().st_mtime)
+        except (OSError, ValueError):
+            continue
+    at = min(times, default=None)
+    return None if at is None or at < st["started"].get(agent, 0.0) else at
 
 
 def _last_row(st, agent):
@@ -437,11 +478,12 @@ def anomalies(path, since=None, deadline=None, asks=None):
     asks.update(counted=[], alive=[])
     st = {"counts": dict.fromkeys(ANOMALY_KINDS, 0), "total": dict.fromkeys(ANOMALY_KINDS, 0), "marks": {}, "since": since,
           "helps": {},  # done・block のコマンドの id ごとの、help の付いた done・block の文の数
-          "on": False, "own": {}, "agents": {}, "spec_agents": set(), "project": Path(path).parent,
+          "on": False, "own": {}, "agents": {}, "spec_agents": set(),
           "tools": 0, "streak": 0,
           "waiting": False,  # wait（1 操作ごとの確認）から resume までの人の返事は、問いに数えない
-          "asks": asks, "deadline": deadline, "started": {}, "interim": {}, "rows": {},  # 起動・再開と途中の完了の時刻、subagent の transcript の最後の行の時刻
-          "running": set(), "subagents": Path(path).parent / Path(path).stem / "subagents",  # 裏で走っていて、終わりの知らせがまだの agent。その間の人の発言は、本文の問いの後を除いて問いへの返事ではない
+          "asks": asks,
+          **agent_state(path, {}, {}, deadline),  # subagents・project・起動・再開と途中の完了の時刻・subagent の transcript の最後の行の時刻
+          "running": set(),  # 裏で走っていて、終わりの知らせがまだの agent。その間の人の発言は、本文の問いの後を除いて問いへの返事ではない
           "ended": False,  # 直前の assistant が turn を終えたか
           "asked": False}  # 最後の人の発言の後に、main が本文の問いで turn を終えたか
     for line in transcript_lines(path, deadline):
