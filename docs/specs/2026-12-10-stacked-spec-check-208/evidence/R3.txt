@@ -1,0 +1,11 @@
+- commit: a42f489a576312096821defc6753b6e7999fb92e
+
+$ .venv/bin/python .autopilot-qa/check.py   # base=a752ddb5 の写しと tip で、一時の git repo の同じ場面を回す（全出力は evidence/R1.txt）
+[tip] r3_detached: {"rc": 1, "review_err": true, "merge_err": true, "gh_calls": 0, "branch": ""}
+[tip] r3_old: {"rc": 1, "review_err": true, "merge_err": false, "gh_calls": 0, "branch": "next-spec"}
+[tip] r3_same: {"rc": 1, "review_err": true, "merge_err": false, "gh_calls": 0, "branch": "main"}
+[base] r3_detached: {"rc": 1, "review_err": true, "merge_err": true, "gh_calls": 0, "branch": ""}
+[base] r3_old: {"rc": 1, "review_err": true, "merge_err": false, "gh_calls": 0, "branch": "next-spec"}
+[base] r3_same: {"rc": 1, "review_err": true, "merge_err": false, "gh_calls": 0, "branch": "main"}
+R3 pass
+(exit 0)

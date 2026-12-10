@@ -1,0 +1,12 @@
+- commit: a42f489a576312096821defc6753b6e7999fb92e
+
+$ .venv/bin/python .autopilot-qa/check.py   # 偽の gh の呼び出しを check の前後で数える（全出力は evidence/R1.txt）
+[tip] r1_ci: {"rc": 0, "review_err": false, "merge_err": false, "gh_calls": 0, "branch": "next-spec"}
+[tip] r1r2_merged: {"rc": 0, "review_err": false, "merge_err": false, "gh_calls": 0, "branch": "next-spec"}
+[tip] fix_merged_then_next: {"rc": 0, "review_err": false, "merge_err": false, "gh_calls": 0, "branch": "next-spec"}
+[tip] ci_refix_then_next: {"rc": 0, "review_err": false, "merge_err": false, "gh_calls": 0, "branch": "next-spec"}
+[tip] fix_unreviewed: {"rc": 1, "review_err": true, "merge_err": true, "gh_calls": 0, "branch": "fix-after-merge"}
+R5 pass
+(exit 0)
+
+tip の 14 場面すべてで check の間の gh の呼び出しが 0 回。

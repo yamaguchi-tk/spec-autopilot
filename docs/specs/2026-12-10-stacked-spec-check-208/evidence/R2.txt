@@ -1,0 +1,23 @@
+- commit: a42f489a576312096821defc6753b6e7999fb92e
+
+$ .venv/bin/python .autopilot-qa/check.py   # base=a752ddb5 の写しと tip で、一時の git repo の同じ場面を回す（全出力は evidence/R1.txt）
+[tip] r1r2_merged: {"rc": 0, "review_err": false, "merge_err": false, "gh_calls": 0, "branch": "next-spec"}
+[tip] r2_tests_only: {"rc": 0, "review_err": false, "merge_err": false, "gh_calls": 0, "branch": "next-spec"}
+[tip] fix_unreviewed: {"rc": 1, "review_err": true, "merge_err": true, "gh_calls": 0, "branch": "fix-after-merge"}
+[tip] fix_reviewed: {"rc": 1, "review_err": false, "merge_err": true, "gh_calls": 0, "branch": "fix-after-merge"}
+[tip] fix_unreviewed_then_next: {"rc": 1, "review_err": true, "merge_err": true, "gh_calls": 0, "branch": "next-spec"}
+[tip] ci_fix_unreviewed_then_next: {"rc": 1, "review_err": true, "merge_err": false, "gh_calls": 0, "branch": "next-spec"}
+[base] r1r2_merged: {"rc": 1, "review_err": true, "merge_err": true, "gh_calls": 0, "branch": "next-spec"}
+[base] r2_tests_only: {"rc": 1, "review_err": true, "merge_err": true, "gh_calls": 0, "branch": "next-spec"}
+[base] fix_unreviewed: {"rc": 1, "review_err": true, "merge_err": true, "gh_calls": 0, "branch": "fix-after-merge"}
+R2 pass
+(exit 0)
+
+前の巡の high（マージの後の直しを新しいブランチで commit して handoff を閉じた未レビュー・未マージの形で tip が rc=0）は、fix_unreviewed で rc=1 に変わった。
+
+$ git apply .autopilot-qa/mut-R2-1.patch && .venv/bin/python -m pytest plugins/spec-autopilot/tests/test_overnight.py::test_check_fails_a_postmerge_fix_on_a_new_branch_that_is_not_reviewed_or_merged -q && git apply -R .autopilot-qa/mut-R2-1.patch
+# 変異: deploy.stacked_head の「PR の記録の後に dispatch か含まれない handoff があれば None」の return None を pass にする（前提: HEAD=tip・deploy.py は HEAD と同じ・*.applied 無し → PRECOND_OK、変異の前は 1 passed）
+>       assert r.returncode == 1 and "最後のレビューの後に、テスト・文書の外のコードが変わった" in r.stdout, r.stdout
+E       assert (0 == 1)
+1 failed in 3.45s
+# 戻した後: git diff --quiet HEAD -- plugins/spec-autopilot/scripts/deploy.py → CLEAN、印を消した

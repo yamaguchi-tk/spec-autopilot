@@ -1,0 +1,41 @@
+- commit: a42f489a576312096821defc6753b6e7999fb92e
+
+$ .venv/bin/python .autopilot-qa/check.py   # base=a752ddb5 の写し（.autopilot-qa/base）と tip で、一時の git repo の同じ場面を回す（gh は偽物、check の前後で呼び出し回数を数える）
+[tip] pytest rc=0: 14 passed in 5.80s
+[tip] ci_fix_unreviewed_then_next: {"rc": 1, "review_err": true, "merge_err": false, "gh_calls": 0, "branch": "next-spec"}
+[tip] ci_refix_then_next: {"rc": 0, "review_err": false, "merge_err": false, "gh_calls": 0, "branch": "next-spec"}
+[tip] fix_merged_then_next: {"rc": 0, "review_err": false, "merge_err": false, "gh_calls": 0, "branch": "next-spec"}
+[tip] fix_reviewed: {"rc": 1, "review_err": false, "merge_err": true, "gh_calls": 0, "branch": "fix-after-merge"}
+[tip] fix_unreviewed: {"rc": 1, "review_err": true, "merge_err": true, "gh_calls": 0, "branch": "fix-after-merge"}
+[tip] fix_unreviewed_then_next: {"rc": 1, "review_err": true, "merge_err": true, "gh_calls": 0, "branch": "next-spec"}
+[tip] r1_ci: {"rc": 0, "review_err": false, "merge_err": false, "gh_calls": 0, "branch": "next-spec"}
+[tip] r1r2_merged: {"rc": 0, "review_err": false, "merge_err": false, "gh_calls": 0, "branch": "next-spec"}
+[tip] r2_tests_only: {"rc": 0, "review_err": false, "merge_err": false, "gh_calls": 0, "branch": "next-spec"}
+[tip] r3_detached: {"rc": 1, "review_err": true, "merge_err": true, "gh_calls": 0, "branch": ""}
+[tip] r3_old: {"rc": 1, "review_err": true, "merge_err": false, "gh_calls": 0, "branch": "next-spec"}
+[tip] r3_same: {"rc": 1, "review_err": true, "merge_err": false, "gh_calls": 0, "branch": "main"}
+[tip] r4_ci: {"rc": 1, "review_err": true, "merge_err": false, "gh_calls": 0, "branch": "next-spec"}
+[tip] r4_merged: {"rc": 1, "review_err": true, "merge_err": true, "gh_calls": 0, "branch": "next-spec"}
+[base] pytest rc=0: 14 passed in 5.68s
+[base] ci_fix_unreviewed_then_next: {"rc": 1, "review_err": true, "merge_err": false, "gh_calls": 0, "branch": "next-spec"}
+[base] ci_refix_then_next: {"rc": 1, "review_err": true, "merge_err": false, "gh_calls": 0, "branch": "next-spec"}
+[base] fix_merged_then_next: {"rc": 1, "review_err": true, "merge_err": true, "gh_calls": 0, "branch": "next-spec"}
+[base] fix_reviewed: {"rc": 1, "review_err": false, "merge_err": true, "gh_calls": 0, "branch": "fix-after-merge"}
+[base] fix_unreviewed: {"rc": 1, "review_err": true, "merge_err": true, "gh_calls": 0, "branch": "fix-after-merge"}
+[base] fix_unreviewed_then_next: {"rc": 1, "review_err": true, "merge_err": true, "gh_calls": 0, "branch": "next-spec"}
+[base] r1_ci: {"rc": 1, "review_err": true, "merge_err": false, "gh_calls": 0, "branch": "next-spec"}
+[base] r1r2_merged: {"rc": 1, "review_err": true, "merge_err": true, "gh_calls": 0, "branch": "next-spec"}
+[base] r2_tests_only: {"rc": 1, "review_err": true, "merge_err": true, "gh_calls": 0, "branch": "next-spec"}
+[base] r3_detached: {"rc": 1, "review_err": true, "merge_err": true, "gh_calls": 0, "branch": ""}
+[base] r3_old: {"rc": 1, "review_err": true, "merge_err": false, "gh_calls": 0, "branch": "next-spec"}
+[base] r3_same: {"rc": 1, "review_err": true, "merge_err": false, "gh_calls": 0, "branch": "main"}
+[base] r4_ci: {"rc": 1, "review_err": true, "merge_err": false, "gh_calls": 0, "branch": "next-spec"}
+[base] r4_merged: {"rc": 1, "review_err": true, "merge_err": true, "gh_calls": 0, "branch": "next-spec"}
+R1 pass
+R2 pass
+R3 pass
+R4 pass
+R5 pass
+(exit 0)
+
+R1 に当たる場面: r1_ci（CI の待ちの記録だけ）・r1r2_merged（マージを記録した形）は base で rc=1・レビューの ERROR、tip で rc=0。fix_merged_then_next（マージの後の直しを新しいブランチで作り、レビューしてマージを記録してから次の spec へ）と ci_refix_then_next（CI の待ちの後に同じブランチで直しを渡し、レビューして CI を待ち直してから次の spec へ）も tip で rc=0。
