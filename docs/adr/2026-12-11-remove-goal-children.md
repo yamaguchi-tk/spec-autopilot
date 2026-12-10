@@ -1,7 +1,7 @@
 # 目的の spec と子の spec の仕組みを外す
 
 - 状態: 提案
-- spec: docs/specs/2026-12-10-remove-goal-children/spec.md
+- spec: docs/specs/2026-12-11-remove-goal-children/spec.md
 
 ## 背景
 人の方針は「人が出す要件には最終の形しかなく、途中で細かく刻むのはエージェントの都合」で、人が承認するのは要件を書いた spec 1 本、分けるのは PR の単位だけにする。12/04 以降の runs.jsonl の done の行の blocks のうち約 10 件が、目的の spec と子の spec の仕組み（依る spec の連鎖、名前で決められない依る spec、子を同じ worktree で順に回した HEAD・記録のずれ、子のブランチでの承認し直し）から来ている。
