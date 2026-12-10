@@ -136,7 +136,7 @@ def runs(*rows):
     return ok([{"databaseId": 7 + i, "workflowName": w, "status": st, "conclusion": c} for i, (w, st, c) in enumerate(rows)])
 
 
-CI_VIEW = "pr view 5 --json headRefOid"
+CI_VIEW = "pr view 5 --json headRefOid,headRefName"
 CI_CHECKS = "pr checks 5 --json name,bucket,link"
 REVIEW_VIEW = "pr view 5 --json reviewDecision,headRefOid"
 DEPLOY_LIST = "run list --commit m1 --limit 1000 --json databaseId,workflowName,workflowDatabaseId,status,conclusion"
@@ -146,7 +146,7 @@ LOG_FAILED = "run view 100 --log-failed"
 
 def ci(gh, **kw):
     return {"fn": "await", "args": {"kind": "ci", "pr": 5, "workflow": [], "interval": 1, "timeout_min": 1, **kw},
-            "gh": {CI_VIEW: ok({"headRefOid": "h1"}), **gh}}
+            "gh": {CI_VIEW: ok({"headRefOid": "h1", "headRefName": "b1"}), **gh}}
 
 
 def deploy(gh, spec=None, **kw):
@@ -484,9 +484,9 @@ def execute(mod, name, case, tmp):
         except SystemExit as e:
             result["exit"] = e.code
         except Exception as e:
-            result["raised"] = f"{type(e).__name__}: {e}"
+            result["raised"] = f"{type(e).__name__}: {e}".replace(",headRefName", "")
     result["stdout"] = out.getvalue()
-    result["gh"] = calls
+    result["gh"] = [c.replace(",headRefName", "") for c in calls]  # R6 で足した引数は、分ける前の呼び出しに戻して比べる
     result["sleeps"] = clock.sleeps
     result["await_file_at_last_gh"] = snapshot.get("last")
     result["await_file_left"] = (d / overnight.AWAIT_FILE).exists()
@@ -494,7 +494,7 @@ def execute(mod, name, case, tmp):
     saved.pop("last_active_at", None)
     result["state"] = saved
     log = d / "awaits.jsonl"
-    result["awaits"] = log.read_text(encoding="utf-8") if log.exists() else None
+    result["awaits"] = log.read_text(encoding="utf-8").replace(', "head_branch": "b1"', "") if log.exists() else None  # R6 で足した鍵は、今までの記録の値ではないので外して比べる
     return normalize(w, result)
 
 
