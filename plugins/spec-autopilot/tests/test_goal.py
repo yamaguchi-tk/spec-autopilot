@@ -103,6 +103,28 @@ def test_lint_l_error_does_not_name_the_goal_approval_for_a_queued_spec(repo):
     assert len(errors) == 1 and "--goal" not in errors[0], errors
 
 
+def queued_large(repo, queued_from):
+    """申告 L・変えるファイルが 6 つ以上の spec を、queue に入れる前の phase が queued_from の queued にして返す。"""
+    d = large_goal(repo)
+    f = d / "state.json"
+    s = json.loads(f.read_text(encoding="utf-8"))
+    s.update(phase="queued", queued_from=queued_from)
+    f.write_text(json.dumps(s), encoding="utf-8")
+    return d
+
+
+def test_lint_does_not_stop_a_large_spec_requeued_after_a_block(repo):
+    """block の後に承認し直して queue に入れた spec（queued_from が blocked）は、承認のときと同じく初回の合意に数えず、申告 L で止めない。"""
+    d = queued_large(repo, "blocked")
+    assert not [e for e in lint_errors(repo, d) if "大きさ L の spec は 1 本のまま合意しない" in e]
+
+
+def test_lint_stops_a_large_spec_queued_from_discovery(repo):
+    """壁打ちから queue に入れた spec（queued_from が discovery）は、今までどおり申告 L の ERROR を出す。"""
+    d = queued_large(repo, "discovery")
+    assert len([e for e in lint_errors(repo, d) if "大きさ L の spec は 1 本のまま合意しない" in e]) == 1
+
+
 def test_lint_l_error_does_not_name_the_goal_approval_for_a_child_of_a_goal_spec(repo):
     """目的の spec の子は相談役で --queue 承認する前提なので、L の ERROR は --goal を案内しない。"""
     d = large_goal(repo)
