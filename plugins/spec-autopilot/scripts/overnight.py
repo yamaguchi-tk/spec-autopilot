@@ -234,7 +234,7 @@ def deploy_target(d, s, a):
         sys.exit("spec の `- デプロイの確かめ:` に待つ workflow の名前が無い（`、` で並べる）")
     auto = (scope_rows((d / "spec.md").read_text(encoding="utf-8")) or {}).get("デプロイの起動") == AUTO_DEPLOY
     try:
-        failing = failing_before(d, s, workflows)
+        failing = failing_before(d, s, workflows) if auto else set()  # 「起動しなかった」の判定に使うとき（マージで自動）だけ待ちの記録を読む
     except UnreadableAwaits as e:  # 読めない行を黙って「落ちたまま」に倒さず、ファイルと行番号を名指しする
         if not last.get("rollback"):
             sys.exit(str(e))

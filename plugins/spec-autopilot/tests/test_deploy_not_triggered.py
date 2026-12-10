@@ -159,3 +159,15 @@ def test_an_unreadable_awaits_line_names_the_line_but_does_not_stop_the_await_of
     r = await_deploy(repo, gh, d, [gh_run("deploy")])
     assert r.returncode == 2, r.stdout + r.stderr  # 全部を待つ（other は起動しなかったとしない）
     assert "awaits.jsonl:2" in r.stderr, r.stderr
+
+
+def test_an_unreadable_awaits_line_does_not_stop_the_await_of_a_deploy_started_by_a_command(repo, gh):
+    """起動がコマンドの spec は「起動しなかった」の判定を使わないので、待ちの記録の読めない行で止めず、今までどおり待つ（exit 2）。"""
+    d = two_workflow_spec(repo, **{"デプロイの起動": "コマンド: make deploy"})
+    merge(repo, gh, d, 7, "m1", minutes_ago=30)
+    assert await_deploy(repo, gh, d, [gh_run("deploy"), gh_run("other")]).returncode == 0
+    with (d / "awaits.jsonl").open("a", encoding="utf-8") as f:
+        f.write("{broken\n")
+    merge(repo, gh, d, 8, "m2", minutes_ago=9)
+    r = await_deploy(repo, gh, d, [gh_run("deploy")])
+    assert r.returncode == 2, r.stdout + r.stderr
