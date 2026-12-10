@@ -1,0 +1,8 @@
+# タスク
+
+<!-- `- [ ] T1: <やること> [R1, R2]` の形。終えたら [x]。すべての要件をどれかのタスクが受け持つ -->
+- [ ] T1: R1〜R3 の再現を落ちるテストにして先に commit する（一時の設定の置き場に origin つきの transcript を置き、CLAUDE_CONFIG_DIR で指す） [R1, R2, R3]
+  - メモ: base で落ちることを確かめてから commit する
+- [ ] T2: heard.py に、原文が人の発言にあるか（このセッションの transcript と、同じ置き場の projects/*/*.jsonl のうち 7 日以内に更新されたもの。subagents の下は読まない。8 字に満たない原文は通さない）を確かめ、見つかった transcript のファイル名を返す関数を足す [R1, R2]
+- [ ] T3: light_rules.first_errors に照合の関数を引数で渡し、`## 依頼の許可` の行のうち照合が通った種類の ERROR を外す。通らない行は ERROR の文に書く。autopilot.advisor_gate_errors から渡し、行を増やさない。approve の出力に外した種類と transcript のファイル名の NOTE を出す [R1, R2, R3]
+- [ ] T4: templates/spec.md に `## 依頼の許可` の書き方をコメントで足し、references/stages/b-agree.md の B の 4 に、依頼文の許可を原文で引けば最初の承認で人の返事が要らないことを書く [R1]
