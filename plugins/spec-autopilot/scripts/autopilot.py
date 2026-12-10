@@ -1060,14 +1060,18 @@ def human_errors(s, scope):
 def scope_of(d): return scope_sha(section((d / "spec.md").read_text(encoding="utf-8"), "自走の範囲"))  # 今の節のハッシュ。承認のときの scope_sha256 と突き合わせる
 
 
+def light_count(s, d, text):  # 軽量フローの門に渡す、数えた大きさの関数（light_rules.gate_size）。新しく作る repo は数えず None。呼ぶまで数えず、数えたら使い回す
+    return None if is_new_repo(s) else functools.cache(lambda: counted_size(d, COMMENT_BLOCK.sub("", section(text, "影響範囲") or "")))
+
+
 def reply_needed(s, d):  # block の後の spec が、相談役で承認し直せず人の返事が要る形か。承認の門（cmd_approve）と同じ 2 つ（軽量フローの大きさ・範囲の節と巡の上限）を見る。block と status の案内が使う
     text = (d / "spec.md").read_text(encoding="utf-8")
-    return reapproval_errors(s, text) or human_errors(s, scope_sha(section(text, "自走の範囲")))
+    return reapproval_errors(s, text, light_count(s, d, text)) or human_errors(s, scope_sha(section(text, "自走の範囲")))
 
 
-def advisor_gate_errors(s, text, scope, queued):  # 相談役だけで承認する前の門。壁打ち中の最初の承認と、block の後の承認し直しで見る形が違う
+def advisor_gate_errors(d, s, text, scope, queued):  # 相談役だけで承認する前の門。壁打ち中の最初の承認と、block の後の承認し直しで見る形が違う
     if s.get("phase") == "discovery" and not queued: return first_errors(text)  # noqa: E701
-    return reapproval_errors(s, text) + human_errors(s, scope)
+    return reapproval_errors(s, text, light_count(s, d, text)) + human_errors(s, scope)
 
 
 def cmd_approve(a):
@@ -1080,7 +1084,7 @@ def cmd_approve(a):
     s = load_state(d)
     text = (d / "spec.md").read_text(encoding="utf-8")
     scope = scope_sha(section(text, "自走の範囲"))
-    if a.by_advisor and (errors := advisor_gate_errors(s, text, scope, a.queue)): return report(errors, warnings, "")  # noqa: E701
+    if a.by_advisor and (errors := advisor_gate_errors(d, s, text, scope, a.queue)): return report(errors, warnings, "")  # noqa: E701
     if errors := consent.phase_errors(d): return report(errors, warnings, "")  # 相談役の検査の後、人の発言の門の前  # noqa: E701
     since, what = since_of(s, consent.origin(d, s))
     session = os.environ.get("CLAUDE_CODE_SESSION_ID") if a.by_advisor else require_user_after(d, since, what)
