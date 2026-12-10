@@ -72,12 +72,24 @@
 - 変える: plugins/spec-autopilot/tests/test_type_names_404.py（全体）
 - 変える: plugins/spec-autopilot/tests/test_import_layers.py（全体）
 - 変える: plugins/spec-autopilot/tests/test_spec_autopilot_wiring.py（全体）
+- 変える: plugins/spec-autopilot/tests/autopilot_before.py（全体）
+- 変える: plugins/spec-autopilot/tests/autopilot_r3_before.py（全体）
+- 変える: plugins/spec-autopilot/tests/test_autopilot.py（全体）
+- 変える: plugins/spec-autopilot/tests/test_autopilot_equivalence.py（全体）
+- 変える: plugins/spec-autopilot/tests/test_autopilot_r3_equivalence.py（全体）
+- 変える: plugins/spec-autopilot/tests/test_consent_adr.py（全体）
+- 変える: plugins/spec-autopilot/tests/test_counter_evidence.py（全体）
+- 変える: plugins/spec-autopilot/tests/test_load_state_object_413.py（全体）
+- 変える: plugins/spec-autopilot/tests/test_nonobject_state_411.py（全体）
+- 変える: plugins/spec-autopilot/tests/test_overnight.py（全体）
+- 変える: plugins/spec-autopilot/tests/test_watch.py（全体）
+- 変える: plugins/spec-autopilot/tests/test_lineup.py（全体）
 - 呼び出し元: plugins/spec-autopilot/scripts/autopilot.py:1489
 - 呼び出し元: plugins/spec-autopilot/hooks/stop.py:475
 - 別の実装: なし
 - 手本: plugins/spec-autopilot/scripts/after.py:12（AFTER）
 - 同じ入力: goal、goals.json、handoff.md
-- 回帰テスト: `python3 -m pytest plugins/spec-autopilot/tests/test_autopilot.py plugins/spec-autopilot/tests/test_consent.py plugins/spec-autopilot/tests/test_lineup.py plugins/spec-autopilot/tests/test_import_layers.py plugins/spec-autopilot/tests/test_advisor_unverified.py plugins/spec-autopilot/tests/test_spec_autopilot_wiring.py plugins/spec-autopilot/tests/test_overnight.py plugins/spec-autopilot/tests/test_watch.py plugins/spec-autopilot/tests/test_question_shape.py plugins/spec-autopilot/tests/test_mask_state_paths.py plugins/spec-autopilot/tests/test_type_names_404.py plugins/spec-autopilot/tests/test_nonobject_state_411.py -q -n auto`
+- 回帰テスト: `python3 -m pytest plugins/spec-autopilot/tests/test_autopilot.py plugins/spec-autopilot/tests/test_consent.py plugins/spec-autopilot/tests/test_lineup.py plugins/spec-autopilot/tests/test_import_layers.py plugins/spec-autopilot/tests/test_advisor_unverified.py plugins/spec-autopilot/tests/test_spec_autopilot_wiring.py plugins/spec-autopilot/tests/test_overnight.py plugins/spec-autopilot/tests/test_watch.py plugins/spec-autopilot/tests/test_question_shape.py plugins/spec-autopilot/tests/test_mask_state_paths.py plugins/spec-autopilot/tests/test_type_names_404.py plugins/spec-autopilot/tests/test_nonobject_state_411.py plugins/spec-autopilot/tests/test_autopilot_equivalence.py plugins/spec-autopilot/tests/test_autopilot_r3_equivalence.py plugins/spec-autopilot/tests/test_consent_adr.py plugins/spec-autopilot/tests/test_counter_evidence.py plugins/spec-autopilot/tests/test_load_state_object_413.py plugins/spec-autopilot/tests/test_light.py -q -n auto`
 
 ## 変えない挙動
 - 依る spec の先端への載せ替えと待ち: plugins/spec-autopilot/tests/test_lineup.py
@@ -101,7 +113,7 @@
   - path: plugins/spec-autopilot/scripts/autopilot.py:1071-1073（advisor_gate_errors）
 
 ## 作り方
-goal.py と goal 専用のテストを消し、呼んでいる箇所を外す。cmd_approve は child の分岐を消し、`--by-advisor` は常に advisor_gate_errors と advisor_approval.reply_errors を通す。stop.py は goal_demand と、goals.json・親の state.json を読む処理を消す。依る spec の仕組みには触らない。goal 専用のテストの補助関数を import するテストは、子のテストを消し、要る補助関数をそのファイルに移す。test_goal.py の依る spec の --queue の門のテストは test_consent.py に移す。差分は削除が大半で約 2,700 行になるので、stacked PR に分ける（1 本目: scripts・hooks・テスト、2 本目: 手順の文書・agents・README）。spec は 1 本のまま。
+goal.py と goal 専用のテストを消し、呼んでいる箇所を外す。cmd_approve は child の分岐を消し、`--by-advisor` は常に advisor_gate_errors と advisor_approval.reply_errors を通す。stop.py は goal_demand と、goals.json・親の state.json を読む処理を消す。依る spec の仕組みには触らない。goal 専用のテストの補助関数を import するテストは、子のテストを消し、要る補助関数をそのファイルに移す。test_goal.py の依る spec の --queue の門のテストは test_consent.py に移す。差分は削除が大半で約 2,700 行になるので、stacked PR に分ける（1 本目: scripts・hooks・テスト、2 本目: 手順の文書・agents・README）。spec は 1 本のまま。2 本の PR は同じ run で続けてマージし、間で版数を上げない（1 本目だけが入った間、文書が消えた --goal を案内するため）。autopilot_before.py・autopilot_r3_before.py（前の版の写し）は、等価性のテストごと goal の項を外す。
 
 ## 要件と作り方
 | 要件 | 作り方 | 満たすか |
@@ -128,7 +140,7 @@ goal.py と goal 専用のテストを消し、呼んでいる箇所を外す。
 - 目的の確かめ: マージ後（次の 5 本の run の blocks に、子を同じ worktree で回したずれと子のブランチでの承認し直しが出ないことを runs.jsonl で確かめる）
 
 ## 制約
-- 予算: 180 分
+- 予算: 240 分
 - 大きさ: L
 - playbook: refactor
 - 想定する脅威: 事故（main が古い goal の記録に頼った手順を踏む）だけ。消した記録を読む攻撃は考えない
