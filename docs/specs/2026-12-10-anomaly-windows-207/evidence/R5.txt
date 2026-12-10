@@ -1,14 +1,17 @@
-- commit: a5f3338f09e5afb0a82f04d8e02f1ac7d44e2fc2
+- commit: 01d7d3a91234022a26e251a5efdc428b3e00c1cb
 
 $ python3 .autopilot-qa/check.py --real  （R5 の分）
+R5 pass
 $ python3 plugins/spec-autopilot/scripts/autopilot.py anomalies .autopilot-qa/work/r5/proj/sess.jsonl
 .autopilot-qa/work/r5/proj/sess.jsonl: 空の turn の block 0、裏で走った agent 1、承認後に人へ問い 0、待ちの poll 0
+# 4 つの agent を裏で起動（tip）: 期待 裏で走った agent 1、実際 1
 $ python3 .autopilot-qa/base/plugins/spec-autopilot/scripts/autopilot.py anomalies .autopilot-qa/work/r5/proj/sess.jsonl
 .autopilot-qa/work/r5/proj/sess.jsonl: 空の turn の block 0、裏で走った agent 4、承認後に人へ問い 0、待ちの poll 0
-# 期待: 裏で走った agent 1（implementer だけ。base 4）
+# 同じ（base）: 期待 裏で走った agent 4、実際 4
+$ python3 .autopilot-qa/check.py --since plugins/spec-autopilot/scripts .autopilot-qa/work/r5/proj/sess.jsonl::1796870589.380417
+{".autopilot-qa/work/r5/proj/sess.jsonl": {"空の turn の block": 0, "裏で走った agent": 1, "承認後に人へ問い": 0, "待ちの poll": 0}}
+# since を渡す数え方: 期待 裏で走った agent 1、実際 1
 $ python3 plugins/spec-autopilot/scripts/autopilot.py anomalies .autopilot-qa/work/r5b/proj/sess.jsonl
 .autopilot-qa/work/r5b/proj/sess.jsonl: 空の turn の block 0、裏で走った agent 0、承認後に人へ問い 0、待ちの poll 0
-# 期待: independent-reviewer が裏で走る間の発言 → 承認後に人へ問い 0・裏で走った agent 0
-$ python3 .autopilot-qa/since.py plugins/spec-autopilot/scripts .autopilot-qa/work/r5/proj/sess.jsonl::1796839755.080468
-{".autopilot-qa/work/r5/proj/sess.jsonl": {"空の turn の block": 0, "裏で走った agent": 1, "承認後に人へ問い": 0, "待ちの poll": 0}}
-# 期待: since を渡す数え方でも 裏で走った agent 1
+# independent-reviewer が裏で走る間の発言: 期待 承認後に人へ問い 0、実際 0
+# 同じ: 期待 裏で走った agent 0、実際 0

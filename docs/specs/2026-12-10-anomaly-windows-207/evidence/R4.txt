@@ -1,15 +1,14 @@
-- commit: cfcaf97df9300e3ee49e4d1f4cd6e5b88e45061f
+- commit: 01d7d3a91234022a26e251a5efdc428b3e00c1cb
 
 $ python3 .autopilot-qa/check.py --real  （R4 の分）
-$ python3 .autopilot-qa/since.py plugins/spec-autopilot/scripts .autopilot-qa/work/r4/proj/sess.jsonl::1796840922.749959
-{".autopilot-qa/work/r4/proj/sess.jsonl": {"空の turn の block": 0, "裏で走った agent": 2, "承認後に人へ問い": 3, "待ちの poll": 2}}
-$ python3 .autopilot-qa/since.py .autopilot-qa/base/plugins/spec-autopilot/scripts .autopilot-qa/work/r4/proj/sess.jsonl::1796840922.749959
-{".autopilot-qa/work/r4/proj/sess.jsonl": {"空の turn の block": 0, "裏で走った agent": 2, "承認後に人へ問い": 3, "待ちの poll": 2}}
-# 期待: since を渡す数え方の件数が base と同じ（tip {'空の turn の block': 0, '裏で走った agent': 2, '承認後に人へ問い': 3, '待ちの poll': 2} / base {'空の turn の block': 0, '裏で走った agent': 2, '承認後に人へ問い': 3, '待ちの poll': 2}）
+R4 pass
+$ python3 .autopilot-qa/check.py --since plugins/spec-autopilot/scripts .autopilot-qa/work/r4/proj/sess.jsonl::1796870589.5468538
+{".autopilot-qa/work/r4/proj/sess.jsonl": {"空の turn の block": 0, "裏で走った agent": 2, "承認後に人へ問い": 2, "待ちの poll": 2}}
+$ python3 .autopilot-qa/check.py --since .autopilot-qa/base/plugins/spec-autopilot/scripts .autopilot-qa/work/r4/proj/sess.jsonl::1796870589.5468538
+{".autopilot-qa/work/r4/proj/sess.jsonl": {"空の turn の block": 0, "裏で走った agent": 2, "承認後に人へ問い": 2, "待ちの poll": 2}}
+# since の件数 tip {'空の turn の block': 0, '裏で走った agent': 2, '承認後に人へ問い': 2, '待ちの poll': 2} / base {'空の turn の block': 0, '裏で走った agent': 2, '承認後に人へ問い': 2, '待ちの poll': 2}
 $ python3 plugins/spec-autopilot/scripts/autopilot.py anomalies .autopilot-qa/work/r4none/proj/sess.jsonl
 .autopilot-qa/work/r4none/proj/sess.jsonl: 承認なし
-# 期待: 承認の無い transcript は `承認なし`、出力の形は `<path>: 型 件数、…`
-$ python3 .autopilot-qa/since.py <tip か base の scripts> <手元の transcript::最初の approve の時刻>  （488 本）
-# 同じ 440 本。tip が増えた型の本数 {}・減った型の本数 {'待ちの poll': 5, '裏で走った agent': 44, '承認後に人へ問い': 1}
-# いちばん大きい project（session のディレクトリ 27 個）で、別の id の記録の glob 1 回 0.1 ms
-cmd: state.json の regression（cfcaf97df9300e3ee49e4d1f4cd6e5b88e45061f）を tip と照合して回帰テストを省いた（exit 0・passed 335・failed 0・error 0）
+# 出力の形: .autopilot-qa/work/r4fmt/proj/sess.jsonl: 空の turn の block 0、裏で走った agent 0、承認後に人へ問い 0、待ちの poll 0
+$ python3 .autopilot-qa/check.py --since <tip か base の scripts> <手元の transcript::最初の approve の時刻>
+# since を渡す数え方（最初の approve の時刻）: 485 本のうち同じ 439 本。tip が増えた型の本数 {}・減った型の本数 {'待ちの poll': 4, '裏で走った agent': 42, '承認後に人へ問い': 1}
