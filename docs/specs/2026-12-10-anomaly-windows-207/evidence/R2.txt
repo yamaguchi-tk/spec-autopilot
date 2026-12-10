@@ -1,17 +1,34 @@
-- commit: a5f3338f09e5afb0a82f04d8e02f1ac7d44e2fc2
+- commit: 40b2b56dce82c8eb0119e488cd773cba62d4bdfa
 
-$ python3 .autopilot-qa/check.py --real  （R2 の分）
-$ python3 plugins/spec-autopilot/scripts/autopilot.py anomalies .autopilot-qa/work/r2/proj/sess.jsonl
-.autopilot-qa/work/r2/proj/sess.jsonl: 空の turn の block 0、裏で走った agent 0、承認後に人へ問い 0、待ちの poll 0
-$ python3 .autopilot-qa/base/plugins/spec-autopilot/scripts/autopilot.py anomalies .autopilot-qa/work/r2/proj/sess.jsonl
-.autopilot-qa/work/r2/proj/sess.jsonl: 空の turn の block 0、裏で走った agent 0、承認後に人へ問い 1、待ちの poll 0
-# 期待: 記録が別の session id の側だけ → tip の 承認後に人へ問い 0（base 1）
-$ python3 plugins/spec-autopilot/scripts/autopilot.py anomalies .autopilot-qa/work/r2none/proj/sess.jsonl
-.autopilot-qa/work/r2none/proj/sess.jsonl: 空の turn の block 0、裏で走った agent 0、承認後に人へ問い 1、待ちの poll 0
-# 期待: 記録がどこにも無い → 承認後に人へ問い 1
-$ python3 plugins/spec-autopilot/scripts/autopilot.py anomalies .autopilot-qa/work/r2old/proj/sess.jsonl
-.autopilot-qa/work/r2old/proj/sess.jsonl: 空の turn の block 0、裏で走った agent 0、承認後に人へ問い 1、待ちの poll 0
-# 期待: 別の id の記録の最後の行が 1 時間前（走っていない） → 承認後に人へ問い 1
-$ python3 .autopilot-qa/since.py plugins/spec-autopilot/scripts .autopilot-qa/work/r2/proj/sess.jsonl::1796839753.009992
-{".autopilot-qa/work/r2/proj/sess.jsonl": {"空の turn の block": 0, "裏で走った agent": 0, "承認後に人へ問い": 0, "待ちの poll": 0}}
-# 期待: since を渡す数え方でも 承認後に人へ問い 0
+$ python3 .autopilot-qa/check.py --real  （R2 の分。6 巡目）
+R2 pass
+$ python3 plugins/spec-autopilot/scripts/autopilot.py anomalies .autopilot-qa/work/r2_same/proj/sess.jsonl
+.autopilot-qa/work/r2_same/proj/sess.jsonl: 空の turn の block 0、裏で走った agent 1、承認後に人へ問い 0、待ちの poll 0
+# R2 承認し直しの前の agent が走る間の発言（tip）: 期待 承認後に人へ問い 0、実際 0
+$ python3 .autopilot-qa/prev/plugins/spec-autopilot/scripts/autopilot.py anomalies .autopilot-qa/work/r2_same/proj/sess.jsonl
+.autopilot-qa/work/r2_same/proj/sess.jsonl: 空の turn の block 0、裏で走った agent 1、承認後に人へ問い 1、待ちの poll 0
+# R2 承認し直しの前の agent が走る間の発言（前の巡の tip 01d7d3a9 は数えた）: 期待 承認後に人へ問い 1、実際 1
+$ python3 plugins/spec-autopilot/scripts/autopilot.py anomalies .autopilot-qa/work/r2_next/proj/sess.jsonl
+.autopilot-qa/work/r2_next/proj/sess.jsonl: 空の turn の block 0、裏で走った agent 1、承認後に人へ問い 0、待ちの poll 0
+# R2 次の spec の承認の前の agent が走る間の発言（tip）: 期待 承認後に人へ問い 0、実際 0
+$ python3 plugins/spec-autopilot/scripts/autopilot.py anomalies .autopilot-qa/work/r2_other/proj/sess.jsonl
+.autopilot-qa/work/r2_other/proj/sess.jsonl: 空の turn の block 0、裏で走った agent 1、承認後に人へ問い 0、待ちの poll 0
+# R2 done を挟み、記録が別の session id にだけある走る agent の間の発言（tip）: 期待 承認後に人へ問い 0、実際 0
+$ python3 plugins/spec-autopilot/scripts/autopilot.py anomalies .autopilot-qa/work/r2_none/proj/sess.jsonl
+.autopilot-qa/work/r2_none/proj/sess.jsonl: 空の turn の block 0、裏で走った agent 1、承認後に人へ問い 1、待ちの poll 0
+# R2 記録がどこにも無い（tip）: 期待 承認後に人へ問い 1、実際 1
+$ python3 plugins/spec-autopilot/scripts/autopilot.py anomalies .autopilot-qa/work/r2_old/proj/sess.jsonl
+.autopilot-qa/work/r2_old/proj/sess.jsonl: 空の turn の block 0、裏で走った agent 1、承認後に人へ問い 1、待ちの poll 0
+# R2 最後の行が 1 時間前の agent（tip）: 期待 承認後に人へ問い 1、実際 1
+$ python3 plugins/spec-autopilot/scripts/autopilot.py anomalies .autopilot-qa/work/r2_fin/proj/sess.jsonl
+.autopilot-qa/work/r2_fin/proj/sess.jsonl: 空の turn の block 0、裏で走った agent 1、承認後に人へ問い 1、待ちの poll 0
+# R2 finished が発言より前（別の session id）（tip）: 期待 承認後に人へ問い 1、実際 1
+$ python3 plugins/spec-autopilot/scripts/autopilot.py anomalies .autopilot-qa/work/r2_notice/proj/sess.jsonl
+.autopilot-qa/work/r2_notice/proj/sess.jsonl: 空の turn の block 0、裏で走った agent 1、承認後に人へ問い 1、待ちの poll 0
+# R2 終わりの知らせが承認の前に届いた後の発言（tip）: 期待 承認後に人へ問い 1、実際 1
+$ python3 plugins/spec-autopilot/scripts/autopilot.py anomalies .autopilot-qa/work/r2_asked/proj/sess.jsonl
+.autopilot-qa/work/r2_asked/proj/sess.jsonl: 空の turn の block 0、裏で走った agent 1、承認後に人へ問い 0、待ちの poll 0
+# R2 前の窓の本文の問いを持ち越さない（tip）: 期待 承認後に人へ問い 0、実際 0
+$ .venv/bin/python3 -m pytest plugins/spec-autopilot/tests/test_anomalies.py -q -k "still_runs or already_ended or another_session_id or spec_autopilot_agents or another_plugin or sums_each or carry"
+16 passed, 131 deselected in 5.84s
+cmd: state.json の regression（40b2b56dce82c8eb0119e488cd773cba62d4bdfa）を tip と照合して回帰テストを省いた（exit 0・passed 341・failed 0・error 0）

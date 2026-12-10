@@ -1,34 +1,16 @@
-- commit: 01d7d3a91234022a26e251a5efdc428b3e00c1cb
+- commit: 40b2b56dce82c8eb0119e488cd773cba62d4bdfa
 
-$ python3 .autopilot-qa/check.py --real  （R1 の分）
+$ python3 .autopilot-qa/check.py --real  （R1 の分。6 巡目。_close が走っている agent を残すようになった後）
 R1 pass
 $ python3 plugins/spec-autopilot/scripts/autopilot.py anomalies .autopilot-qa/work/r1/proj/sess.jsonl
 .autopilot-qa/work/r1/proj/sess.jsonl: 空の turn の block 0、裏で走った agent 0、承認後に人へ問い 2、待ちの poll 0
-# QA の方向性の transcript（tip）: 期待 承認後に人へ問い 2、実際 2
-$ python3 .autopilot-qa/base/plugins/spec-autopilot/scripts/autopilot.py anomalies .autopilot-qa/work/r1/proj/sess.jsonl
-.autopilot-qa/work/r1/proj/sess.jsonl: 空の turn の block 0、裏で走った agent 0、承認後に人へ問い 4、待ちの poll 0
-# 同じ transcript（base。done の出力が切れて終わりまで数える: q1・done の後の 2 発言・q2）: 期待 承認後に人へ問い 4、実際 4
-$ python3 plugins/spec-autopilot/scripts/autopilot.py anomalies .autopilot-qa/work/r1nodone/proj/sess.jsonl
-.autopilot-qa/work/r1nodone/proj/sess.jsonl: 空の turn の block 0、裏で走った agent 0、承認後に人へ問い 3、待ちの poll 0
-# done も block も無い 2 本（次の承認と終わりまで）: 期待 承認後に人へ問い 3、実際 3
-$ python3 plugins/spec-autopilot/scripts/autopilot.py anomalies .autopilot-qa/work/r1carry/proj/sess.jsonl
-.autopilot-qa/work/r1carry/proj/sess.jsonl: 空の turn の block 0、裏で走った agent 0、承認後に人へ問い 1、待ちの poll 0
-# 前の自走の本文の問いを次に持ち越さない: 期待 承認後に人へ問い 1、実際 1
-$ python3 plugins/spec-autopilot/scripts/autopilot.py anomalies .autopilot-qa/work/r1redo/proj/sess.jsonl
-.autopilot-qa/work/r1redo/proj/sess.jsonl: 空の turn の block 0、裏で走った agent 0、承認後に人へ問い 2、待ちの poll 0
-# 失敗した done を回し直すと最後の done で閉じる: 期待 承認後に人へ問い 2、実際 2
-$ python3 plugins/spec-autopilot/scripts/autopilot.py anomalies .autopilot-qa/work/r1help/proj/sess.jsonl
-.autopilot-qa/work/r1help/proj/sess.jsonl: 空の turn の block 0、裏で走った agent 0、承認後に人へ問い 2、待ちの poll 0
-# done の help では閉じない: 期待 承認後に人へ問い 2、実際 2
-$ python3 plugins/spec-autopilot/scripts/autopilot.py anomalies .autopilot-qa/work/r1loop/proj/sess.jsonl
-.autopilot-qa/work/r1loop/proj/sess.jsonl: 空の turn の block 0、裏で走った agent 0、承認後に人へ問い 2、待ちの poll 0
-# 改行の後の loop の終わりの done では閉じない: 期待 承認後に人へ問い 2、実際 2
-$ python3 plugins/spec-autopilot/scripts/autopilot.py anomalies .autopilot-qa/work/r1empty/proj/sess.jsonl
-.autopilot-qa/work/r1empty/proj/sess.jsonl: 空の turn の block 0、裏で走った agent 0、承認後に人へ問い 0、待ちの poll 0
-# 承認の直後の done（0 件）: 期待 承認後に人へ問い 0、実際 0
-$ python3 plugins/spec-autopilot/scripts/autopilot.py anomalies <手元の approve を含む transcript>  （tip と base を各 1 回）
-# 手元の approve を含む transcript 519 本（数えた tip 485 本・base 485 本）。CLI の時間 tip 36 秒・base 26 秒
-# 合計 base: {'空の turn の block': 52, '裏で走った agent': 742, '承認後に人へ問い': 317, '待ちの poll': 100}
-# 合計 tip : {'空の turn の block': 69, '裏で走った agent': 774, '承認後に人へ問い': 261, '待ちの poll': 180}
-# 承認後に人へ問い+裏で走った agent: base 1059 → tip 1035
-# 見分け方に当たり help の無い done・block の文を持つ Bash のうち、出力に done: 承認から・blocked: R・ERROR の無いもの: 202 件
+# R1 QA の方向性の transcript（approve → 問い → 出力を切った done → 人の発言 → 壁打ち → approve → 問い → block）（tip）: 期待 承認後に人へ問い 2、実際 2
+$ python3 plugins/spec-autopilot/scripts/autopilot.py anomalies .autopilot-qa/work/r1_carry/proj/sess.jsonl
+.autopilot-qa/work/r1_carry/proj/sess.jsonl: 空の turn の block 0、裏で走った agent 0、承認後に人へ問い 1、待ちの poll 0
+# R1 前の窓の本文の問いを次の窓に持ち越さない（tip）: 期待 承認後に人へ問い 1、実際 1
+$ python3 <base・前の巡の tip・tip の autopilot.py> anomalies <手元の approve を含む transcript 519 本>
+# base : {'空の turn の block': 52, '裏で走った agent': 745, '承認後に人へ問い': 317, '待ちの poll': 100}（8 秒）
+# prev : {'空の turn の block': 69, '裏で走った agent': 774, '承認後に人へ問い': 261, '待ちの poll': 180}（14 秒）
+# tip  : {'空の turn の block': 69, '裏で走った agent': 774, '承認後に人へ問い': 261, '待ちの poll': 180}（14 秒）
+# 承認後に人へ問い+裏で走った agent: base 1062 → tip 1035。spec-autopilot の agent の裏の起動は 774 件残った
+cmd: state.json の regression（40b2b56dce82c8eb0119e488cd773cba62d4bdfa）を tip と照合して回帰テストを省いた（exit 0・passed 341・failed 0・error 0。inputs/R1.md の各行のテストを含む）
