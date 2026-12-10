@@ -235,8 +235,11 @@ def deploy_target(d, s, a):
     auto = (scope_rows((d / "spec.md").read_text(encoding="utf-8")) or {}).get("デプロイの起動") == AUTO_DEPLOY
     try:
         failing = failing_before(d, s, workflows)
-    except UnreadableAwaits as e:  # 読めない行を「落ちたまま」に倒して黙って待たず、ファイルと行番号を名指しして止める
-        sys.exit(str(e))
+    except UnreadableAwaits as e:  # 読めない行を黙って「落ちたまま」に倒さず、ファイルと行番号を名指しする
+        if not last.get("rollback"):
+            sys.exit(str(e))
+        print(f"WARN: {e}（戻しのマージの待ちなので止めず、並べた workflow を全部待つ）", file=sys.stderr)  # 壊れた本番の戻しは最後まで回す
+        failing = set(workflows)
     return last["sha"], workflows, {"at": float(last.get("at", 0)), "auto": auto, "failing": failing}
 
 
