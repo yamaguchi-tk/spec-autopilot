@@ -6,6 +6,6 @@
 - [x] T2: test_goal.py の依る spec の --queue の門のテストを test_consent.py に移し、通ることを確かめる [R6]
 - [x] T3: goal.py・goal 専用テストを消し、autopilot.py・stop.py・lineup.py・light.py・consent.py・preflight.py・advisor_approval.py・state.py・outside.py・protected-paths から goal・子の経路を外し、goal の補助関数を import するテストを直す。R1〜R5 を確かめるテストを足す（先に足して落ちることを確かめる） [R1, R2, R3, R4, R5, R6]
   - メモ: 既存のテストは、goal・子のテストを消すほかは書き換えて通さない。1 本目の PR に入る commit にする
-- [ ] T4: README・references・agents・session_start.py・user_prompt.py の目的の spec・子の spec・--goal・親 spec・親の要件を手順として名指しする文を消すか直す [R7]
+- [x] T4: README・references・agents・session_start.py・user_prompt.py の目的の spec・子の spec・--goal・親 spec・親の要件を手順として名指しする文を消すか直す [R7]
   - メモ: 2 本目の PR に入る commit にする（T3 の commit と混ぜない）
 - [ ] T5: 変えた後の行数と goal の参照の件数を同じコマンドで測り、前と並べる [R6]
