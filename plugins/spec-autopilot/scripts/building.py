@@ -28,17 +28,21 @@ def sha(d):
     return hashlib.sha256((numberless(head) + body).encode("utf-8")).hexdigest()
 
 
-RECHECK_NOTE = ("確かめ直しの巡: 前の巡の dispatch は handoff で閉じていて、tasks.md は全部 [x]。dispatch を打たずに評価役を起動し、"
+RECHECK_NOTE = ("確かめ直しの巡: 前の巡の dispatch を handoff が閉じたことを確かめてあり（確かめ直しの巡の続きなら、その巡が確かめている）、tasks.md は全部 [x]。dispatch を打たずに評価役を起動し、"
                 "autopilot.py review から進む（承認の後に spec の置き場の外が変わるか、dispatch を打つと、今までの handoff の要求に戻る）")
 
 
 def recheck_plan(d, s, prev):
-    """確かめ直しの巡の起点（承認の時点の HEAD。残さないなら None）。前の phase が blocked で、最後の dispatch を handoff が閉じていて、
-    tasks.md のタスクが 1 つ以上あり全部 [x] のとき（dispatch を持ち越さない呼び出しだけ。docs/adr/2026-12-05-reapproval-recheck.md）。"""
+    """確かめ直しの巡の起点（承認の時点の HEAD。残さないなら None）。前の phase が blocked で、最後の dispatch を handoff が閉じているか、
+    今の巡に dispatch が無く今の巡が確かめ直しの巡（recheck が残っている。その巡が前の dispatch の handoff を確かめて作った）で、
+    tasks.md のタスクが 1 つ以上あり全部 [x] のとき（dispatch を持ち越さない呼び出しだけ。docs/adr/2026-12-05-reapproval-recheck.md、
+    docs/adr/2026-12-10-recheck-twice.md）。"""
     if prev != "blocked":
         return None
     n = len(s.get("dispatches") or []) - 1
-    if n < 0 or not any(h.get("dispatch") == n for h in s.get("handoffs") or []):
+    if n < 0 and not s.get("recheck"):
+        return None
+    if n >= 0 and not any(h.get("dispatch") == n for h in s.get("handoffs") or []):
         return None
     try:
         text = strip_multiline_comments((d / "tasks.md").read_text(encoding="utf-8"))

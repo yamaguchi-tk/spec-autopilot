@@ -486,4 +486,48 @@ def test_next_reapproval_moves_the_recheck_head_to_history_and_counts_again(repo
     fix_the_words(repo, d, "（文を直した）", "（もう一度直した）")
     r = reapprove(repo, d)
     s = state(d)
-    assert s["history"][-1]["recheck"] == first and "recheck" not in s and RECHECK not in r.stdout
+    assert s["history"][-1]["recheck"] == first
+    assert len([x for x in r.stdout.splitlines() if x.startswith(RECHECK)]) == 1
+    assert s["recheck"]["tip"] == git_head(repo) and s["recheck"]["at"] >= first["at"] and not s.get("dispatches")
+
+
+def test_reapproval_of_a_closed_recheck_round_makes_a_new_recheck_round_at_the_new_head_and_the_reviewer_passes(repo):
+    d, _ = recheck_round(repo)
+    (repo / "later.js").write_text("z\n", encoding="utf-8")
+    commit(repo, "later.js", msg="main wrote code")
+    assert CLOSED in denial(launch_reviewer(repo, d))[1]
+    block(repo, d)
+    fix_the_words(repo, d, "（文を直した）", "（もう一度直した）")
+    r = reapprove(repo, d)
+    assert RECHECK in r.stdout and state(d)["recheck"]["tip"] == git_head(repo)
+    assert launch_reviewer(repo, d).stdout.strip() == ""
+    for rid in ("R1", "R2"):
+        real_run(repo, d, rid)
+    v = run(repo, "review", str(d), "--high", "none")
+    assert v.returncode == 0, v.stdout + v.stderr
+    assert state(d)["reviews"][-1]["sha"] == git_head(repo)
+
+
+def test_reapproval_without_a_dispatch_and_without_a_recheck_prints_no_recheck_line(repo):
+    d = finished_then_head_moved(repo)
+    edit_state(d, lambda s: s.update(dispatches=[], handoffs=[]))
+    r = reapprove(repo, d)
+    assert RECHECK not in r.stdout and "recheck" not in state(d)
+
+
+def test_second_reapproval_of_a_recheck_round_makes_no_recheck_round_when_a_task_is_unchecked(repo):
+    d, _ = recheck_round(repo)
+    block(repo, d)
+    fix_the_words(repo, d, "（文を直した）", "（もう一度直した）")
+    unchecked_task(repo, d)
+    r = reapprove(repo, d)
+    assert RECHECK not in r.stdout and "recheck" not in state(d)
+
+
+def test_second_reapproval_makes_no_recheck_round_when_a_dispatch_was_made_in_the_recheck_round_and_not_closed(repo):
+    d, _ = recheck_round(repo)
+    assert night(repo, "dispatch", str(d), "--task", "T1").returncode == 0
+    block(repo, d)
+    fix_the_words(repo, d, "（文を直した）", "（もう一度直した）")
+    r = reapprove(repo, d)
+    assert RECHECK not in r.stdout and "recheck" not in state(d)

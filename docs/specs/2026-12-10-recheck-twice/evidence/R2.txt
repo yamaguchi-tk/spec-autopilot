@@ -1,0 +1,11 @@
+- commit: 3517500021cea8ed7a04ec06f6e913d8f8f9ffef
+
+一時の git repo で、実装の済んだ spec（recheck の無い巡）の state.json から dispatches・handoffs を消してから block し、文を直して承認し直した。base と tip の本物の CLI で回した。
+
+$ python3 .autopilot-qa/check.py
+[base] pytest exit=0: 5 passed in 8.55s
+[tip] pytest exit=0: 5 passed in 9.93s
+base: R2 = {"recheck_line": false, "recheck_kept": false, "had_recheck": false}
+tip: R2 = {"recheck_line": false, "recheck_kept": false, "had_recheck": false}
+R2 pass
+exit=0
