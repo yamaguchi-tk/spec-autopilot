@@ -470,11 +470,6 @@ def decide(autopilot, payload, deadline=None):
         except Exception as e:
             nxt = None
             unreadable.append(f"まとめて承認した spec の行列を読めない（{why(e)}）。lineup.py next を回して確かめる")
-        if not nxt and not unreadable:
-            try:
-                nxt = goal_demand(autopilot, payload, deadline)
-            except Exception as e:
-                unreadable.append(f"目的の spec の記録（goals.json か親の state.json）を読めない（{why(e)}）。親の state.json と sessions/<id>.goals.json を確かめる")
         if nxt:
             reasons.append(nxt)
     if unreadable and retry:
@@ -504,47 +499,6 @@ def lineup_demand(autopilot, payload):
     rows = readable_rows(autopilot, payload)
     over = {d for d, s in rows if s.get("phase") == "building" and (lambda v: v[0] > 2 * v[1])(deploy.budget_view(d, s))}
     return lineup.demand(rows, over)
-
-
-def goal_demand(autopilot, payload, deadline=None):
-    """このセッションが目的として承認した親に、進める子か子の無い要件が残るとき、子を作る・相談役で承認する・`lineup.py next` で進める求めの文か None。
-    自走中の spec・着手できる spec・確認待ち（wait）の spec・今のブランチに spec.md の無い queued の spec（next が待たせる。
-    spec.md が無い子は、残りの数え方〔goal.cover〕が受け持つ要件を読めないことがある〔#376〕）があるときと、
-    同じ文を続けて 2 回押し返した後（transcript が読めないときも）は None。
-    見回り役は lineup_demand だけを読む（この求めだけでは止まったセッションを起こさない）。"""
-    import goal
-    import lineup
-    import transcript
-
-    session = payload.get("session_id")
-    parents = goal.recorded_goals(session)
-    if not parents:
-        return None
-    rows = readable_rows(autopilot, payload)
-    if any(s.get("phase") in ("building", "wait") or lineup.startable(d, s, rows) or (s.get("phase") == "queued" and not lineup.has_spec(d))
-           for d, s in rows):
-        return None
-    lines = []
-    for parent in parents:
-        if not parent.is_dir():
-            continue
-        children, reqs = goal.remaining(parent, session)
-        if children or reqs:
-            lines.append(f"目的の spec {parent.name} に残りがある"
-                         + (f"。残る子: {'・'.join(children)}" if children else "")
-                         + (f"。子の無い親の要件: {'・'.join(reqs)}" if reqs else ""))
-    if not lines:
-        return None
-    text = ("\n".join(lines) + "。子を作る（子の無い要件）か、残る子を spec-autopilot:fable-advisor・advice-checker の 2 段で承認し"
-            "（`autopilot.py approve <dir> --by \"<要約>\" --queue --by-advisor`。両方の起動の prompt に、行の先頭が "
-            "`spec のディレクトリ: <承認する spec のディレクトリ>` の行を 1 本書く）、`lineup.py next` で進める（人に聞かずに続ける）")
-    path = payload.get("transcript_path")
-    try:
-        if not isinstance(path, str) or not path or transcript.pushed_streak(path, text, deadline) >= 2:
-            return None
-    except (OSError, transcript.Overdue):
-        return None
-    return text
 
 
 QUESTION_KINDS = ("人しか知らない事実", "操作の許可", "目的を変える決定")

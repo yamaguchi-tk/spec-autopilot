@@ -7,7 +7,6 @@ import pytest
 
 from test_advisor_approval import PREFIX, blocked_spec, both_ran  # noqa: F401
 from test_autopilot import init_spec, make_done, repo, run, state, user_says  # noqa: F401（repo は fixture）
-from test_goal import large_goal, goal_approve
 from test_light import light
 from test_overnight import full_spec, gh, merged_pr, night  # noqa: F401（gh は fixture）
 from test_rollback import base_commit, broken, merged_and_deployed, rollback_pr
@@ -134,7 +133,7 @@ def test_merged_rollback_masks_the_repo_and_home_paths_in_reason(repo, home, gh,
     assert m.get("rollback") and m["reason"] == "<repo>/log と ~/log で smoke が落ちた", m
 
 
-# --- #254: 承認の要約（approved_by・goal.by）も伏せる ---
+# --- #254: 承認の要約（approved_by）も伏せる ---
 
 def summary(repo, home):
     return f"{repo}/docs/a.md と {home}/notes.md を読んで OK"
@@ -158,13 +157,6 @@ def test_approve_queue_masks_the_repo_and_home_paths_in_by(repo, home):
     r = run(repo, "approve", str(d), "--by", summary(repo, home), "--queue")
     assert r.returncode == 0, r.stdout + r.stderr
     assert state(d)["approved_by"] == MASKED_SUMMARY
-
-
-def test_approve_goal_masks_the_repo_and_home_paths_in_goal_by(repo, home):
-    d = large_goal(repo)
-    r = goal_approve(repo, d, summary(repo, home))
-    assert r.returncode == 0, r.stdout + r.stderr
-    assert state(d)["goal"]["by"] == MASKED_SUMMARY
 
 
 def test_approve_by_advisor_masks_the_path_after_the_advisor_mark_and_status_still_says_advisor(repo, home):

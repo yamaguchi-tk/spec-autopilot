@@ -88,8 +88,7 @@ def status_line(s, d, scope, needs_reply, asked):
 
 
 def detached_line(s, d):
-    """spec.md が作業ツリーに無い（子のブランチの外へ切り替えた）blocked の行。state.json の記録だけで、止めた要件・理由と続け方を出す。"""
+    """spec.md が作業ツリーに無い（この spec のブランチの外へ切り替えた）blocked の行。state.json の記録だけで、止めた要件・理由と続け方を出す。"""
     b = s.get("blocked") or {}
     return (f"人に戻した: {b.get('req')}（{b.get('reason')}）。spec.md が作業ツリーに無い（この spec のブランチでだけ追われている）。"
-            f"resume・承認し直しは、このブランチへ切り替えて spec.md を戻してから、/autopilot の「人に戻るとき」の手順で試す。"
-            f"目的の spec の子なら、切り替えずに、この子に依らない残りの要件を進めてよい（この子の要件はこの子の受け持ちのまま）")
+            f"resume・承認し直しは、このブランチへ切り替えて spec.md を戻してから、/autopilot の「人に戻るとき」の手順で試す。")

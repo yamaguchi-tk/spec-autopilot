@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """夜の間の承認し直し（autopilot.py approve --by-advisor）の門。人の発言の代わりに、相談役 2 本の起動の記録を受ける。
 
-- 受けるのは、壁打ち中の spec の最初の承認（discovery・queued。`--goal` の目的の spec と、目的の spec の子の --queue を含む）と、承認を記録した spec
+- 受けるのは、壁打ち中の spec の最初の承認（discovery。--queue と合わせると人の返事が要る）と、承認を記録した spec
   （人の承認の無い軽量フローの spec を含む）が block した後の承認し直し（phase=blocked で、最後の承認のときの `## 自走の範囲` の節と今の節が同じ。
   「## 要件と作り方」の満たすかの列が `全部` から `一部` に動いた承認し直しも受ける）。最初の承認も、人の発言の代わりに相談役 2 本の起動の記録で確かめる。範囲を変える承認し直しは人の返事が要る
 - 条件は、承認の起点（consent.origin。lint が通した中身なら lint が初めて見た時刻、でなければ spec.md の最後の変更。block の後ならその時刻）より後に、このセッションで fable-advisor が起動し、その後に
@@ -10,7 +10,7 @@
   ちょうど 1 本としてあり、k から、spec の未確認の前提と同じ点を指す主張（reply_verdict の除外。外した主張は state.json の
   excused_unverified に残り、朝の報告に並ぶ）を引いた数が 0 であること。許可の形はこの 1 つだけで、ほかは全部止める
 - 数えるのは、prompt に行の先頭が `spec のディレクトリ:` の行をちょうど 1 本持ち、その値の最後のパスの部分が承認する spec のディレクトリ名と同じ起動だけ（asked_spec）。
-  可として数える最後の起動はこの行が要り、block の後（子の承認なら親の目的の承認の後）にその spec について否を返した起動が 1 本でもあれば、聞き直して可が出ても断る（no_errors）
+  可として数える最後の起動はこの行が要り、block の後にその spec について否を返した起動が 1 本でもあれば、聞き直して可が出ても断る（no_errors）
 - 返答は subagent の transcript の最後の assistant の行の text か、SubagentHandback の `input.message`
 - 想定するのは事故（main が人の返事も相談役の検証も無いまま承認し直すこと）。subagent の記録の偽造は守らない
 """

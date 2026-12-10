@@ -1,4 +1,4 @@
-"""state.json の読み書き。autopilot.py・goal.py が使う（stages.py のほかの scripts を import しない下の層）。"""
+"""state.json の読み書き。autopilot.py が使う（stages.py のほかの scripts を import しない下の層）。"""
 import json
 import os
 import sys

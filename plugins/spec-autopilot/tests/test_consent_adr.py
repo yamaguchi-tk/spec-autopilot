@@ -91,14 +91,6 @@ def test_the_check_is_skipped_after_approval_in_building_blocked_and_done(repo):
     assert "直し方" not in r.stdout + r.stderr and r.returncode == 0, r.stdout + r.stderr
 
 
-def test_goal_approval_does_not_need_the_lines(repo):
-    d = init_spec(repo)
-    put_adr(repo, "# 段の行なし")
-    user_says(repo)
-    r = run(repo, "approve", str(d), "--by", "目的 OK", "--goal")
-    assert "直し方" not in r.stdout + r.stderr
-
-
 def test_no_adr_line_or_missing_file_gives_no_fix_error_and_approve_stops_on_the_old_message(repo):
     d = init_spec(repo)
     (d / "spec.md").write_text(GOOD_SPEC.replace("- ADR: docs/adr/2026-01-01-game.md\n", ""), encoding="utf-8")

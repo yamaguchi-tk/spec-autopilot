@@ -1,5 +1,5 @@
 """#413: object でない state.json（`[1]`・`null`・`"x"`）を、load_state が 1 か所で ValueError にする。
-読み手ごとの写し（isinstance … dict の 2 行・goal.load_object）は無く、どの読み手もほかの読めない形と同じ受け口で扱う。"""
+読み手ごとの写し（isinstance … dict の 2 行）は無く、どの読み手もほかの読めない形と同じ受け口で扱う。"""
 import json
 import re
 import sys
@@ -102,13 +102,12 @@ def test_stats_line_reads_a_deeply_nested_state_json_as_one_unreadable_line_with
 
 # --- R5: 写しが無い ---
 
-def test_no_reader_keeps_a_copy_of_the_object_check_and_goal_has_no_load_object_and_stats_does_not_read_state_json_directly():
-    for name in ("goal.py", "advisor_approval.py", "state.py", "lineup.py", "stats.py"):
+def test_no_reader_keeps_a_copy_of_the_object_check_and_stats_does_not_read_state_json_directly():
+    for name in ("advisor_approval.py", "state.py", "lineup.py", "stats.py"):
         text = (SCRIPTS / name).read_text(encoding="utf-8")
         copies = re.findall(r"isinstance\([^()]*,\s*dict\)\)?:\s*\n\s*raise ValueError", text)
         # state.py の load_state だけが、object でない値を ValueError にする
         assert len(copies) == (1 if name == "state.py" else 0), name
-    assert "load_object" not in (SCRIPTS / "goal.py").read_text(encoding="utf-8")
     assert "json.loads" not in (SCRIPTS / "stats.py").read_text(encoding="utf-8")
 
 

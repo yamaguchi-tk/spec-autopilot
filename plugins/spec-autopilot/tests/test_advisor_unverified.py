@@ -11,7 +11,6 @@ import pytest
 
 from test_advisor_approval import OK_ADVISOR, PREFIX, subagent_ran  # noqa: F401
 from test_autopilot import EXISTING_SECTIONS, GOOD_SPEC, NEW_PREMISES, PLUGIN, existing_repo, init_spec, repo, run, state, user_says  # noqa: F401
-from test_goal_child import parent_goal, queue_by_advisor
 from test_light import light
 
 OVERNIGHT = PLUGIN / "scripts" / "overnight.py"
@@ -49,12 +48,11 @@ def verdict(unverified, *claims):
             + "".join(f"- {c}\n" for c in claims))
 
 
-def premise_spec(repo, premises=PREMISES, parent=None, size="M"):
+def premise_spec(repo, premises=PREMISES, size="M"):
     """既存の repo の、前提の節を premises にした spec（人が承認する前）。"""
     existing_repo(repo)
     d = init_spec(repo)
-    extra = f"\n- 親 spec: {parent.name}\n- 親の要件: R1、R2" if parent else ""
-    (d / "spec.md").write_text(GOOD_SPEC.replace(NEW_PREMISES, premises).replace("- 大きさ: S", f"- 大きさ: {size}" + extra) + EXISTING_SECTIONS, encoding="utf-8")
+    (d / "spec.md").write_text(GOOD_SPEC.replace(NEW_PREMISES, premises).replace("- 大きさ: S", f"- 大きさ: {size}") + EXISTING_SECTIONS, encoding="utf-8")
     time.sleep(0.02)
     return d
 
@@ -114,18 +112,6 @@ def test_reapproval_still_counts_an_unverified_claim_that_does_not_meet_every_co
     assert state(d)["phase"] == "blocked" and "excused_unverified" not in state(d)
 
 
-def test_child_approval_records_the_excused_claim_in_state_json(repo):
-    parent = parent_goal(repo)  # 親は、既存の code の無い repo で承認する
-    d = premise_spec(repo, parent=parent)
-    subagent_ran("fable-advisor", OK_ADVISOR, asked=d)
-    subagent_ran("advice-checker", verdict(1, CLAIM_BOARD), asked=d)
-    r = queue_by_advisor(repo, d)
-    assert r.returncode == 0, r.stdout + r.stderr
-    assert state(d)["phase"] == "queued"
-    [e] = excused_of(d)
-    assert CLAIM_BOARD in e["claim"] and BOARD in e["premise"]
-
-
 def test_light_m_approve_still_returns_a_spec_with_an_unverified_premise_to_a_human(repo):
     d = init_spec(repo)
     text = GOOD_SPEC.replace("- 大きさ: S", "- 大きさ: M").replace("- 前提: なし（新しく作るので、頼る既存の振る舞いが無い）", f"- 前提: {STORE}\n  - 未確認: legacy.json の形式を読めていない")
@@ -180,28 +166,6 @@ def test_excused_claims_of_two_approvals_are_both_kept_and_the_same_claim_and_pr
 def test_reply_verdict_reports_an_unreadable_spec_md_as_the_reason_not_as_a_wrong_verdict_form(tmp_path):
     errors, excused = advisor_approval.reply_verdict(advisor_approval.CHECKER, verdict(1, CLAIM_BOARD), tmp_path / "missing")
     assert excused == [] and len(errors) == 1 and "spec.md が読めない" in errors[0], errors
-
-
-def test_child_queue_with_an_excused_claim_lists_it_with_the_premise_line_in_the_morning_report(repo):
-    parent = parent_goal(repo)
-    d = premise_spec(repo, parent=parent)
-    subagent_ran("fable-advisor", OK_ADVISOR, asked=d)
-    subagent_ran("advice-checker", verdict(1, CLAIM_BOARD), asked=d)
-    r = queue_by_advisor(repo, d)
-    assert r.returncode == 0, r.stdout + r.stderr
-    r = subprocess.run([sys.executable, str(OVERNIGHT), "report", str(d)], cwd=repo, capture_output=True, text=True, env={**os.environ, "CLAUDE_CODE_SESSION_ID": "s1"})
-    line = next((x for x in r.stdout.splitlines() if x.startswith("未確認の前提で数えなかった確かめられない: ")), None)
-    assert line and CLAIM_BOARD in line and f"（前提: - 前提: {BOARD}" in line, r.stdout + r.stderr
-
-
-def test_child_queue_refuses_when_the_verdict_count_and_the_unverified_lines_differ(repo):
-    parent = parent_goal(repo)
-    d = premise_spec(repo, parent=parent)
-    subagent_ran("fable-advisor", OK_ADVISOR, asked=d)
-    subagent_ran("advice-checker", verdict(2, CLAIM_BOARD), asked=d)
-    r = queue_by_advisor(repo, d)
-    assert r.returncode == 1 and r.stdout.startswith("ERROR") and "確かめられない" in r.stdout, r.stdout + r.stderr
-    assert state(d)["phase"] == "discovery" and "excused_unverified" not in state(d)
 
 
 @pytest.mark.parametrize("agent", ["advice-checker", "advice-checker-fable"])

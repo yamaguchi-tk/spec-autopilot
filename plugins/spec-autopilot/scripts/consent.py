@@ -48,21 +48,15 @@ def after_errors(d, queue=False):
     return []
 
 
-def phase_errors(d, goal=False):
-    """phase と先頭の `- ADR:` 行で approve が断る ERROR の一覧。goal では phase は discovery だけを受ける（goal.approve の断りと同じ）。"""
+def phase_errors(d):
+    """phase と先頭の `- ADR:` 行で approve が断る ERROR の一覧。"""
     phase = load_state(d).get("phase")
     errors = []
-    if phase not in (("discovery",) if goal else GATED):
-        errors.append(f"approve{' --goal' if goal else ''} は壁打ち中（discovery）{'' if goal else '・block の後・done の後'}だけ受ける（phase={phase}）")
+    if phase not in GATED:
+        errors.append(f"approve は壁打ち中（discovery）・block の後・done の後だけ受ける（phase={phase}）")
     if adr := adr_error(d):
         errors.append(f"{adr}。作り方の選択を ADR に書いてから承認する")
     return errors
-
-
-def refusals(d, goal=False, queue=False):
-    """approve が人の発言の門のほかの理由で断る検査（依る spec の行と --queue・phase・ADR 行）の全部。lint --goal が呼ぶ。
-    approve は相談役の検査（--by-advisor）より前に after_errors、後に phase_errors を呼ぶ（相談役の「人の返事が要る」の案内を先に出すため）。"""
-    return after_errors(d, queue) + phase_errors(d, goal)
 
 
 def numberless(head):

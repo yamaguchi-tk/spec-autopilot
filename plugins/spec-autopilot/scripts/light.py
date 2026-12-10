@@ -31,7 +31,6 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import advisor_approval  # noqa: E402
 import autopilot as ap  # noqa: E402
 import consent  # noqa: E402
-import goal  # noqa: E402
 import out  # noqa: E402
 import stages  # noqa: E402
 import state  # noqa: E402
@@ -83,7 +82,6 @@ def cmd_approve(a):
     by = f"軽量フロー（人の承認なし）: {stages.masked(d, a.source.strip())}"
     budget = lineup.begin(d, s, advisor_approval.BY_PREFIX + by if size == "M" else by, "discovery")
     s.update(light=True, light_base=base)
-    goal.remember_parent(d, s)  # 目的の spec の子を軽量フローで始めたときも、spec.md が消えた後に親の要件の受け持ちから落ちないようにする
     advisor_approval.record_approval(s, ap.scope_sha(stages.section(text, "自走の範囲")), [])  # 次の --by-advisor が「最後の承認のときの節」と突き合わせる控え
     waits.take_over(d, os.environ.get("CLAUDE_CODE_SESSION_ID"), "軽量フローの承認")
     state.save_state(d, s)

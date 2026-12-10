@@ -12,11 +12,9 @@ import premises_before as premises  # noqa: F401,E402
 
 # 大きさを止める理由に使わなくなる前（L の ERROR を出していた版）の定数と size_errors。今の autopilot.py の size_errors には頼らない
 SPLIT_L = "大きさ L の spec は 1 本のまま合意しない。呼び出しの関係でまとまるファイルの塊ごとに spec を分け、それぞれを S か M にする"
-GOAL_WAY = ("。目的の spec にするなら、ほかの ERROR を 0 にし、/autopilot の A の 3 の L の項のとおり照合役を回して 1 本のまま示し、"
-            "`approve <dir> --by \"<返事の要約>\" --goal` で承認する（子へ分けるのは承認の後）")
 
 
-def size_errors(d, impact_text, stated, first_agreement, at_approve, goal_way=""):
+def size_errors(d, impact_text, stated, first_agreement, at_approve):
     if stated is None:
         return ["既存の repo では「## 制約」に `- 大きさ: <S|M|L>` を書く"], []
     try:
@@ -26,7 +24,7 @@ def size_errors(d, impact_text, stated, first_agreement, at_approve, goal_way=""
     if errors:
         return errors, []
     if first_agreement and "L" in (stated, size):
-        return [f"{SPLIT_L}（申告 {stated}・{detail}）{goal_way}"], []
+        return [f"{SPLIT_L}（申告 {stated}・{detail}）"], []
     if stated == "S" and diffed == 0:
         if at_approve:
             return ["大きさ S を確かめる試作の差分が無い。承認の前に試作を作って数えるか、大きさを M 以上にする"], []
@@ -99,8 +97,8 @@ def impact(root, start, text, commit=True, *, origin_word="init の時点"):
 
 
 
-def lint(d, at_approve=False, preflight=False, base=None, ahead=0, goal=False):
-    """(errors, warnings) を返す。goal なら大きさ L を理由に止めない（目的の spec の承認）。base が偽なら init の時点との突き合わせを外し、書式だけを見る（依る spec の着手で回す）。
+def lint(d, at_approve=False, preflight=False, base=None, ahead=0):
+    """(errors, warnings) を返す。base が偽なら init の時点との突き合わせを外し、書式だけを見る（依る spec の着手で回す）。
     base が None なら、着手の前の依る spec（「## 制約」に `- 依る spec:`）だけ外す。ahead は前に並ぶ spec の分。"""
     text = (d / "spec.md").read_text(encoding="utf-8")
     if base is None:
@@ -135,9 +133,7 @@ def lint(d, at_approve=False, preflight=False, base=None, ahead=0, goal=False):
     constraints = COMMENT_BLOCK.sub("", section(text, "制約") or "")
     stated, size_err = stated_size(constraints)
     errors += ([size_err] if size_err else []) + __import__("playbooks").lint(constraints)
-    first_agreement = load_state(d).get("phase") in ("discovery", "queued") and not goal  # L を止めるのは初回の合意だけ。目的の spec（--goal）は止めない
-    goal_way = GOAL_WAY if (stated == "L" and load_state(d).get("phase") == "discovery" and not after_name(d)
-                            and not __import__("goal").parent_lines(d)[0]) else ""  # 申告が L より小さいと --goal の lint が申告の小ささで止める
+    first_agreement = load_state(d).get("phase") in ("discovery", "queued")  # L を止めるのは初回の合意だけ
     if not is_new_repo(load_state(d)):
         body = {name: COMMENT_BLOCK.sub("", section(text, name) or "") for name in EXISTING_SECTIONS}
         for name in EXISTING_SECTIONS:
@@ -146,15 +142,15 @@ def lint(d, at_approve=False, preflight=False, base=None, ahead=0, goal=False):
         if not REGRESSION.search(body["影響範囲"]):
             errors.append("既存の repo では「## 影響範囲」に `- 回帰テスト: <関係するテストを回すコマンド>` を書く")
         if not size_err and base:
-            more_err, size_warn = size_errors(d, body["影響範囲"], stated, first_agreement, at_approve, goal_way)
+            more_err, size_warn = size_errors(d, body["影響範囲"], stated, first_agreement, at_approve)
             errors += more_err
             warnings += size_warn
         elif not size_err:  # 依る spec の承認: 数えるのは着手のとき。行の形と申告だけを見る
             errors += impact(repo_root(d), None, body["影響範囲"], commit=False)[1]
             errors += ["既存の repo では「## 制約」に `- 大きさ: <S|M|L>` を書く"] if stated is None else []
-            errors += [SPLIT_L + goal_way] if first_agreement and stated == "L" else []
+            errors += [SPLIT_L] if first_agreement and stated == "L" else []
     elif first_agreement and stated == "L":
-        errors.append(SPLIT_L + goal_way)
+        errors.append(SPLIT_L)
     for word in sorted(set(own_adr_words(text))):
         errors.append(f"本文が自分の ADR を「{word}」で指している。ADR の番号は並行の branch と取り合って改番されるので、"
                       "本文では「この spec の ADR」と書く（作り方の節では書いてよい）")
@@ -164,7 +160,7 @@ def lint(d, at_approve=False, preflight=False, base=None, ahead=0, goal=False):
     errors += table_err
     warnings += table_note
     more_err, more_warn = deploy.scope_lint(text, repo_root(d))
-    pre_err, pre_warn = __import__("preflight").check(text, time.time() + ahead * 60, goal=goal) if at_approve or preflight else ([], [])  # 夜通しの前提は人がいる lint と承認のとき
+    pre_err, pre_warn = __import__("preflight").check(text, time.time() + ahead * 60) if at_approve or preflight else ([], [])  # 夜通しの前提は人がいる lint と承認のとき
     errors += more_err + pre_err + (__import__("rootcause").consent(d, text, warnings) if first_agreement else [])  # 合意の ADR の段の行（初回の合意だけ）
     warnings += more_warn + pre_warn
     for rid, body in reqs.items():
