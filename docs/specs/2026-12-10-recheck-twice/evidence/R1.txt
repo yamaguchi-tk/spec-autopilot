@@ -1,0 +1,16 @@
+- commit: 3517500021cea8ed7a04ec06f6e913d8f8f9ffef
+
+一時の git repo（.autopilot-qa/tmp-<side>/ の下）で、実装の済んだ spec を block → 承認し直し（確かめ直しの巡）→ もう一度 block → 置き場の外の later.js を commit → spec の文を直して承認し直し → 評価役の起動 → real_run R1・R2 → review → merged → check → done を、base（3eff416e の plugin を git archive で写したもの）と tip の本物の CLI で回した。
+
+$ python3 .autopilot-qa/check.py
+[base] pytest exit=0: 5 passed in 8.55s
+[tip] pytest exit=0: 5 passed in 9.93s
+base: R1 = {"first_recheck": true, "recheck_lines": 0, "recheck_tip_is_head": false, "launch": "{\"hookSpecificOutput\": {... \"permissionDecision\": \"deny\", \"permissionDecisionReason\": \"評価役を起動できない: .../docs/specs/2026-12-10-game: 最後の d...", "review_rc": 1, "review_out": "最後の dispatch を、今の HEAD（f4b48585）で overnight.py handoff が閉じていない。実装役の報告を確かめてから評価役に進む\n"}
+base: X3 = {"lines": [false, false], "history_rechecks": 1}
+tip: R1 = {"first_recheck": true, "recheck_lines": 1, "recheck_tip_is_head": true, "head": "6783d50d1df039e03c50db0702f4cb16e131bd55", "launch": "", "review_rc": 0, "review_out": "review: high なし\n", "merged_rc": 0, "check_rc": 0, "check_out": "check: OK\n", "done_rc": 0, "phase": "done"}
+tip: X3 = {"lines": [true, true], "history_rechecks": 2}
+R1 pass
+R2 pass
+R3 pass
+R1-3rd pass
+exit=0
