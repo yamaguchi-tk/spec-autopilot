@@ -1,0 +1,41 @@
+- commit: f737f910cb341b80f82731510466d9cba31e5858
+（一時の git repo を .autopilot-qa/tmp/ に作り、base 5ac0903a の plugin（.autopilot-qa/base）と tip の plugin を同じ手順で動かした。手元のパスは <repo> に伏せた）
+$ python3 .autopilot-qa/check.py
+R1 pass
+R3 pass
+
+## 依る spec（- 依る spec: 2026-12-10-a）のある申告 L の spec の lint（初回の合意）
+$ base/autopilot.py lint <repo>/docs/specs/2026-12-10-b
+ERROR: 大きさ L の spec は 1 本のまま合意しない。呼び出しの関係でまとまるファイルの塊ごとに spec を分け、それぞれを S か M にする
+exit=1
+$ tip/autopilot.py lint <repo>/docs/specs/2026-12-10-b
+NOTE: 大きさが L になった。PR は 1 本にせず、呼び出しの関係でまとまるファイルの塊ごとに stacked PR に分ける（申告 L）
+lint: OK
+exit=0
+
+## 依る spec のある申告 L の approve（依る spec a を先に --queue で承認）
+$ base/autopilot.py approve <repo>/docs/specs/2026-12-10-b --by OK --queue
+ERROR: 大きさ L の spec は 1 本のまま合意しない。呼び出しの関係でまとまるファイルの塊ごとに spec を分け、それぞれを S か M にする
+exit=1
+$ tip/autopilot.py approve <repo>/docs/specs/2026-12-10-b --by OK --queue
+NOTE: 大きさが L になった。PR は 1 本にせず、呼び出しの関係でまとまるファイルの塊ごとに stacked PR に分ける（申告 L）
+queued: 承認した。lineup.py next で承認した順に着手する（人の発言は要らない）
+exit=0
+
+## 申告 M・数えた L（変えるファイル 7）の初回の approve
+$ base/autopilot.py approve <repo>/docs/specs/2026-12-10-game --by OK
+ERROR: 大きさ L の spec は 1 本のまま合意しない。呼び出しの関係でまとまるファイルの塊ごとに spec を分け、それぞれを S か M にする（申告 M・数えた大きさ L（変える 7・呼び出し元 1・別の実装 0））
+exit=1
+$ tip/autopilot.py approve <repo>/docs/specs/2026-12-10-game --by OK
+NOTE: 大きさが L になった。PR は 1 本にせず、呼び出しの関係でまとまるファイルの塊ごとに stacked PR に分ける（申告 M・数えた大きさ L（変える 7・呼び出し元 1・別の実装 0））
+approved: 予算 30 分。ここから自走する
+exit=0
+
+## approve --queue の後に数えた大きさが L になった spec の着手
+$ base/lineup.py next
+blocked: 2026-12-10-game（着手の時点で lint が通らない: 大きさ L の spec は 1 本のまま合意しない。…（申告 M・数えた大きさ L（変える 8・呼び出し元 0・別の実装 0）））
+exit=0
+$ tip/lineup.py next
+started: <repo>/docs/specs/2026-12-10-game。予算 30 分。/autopilot の C の手順で進める
+NOTE: 大きさが L になった。PR は 1 本にせず、呼び出しの関係でまとまるファイルの塊ごとに stacked PR に分ける（申告 M・数えた大きさ L（変える 8・呼び出し元 0・別の実装 0））
+exit=0

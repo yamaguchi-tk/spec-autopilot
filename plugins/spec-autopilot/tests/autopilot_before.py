@@ -5,10 +5,35 @@ import time
 
 from autopilot import *  # noqa: F401,F403
 from autopilot import (  # noqa: F401（星の import は _ で始まる名前を運ばない）
-    COMMENT_BLOCK, EVIDENCE_FORMS, EVIDENCE_FREE, EVIDENCE_PARAM, GOAL_WAY, IMPACT_KINDS, LADDER_REWORK, MAX_EVIDENCE_FILE, MAX_EVIDENCE_SCAN,
-    NAME_IN, QA_HEAD, QA_PLAN_ROW, QA_SEP, REGRESSION, SECTIONS, SPLIT_L, TASK_NOTE, HEADING, VAGUE,
+    COMMENT_BLOCK, EVIDENCE_FORMS, EVIDENCE_FREE, EVIDENCE_PARAM, IMPACT_KINDS, LADDER_REWORK, MAX_EVIDENCE_FILE, MAX_EVIDENCE_SCAN,
+    NAME_IN, QA_HEAD, QA_PLAN_ROW, QA_SEP, REGRESSION, SECTIONS, SIZES, TASK_NOTE, HEADING, VAGUE,
 )
 import premises_before as premises  # noqa: F401,E402
+
+# 大きさを止める理由に使わなくなる前（L の ERROR を出していた版）の定数と size_errors。今の autopilot.py の size_errors には頼らない
+SPLIT_L = "大きさ L の spec は 1 本のまま合意しない。呼び出しの関係でまとまるファイルの塊ごとに spec を分け、それぞれを S か M にする"
+GOAL_WAY = ("。目的の spec にするなら、ほかの ERROR を 0 にし、/autopilot の A の 3 の L の項のとおり照合役を回して 1 本のまま示し、"
+            "`approve <dir> --by \"<返事の要約>\" --goal` で承認する（子へ分けるのは承認の後）")
+
+
+def size_errors(d, impact_text, stated, first_agreement, at_approve, goal_way=""):
+    if stated is None:
+        return ["既存の repo では「## 制約」に `- 大きさ: <S|M|L>` を書く"], []
+    try:
+        size, diffed, detail, errors = counted_size(d, impact_text)
+    except RuntimeError as e:
+        return [str(e)], []
+    if errors:
+        return errors, []
+    if first_agreement and "L" in (stated, size):
+        return [f"{SPLIT_L}（申告 {stated}・{detail}）{goal_way}"], []
+    if stated == "S" and diffed == 0:
+        if at_approve:
+            return ["大きさ S を確かめる試作の差分が無い。承認の前に試作を作って数えるか、大きさを M 以上にする"], []
+        return [], [f"大きさ S は試作の差分がまだ無いので確かめていない（試作を作ったら lint を回し直す）。{detail}"]
+    if SIZES.index(stated) >= SIZES.index(size):
+        return [], [detail]
+    return [f"大きさ {stated} は{detail}より小さい。「## 制約」を `- 大きさ: {size}` に直し、予算と実装の分け方も合わせる"], []
 
 
 def impact(root, start, text, commit=True, *, origin_word="init の時点"):
@@ -161,7 +186,7 @@ def check(d, stage="all"):
     if sha(d) != s.get("spec_sha256"):
         errors.append("spec.md の要件・QA の方向性・制約などが承認の後に変わった。"
                       "spec.md を承認の時点に戻す。1 つの要件だけを変える必要があるなら `overnight.py park` でその要件を積む。"
-                      "どの要件も進められないときだけ block する（直してよいのは「## 作り方」の節と、先頭の `- ADR:` 行の番号〔改番〕だけ。「## 要件と作り方」の節は直さない）")
+                      "どの要件も進められないときだけ block する（直してよいのは「## 作り方」の節と、先頭の `- ADR:` 行の番号〔改番〕と、「## 制約」の `- 大きさ:` の行だけ。「## 要件と作り方」の節は直さない）")
     adr = adr_error(d)
     if adr:
         errors.append(f"{adr}（ADR を改番したなら、先頭の `- ADR:` 行をファイルの名前に合わせる）")

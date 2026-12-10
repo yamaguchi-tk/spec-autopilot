@@ -1,0 +1,45 @@
+- commit: e434bb333dba5161b88f51aa7cca16109a683530
+（一時の git repo を .autopilot-qa/tmp/ に作り、base 5ac0903a の plugin と tip の plugin を同じ手順で動かした。手元のパスは <repo> に伏せた）
+$ python3 .autopilot-qa/check.py
+R4 pass
+
+## approve --queue の後に「## 制約」の `- 大きさ: M` を `- 大きさ: L` に書き換えて着手
+$ base/lineup.py next
+blocked: 2026-12-10-game（承認の後に spec.md か ADR の先頭が変わった。示し直して承認を受ける）
+exit=0
+$ tip/lineup.py next
+started: <repo>/docs/specs/2026-12-10-game。予算 30 分。/autopilot の C の手順で進める
+NOTE: 大きさが L になった。PR は 1 本にせず、…（申告 L・数えた大きさ S（変える 1・呼び出し元 1・別の実装 0））
+exit=0
+
+## 大きさの行に加えて `- 予算: 30 分` を `- 予算: 40 分` に書き換えて着手
+$ base/lineup.py next
+blocked: 2026-12-10-game（承認の後に spec.md か ADR の先頭が変わった。示し直して承認を受ける）
+exit=0
+$ tip/lineup.py next
+blocked: 2026-12-10-game（承認の後に spec.md か ADR の先頭が変わった。示し直して承認を受ける）
+exit=0
+
+## 承認の後に大きさの行だけ S→L にして check
+$ base/autopilot.py check docs/specs/2026-12-10-game
+ERROR: spec.md の要件・QA の方向性・制約などが承認の後に変わった。…
+（ほかに tasks.md・qa.md・review の ERROR）
+exit=1
+$ tip/autopilot.py check docs/specs/2026-12-10-game
+（「承認の後に変わった」の ERROR は無い。tasks.md・qa.md・review の ERROR だけ）
+exit=1
+
+## 大きさの行と目的の文を書き換えて check
+$ base/autopilot.py check docs/specs/2026-12-10-game
+ERROR: spec.md の要件・QA の方向性・制約などが承認の後に変わった。…
+exit=1
+$ tip/autopilot.py check docs/specs/2026-12-10-game
+ERROR: spec.md の要件・QA の方向性・制約などが承認の後に変わった。…（直してよいのは「## 作り方」の節と、先頭の `- ADR:` 行の番号〔改番〕と、「## 制約」の `- 大きさ:` の行だけ。…）
+exit=1
+
+## lint の後に人が OK と言い、その後に大きさの行だけ S→M にして approve（人の発言の門）
+$ base/autopilot.py approve docs/specs/2026-12-10-game --by OK
+exit=1
+$ tip/autopilot.py approve docs/specs/2026-12-10-game --by OK
+approved: 予算 30 分。ここから自走する
+exit=0
