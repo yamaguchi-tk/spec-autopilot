@@ -1,0 +1,27 @@
+- commit: 34af1e84e1cabc86a2d92aec039def4b43537069
+
+一時の git repo（.autopilot-qa/tmp の下）で、base（f9183486）と tip の scripts を同じ手順で動かした（.autopilot-qa/check.py）。
+
+$ .venv/bin/python3 .autopilot-qa/check.py   # R1 の部分
+$ light.py approve docs/specs/2026-12-11-game --source 依頼文  # f9183486: 申告 M・影響範囲に変える 1 + 新規 5、相談役 2 段の記録あり
+--- f9183486: exit 0
+NOTE: 大きさが L になった。PR は 1 本にせず、呼び出しの関係でまとまるファイルの塊ごとに stacked PR に分ける（申告 M・数えた大きさ L（変える 6・呼び出し元 1・別の実装 0））
+approved（軽量フロー）: 予算 30 分
+$ light.py approve docs/specs/2026-12-11-game --source 依頼文  # tip: 申告 M・影響範囲に変える 1 + 新規 5、相談役 2 段の記録あり
+--- tip: exit 1
+ERROR: 軽量フローは数えた大きさが M 以下の spec だけで始める（申告 M・数えた大きさ L（変える 6・呼び出し元 1・別の実装 0）。大きさは申告と数えた大きさの大きい方で決める）。合意ありで進める
+NOTE: 大きさが L になった。PR は 1 本にせず、呼び出しの関係でまとまるファイルの塊ごとに stacked PR に分ける（申告 M・数えた大きさ L（変える 6・呼び出し元 1・別の実装 0））
+R1 pass
+$ light.py approve docs/specs/2026-12-11-game --source 依頼文  # tip: 申告 M、state.json の start を壊して数えられなくした
+--- tip: exit 1
+ERROR: 差分を数えられない（git が失敗した: fatal: bad object 0000000000000000000000000000000000000000）
+ERROR: 軽量フローは数えた大きさが M 以下の spec だけで始める（申告 M・数えた大きさ L（数えられない: 差分を数えられない（git が失敗した: fatal: bad object 0000000000000000000000000000000000000000））。大きさは申告と数えた大きさの大きい方で決める）。合意ありで進める
+R1 pass
+
+$ bash .autopilot-qa/mut.sh R1 1 plugins/spec-autopilot/scripts/light_rules.py plugins/spec-autopilot/tests/test_light.py::test_light_approve_refuses_a_spec_declared_m_and_counted_l_in_an_existing_repo
+変異の前: pass
+E       AssertionError: NOTE: 大きさが L になった。…（申告 M・数えた大きさ L（変える 6・呼び出し元 1・別の実装 0））
+E         approved（軽量フロー）: 予算 30 分
+FAILED plugins/spec-autopilot/tests/test_light.py::test_light_approve_refuses_a_spec_declared_m_and_counted_l_in_an_existing_repo
+1 failed in 3.91s
+pytest exit: 1
