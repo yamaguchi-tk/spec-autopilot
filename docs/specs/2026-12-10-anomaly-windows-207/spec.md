@@ -17,8 +17,8 @@
 - R1: `autopilot.py anomalies <transcript>` は、transcript の中の spec ごとの自走の間（承認から、その spec の done か block まで）だけを数え、足して出す。done の後と、次の spec の壁打ちは数えない。done の出力が切れていても件数は変わらない。done も block も無い自走は、次の承認か transcript の終わりまで数える。前の自走の本文の問いと確認待ちは、次の自走に持ち越さない。
 - R2: 裏の agent の記録が、transcript と別の session id の側にだけあっても、その agent が走っていた間の人の発言を「承認後に人へ問い」に数えない（記録がどこにも無いときは今までどおり数える）。
 - R3: 「待ちの poll」は、引用符（`'…'`・`"…"`）の中の `sleep`・`until`・`while` を数えない。コマンドの位置の `sleep`（`sleep 120`、`; sleep 60`、`do sleep 5`）は今までどおり数える。
-- R5: 「裏で走った agent」は、spec-autopilot の agent（subagent_type が `spec-autopilot:` で始まるもの）だけを数える。ほかの plugin・skill の agent（pre-pr-review の independent-reviewer など）は、起動の仕方をその skill の手順が決めるので数えない。spec-autopilot の agent で前景を明示しなかったものは今までどおり数える。
-- R4: since を渡す数え方（Stop hook・done・block）の窓と、CLI の出力の形は今と同じにする。R2・R3・R5 の判定は、since を渡す数え方にも同じ関数で効く。
+- R5: 「裏で走った agent」は、spec-autopilot の agent だけを数える。ほかの plugin・skill の agent（pre-pr-review の independent-reviewer など）は、起動の仕方をその skill の手順が決めるので数えない。spec-autopilot の agent で前景を明示しなかったものは今までどおり数える。
+- R4: since を渡す数え方（Stop hook・done・block）の窓と、CLI の出力の形は今と同じにする。R2・R3・R5 の判定は、since を渡す数え方にも効く。
 
 ## 非目標
 - Stop hook が待つ agent を決める判定（plugins/spec-autopilot/hooks/stop.py:369-393 の _running）を、別の session id の記録で決めること（hook の判定を変えるので、別の Issue にする）
@@ -75,7 +75,7 @@
 ## 作り方
 since なしのときだけ、窓を approve の出力ごとに開き、Bash の tool_use のコマンドが `(?:autopilot\.py|\$\{?\w+\}?)["']?[ \t]+(?:done|block)[ \t]`（間は空白とタブだけ。改行をまたぐ loop の終わりの `done` に当てない） に当たる行で、その時点の件数を控え（id が文字列の tool_use だけ。id が文字列でない行は今までどおり読まずに数え続ける。tests/test_anomalies.py:445）、次の approve の出力か終わりで控え（無ければその時点の件数）を足す。失敗した done を回し直すと控えが上書きされるので、最後の done・block で閉じる。subagent の記録は、同じ session id に無ければ同じ project の別の id から読む。poll の判定は、引用符の中を消したコマンドに当てる。Agent・Task はどの型も今までどおり控え（裏の agent が走る間の人の発言を数えないため。transcript.py:233）、「裏で走った agent」の件数に入れるのは subagent_type が `spec-autopilot:` で始まるものだけにする（docs/adr/2026-12-10-anomaly-windows-207.md）。
 
-窓を閉じる印の決め方は docs/adr/2026-12-10-anomaly-windows-207-finish-mark.md で作り直した: 控えは、done・block の文（次の `;`・`&&`・`||`・`|`・改行まで）に `-h`・`--help` が無いときに取り、取り消すのは、出力に autopilot.py の done・block の subcommand の使い方の行（`usage: autopilot.py done …`・`usage: autopilot.py block …`）があり、`done: 承認から`・`blocked: R` が無いときだけにする。ほかの道具の usage とトップレベルの `usage: autopilot.py [-h]` は見ない。
+窓を閉じる印の決め方は docs/adr/2026-12-10-anomaly-windows-207-finish-mark.md で作り直した: 控えは、done・block の文（次の `;`・`&&`・`||`・`|`・改行まで）に `-h`・`--help` が無いときに取り、取り消すのは、出力に autopilot.py の done・block の subcommand の使い方の行（`usage: autopilot.py done …`・`usage: autopilot.py block …`）が、同じ Bash の help の付いた done・block の文の数より多くあり、`done: 承認から`・`blocked: R` が無いときだけにする（help の文が出した使い方の行の分は取り消しに数えない）。ほかの道具の usage とトップレベルの `usage: autopilot.py [-h]` は見ない。
 
 ## 要件と作り方
 | 要件 | 作り方 | 満たすか |

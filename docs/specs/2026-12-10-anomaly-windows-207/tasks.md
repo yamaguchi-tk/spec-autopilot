@@ -14,3 +14,5 @@
 - [x] T5: 評価役の 3 巡目の high を直す（後ろの文の usage で、切れた出力の done・block の控えが取り消される） [R1]
   - メモ: 作り直し（docs/adr/2026-12-10-anomaly-windows-207-finish-mark.md）。前提: コマンドの全体と出力の全体から done・block が回ったかを推し量れる → 崩れた（1 つの Bash の別の文が `-h` と `usage:` を出す。評価役の 2・3 巡目の再現）
   - メモ: `usage:` による取り消しを、done・block の subcommand の usage の行（`^usage: autopilot\.py (?:done|block)\b`）があるときだけにする。トップレベルの `usage: autopilot.py [-h]` と、別の道具の usage では取り消さない（評価役の実測で、手元の 519 本の取り消し 23 件のうち、この形に当たらなくなるものは 0 件）。評価役の再現（inputs/R1.md の 9・10 行目）をテストにして先に落ちることを確かめる
+- [ ] T6: 評価役の 4 巡目の high を直す（同じ Bash の done・block の help の文が出した使い方の行で、本物の done・block の控えが取り消される） [R1]
+  - メモ: 人の承認し直し（docs/adr/2026-12-10-anomaly-windows-207-finish-mark.md の「4 巡目の後の直し」）。取り消すのは、done・block の subcommand の使い方の行（`^usage: autopilot\.py (?:done|block)\b`）の数が、同じ Bash の help の付いた done・block の文の数より多く、`done: 承認から`・`blocked: R` が無いときだけにする。評価役の再現（inputs/R1.md の fail の 2 行。手元の実物 1 件の並び〔help の後の block が --req 抜けで使い方の行が 2 本〕は取り消すこと）をテストにして先に落ちることを確かめる
