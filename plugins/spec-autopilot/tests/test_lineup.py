@@ -368,8 +368,8 @@ def test_next_starts_a_large_spec_approved_again_with_queue_after_a_block(repo):
     assert state(d)["phase"] == "building", state(d)["blocked"]
 
 
-def test_next_blocks_a_large_spec_queued_from_discovery(repo):
-    """壁打ちから approve --queue で入れた spec は、申告 L なら着手の lint が今までどおり block にする。"""
+def test_next_starts_a_large_spec_queued_from_discovery_and_says_to_split_the_pr_in_a_note(repo):
+    """壁打ちから approve --queue で入れた spec が着手の時点で L になっていても、block にせず、stacked PR に分ける NOTE を出して着手する。"""
     sys.path.insert(0, str(PLUGIN / "scripts"))
     import building
     d = existing_spec(repo, size="- 大きさ: M")
@@ -377,9 +377,23 @@ def test_next_blocks_a_large_spec_queued_from_discovery(repo):
     assert state(d)["queued_from"] == "discovery"
     f = d / "spec.md"
     f.write_text(f.read_text(encoding="utf-8").replace("- 大きさ: M", "- 大きさ: L"), encoding="utf-8")
-    set_phase(d, spec_sha256=building.sha(d))
-    assert line(repo, "next").returncode == 0
-    assert state(d)["phase"] == "blocked" and "大きさ L の spec は 1 本のまま合意しない" in state(d)["blocked"]["reason"]
+    assert state(d)["spec_sha256"] == building.sha(d)  # 大きさの行だけの書き換えでは承認のハッシュが変わらない（承認し直しを求めない）
+    r = line(repo, "next")
+    assert r.returncode == 0, r.stdout + r.stderr
+    assert state(d)["phase"] == "building", state(d).get("blocked")
+    assert "NOTE: 大きさが L になった。PR は 1 本にせず" in r.stdout and "申告 L" in r.stdout, r.stdout
+
+
+def test_next_starts_a_small_declared_spec_counted_large_with_a_note(repo):
+    """申告 S の spec が、queue に入れた後に数えた大きさ M 以上になっていても（着手は phase が queued）、block にせず着手する。"""
+    d = existing_spec(repo, size="- 大きさ: S")
+    (repo / "src" / "board.js").write_text("// 試作\n", encoding="utf-8")  # S は承認の前に試作の差分が要る
+    queue(repo, d)
+    six_changed_files(repo)
+    r = line(repo, "next")
+    assert r.returncode == 0, r.stdout + r.stderr
+    assert state(d)["phase"] == "building", state(d).get("blocked")
+    assert "NOTE: 大きさが L になった。PR は 1 本にせず" in r.stdout and "申告 S・数えた大きさ L" in r.stdout, r.stdout
 
 
 def test_approve_in_discovery_still_starts_the_spec_while_another_is_building(repo):
@@ -1303,7 +1317,7 @@ def test_next_starts_a_dependent_spec_counted_large_at_start_and_says_to_split_t
     assert state(b)["phase"] == "building", state(b).get("blocked")
     notes = [x for x in r.stdout.splitlines() if x.startswith("NOTE: 大きさが L になった。PR は 1 本にせず")]
     assert len(notes) == 1 and "（申告 M・数えた大きさ L（変える 6・" in notes[0], r.stdout
-    assert "started:" in r.stdout and "大きさ L の spec は 1 本のまま合意しない" not in r.stdout
+    assert "started:" in r.stdout
 
 
 TIP_NOTE = "NOTE: 着手の時点の照合: "

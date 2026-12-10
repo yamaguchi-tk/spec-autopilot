@@ -22,7 +22,7 @@ import time
 from pathlib import Path
 
 from after import after_name
-from stages import repo_root
+from stages import SIZE_ANY, repo_root, section_span
 from state import load_state, why
 
 ADR_LINE = re.compile(r"^- ADR:\s*(\S+)\s*$", re.M)
@@ -75,9 +75,15 @@ def numberless(head):
     return ADR_LINE.sub(one, head)
 
 
+def without_size_line(text):
+    """「## 制約」の節の中の `- 大きさ:` の行だけを外す（大きさは止める理由にしないので、書き換えで承認し直しにしない。ほかの節の行と予算の行は外さない）。"""
+    span = section_span(text, "制約")
+    return text if span is None else text[:span[0]] + SIZE_ANY.sub("", text[span[0]:span[1]]) + text[span[1]:]
+
+
 def content_sha(text):
-    """承認の中身のハッシュ。作り方の節を含め、先頭の `- ADR:` 行の連番の桁だけを外す。"""
-    head, sep, rest = text.partition("\n## ")
+    """承認の中身のハッシュ。作り方の節を含め、先頭の `- ADR:` 行の連番の桁と、「## 制約」の `- 大きさ:` の行だけを外す。"""
+    head, sep, rest = without_size_line(text).partition("\n## ")
     return hashlib.sha256((numberless(head) + sep + rest).encode("utf-8")).hexdigest()
 
 

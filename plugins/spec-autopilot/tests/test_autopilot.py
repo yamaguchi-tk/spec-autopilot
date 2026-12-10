@@ -429,7 +429,7 @@ def test_lint_counts_six_changed_files_as_large(repo):
     d = existing_spec(repo, size="- 大きさ: M")
     write_files(repo, {f"src/f{i}.js": f"function f{i}() {{}}\n" for i in range(6)})
     r = run(repo, "lint", str(d))
-    assert r.returncode == 1
+    assert r.returncode == 0
     assert "数えた大きさ L" in r.stdout
 
 
@@ -496,7 +496,7 @@ def test_lint_counts_declared_files_before_a_prototype(repo):
     impact = "".join(f"- 新規: `src/n{i}.js`\n" for i in range(6))
     d = existing_spec(repo, size="- 大きさ: M", impact=impact)
     r = run(repo, "lint", str(d))
-    assert r.returncode == 1
+    assert r.returncode == 0
     assert "数えた大きさ L" in r.stdout
 
 
@@ -526,7 +526,7 @@ def test_lint_reads_impact_lines_without_backticks(repo):
     impact = "".join(f"- 新規: src/n{i}.js\n" for i in range(6))
     d = existing_spec(repo, size="- 大きさ: M", impact=impact)
     r = run(repo, "lint", str(d))
-    assert r.returncode == 1
+    assert r.returncode == 0
     assert "数えた大きさ L" in r.stdout
 
 
