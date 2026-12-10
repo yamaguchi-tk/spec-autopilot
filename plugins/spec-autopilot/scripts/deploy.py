@@ -232,7 +232,8 @@ def current_branch(root):
 
 def stacked_head(d, s):
     """同じ worktree で別のブランチに進んだ後の、spec の PR の head の commit。そうでなければ None（今の HEAD で判定する）。
-    PR の記録は、最後のマージの記録、無ければ最後の CI の待ちの記録。記録に PR の head のブランチが無い（この判定の前に書いた記録）、
+    PR の記録は、最後のマージの記録、無ければ最後の CI の待ちの記録。その記録の後に dispatch か、記録した PR の head に含まれない tip の handoff が
+    あるとき（マージの後の直し）も None。記録に PR の head のブランチが無い（この判定の前に書いた記録）、
     今のブランチが同じ、detached HEAD のときも None。gh は呼ばず、state・待ちの記録・git だけを読む（Stop hook の予算の中で判定が出る）。"""
     merges = s.get("merges") or []
     if merges:
@@ -242,8 +243,15 @@ def stacked_head(d, s):
         ci = [r for r in awaits(d, s, strict=False) if r.get("kind") == "ci"]  # 読めない行は飛ばす（今の HEAD での判定は、断る側にしか倒れない）
         record = ci[-1] if ci else {}
         sha = record.get("sha")
-    branch, now = record.get("head_branch"), current_branch(repo_root(d))
-    return sha if sha and branch and now and now != branch else None
+    root = repo_root(d)
+    branch, now = record.get("head_branch"), current_branch(root)
+    if not (sha and branch and now and now != branch):
+        return None
+    since = float(record.get("at") or 0)
+    if [x for x in s.get("dispatches") or [] if float(x.get("at") or 0) > since] or \
+            [h for h in s.get("handoffs") or [] if float(h.get("at") or 0) > since and not contains(root, h.get("tip"), sha)]:
+        return None  # PR の記録の後に、この spec の直しを渡した（マージの後の直しを新しいブランチで作った形）。PR の head ではなく今の HEAD の直しを判定する
+    return sha
 
 
 def _merge_confirmed(root, s, merges, stacked=False):

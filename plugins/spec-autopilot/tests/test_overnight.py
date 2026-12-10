@@ -1030,6 +1030,43 @@ def test_check_judges_by_head_when_the_merge_record_has_no_branch(repo, gh):
     assert r.returncode == 1 and "最後のレビューの後に、テスト・文書の外のコードが変わった" in r.stdout
 
 
+def test_check_accepts_a_merged_spec_whose_merge_head_differs_from_the_review_only_by_tests_and_docs(repo, gh):
+    d = full_spec(repo, "マージまで")
+    make_done(repo, d)
+    commit_code(repo, "extra.test.js", "test('x', () => {})\n")
+    stacked_merged(repo, gh, d)
+    go_to_next_spec_branch(repo)
+    r = run(repo, "check", str(d))
+    assert r.returncode == 0 and "マージを確かめていない" not in r.stdout, r.stdout
+
+
+def fix_after_merge_on_new_branch(repo, gh, d):
+    """after-pr.md の 6: マージを記録した後、マージの後の直しを新しいブランチで作り、handoff まで進める。"""
+    stacked_merged(repo, gh, d)
+    subprocess.run(["git", "checkout", "-q", "-b", "fix-after-merge"], cwd=repo, check=True)
+    (repo / "fix.js").write_text("y\n", encoding="utf-8")
+    hand_off(repo, d)
+
+
+def test_check_fails_a_postmerge_fix_on_a_new_branch_that_is_not_reviewed_or_merged(repo, gh):
+    d = full_spec(repo, "マージまで")
+    make_done(repo, d)
+    fix_after_merge_on_new_branch(repo, gh, d)
+    calls = len(gh.calls())
+    r = run(repo, "check", str(d))
+    assert r.returncode == 1 and "最後のレビューの後に、テスト・文書の外のコードが変わった" in r.stdout, r.stdout
+    assert len(gh.calls()) == calls
+
+
+def test_check_fails_a_reviewed_postmerge_fix_on_a_new_branch_until_it_is_merged(repo, gh):
+    d = full_spec(repo, "マージまで")
+    make_done(repo, d)
+    fix_after_merge_on_new_branch(repo, gh, d)
+    assert run(repo, "review", str(d), "--high", "none").returncode == 0
+    r = run(repo, "check", str(d))
+    assert r.returncode == 1 and "マージを確かめていない" in r.stdout, r.stdout
+
+
 # --- 朝の報告 ---
 
 def test_done_prints_the_morning_report_with_what_waits_for_a_human(repo):
