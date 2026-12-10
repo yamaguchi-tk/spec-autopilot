@@ -598,7 +598,7 @@ def lint(d, at_approve=False, preflight=False, base=None, ahead=0, goal=False):
     constraints = COMMENT_BLOCK.sub("", section(text, "制約") or "")
     stated, size_err = stated_size(constraints)
     errors += ([size_err] if size_err else []) + __import__("playbooks").lint(constraints)
-    first_agreement = load_state(d).get("phase") in ("discovery", "queued") and not goal  # L を止めるのは初回の合意だけ。目的の spec（--goal）は止めない
+    first_agreement = ((st := load_state(d)).get("phase") == "discovery" or (st.get("phase") == "queued" and st.get("queued_from", "discovery") == "discovery")) and not goal  # L を止めるのは初回の合意だけ（queued_from は queue に入れる前の phase。承認し直しは数えない）。目的の spec（--goal）は止めない
     goal_way = _goal_way(d, stated)
     at_start = bool(base and load_state(d).get("phase") == "queued" and after_name(d))  # 依る spec の着手（承認の lint は base が偽）
     errors += [DEPENDENT_SMALL] if first_agreement and stated == "S" and after_name(d) else []  # 前の spec の変更が載っていない木には試作を作れない

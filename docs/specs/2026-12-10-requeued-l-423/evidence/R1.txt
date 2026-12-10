@@ -1,0 +1,59 @@
+- commit: aa8a038f9054f4448ce2b53bbb9215dface59cdc
+
+一時の既存の repo（.autopilot-qa/work/<base|tip>/r1・r1b の git init した repo）で、base（bf6e0645 を git archive で展開）と tip の plugin の CLI を入口から回した。
+spec は申告 L・変えるファイル 7（数えた大きさ L）。state.json を blocked にしてから承認し直した。
+（場面の各 CLI 行は .autopilot-qa/check_423.py が回し、その標準出力を写した。手元のパスは <worktree>・<repo> に伏せた）
+
+$ python3 .autopilot-qa/check_423.py
+=== base ===
+## R1 block の後に approve --queue で承認し直し、lineup.py next
+$ python3 scripts/autopilot.py approve <repo>/docs/specs/2026-12-10-game --by OK --queue
+NOTE: 数えた大きさ L（変える 7・呼び出し元 1・別の実装 0）
+queued: 承認した。lineup.py next で承認した順に着手する（人の発言は要らない）
+(exit 0)
+state: phase=queued queued_from=blocked
+$ python3 scripts/lineup.py next
+origin の fetch に失敗した（終了コード 128）。手元の ref のまま着手の lint を続ける
+blocked: 2026-12-10-game（着手の時点で lint が通らない: 大きさ L の spec は 1 本のまま合意しない。呼び出しの関係でまとまるファイルの塊ごとに spec を分け、それぞれを S か M にする（申告 L・数えた大きさ L（変える 7・呼び出し元 1・別の実装 0）））
+着手できる spec は無い
+(exit 0)
+state: phase=blocked blocked.reason=着手の時点で lint が通らない: 大きさ L の spec は 1 本のまま合意しない。（略）
+## R1b ほかの spec が自走中に --queue なしで承認し直し（approve が queue に入れる）
+$ python3 scripts/autopilot.py approve <repo>/docs/specs/2026-12-10-game --by OK
+NOTE: <worktree>/.autopilot-qa/work/base/r1b/repo/docs/specs/2026-12-10-other が自走中なので、自走させずに行列に入れた（その spec の後に lineup.py next が着手する）
+queued: 承認した。lineup.py next で承認した順に着手する（人の発言は要らない）
+(exit 0)
+state: phase=queued queued_from=blocked other=building
+（other を done にした後）
+$ python3 scripts/lineup.py next
+blocked: 2026-12-10-game（着手の時点で lint が通らない: 大きさ L の spec は 1 本のまま合意しない。（略））
+(exit 0)
+=== tip ===
+## R1 block の後に approve --queue で承認し直し、lineup.py next
+$ python3 scripts/autopilot.py approve <repo>/docs/specs/2026-12-10-game --by OK --queue
+NOTE: 数えた大きさ L（変える 7・呼び出し元 1・別の実装 0）
+queued: 承認した。lineup.py next で承認した順に着手する（人の発言は要らない）
+(exit 0)
+state: phase=queued queued_from=blocked
+$ python3 scripts/lineup.py next
+origin の fetch に失敗した（終了コード 128）。手元の ref のまま着手の lint を続ける
+dispatch を引き継がなかった: 前の巡に dispatch が無い
+started: <worktree>/.autopilot-qa/work/tip/r1/repo/docs/specs/2026-12-10-game。予算 30 分。/autopilot の C の手順で進める
+(exit 0)
+state: phase=building blocked.reason=
+## R1b ほかの spec が自走中に --queue なしで承認し直し（approve が queue に入れる）
+$ python3 scripts/autopilot.py approve <repo>/docs/specs/2026-12-10-game --by OK
+NOTE: 数えた大きさ L（変える 7・呼び出し元 1・別の実装 0）
+NOTE: <worktree>/.autopilot-qa/work/tip/r1b/repo/docs/specs/2026-12-10-other が自走中なので、自走させずに行列に入れた（その spec の後に lineup.py next が着手する）
+queued: 承認した。lineup.py next で承認した順に着手する（人の発言は要らない）
+(exit 0)
+state: phase=queued queued_from=blocked other=building
+（other を done にした後）
+$ python3 scripts/lineup.py next
+origin の fetch に失敗した（終了コード 128）。手元の ref のまま着手の lint を続ける
+dispatch を引き継がなかった: 前の巡に dispatch が無い
+started: <worktree>/.autopilot-qa/work/tip/r1b/repo/docs/specs/2026-12-10-game。予算 30 分。/autopilot の C の手順で進める
+(exit 0)
+state: phase=building blocked.reason=
+R1 pass
+R1 pass

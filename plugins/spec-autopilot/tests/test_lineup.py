@@ -13,8 +13,9 @@ from pathlib import Path
 
 import pytest
 
-from test_autopilot import (EXISTING_SECTIONS, GOOD_SPEC, PLUGIN, existing_repo, init_spec, make_done, repo, run, state,  # noqa: F401
+from test_autopilot import (EXISTING_SECTIONS, GOOD_SPEC, PLUGIN, existing_repo, existing_spec, init_spec, make_done, repo, run, state,  # noqa: F401
                            stop_hook, user_says)
+from test_size import six_changed_files
 from test_overnight import FULL, GIT, gh, scoped  # noqa: F401
 from test_rollback import NIGHT_NOTES, aws_home, fake_mac, gdd_on, night_mac, with_budget
 
@@ -351,6 +352,34 @@ def test_approve_after_the_start_block_starts_the_spec_when_no_other_spec_is_bui
     r = run(repo, "approve", str(a), "--by", "OK")
     assert r.returncode == 0, r.stdout + r.stderr
     assert state(a)["phase"] == "building" and state(b)["phase"] == "queued"
+
+
+def test_next_starts_a_large_spec_approved_again_with_queue_after_a_block(repo):
+    """block の後に approve --queue で承認し直した申告 L の spec は、着手の lint で初回の合意として止まらず building になる（Issue #423）。"""
+    d = existing_spec(repo, size="- 大きさ: L")
+    six_changed_files(repo)
+    block_it(d)
+    user_says(repo)
+    r = run(repo, "approve", str(d), "--by", "OK", "--queue")
+    assert r.returncode == 0, r.stdout + r.stderr
+    assert state(d)["phase"] == "queued" and state(d)["queued_from"] == "blocked"
+    r = line(repo, "next")
+    assert r.returncode == 0, r.stdout + r.stderr
+    assert state(d)["phase"] == "building", state(d)["blocked"]
+
+
+def test_next_blocks_a_large_spec_queued_from_discovery(repo):
+    """壁打ちから approve --queue で入れた spec は、申告 L なら着手の lint が今までどおり block にする。"""
+    sys.path.insert(0, str(PLUGIN / "scripts"))
+    import building
+    d = existing_spec(repo, size="- 大きさ: M")
+    queue(repo, d)
+    assert state(d)["queued_from"] == "discovery"
+    f = d / "spec.md"
+    f.write_text(f.read_text(encoding="utf-8").replace("- 大きさ: M", "- 大きさ: L"), encoding="utf-8")
+    set_phase(d, spec_sha256=building.sha(d))
+    assert line(repo, "next").returncode == 0
+    assert state(d)["phase"] == "blocked" and "大きさ L の spec は 1 本のまま合意しない" in state(d)["blocked"]["reason"]
 
 
 def test_approve_in_discovery_still_starts_the_spec_while_another_is_building(repo):

@@ -1,0 +1,48 @@
+- commit: aa8a038f9054f4448ce2b53bbb9215dface59cdc
+
+一時の既存の repo（.autopilot-qa/work/<base|tip>/r2・r2-missing・r2next の git init した repo）で、base（bf6e0645 を git archive で展開）と tip の plugin の CLI を入口から回した。
+spec は申告 L・変えるファイル 7（数えた大きさ L）。state.json を phase=queued・queued_from=discovery（壁打ちから approve --queue に通した形）にして lint を回した。
+R2-missing は queued_from の欄が無い queued、R2-next は壁打ちから実際に approve --queue で入れた後に申告を L に直し spec_sha256 を合わせて lineup.py next を回した場面。
+（場面の各 CLI 行は .autopilot-qa/check_423.py が回し、その標準出力を写した。手元のパスは <repo> に伏せ、長い ERROR の文の末尾は（略）にした）
+
+$ python3 .autopilot-qa/check_423.py
+=== base ===
+## R2 phase=queued queued_from=discovery で autopilot.py lint
+$ python3 scripts/autopilot.py lint <repo>/docs/specs/2026-12-10-game
+ERROR: 大きさ L の spec は 1 本のまま合意しない。呼び出しの関係でまとまるファイルの塊ごとに spec を分け、それぞれを S か M にする（申告 L・数えた大きさ L（変える 7・呼び出し元 1・別の実装 0））
+(exit 1)
+## R2-missing phase=queued queued_from=None で autopilot.py lint
+$ python3 scripts/autopilot.py lint <repo>/docs/specs/2026-12-10-game
+ERROR: 大きさ L の spec は 1 本のまま合意しない。（略）
+(exit 1)
+## R2-next 壁打ちから approve --queue で入れた spec を申告 L にして lineup.py next
+$ python3 scripts/autopilot.py approve <repo>/docs/specs/2026-12-10-game --by OK --queue
+queued: 承認した。lineup.py next で承認した順に着手する（人の発言は要らない）
+(exit 0)
+$ python3 scripts/lineup.py next
+blocked: 2026-12-10-game（着手の時点で lint が通らない: 大きさ L の spec は 1 本のまま合意しない。（略））
+着手できる spec は無い
+(exit 0)
+=== tip ===
+## R2 phase=queued queued_from=discovery で autopilot.py lint
+$ python3 scripts/autopilot.py lint <repo>/docs/specs/2026-12-10-game
+ERROR: 大きさ L の spec は 1 本のまま合意しない。呼び出しの関係でまとまるファイルの塊ごとに spec を分け、それぞれを S か M にする（申告 L・数えた大きさ L（変える 7・呼び出し元 1・別の実装 0））
+(exit 1)
+## R2-missing phase=queued queued_from=None で autopilot.py lint
+$ python3 scripts/autopilot.py lint <repo>/docs/specs/2026-12-10-game
+ERROR: 大きさ L の spec は 1 本のまま合意しない。（略）
+(exit 1)
+## R2-next 壁打ちから approve --queue で入れた spec を申告 L にして lineup.py next
+$ python3 scripts/autopilot.py approve <repo>/docs/specs/2026-12-10-game --by OK --queue
+NOTE: 数えた大きさ S（変える 1・呼び出し元 1・別の実装 0）
+queued: 承認した。lineup.py next で承認した順に着手する（人の発言は要らない）
+(exit 0)
+$ python3 scripts/lineup.py next
+origin の fetch に失敗した（終了コード 128）。手元の ref のまま着手の lint を続ける
+blocked: 2026-12-10-game（着手の時点で lint が通らない: 大きさ L の spec は 1 本のまま合意しない。（略））
+着手できる spec は無い
+(exit 0)
+state: phase=blocked blocked.reason=着手の時点で lint が通らない: 大きさ L の spec は 1 本のまま合意しない。（略）
+R2 pass
+R2 pass
+R2 pass
