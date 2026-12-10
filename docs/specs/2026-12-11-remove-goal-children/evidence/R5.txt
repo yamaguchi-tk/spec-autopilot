@@ -1,4 +1,4 @@
-- commit: ccdffc4c
+- commit: 777e8a44
 （spec のディレクトリに handoff.md を置いてから打った）
 $ python3 <wt>/plugins/spec-autopilot/scripts/autopilot.py status <run>/r5/docs/specs/2026-12-11-a
 rc=0

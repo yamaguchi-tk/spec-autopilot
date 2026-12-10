@@ -1,4 +1,4 @@
-- commit: ccdffc4c
+- commit: 777e8a44
 （どちらの spec も、spec.md を書いた後に fable-advisor の「承認: 可」と advice-checker の「反証なし」の subagent の記録〔prompt に spec のディレクトリの行〕を置いてから打った）
 $ python3 <wt>/plugins/spec-autopilot/scripts/autopilot.py approve <run>/r3/docs/specs/2026-12-11-noparent --by 子 OK --queue --by-advisor
 rc=1
@@ -12,10 +12,9 @@ ERROR: 相談役で承認し直せるのは、承認を記録した spec（人�
 R3 pass
 
 変異（門の条件を外す: discovery の --queue のときに advisor_gate_errors を飛ばす）
-$ bash .autopilot-qa/mut.sh .autopilot-qa/mut-R3-1.patch plugins/spec-autopilot/scripts/autopilot.py ccdffc4c... "plugins/spec-autopilot/tests/test_remove_goal_children.py::test_discovery_queue_by_advisor_asks_for_a_human_reply_with_or_without_a_parent_line"
-2 passed in 2.41s   （変異の前）
+$ bash .autopilot-qa/mut.sh .autopilot-qa/mut-R3-1.patch plugins/spec-autopilot/scripts/autopilot.py 777e8a44... "plugins/spec-autopilot/tests/test_remove_goal_children.py::test_discovery_queue_by_advisor_asks_for_a_human_reply_with_or_without_a_parent_line"
+2 passed in 13.21s   （変異の前）
 E       AssertionError: queued: 承認した。lineup.py next で承認した順に着手する（人の発言は要らない）
-FAILED ...[]
-FAILED ...[\n- 親 spec: 2026-01-01-parent\n- 親の要件: R1]
-2 failed in 2.42s
+plugins/spec-autopilot/tests/test_remove_goal_children.py:40: AssertionError
+2 failed in 2.20s
 mutant pytest rc=1   （戻した後 git status に変更なし、applied の印なし）
