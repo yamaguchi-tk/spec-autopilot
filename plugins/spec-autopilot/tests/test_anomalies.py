@@ -625,3 +625,247 @@ def test_done_reports_the_larger_of_the_record_and_the_recount_without_the_stamp
     (d / "state.json").write_text(json.dumps(s, ensure_ascii=False), encoding="utf-8")
     make_done(repo, d)
     assert shown in run(repo, "done", str(d)).stdout
+
+
+# --- spec ごとの自走の間（承認から done か block まで）を足す・別の session id の記録・引用符の中の sleep・数える agent（#207） ---
+
+def counts_of(out):
+    """`<path>: 型 件数、型 件数…` の出力を dict にする。"""
+    return {k: int(v) for k, v in (item.rsplit(" ", 1) for item in out.strip().split(": ", 1)[1].split("、"))}
+
+
+def approve_again(tid):
+    return [tool("Bash", {"command": 'python3 "$P/autopilot.py" approve docs/specs/y --by OK'}, tid=tid),
+            result(tid, "approved: 予算 30 分。ここから自走する")]
+
+
+def ask(tid):
+    return tool("AskUserQuestion", {"questions": []}, tid=tid)
+
+
+def finish(tid, command, text="ERROR: x"):
+    """done・block を回したコマンドの行と、出力が切れて done の行の無い結果。"""
+    return [tool("Bash", {"command": command}, tid=tid), result(tid, text)]
+
+
+DONE_FORMS = ['python3 "$P/autopilot.py" done docs/specs/x | tail -5', "python3 $A done $D",
+              "python3 ${A} block docs/specs/x --req R1 --reason x --evidence y", "python3 '/p/scripts/autopilot.py' block docs/specs/x --req R1"]
+
+
+@pytest.mark.parametrize("command", DONE_FORMS)
+def test_cli_sums_each_specs_run_and_skips_the_talk_after_done(repo, tmp_path, command):
+    """done の出力が切れていても、done の後の発言と次の spec の壁打ちを数えず、承認ごとの件数を足す。"""
+    path = transcript(tmp_path, *approve_rows(), ask("q1"), *finish("d1", command),
+                      reply("次はどうしますか"), say("こっちで"), reply("では"), say("壁打ちの続き"),
+                      *approve_again("ap2"), ask("q2"), *finish("d2", command))
+    assert counts_of(anomalies(repo, path))["承認後に人へ問い"] == 2
+
+
+def test_cli_counts_a_run_without_done_up_to_the_next_approve_and_the_end(repo, tmp_path):
+    path = transcript(tmp_path, *approve_rows(), ask("q1"), *approve_again("ap2"), ask("q2"), reply("確認です"), say("A で"))
+    assert counts_of(anomalies(repo, path))["承認後に人へ問い"] == 3
+
+
+def test_cli_closes_the_run_at_the_last_done_when_a_failed_done_is_run_again(repo, tmp_path):
+    path = transcript(tmp_path, *approve_rows(), ask("q1"), *finish("d1", DONE_FORMS[0]), ask("q2"),
+                      *finish("d2", DONE_FORMS[0]), ask("q3"))
+    assert counts_of(anomalies(repo, path))["承認後に人へ問い"] == 2
+
+
+def test_cli_does_not_close_the_run_at_the_done_that_ends_a_shell_loop(repo, tmp_path):
+    path = transcript(tmp_path, *approve_rows(), ask("q1"),
+                      *finish("l1", "for f in $FILES\ndone\n", "ok"), tool("Bash", {"command": "while true; do echo $x; done"}, tid="l2"), ask("q2"))
+    assert counts_of(anomalies(repo, path))["承認後に人へ問い"] == 2
+
+
+def test_cli_does_not_carry_a_wait_into_the_next_run(repo, tmp_path):
+    path = transcript(tmp_path, *approve_rows(), *finish("w1", 'python3 "$P/autopilot.py" wait docs/specs/x', "wait: 確認を人に 1 通で示す"),
+                      *approve_again("ap2"), reply("確認です"), say("A で"))
+    assert counts_of(anomalies(repo, path))["承認後に人へ問い"] == 1
+
+
+def test_cli_does_not_carry_a_question_into_the_next_run(repo, tmp_path):
+    path = transcript(tmp_path, *approve_rows(), reply("どちらにしますか？"), *approve_again("ap2"),
+                      *on_desktop(launched_as("g1", False)), reply("実装役が進めています"), say("並列で進めて"))
+    agent_rows(path, "a1", 0)
+    assert counts_of(anomalies(repo, path))["承認後に人へ問い"] == 0
+
+
+def test_anomalies_with_since_still_stops_at_the_done_output_and_does_not_split_at_an_approve(tmp_path):
+    rows = [*approve_rows(), ask("q1"), *finish("dn", "python3 autopilot.py done docs/specs/x", "done: 承認から 5.0 分（確認待ちを除く）"),
+            *approve_again("ap2"), ask("q2")]
+    assert tr.anomalies(transcript(tmp_path, *rows), since=time.time() - 3600) == {**ZERO, "承認後に人へ問い": 1}
+
+
+def move_subagents(path, session="other"):
+    """subagent の記録を、transcript と別の session id のディレクトリに移す。"""
+    dst = path.parent / session
+    dst.mkdir()
+    (path.parent / path.stem / "subagents").rename(dst / "subagents")
+    (path.parent / path.stem / "subagents").mkdir()
+
+
+@pytest.mark.parametrize("age_sec, count", [(0, 0), (3600, 1)])
+def test_cli_reads_the_subagent_record_kept_under_another_session_id(repo, tmp_path, age_sec, count):
+    path = waiting(tmp_path, age_sec=age_sec)
+    move_subagents(path)
+    assert counts_of(anomalies(repo, path))["承認後に人へ問い"] == count
+
+
+def test_cli_reads_the_finished_meta_kept_under_another_session_id(repo, tmp_path):
+    path = transcript(tmp_path, *approve_rows(), *on_desktop(launched_as("g1", False, ago=7300)), reply("進めています"), say("並列で進めて", ago=30))
+    agent_rows(path, "a1", 0, finished_ago=3600)  # 発言より前に終わっている
+    move_subagents(path)
+    assert counts_of(anomalies(repo, path))["承認後に人へ問い"] == 1
+
+
+@pytest.mark.parametrize("command, polls", [
+    ("grep 'x\\|sleep 900' f", 0), ('echo "while true"', 0), ('echo "until x; do sleep 5; done"', 0), ("echo 'a'; echo \"b\" 'sleep 300'", 0),
+    ("sleep 120", 1), ("ls; sleep 60", 1), ("for i in 1 2; do sleep 45; done", 1), ("until [ -f x ]; do sleep 5; done", 1),
+    ('echo "x" && sleep 120', 1), ("echo don't; sleep 120", 1),
+])
+def test_cli_counts_a_poll_by_the_command_not_by_the_words_inside_quotes(repo, tmp_path, command, polls):
+    path = transcript(tmp_path, *approve_rows(), tool("Bash", {"command": command}, tid="p1"))
+    assert counts_of(anomalies(repo, path))["待ちの poll"] == polls
+
+
+def launch_as(tid, subagent_type, background, agent, ago=30):
+    inp = {"description": "x", "prompt": "y", "subagent_type": subagent_type, "run_in_background": background}
+    inp = {k: v for k, v in inp.items() if v is not None}
+    res = {**result(tid, "Async agent launched successfully.", ago=ago),
+           "toolUseResult": {"isAsync": True, "status": "async_launched", "agentId": agent}}
+    return [tool("Agent", inp, ago=ago, tid=tid), res]
+
+
+def test_cli_counts_only_spec_autopilot_agents_as_the_agents_that_ran_in_the_background(repo, tmp_path):
+    path = transcript(tmp_path, *approve_rows(),
+                      *launch_as("g1", "debug-and-review:independent-reviewer", True, "r1"),
+                      *launch_as("g2", "spec-autopilot:autopilot-implementer", None, "a1"),
+                      *launch_as("g3", "plain-writing:document-writer", True, "w1"))
+    assert counts_of(anomalies(repo, path))["裏で走った agent"] == 1
+
+
+def test_cli_does_not_count_the_human_while_an_agent_of_another_plugin_runs_in_the_background(repo, tmp_path):
+    path = transcript(tmp_path, *approve_rows(), *launch_as("g1", "debug-and-review:independent-reviewer", True, "r1"),
+                      reply("レビュー中です"), say("進めて"))
+    agent_rows(path, "r1", 0)
+    counts = counts_of(anomalies(repo, path))
+    assert counts["承認後に人へ問い"] == 0 and counts["裏で走った agent"] == 0
+
+
+# --- 評価役の指摘: done・block の見分け方が、実行でないコマンド（help・使い方の誤り）に当たらない（#207） ---
+
+USAGE = "usage: autopilot.py block [-h] --req REQ --reason REASON --evidence EVIDENCE\n                          dir\nautopilot.py block: error: the following arguments are required: --req"
+
+
+@pytest.mark.parametrize("command", ['python3 "$P/autopilot.py" block --help', 'python3 "$P/autopilot.py" done -h', "python3 $A block -h",
+                                     'python3 "$P/autopilot.py" done --help | head -5'])
+def test_cli_does_not_close_the_run_at_a_help_command(repo, tmp_path, command):
+    path = transcript(tmp_path, *approve_rows(), ask("q1"), *finish("h1", command, "usage: autopilot.py done [-h] dir"), ask("q2"))
+    assert counts_of(anomalies(repo, path))["承認後に人へ問い"] == 2
+
+
+def test_cli_does_not_close_the_run_at_a_usage_error(repo, tmp_path):
+    path = transcript(tmp_path, *approve_rows(), ask("q1"),
+                      *finish("u1", 'python3 "$P/autopilot.py" block docs/specs/x', USAGE), ask("q2"))
+    assert counts_of(anomalies(repo, path))["承認後に人へ問い"] == 2
+
+
+def test_cli_keeps_the_earlier_done_when_a_later_done_only_printed_the_usage(repo, tmp_path):
+    path = transcript(tmp_path, *approve_rows(), ask("q1"), *finish("d1", DONE_FORMS[0]), ask("q2"),
+                      *finish("u1", "python3 $A done", USAGE), ask("q3"))
+    assert counts_of(anomalies(repo, path))["承認後に人へ問い"] == 1
+
+
+def test_cli_still_closes_the_run_at_a_done_that_failed_with_an_error(repo, tmp_path):
+    path = transcript(tmp_path, *approve_rows(), ask("q1"), *finish("d1", DONE_FORMS[0], "ERROR: R1 の証拠が無い"), ask("q2"))
+    assert counts_of(anomalies(repo, path))["承認後に人へ問い"] == 1
+
+
+def test_done_does_not_count_an_agent_of_another_plugin_as_one_that_ran_in_the_background(repo, tmp_path):
+    path = transcript(tmp_path)
+    d = approved(repo)
+    prompt_with_transcript(repo, path)
+    with path.open("a", encoding="utf-8") as f:
+        for row in launch_as("g1", "debug-and-review:independent-reviewer", True, "r1", ago=-2):
+            f.write(json.dumps(row, ensure_ascii=False) + "\n")
+    make_done(repo, d)
+    r = run(repo, "done", str(d))
+    assert r.returncode == 0 and "異常: なし" in r.stdout, r.stdout
+
+
+# --- 評価役の 2 巡目の指摘: help・usage の判定は done・block の文と、その実行の出力にだけ当てる（#207） ---
+
+@pytest.mark.parametrize("command, text", [
+    ('python3 "$P/autopilot.py" block docs/specs/x --req R1 --reason x --evidence y; python3 "$P/autopilot.py" --help 2>&1 | head -30',
+     "blocked: R1 x\nusage: autopilot.py [-h] {approve,done,block} ..."),
+    ("python3 $A done $D | tail -5; du -h docs", "ERROR: x"),
+    ("python3 $A done $D && ls -h", "done: 承認から 12.0 分\nusage: ls [-h]"),
+    ("python3 $A block $D --req R1 --reason x --evidence y || grep --help\npython3 $A --help", "ERROR: x"),
+])
+def test_cli_closes_the_run_when_the_help_is_in_another_statement_than_done_or_block(repo, tmp_path, command, text):
+    path = transcript(tmp_path, *approve_rows(), ask("q1"), *finish("d1", command, text), ask("q2"))
+    assert counts_of(anomalies(repo, path))["承認後に人へ問い"] == 1
+
+
+# --- 評価役の 3 巡目の指摘: 控えを取り消すのは、autopilot.py の done・block の使い方の行だけ（#207） ---
+
+TOP_USAGE = "usage: autopilot.py [-h]\n                    {init,done,status,approve,block,anomalies} ..."
+GREP_USAGE = "usage: grep [-abcdDEFGHhIiJLlMmnOopqRSsUVvwXxZz] [-A num] [-B num] [-C[num]]"
+
+
+@pytest.mark.parametrize("command, text, asks", [
+    # 出力を切った done の後ろの文で、autopilot.py のトップレベルの help を見る（done の行は tail で切れている）
+    ('python3 "$P/autopilot.py" done docs/specs/x | tail -5; python3 "$P/autopilot.py" --help 2>&1 | head -30',
+     f"  R1: pass\n  R2: pass\nPR: #1\n次: マージ\n\n{TOP_USAGE}", 1),
+    # 出力を切った block の後ろの文で、別の道具の help を見る
+    ("python3 $A block $D --req R1 --reason x --evidence y 2>&1 | tail -1; grep --help", f"  R1: x\n{GREP_USAGE}", 1),
+    # 改行で続けた block の help は、block の使い方の行で取り消す
+    ("python3 $A block \\\n  --help", "usage: autopilot.py block [-h] --req REQ --reason REASON --evidence EVIDENCE\n                          dir", 2),
+    # 使い方を誤った done は、後ろの文が別の道具の usage を出しても、done の使い方の行で取り消す
+    ("python3 $A done 2>&1; grep --help",
+     f"usage: autopilot.py done [-h] dir\nautopilot.py done: error: the following arguments are required: dir\n{GREP_USAGE}", 2),
+])
+def test_cli_cancels_the_close_only_at_the_usage_line_of_autopilot_done_or_block(repo, tmp_path, command, text, asks):
+    path = transcript(tmp_path, *approve_rows(), ask("q1"), *finish("d1", command, text), ask("q2"))
+    assert counts_of(anomalies(repo, path))["承認後に人へ問い"] == asks
+
+
+# --- 評価役の 4 巡目の指摘: 同じ Bash の help の文が出した使い方の行の分は、控えの取り消しに数えない（#207） ---
+
+DONE_HELP = "usage: autopilot.py done [-h] dir\n\npositional arguments:\n  dir"
+BLOCK_HELP = "usage: autopilot.py block [-h] --req REQ --reason REASON --evidence EVIDENCE\n                          [--no-rollback NO_ROLLBACK] [--outside]"
+
+
+@pytest.mark.parametrize("command, text, asks", [
+    # 出力を切った done の後ろの文で、done の help を見る（done の行は tail で切れている）
+    ('python3 "$P/autopilot.py" done docs/specs/x | tail -5; python3 "$P/autopilot.py" done --help',
+     f"  R1: pass\n  R2: pass\nPR: #1\n次: マージ\n\n{DONE_HELP}", 1),
+    # 先に done の help を見てから、出力を切った done を回す
+    ('python3 "$A" done --help | head -3; python3 "$A" done $D | tail -5', f"{DONE_HELP}\n  R1: pass\nPR: #1\n次: マージ", 1),
+    # 手元の実物 1 件の並び: block の help の後の block が --req 抜けで使い方を誤る（使い方の行が help の文の数より多い）
+    ('python3 "$A" block --help | head -2; python3 "$A" block $D --reason x --evidence y', f"{BLOCK_HELP}\n{USAGE}", 2),
+])
+def test_cli_cancels_the_close_only_at_more_usage_lines_than_the_help_statements(repo, tmp_path, command, text, asks):
+    path = transcript(tmp_path, *approve_rows(), ask("q1"), *finish("d1", command, text), ask("q2"))
+    assert counts_of(anomalies(repo, path))["承認後に人へ問い"] == asks
+
+
+# --- 評価役の承認し直しの後の 1 巡目の指摘: 窓を閉じても、走っている agent の間の人の発言は問いに数えない（#207） ---
+
+@pytest.mark.parametrize("again", [
+    approve_again("ap2"),
+    [tool("Bash", {"command": 'python3 "$P/autopilot.py" approve docs/specs/x --by OK'}, tid="ap2"), result("ap2", "approved: 予算 30 分。ここから自走する")],
+], ids=["次の spec の承認", "同じ spec の承認し直し"])
+def test_cli_does_not_count_the_human_while_an_agent_launched_before_the_next_approve_still_runs(repo, tmp_path, again):
+    path = transcript(tmp_path, *approve_rows(), *launched_as("g1", True), reply("実装役が進めています"), *again,
+                      reply("承認を受けて続けます"), say("並列で進めて"))
+    agent_rows(path, "a1", 0)
+    assert counts_of(anomalies(repo, path))["承認後に人へ問い"] == 0
+
+
+def test_cli_counts_the_human_after_the_approve_when_the_agent_launched_before_it_has_already_ended(repo, tmp_path):
+    path = transcript(tmp_path, *approve_rows(), *launched_as("g1", True), reply("実装役が進めています"), *approve_again("ap2"),
+                      reply("承認を受けて続けます"), say("並列で進めて"))
+    agent_rows(path, "a1", 3600)
+    assert counts_of(anomalies(repo, path))["承認後に人へ問い"] == 1

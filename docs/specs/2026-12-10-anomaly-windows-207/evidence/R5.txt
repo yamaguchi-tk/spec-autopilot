@@ -1,0 +1,14 @@
+- commit: 40b2b56dce82c8eb0119e488cd773cba62d4bdfa
+
+$ python3 .autopilot-qa/check.py --real  （R5 の分。6 巡目。_close が spec_agents・running を残すようになった後）
+R5 pass
+$ python3 plugins/spec-autopilot/scripts/autopilot.py anomalies .autopilot-qa/work/r5/proj/sess.jsonl
+.autopilot-qa/work/r5/proj/sess.jsonl: 空の turn の block 0、裏で走った agent 2、承認後に人へ問い 0、待ちの poll 0
+# R5 窓 2 つで spec-autopilot の agent 2（裏 1・前景の明示なし 1）と independent-reviewer 1（tip）: 期待 裏で走った agent 2、実際 2
+# R5 independent-reviewer が窓をまたいで走る間の発言（tip）: 期待 承認後に人へ問い 0、実際 0
+$ python3 <base・前の巡の tip・tip の autopilot.py> anomalies <手元の approve を含む transcript 519 本>
+# base : {'空の turn の block': 52, '裏で走った agent': 745, '承認後に人へ問い': 317, '待ちの poll': 100}
+# prev : {'空の turn の block': 69, '裏で走った agent': 774, '承認後に人へ問い': 261, '待ちの poll': 180}
+# tip  : {'空の turn の block': 69, '裏で走った agent': 774, '承認後に人へ問い': 261, '待ちの poll': 180}
+# 裏で走った agent は前の巡の tip と tip で同じ（窓をまたいで二重に数えない）
+cmd: state.json の regression（40b2b56dce82c8eb0119e488cd773cba62d4bdfa）を tip と照合して回帰テストを省いた（exit 0・passed 341・failed 0・error 0）

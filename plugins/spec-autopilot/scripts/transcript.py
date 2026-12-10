@@ -20,6 +20,17 @@ _LOOP = re.compile(r"\b(until|while)\b")
 _LOOP_SLEEP = re.compile(r"\bsleep\s+\d")  # _LOOP の後ろから探す（間を正規表現でつなぐと command の長さの 2 乗の時間がかかる）
 _SLEEP_SEC = re.compile(r"(?:^|[;&|(]\s*|\bdo\s+)sleep\s+(\d+)")
 _LONE_SLEEP = re.compile(r"[ \t]*sleep[ \t]+[0-9]+[ \t]*")
+# done・block を回した Bash のコマンド（done の出力は `| tail` などで切れるので、必ず残るコマンドの行で窓の終わりを取る。
+# 間は空白とタブだけ: 改行をまたぐ shell の loop の終わりの done に当てない）
+_FINISH_CMD = re.compile(r"(?:autopilot\.py|\$\{?\w+\}?)[\"']?[ \t]+(?:done|block)[ \t]")
+_HELP_ARG = re.compile(r"(?:^|\s)(?:-h|--help)(?=\s|$)")  # help を見ただけの done・block の文は、done・block を回していない
+_STATEMENT_END = re.compile(r";|&&|\||\n")  # done・block の文の終わり（引用符の中を消した後に当てる）
+# autopilot.py 自身が出す done・block の使い方の行（help と使い方の誤り）。同じ Bash のほかの文が出すトップレベルの
+# `usage: autopilot.py [-h]` と、ほかの道具の usage は見ない。help の付いた done・block の文は 1 本ずつ出すので、その数より多いときだけ、
+# 使い方を誤って done・block が回らなかったとみなす
+_USAGE_OUT = re.compile(r"^usage: autopilot\.py (?:done|block)\b", re.M)
+_FINISHED_OUT = re.compile(r"done: 承認から|blocked: R")  # done・block が回った出力（後ろの文の usage では取り消さない）
+SPEC_AGENT_PREFIX = "spec-autopilot:"  # 「裏で走った agent」に数える agent（ほかの plugin・skill の agent は、起動の仕方をその手順が決める）
 _QUESTION_TAIL = "*_)）」』"  # 問いの末尾の ？・? の後ろに付く強調・括弧（空白は str.isspace で落とす。選択肢の箇条書きが続く問い・code block で終わる本文は拾わない）
 _NOT_HUMAN = ("<", "Stop hook feedback", "This session is being continued", "[Request interrupted",
               "Another Claude session sent a message")
@@ -77,10 +88,35 @@ def transcript_lines(path, deadline=None):
             yield raw.rstrip(b"\n").decode("utf-8", errors="replace")
 
 
+def _unquoted(cmd):
+    """引用符（'…'・"…"）の中を空白に置き換える。閉じない引用符はそのまま残す。1 文字ずつ 1 回だけ読む。"""
+    out, i, n = [], 0, len(cmd)
+    while i < n:
+        c = cmd[i]
+        if c == "\\":
+            out.append(cmd[i:i + 2])
+            i += 2
+        elif c in "'\"":
+            j = i + 1
+            while j < n and cmd[j] != c:
+                j += 2 if c == '"' and cmd[j] == "\\" else 1
+            if j < n:
+                out.append(" " * (j + 1 - i))
+                i = j + 1
+            else:
+                out.append(c)
+                i += 1
+        else:
+            out.append(c)
+            i += 1
+    return "".join(out)
+
+
 def _polls(inp):
     cmd = inp.get("command") if isinstance(inp.get("command"), str) else ""
     if inp.get("run_in_background") is True and _LONE_SLEEP.fullmatch(cmd):  # 起こし直しの timer（手順の例外）は数えない
         return False
+    cmd = _unquoted(cmd)  # 引用符の中の sleep・until・while は、待つコマンドではなく文字列
     loop = _LOOP.search(cmd)
     return bool(loop and _LOOP_SLEEP.search(cmd, loop.end())) or any(int(m.group(1)) >= POLL_SEC for m in _SLEEP_SEC.finditer(cmd))
 
@@ -158,10 +194,31 @@ def _tool_use(st, b):
     st["tools"] += 1
     if bid and b.get("name") in ("Agent", "Task"):  # 手順の C は前景で起動して結果を読むと約束する
         st["agents"][bid] = inp.get("run_in_background") in (False, "false")  # 前景を明示したか（Desktop は文字列で残す）
+        if str(inp.get("subagent_type") or "").startswith(SPEC_AGENT_PREFIX):
+            st["spec_agents"].add(bid)  # 走る間の人の発言は、どの型の agent でも数えないが、裏で走った agent に数えるのはこの型だけ
     if b.get("name") == "AskUserQuestion":
         st["counts"]["承認後に人へ問い"] += 1
     elif b.get("name") == "Bash" and _polls(inp):
         st["counts"]["待ちの poll"] += 1
+    cmd = str(inp.get("command", ""))
+    if st["since"] is None and b.get("name") == "Bash" and bid and _runs_finish(cmd):
+        st["marks"][bid] = dict(st["counts"])  # この自走の終わり。失敗して回し直したら、最後のもので閉じる。結果が使い方の出力なら取り消す
+        st["helps"][bid] = _finish_helps(cmd).count(True)
+
+
+def _runs_finish(cmd):
+    """コマンドに、help の引数の無い done・block の文があるか。"""
+    return False in _finish_helps(cmd)
+
+
+def _finish_helps(cmd):
+    """コマンドの done・block の文（当たった位置から次の ;・&&・||・|・改行まで）ごとに、help の引数が付いているかを並べる。"""
+    bare = _unquoted(cmd)  # 長さを変えないので、cmd の位置で読める
+    out = []
+    for m in _FINISH_CMD.finditer(cmd):
+        end = _STATEMENT_END.search(bare, m.end())
+        out.append(bool(_HELP_ARG.search(bare[m.end():end.start() if end else len(bare)])))
+    return out
 
 
 def _asks(text):
@@ -207,16 +264,29 @@ def _assistant(st, m, content):
 
 def _ran_in_background(st, r, status, tid):
     """前景のはずの agent が裏で走ったか。Desktop は前景を明示しても必ず裏で走らせるので、明示したものは数えない。"""
-    return bool(st["on"] and tid in st["agents"] and status == "async_launched"
+    return bool(st["on"] and tid in st["spec_agents"] and status == "async_launched"
                 and not (st["agents"][tid] and r.get("entrypoint") == "claude-desktop"))
 
 
+def _close(st):
+    """今の窓の件数（done・block のコマンドで控えたものがあれば控え）を total に足し、窓ごとの状態を空にする。
+    前の自走の本文の問い・確認待ちは、次の自走に持ち越さない。走っている agent（running・agents・spec_agents）は、窓を閉じても
+    走っているので残す（次の窓の間の人の発言も、終わりの知らせまでは問いへの返事ではない）。"""
+    for k, v in (next(reversed(st["marks"].values()), None) or st["counts"]).items():
+        st["total"][k] += v
+    st.update(counts=dict.fromkeys(ANOMALY_KINDS, 0), marks={},
+              tools=0, streak=0, waiting=False, ended=False, asked=False)
+
+
 def _own_output(st, body, since):
-    """autopilot.py の出力 1 件を読む。done の出力なら True。"""
+    """autopilot.py の出力 1 件を読む。since があるとき、done の出力なら True。
+    since が無いときは、窓の中の approve の出力で窓を閉じて新しい窓を開き、done の出力では返さない（窓の終わりは done・block のコマンドの行）。"""
     if not st["on"]:
         st["on"] = since is None and bool(APPROVED_OUT.search(body))
+    elif since is None and APPROVED_OUT.search(body):
+        _close(st)
     elif DONE_OUT.search(body):
-        return True
+        return since is not None
     elif WAIT_OUT.search(body):
         st["waiting"] = True
     elif RESUME_OUT.search(body):
@@ -225,9 +295,11 @@ def _own_output(st, body, since):
 
 
 def _tool_results(st, r, content, since):
-    """tool の結果の行を読む。done の出力を見たら True。"""
+    """tool の結果の行を読む。since があるとき、done の出力を見たら True。"""
     res = r.get("toolUseResult") if isinstance(r.get("toolUseResult"), dict) else {}
     for tid, body in _results(content):
+        if tid in st["marks"] and len(_USAGE_OUT.findall(body)) > st["helps"][tid] and not _FINISHED_OUT.search(body):
+            del st["marks"][tid]  # help の文の分を超える使い方の行は、done・block の使い方の誤り。done・block は回っていない
         if _ran_in_background(st, r, res.get("status"), tid):
             st["counts"]["裏で走った agent"] += 1
         agent = res.get("agentId") if tid in st["agents"] and res.get("status") == "async_launched" else (
@@ -266,12 +338,21 @@ def _finish(st, r):
     st["running"] -= ended
 
 
+def _agent_file(st, name):
+    """subagent の記録のファイル。transcript と同じ session id のディレクトリに無ければ、同じ project の別の session id の
+    ディレクトリから探す（host は agent の記録を、別の session id のディレクトリに書くことがある）。どこにも無ければ同じ session id の側の path。"""
+    own = st["subagents"] / name
+    if st.get("project") and not own.exists():
+        return next(iter(sorted(st["project"].glob(f"*/subagents/{name}"))), own)
+    return own
+
+
 def _finished_at(st, agent):
     """meta.json の finished が真なら、それを書いた時刻（meta.json の mtime）。起動・再開より前のものと、途中の完了の知らせが
     最後に届いた agent のもの（host は途中でも finished を書く）は終わりとみなさず None。stop.py の _running と同じ扱い。"""
     if agent in st["interim"]:
         return None
-    meta = st["subagents"] / f"agent-{agent}.meta.json"
+    meta = _agent_file(st, f"agent-{agent}.meta.json")
     try:
         d = stages.loads(meta.read_text(encoding="utf-8"), "meta.json")
         at = meta.stat().st_mtime
@@ -287,7 +368,7 @@ def _last_row(st, agent):
     if agent not in st["rows"]:
         last = None
         try:
-            for line in transcript_lines(st["subagents"] / f"agent-{agent}.jsonl", st["deadline"]):
+            for line in transcript_lines(_agent_file(st, f"agent-{agent}.jsonl"), st["deadline"]):
                 try:
                     row = stages.loads(line, "transcript")
                 except ValueError:
@@ -347,13 +428,16 @@ def _human(st, r, content):
 
 
 def anomalies(path, since=None, deadline=None, asks=None):
-    """型ごとの件数を返す。since（epoch）があればその時刻から、無ければ transcript の中の approve の出力から、
-    done の出力までを数える。approve が見つからなければ None。subagent の行は数えない。読めなければ例外を投げる。
+    """型ごとの件数を返す。since（epoch）があればその時刻から done の出力までを数える。無ければ transcript の中の
+    spec ごとの自走の間（approve の出力から、その spec の done・block のコマンドまで。無ければ次の approve か終わりまで）を数えて足す。
+    approve が見つからなければ None。subagent の行は数えない。読めなければ例外を投げる。
     deadline を過ぎたら Overdue を投げる（途中までの件数は返さない）。asks（dict）を渡すと、人の発言のうち数えたもの（counted）と、
     裏の agent が走っていたので数えなかったもの（alive）の時刻（epoch）の並びを、その dict に入れる。"""
     asks = {} if asks is None else asks
     asks.update(counted=[], alive=[])
-    st = {"counts": dict.fromkeys(ANOMALY_KINDS, 0), "on": False, "own": {}, "agents": {},
+    st = {"counts": dict.fromkeys(ANOMALY_KINDS, 0), "total": dict.fromkeys(ANOMALY_KINDS, 0), "marks": {}, "since": since,
+          "helps": {},  # done・block のコマンドの id ごとの、help の付いた done・block の文の数
+          "on": False, "own": {}, "agents": {}, "spec_agents": set(), "project": Path(path).parent,
           "tools": 0, "streak": 0,
           "waiting": False,  # wait（1 操作ごとの確認）から resume までの人の返事は、問いに数えない
           "asks": asks, "deadline": deadline, "started": {}, "interim": {}, "rows": {},  # 起動・再開と途中の完了の時刻、subagent の transcript の最後の行の時刻
@@ -371,10 +455,13 @@ def anomalies(path, since=None, deadline=None, asks=None):
             _assistant(st, m, content)
         elif r.get("type") == "user":  # Stop hook の押し返しは isMeta の行で届くので、ここでは落とさない
             if _tool_results(st, r, content, since):
-                return st["counts"]
+                break
             if st["on"] and not _results(content):
                 _human(st, r, content)
-    return st["counts"] if st["on"] else None
+    if not st["on"]:
+        return None
+    _close(st)
+    return st["total"]
 
 
 def done_anomalies(s, path):
