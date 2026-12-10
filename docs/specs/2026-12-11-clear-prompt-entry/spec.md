@@ -8,33 +8,36 @@
 依頼文に書いた許可を、人の発言の原文と照合できたときだけ、その返事の代わりに数える。人が直接打った依頼も、親が人の言葉をそのまま渡した依頼も、条件がそろっていれば夜に止まらない。人は写しを照合する案（「1: 写しを照合する」）を選んだ。
 
 ## 要件
-- R1: 壁打ち中の spec の最初の承認（`autopilot.py approve --by-advisor`）で、`## 依頼の許可` の行（`- QA の書き込み先: 「<原文>」`・`- デプロイの起動: 「<原文>」`・`- ロールバック: 「<原文>」`・`- iac: 「<原文>」`）の原文が、人の発言の中にそのまま含まれるとき、approve はその行と同じ種類の人の返事を求める ERROR を出さず、相談役 2 段の記録の確かめに進む。人の発言は、このセッションの transcript の origin が human の行と、同じ設定の置き場（CLAUDE_CONFIG_DIR か ~/.claude）の projects の下で 7 日以内に更新された transcript の origin が human の行の本文とする。
-- R2: R1 の原文が人の発言に見つからないとき（agent が書いた文、親の agent が書き足した文、8 字に満たない原文、transcript を読めないとき）、approve は今と同じ ERROR で人の返事を求め、見つからなかった行を ERROR の文に書く。
+- R1: 壁打ち中の spec の最初の承認（`autopilot.py approve --by-advisor`）で、`## 依頼の許可` の行（`- QA の書き込み先: 「<原文>」`・`- デプロイの起動: 「<原文>」`・`- ロールバック: 「<原文>」`・`- iac: 「<原文>」`）の原文が、人の発言（このセッションの人の発言と、親セッションの人の発言）の中にそのまま含まれるとき、approve はその行と同じ種類の人の返事を求める ERROR を出さず、相談役 2 段の記録の確かめに進む。
+- R2: R1 の原文が人の発言に見つからないとき（agent が書いた文、親の agent が書き足した文、8 字に満たない原文、人の発言を読めないとき）、approve は今と同じ ERROR で人の返事を求め、見つからなかった行を ERROR の文に書く。
 - R3: approve が R1 で人の返事の代わりに数えたとき、approve の出力は、数えた行の種類と、原文が見つかった transcript のファイル名を NOTE に出す。
 
 ## 非目標
 - 未確認の前提（`## 前提` の `  - 未確認:` の行）を依頼の許可で通すこと。依頼文は事実を確かめないので、今のまま人の返事を求める（運用の前提は、今も `  - 人の発言:` で出どころを引ける）
 - block の後の承認し直し・軽量フロー・目的の spec の子の承認の門（今のまま）
 - 利用者の CLAUDE.md が 1 操作ごとの確認を求める操作（`terraform apply` など）を、実行のときに人に聞くこと（今のまま。この spec が変えるのは最初の承認の門だけ）
+- 承認の行為そのもの（相談役 2 段）を省くこと。人の「投入した指示が明確であれば承認行為自体も不要になる」は、依頼文がそろっていれば人の承認を要らなくすることと読み、相談役 2 段の承認は人を止めないので残す
+- spec を複数に刻む運用の見直し（PR #441・#447 で、L も 1 本の spec にし、分けるのは PR だけにした）
 - 引いた原文が、その spec の行と同じ意味かを機械で確かめること（相談役 2 段が spec と原文を読んで確かめる）
 - transcript のファイルを agent が書き換えることを防ぐこと（同じ権限のファイルなので plugin の中では閉じられない。今の人の発言の門と同じ限界）
 
 ## 影響範囲
 - 変える: plugins/spec-autopilot/scripts/light_rules.py:166-174（first_errors）
   - メモ: 依頼の許可の行を読み、照合の関数（引数で受ける）が通した種類の ERROR を外す。light_rules は stages・deploy のほかを import しない層なので、照合の関数は呼び出し側から渡す
-- 変える: plugins/spec-autopilot/scripts/autopilot.py:1075-1077（advisor_gate_errors）
-  - メモ: autopilot.py は 1499 行。行を増やさず、first_errors に照合の関数を渡す
+- 変える: plugins/spec-autopilot/scripts/autopilot.py:1075-1110（advisor_gate_errors、cmd_approve）
+  - メモ: autopilot.py は 1499 行で、目安は 1500 行。照合と NOTE の文の組み立ては heard.py に置き、autopilot.py は既存の行の中で first_errors に照合の関数を渡し、NOTE を warnings に足す。1500 行を超えるなら、受け渡しも heard.py に出す
 - 新規: plugins/spec-autopilot/scripts/heard.py
   - メモ: 原文が人の発言にあるかを確かめる関数。transcript の読み方は autopilot._human_row と transcript.transcript_lines を使う
 - 変える: plugins/spec-autopilot/templates/spec.md:1（全体）
   - メモ: `## 依頼の許可` の節の書き方をコメントで足す
 - 変える: plugins/spec-autopilot/references/stages/b-agree.md:17（全体）
-- 呼び出し元: plugins/spec-autopilot/scripts/autopilot.py:1093
+  - メモ: b-agree.md と templates/spec.md には字数の上限がある（tests/context-budget.json:36・43）。超えるなら文を縮め、上げるなら理由を PR 本文に書く
+- 呼び出し元: plugins/spec-autopilot/scripts/autopilot.py:1092
 - 別の実装: plugins/spec-autopilot/scripts/said.py:22-49
 - 同じ入力: 人の発言
 - 手本: plugins/spec-autopilot/tests/test_said.py:1
 - 手本: plugins/spec-autopilot/tests/test_advisor_approval.py:656
-- 回帰テスト: python3 -m pytest plugins/spec-autopilot/tests/test_advisor_approval.py plugins/spec-autopilot/tests/test_said.py plugins/spec-autopilot/tests/test_light.py plugins/spec-autopilot/tests/test_import_layers.py plugins/spec-autopilot/tests/test_consent.py -q -n auto
+- 回帰テスト: python3 -m pytest plugins/spec-autopilot/tests/test_advisor_approval.py plugins/spec-autopilot/tests/test_said.py plugins/spec-autopilot/tests/test_light.py plugins/spec-autopilot/tests/test_import_layers.py plugins/spec-autopilot/tests/test_consent.py plugins/spec-autopilot/tests/test_context_budget.py -q -n auto
 
 ## 変えない挙動
 - 依頼の許可の節が無い spec の最初の承認は、今と同じ 4 つの形で人の返事を求める: plugins/spec-autopilot/tests/test_advisor_approval.py
@@ -53,14 +56,14 @@
 - 前提: 対話のセッションで人が打った行は、transcript に origin の kind が human で残り、agent の報告・知らせは別の kind で残る。transcript は同じ設定の置き場の projects/<project>/<session>.jsonl にあり、subagent の transcript は <session>/subagents/ の下に分かれる
   - コマンド: `python3 で、このセッションの transcript の user 行と queued_command の origin を数えた` → 人が打った行は kind が human、subagent の報告は kind が peer、background の知らせは kind が task-notification
   - コマンド: `grep -rl で、人の発言の句を含む transcript を projects の下から探した` → 句は人が打った session の <session>.jsonl と、その句を prompt で受けた subagent の <session>/subagents/*.jsonl にあった
-  - path: plugins/spec-autopilot/scripts/autopilot.py:217-226（find_transcript が同じ置き場の projects/*/<session>.jsonl を引く）
+  - path: plugins/spec-autopilot/scripts/autopilot.py:217-228（find_transcript が同じ置き場の projects/*/<session>.jsonl を引く）
 - 前提: light_rules は stages・deploy のほかを import しない
   - path: plugins/spec-autopilot/tests/test_import_layers.py:268-274
 - 普通のやり方: 許可の出どころを、利用者の書いた文ではなく、host が書く記録（transcript の origin）で確かめる（この repo の人の発言の門と同じ）
 - 過去: 運用の前提は `  - 人の発言: 「<原文>」` で出どころを引けるが、原文が人の発言にあるかは機械で確かめていない（plugins/spec-autopilot/scripts/premises.py:44）
 
 ## 作り方
-spec に `## 依頼の許可` の節を足し、許可の種類ごとに人の原文を 1 行で引く。最初の承認の門（first_errors）は、原文が人の発言の記録にそのまま見つかった種類の ERROR を外す。照合は新しい heard.py が、このセッションと、同じ置き場の 7 日以内の transcript の origin が human の行で行う（docs/adr/2026-12-11-clear-prompt-entry.md）。
+spec に `## 依頼の許可` の節を足し、許可の種類ごとに人の原文を 1 行で引く。最初の承認の門（first_errors）は、原文が人の発言の記録にそのまま見つかった種類の ERROR を外す。照合は新しい heard.py が行う。人の発言は、このセッションの transcript と、同じ設定の置き場（CLAUDE_CONFIG_DIR か ~/.claude）の projects/*/*.jsonl のうち 7 日以内に更新された transcript（親セッションを含む。subagents の下は読まない）の、origin が human の行の本文とする。本文の集め方は said.collect を使い、読めない transcript は飛ばす。このセッションの transcript を読めないときは、人の発言を読めないものとして扱う（docs/adr/2026-12-11-clear-prompt-entry.md）。
 
 ## 要件と作り方
 | 要件 | 作り方 | 満たすか |
