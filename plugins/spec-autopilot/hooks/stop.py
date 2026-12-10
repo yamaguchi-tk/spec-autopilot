@@ -526,7 +526,7 @@ def question_demand(autopilot, payload, deadline=None):
                  + ([] if len(kinds) == 1 and kinds[0] in QUESTION_KINDS else
                     ["`問いの種類:` の行が 1 つで、値が「" + "」「".join(QUESTION_KINDS) + "」のどれかの形にする"])
                  + ([] if any(x.startswith("背景:") and len(x) > len("背景:") for x in rows) else
-                    ["`背景:` の行に、問う理由になった出来事を書く（子の番号・要件の番号などの内部の呼び名には、同じ行で何を指すかを添える）"])
+                    ["`背景:` の行に、問う理由になった出来事を書く（要件の番号などの内部の呼び名には、同じ行で何を指すかを添える）"])
                  + ([] if any(x.startswith("推奨:") and len(x) > len("推奨:") for x in rows) else ["`推奨:` の行を書く"]))
         if not lacks:
             return None
