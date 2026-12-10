@@ -1,0 +1,14 @@
+- commit: 4bc280e41fe3dd12b9fcfc389a363b3d9b113885
+
+$ .venv/bin/python3 .autopilot-qa/check421.py
+  R5.own-old-other-new: base=1 tip=0
+  R5.own-old-only: base=1 tip=1
+  R5.own-new-only: base=0 tip=0
+R5 pass
+
+$ .venv/bin/python3 -m pytest plugins/spec-autopilot/tests/test_agent_file_421.py -n0 -v
+plugins/spec-autopilot/tests/test_agent_file_421.py::test_anomalies_does_not_count_the_human_while_the_newest_record_under_another_session_id_is_being_written PASSED
+============================== 13 passed in 1.93s ==============================
+
+$ .venv/bin/python3 -m pytest plugins/spec-autopilot/tests/test_anomalies.py::test_cli_reads_the_subagent_record_kept_under_another_session_id plugins/spec-autopilot/tests/test_anomalies.py::test_cli_reads_the_finished_meta_kept_under_another_session_id -q -n0
+（上の R2 の実行に含めた。20 passed in 7.77s）

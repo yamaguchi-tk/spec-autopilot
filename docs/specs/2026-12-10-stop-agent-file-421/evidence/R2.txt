@@ -1,0 +1,26 @@
+- commit: 4bc280e41fe3dd12b9fcfc389a363b3d9b113885
+
+$ .venv/bin/python3 .autopilot-qa/check421.py
+  R2.sess.running: base='timer' tip='timer'
+  R2.sess.old: base=None tip=None
+  R2.sess.finished: base=None tip=None
+  R2.sess.interim: base='timer' tip='timer'
+  R2.sess.none: base=None tip=None
+  R2.sess.nometa: base=None tip=None
+  R2.sess.badmeta: base=None tip=None
+  R2.sess.listmeta: base=None tip=None
+  R2.elsewhere.running: base=None tip='timer'
+  R2.elsewhere.old: base=None tip=None
+  R2.elsewhere.finished: base=None tip=None
+  R2.elsewhere.interim: base=None tip='timer'
+  R2.elsewhere.none: base=None tip=None
+  R2.elsewhere.nometa: base=None tip=None
+  R2.elsewhere.badmeta: base=None tip=None
+  R2.elsewhere.listmeta: base=None tip=None
+R2 pass
+
+$ .venv/bin/python3 -m pytest plugins/spec-autopilot/tests/test_agent_file_421_same_side.py plugins/spec-autopilot/tests/test_autopilot.py::test_stop_hook_asks_for_a_timer_while_an_agent_runs plugins/spec-autopilot/tests/test_autopilot.py::test_stop_hook_blocks_when_the_agent_transcript_is_stale plugins/spec-autopilot/tests/test_autopilot.py::test_stop_hook_blocks_when_the_host_marked_the_agent_finished plugins/spec-autopilot/tests/test_anomalies.py::test_cli_reads_the_subagent_record_kept_under_another_session_id plugins/spec-autopilot/tests/test_anomalies.py::test_cli_reads_the_finished_meta_kept_under_another_session_id -q -n0
+....................                                                     [100%]
+20 passed in 7.77s
+
+cmd: state.json の regression（4bc280e41fe3dd12b9fcfc389a363b3d9b113885）を tip と照合して回帰テストを省いた（exit 0・passed 758・failed 0・error 0）
