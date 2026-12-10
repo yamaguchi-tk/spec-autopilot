@@ -21,4 +21,4 @@
 - ファイルの移動は、移動元と移動先の 2 つの変えたファイルに数える（移動元が消えたことを見落とさないため。テストや `docs/` の下への移動も、移動元のコードは数える）
 - 変えたファイルが 1 つで、呼び出し元と別の実装が合わせて 2 つまでなら S、6 つ以上なら L、ほかは M
 - `- 大きさ:` が数えた大きさより小さいと、lint は NOTE を出して通す（phase が discovery の申告 S だけは ERROR。承認の前に試作が要るため）。承認の後に `- 大きさ:` の行を数えた大きさに直しても承認し直しにならない
-- L でも lint・承認・着手は止めず、stacked PR に分ける NOTE を出す（spec は 1 本のまま。PR は `stages/c-build.md` の C の 5 で分ける。軽量フローは S・M だけ〔`stages/light.md`〕）
+- L でも lint・承認・着手は止めず、stacked PR に分ける NOTE を出す（spec は 1 本のまま。PR は `references/stages/c-build.md` の C の 5 で分ける。軽量フローは S・M だけ〔`references/stages/light.md`〕）
