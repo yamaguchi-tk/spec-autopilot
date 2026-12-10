@@ -1,0 +1,55 @@
+- commit: 4e4924f9
+
+$ .venv/bin/python3 .autopilot-qa/check.py  # 一時の git repo（.autopilot-qa/tmp の下）で base f9183486・#441 の前 0db5b75c と tip を同じ手順で比べる。R3 の部分
+$ autopilot.py approve docs/specs/2026-12-11-game --by 直した --by-advisor  # f9183486: 軽量 S で承認→block→影響範囲を数えた L に広げ、申告 M
+--- f9183486: exit 0
+dispatch を引き継がなかった: 前の巡に dispatch が無い
+NOTE: 大きさが L になった。PR は 1 本にせず、呼び出しの関係でまとまるファイルの塊ごとに stacked PR に分ける（申告 M・数えた大きさ L（変える 6・呼び出し元 1・別の実装 0））
+approved: 予算 30 分。ここから自走する
+$ autopilot.py approve docs/specs/2026-12-11-game --by 直した --by-advisor  # tip: 軽量 S で承認→block→影響範囲を数えた L に広げ、申告 M
+--- tip: exit 1
+ERROR: 軽量フローは数えた大きさが M 以下の spec だけで始める（申告 M・数えた大きさ L（変える 6・呼び出し元 1・別の実装 0）。大きさは申告と数えた大きさの大きい方で決める）。合意ありで進める。相談役だけでは承認し直せない（入口と同じ形に限る）。人の返事が要る
+NOTE: 大きさが L になった。PR は 1 本にせず、呼び出しの関係でまとまるファイルの塊ごとに stacked PR に分ける（申告 M・数えた大きさ L（変える 6・呼び出し元 1・別の実装 0））
+R3 pass
+$ autopilot.py approve docs/specs/2026-12-11-game --by 直した --by-advisor  # f9183486: 軽量 S で承認→block→影響範囲を数えた L に広げ、申告 S
+--- f9183486: exit 0
+dispatch を引き継がなかった: 前の巡に dispatch が無い
+NOTE: 大きさが L になった。PR は 1 本にせず、呼び出しの関係でまとまるファイルの塊ごとに stacked PR に分ける（申告 S・数えた大きさ L（変える 6・呼び出し元 1・別の実装 0））
+approved: 予算 30 分。ここから自走する
+$ autopilot.py approve docs/specs/2026-12-11-game --by 直した --by-advisor  # tip: 軽量 S で承認→block→影響範囲を数えた L に広げ、申告 S
+--- tip: exit 1
+ERROR: 軽量フローは数えた大きさが M 以下の spec だけで始める（申告 S・数えた大きさ L（変える 6・呼び出し元 1・別の実装 0）。大きさは申告と数えた大きさの大きい方で決める）。合意ありで進める。相談役だけでは承認し直せない（入口と同じ形に限る）。人の返事が要る
+NOTE: 大きさが L になった。PR は 1 本にせず、呼び出しの関係でまとまるファイルの塊ごとに stacked PR に分ける（申告 S・数えた大きさ L（変える 6・呼び出し元 1・別の実装 0））
+R3 pass
+$ autopilot.py block docs/specs/2026-12-11-game --req R1 --reason x --evidence x; autopilot.py status  # tip: start を壊して数えられなくした
+--- tip block: exit 0
+blocked: R1。人に 1 通で示して返事を待つ（この spec は相談役で承認し直せない）
+--- tip status: exit 0
+<worktree>/.autopilot-qa/tmp/tip/r3-fails/repo/docs/specs/2026-12-11-game: phase=blocked
+承認者: 軽量フロー（人の承認なし）
+人に戻した: R1（x）。人の返事を待ち、返事を受けたら /autopilot の「人に戻るとき」の手順に従う
+次に読む: <worktree>/plugins/spec-autopilot/references/stages/return.md
+R3 pass
+$ autopilot.py check docs/specs/2026-12-11-game --stage pr  # 0db5b75c: 軽量 S の承認の後に `- 大きさ: S` を `- 大きさ: L` に書き換えた
+--- 0db5b75c: exit 1。書き換えで増えた ERROR: ['ERROR: spec.md の要件・QA の方向性・制約などが承認の後に変わった。…']
+$ autopilot.py check docs/specs/2026-12-11-game --stage pr  # tip: 軽量 S の承認の後に `- 大きさ: S` を `- 大きさ: L` に書き換えた
+--- tip: exit 1。書き換えで増えた ERROR: ['ERROR: 軽量フローの run は大きさが S か M の間だけ進める（申告 L）。`autopilot.py block` で記録して人に戻る（合意ありで進めるなら spec を作り直す）']
+R3 pass
+$ autopilot.py check docs/specs/2026-12-11-game --stage pr  # 0db5b75c: 軽量 S の承認の後に、spec を変えず src/g0..g5.js を足した（数えた L）
+--- 0db5b75c: exit 1。差分で増えた ERROR: なし
+$ autopilot.py check docs/specs/2026-12-11-game --stage pr  # tip: 軽量 S の承認の後に、spec を変えず src/g0..g5.js を足した（数えた L）
+--- tip: exit 1。差分で増えた ERROR: なし
+R3 pass
+
+$ bash .autopilot-qa/mut.sh R3 4 plugins/spec-autopilot/scripts/light_rules.py plugins/spec-autopilot/tests/test_light.py::test_check_of_a_light_run_stops_when_the_size_row_is_rewritten_to_l_after_approval  # 変異: light_rules.errors の `not in ("S", "M")` を `not in ("S", "M", "L")` にする
+変異の前: pass
+>       assert r.returncode == 1 and "ERROR" in r.stdout and "大きさ" in r.stdout and "autopilot.py block" in r.stdout, r.stdout + r.stderr
+E       AssertionError: NOTE: 大きさが L になった。…（申告 L・数えていない）
+E         check: OK
+FAILED plugins/spec-autopilot/tests/test_light.py::test_check_of_a_light_run_stops_when_the_size_row_is_rewritten_to_l_after_approval[True]
+FAILED plugins/spec-autopilot/tests/test_light.py::test_check_of_a_light_run_stops_when_the_size_row_is_rewritten_to_l_after_approval[False]
+2 failed in 6.39s
+pytest exit: 1
+（戻した後: .autopilot-qa/*.applied なし、git status に scripts の変更なし）
+
+cmd: state.json の regression（4e4924f90a880fd65233227e27a21ba2ac04574f）を tip と照合して回帰テストを省いた（exit 0・passed 291・failed 0・error 0）
