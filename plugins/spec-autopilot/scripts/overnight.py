@@ -275,7 +275,8 @@ def await_round(a, sha, workflows, started, timeout, gate=None):
     runs = poll(a.kind, a.pr, sha, workflows, gate)
     failed = [r for r in runs if r[1] == "fail"]
     if failed:  # 1 本でも落ちたら、残りを待たずに main を起こす
-        return failed_verdict(failed)
+        result, detail, extra = failed_verdict(failed)
+        return result, detail, extra if a.kind == "deploy" else {}  # ci・review の待ちの記録は変えない
     if all_passed(runs):
         gone = [r[0] for r in runs if r[1] == NOT_STARTED]
         return "success", [r[0] for r in runs if r[1] != NOT_STARTED] + [f"{n}: 起動しなかった" for n in gone], ({"not_started": gone} if gone else {})
