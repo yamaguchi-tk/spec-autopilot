@@ -1,0 +1,41 @@
+- commit: 43ba1ac8
+
+$ .venv/bin/python .autopilot-qa/check_r4.py   # 偽の gh と一時の git repo で await --kind deploy を回す。[prev] は前の巡の tip（93bfd06a）、[base] は d43b9ba2
+22 passed in 57.84s
+  [R4] ok  [tip] 読めない行 '{broken' の後の m2（other の run 無し）: exit 1 stdout='' stderr='.../awaits.jsonl:2 の待ちの記録が読めないので、数えずに止める。行は人が直すか消す（agent が消すと数え漏れる）。autopilot.py block で人に示す（本番が良くないと断られたら、先に戻すか、戻せない理由を --no-rollback に書く）' 元の行が残る=True
+  [R4] ok  [tip] 読めない行 '[1, 2]' の後の m2（other の run 無し）: exit 1 stderr='.../awaits.jsonl:2 の待ちの記録が読めないので、数えずに止める。…' 元の行が残る=True
+  [R4] ok  [tip] 読めない行 '{"result": "success"}' の後の m2（other の run 無し）: exit 1 stderr='.../awaits.jsonl:2 の待ちの記録が読めないので、数えずに止める。…' 元の行が残る=True
+  [R4] ok  [tip] 読めない行 'ÿþ' の後の m2（other の run 無し）: exit 1 stderr='.../awaits.jsonl:2 の待ちの記録が読めないので、数えずに止める。…' 元の行が残る=True
+  [prev] NG  [prev] 読めない行 '{broken' の後の m2（other の run 無し）: exit 2 stdout='await deploy: timeout\n- deploy: ok\n- other: pending' stderr=''
+  [prev] NG  [prev] 読めない行 '[1, 2]' の後の m2（other の run 無し）: exit 2 stdout='await deploy: timeout\n- deploy: ok\n- other: pending' stderr=''
+  [prev] NG  [prev] 読めない行 '{"result": "success"}' の後の m2（other の run 無し）: exit 2 stdout='await deploy: timeout\n- deploy: ok\n- other: pending' stderr=''
+  [prev] NG  [prev] 読めない行 'ÿþ' の後の m2（other の run 無し）: exit 2 stdout='await deploy: timeout\n- deploy: ok\n- other: pending' stderr=''
+  [R4] ok  [tip] 戻しのマージ・読めない行あり・other の run 無し: exit 2 stdout='await deploy: timeout\n- deploy: ok\n- other: pending' stderr='WARN: .../awaits.jsonl:2 の待ちの記録が読めないので、…（戻しのマージの待ちなので止めず、並べた workflow を全部待つ）'
+  [prev] NG  [prev] 戻しのマージ・読めない行あり・other の run 無し: exit 2 stdout='await deploy: timeout\n- deploy: ok\n- other: pending' stderr=''
+  [R4] ok  [tip] merge は今・run 無し: exit 2 stdout='await deploy: timeout\n- deploy: pending\n- other: pending'
+  [R4] ok  [tip] merge 11 分前・ほかの run が in_progress: exit 2 stdout='await deploy: timeout\n- deploy: ok\n- other: pending'
+  [R4] ok  [tip] merge 11 分前・ほかの run が 1 分前に終わった: exit 2 stdout='await deploy: timeout\n- deploy: ok\n- other: pending'
+  [R4] ok  [tip] 並べた deploy が in_progress: exit 2 stdout='await deploy: timeout\n- deploy: pending\n- other: pending'
+  [R4] ok  [tip] 並べた deploy が failure: exit 1 stdout='await deploy: failure\n- deploy: 失敗（run 690）'
+  [R4] ok  [tip] 起動がコマンドの spec・run 無し: exit 2 stdout='await deploy: timeout\n- deploy: pending\n- other: pending'
+  [R4] ok  [tip] 起動がコマンドの spec・deploy は ok: exit 2 stdout='await deploy: timeout\n- deploy: ok\n- other: pending'
+  [R4] ok  [tip] m1 other failure → m2 other run 無し → m3 other run 無し: exit (1, 2, 2)
+  [note] [tip] 起動がコマンドの spec・読めない行あり・deploy は ok: exit 1 stderr='.../awaits.jsonl:2 の待ちの記録が読めないので、数えずに止める。…'
+  [note] [tip] マージは今（R1 の前）・読めない行あり・run 無し: exit 1 stderr='.../awaits.jsonl:2 の待ちの記録が読めないので、数えずに止める。…'
+  [note] [base] 起動がコマンドの spec・読めない行あり・deploy は ok: exit 2 stdout='await deploy: timeout\n- deploy: ok\n- other: pending'
+  [note] [base] マージは今（R1 の前）・読めない行あり・run 無し: exit 2 stdout='await deploy: timeout\n- deploy: pending\n- other: pending'
+R4 pass
+
+$ .venv/bin/python -m pytest plugins/spec-autopilot/tests/test_deploy_not_triggered.py -q -p no:cacheprovider -n auto
+17 passed in 7.44s
+
+$ git apply .autopilot-qa/mut-R4-1.patch && .venv/bin/python -m pytest 'plugins/spec-autopilot/tests/test_deploy_not_triggered.py::test_an_unreadable_awaits_line_stops_the_await_naming_the_line_instead_of_waiting_silently' -q -n 0; git apply -R .autopilot-qa/mut-R4-1.patch   # 変異: deploy_target の `if not last.get("rollback"):` を `if False:`（読めない行でも止めずに全部待つ）
+--- before
+3 passed in 7.32s
+--- mutated
+>       assert r.returncode not in (0, 2), r.stdout + r.stderr
+E       assert 2 not in (0, 2)
+3 failed in 7.55s
+（戻した後 git diff --quiet HEAD -- plugins/spec-autopilot/scripts/overnight.py が通り、印を消した）
+
+cmd: state.json の regression（43ba1ac8e2bf2b30235d5cb2392a35eee5694589）を tip と照合して回帰テストを省いた（command は spec の `- 回帰テスト:` と同じ、exit 0、passed 664、failed 0、error 0）

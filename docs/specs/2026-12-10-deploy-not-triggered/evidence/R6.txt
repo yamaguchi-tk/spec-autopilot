@@ -1,0 +1,6 @@
+- commit: 93bfd06a
+
+$ .venv/bin/python .autopilot-qa/check.py   # R3 の後に overnight.py report <dir> を回し「本番:」の行を読む。R2（1 つだけ起動しなかった）の後も読む
+  [R2] ok  deploy は success、other は run 無し [tip]: ... 本番='本番: デプロイした（本番の中身は確かめていない）'
+  [R6] ok  R3 の後の report の本番の行: '本番: デプロイは起動しなかった（この commit の run が無い）'
+R6 pass
