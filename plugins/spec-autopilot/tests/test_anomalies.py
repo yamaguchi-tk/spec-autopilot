@@ -849,3 +849,23 @@ BLOCK_HELP = "usage: autopilot.py block [-h] --req REQ --reason REASON --evidenc
 def test_cli_cancels_the_close_only_at_more_usage_lines_than_the_help_statements(repo, tmp_path, command, text, asks):
     path = transcript(tmp_path, *approve_rows(), ask("q1"), *finish("d1", command, text), ask("q2"))
     assert counts_of(anomalies(repo, path))["承認後に人へ問い"] == asks
+
+
+# --- 評価役の承認し直しの後の 1 巡目の指摘: 窓を閉じても、走っている agent の間の人の発言は問いに数えない（#207） ---
+
+@pytest.mark.parametrize("again", [
+    approve_again("ap2"),
+    [tool("Bash", {"command": 'python3 "$P/autopilot.py" approve docs/specs/x --by OK'}, tid="ap2"), result("ap2", "approved: 予算 30 分。ここから自走する")],
+], ids=["次の spec の承認", "同じ spec の承認し直し"])
+def test_cli_does_not_count_the_human_while_an_agent_launched_before_the_next_approve_still_runs(repo, tmp_path, again):
+    path = transcript(tmp_path, *approve_rows(), *launched_as("g1", True), reply("実装役が進めています"), *again,
+                      reply("承認を受けて続けます"), say("並列で進めて"))
+    agent_rows(path, "a1", 0)
+    assert counts_of(anomalies(repo, path))["承認後に人へ問い"] == 0
+
+
+def test_cli_counts_the_human_after_the_approve_when_the_agent_launched_before_it_has_already_ended(repo, tmp_path):
+    path = transcript(tmp_path, *approve_rows(), *launched_as("g1", True), reply("実装役が進めています"), *approve_again("ap2"),
+                      reply("承認を受けて続けます"), say("並列で進めて"))
+    agent_rows(path, "a1", 3600)
+    assert counts_of(anomalies(repo, path))["承認後に人へ問い"] == 1

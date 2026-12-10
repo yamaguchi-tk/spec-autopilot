@@ -270,10 +270,11 @@ def _ran_in_background(st, r, status, tid):
 
 def _close(st):
     """今の窓の件数（done・block のコマンドで控えたものがあれば控え）を total に足し、窓ごとの状態を空にする。
-    前の自走の本文の問い・確認待ち・走っている agent は、次の自走に持ち越さない。"""
+    前の自走の本文の問い・確認待ちは、次の自走に持ち越さない。走っている agent（running・agents・spec_agents）は、窓を閉じても
+    走っているので残す（次の窓の間の人の発言も、終わりの知らせまでは問いへの返事ではない）。"""
     for k, v in (next(reversed(st["marks"].values()), None) or st["counts"]).items():
         st["total"][k] += v
-    st.update(counts=dict.fromkeys(ANOMALY_KINDS, 0), marks={}, agents={}, spec_agents=set(), running=set(),
+    st.update(counts=dict.fromkeys(ANOMALY_KINDS, 0), marks={},
               tools=0, streak=0, waiting=False, ended=False, asked=False)
 
 
