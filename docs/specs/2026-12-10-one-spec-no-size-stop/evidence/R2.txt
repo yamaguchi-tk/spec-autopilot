@@ -1,0 +1,19 @@
+- commit: e434bb333dba5161b88f51aa7cca16109a683530
+（一時の git repo を .autopilot-qa/tmp/ に作り、新しく作る repo の spec を申告 L で、base 5ac0903a の plugin と tip の plugin で動かした）
+$ python3 .autopilot-qa/check.py
+R2 pass
+
+$ base/autopilot.py lint docs/specs/2026-12-10-game
+ERROR: 大きさ L の spec は 1 本のまま合意しない。呼び出しの関係でまとまるファイルの塊ごとに spec を分け、それぞれを S か M にする。目的の spec にするなら、ほかの ERROR を 0 にし、…
+exit=1
+$ base/autopilot.py approve docs/specs/2026-12-10-game --by OK
+ERROR: 大きさ L の spec は 1 本のまま合意しない。（同上）
+exit=1
+$ tip/autopilot.py lint docs/specs/2026-12-10-game
+NOTE: 大きさが L になった。PR は 1 本にせず、呼び出しの関係でまとまるファイルの塊ごとに stacked PR に分ける（申告 L）
+exit=0
+$ tip/autopilot.py approve docs/specs/2026-12-10-game --by OK
+NOTE: 大きさが L になった。PR は 1 本にせず、呼び出しの関係でまとまるファイルの塊ごとに stacked PR に分ける（申告 L）
+approved: 予算 30 分。ここから自走する
+exit=0
+（tip の state.json の phase: building）
