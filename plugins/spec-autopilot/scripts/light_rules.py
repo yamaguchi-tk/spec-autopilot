@@ -182,17 +182,16 @@ def reapproval_errors(s, text, count=None):
     return [f"{e}。相談役だけでは承認し直せない（入口と同じ形に限る）。人の返事が要る" for e in size_errors(text, count)]
 
 
-def errors(d, s, count_for=None):
-    """軽量フローの run の check の ERROR。合意ありの run では []。大きさは、承認のハッシュが `- 大きさ:` の行を見ない（#441）ので、ここで見る:
-    申告が S・M でなければ、既存の repo では数えた大きさも見て大きい方が L なら止める（M の 2 行は承認し直しの門が見る。ここでは止めない）。
-    count_for は spec.md の本文から、数えた大きさの関数（gate_size の count）を返す関数。新しく作る repo は None を返す。"""
+def errors(d, s):
+    """軽量フローの run の check の ERROR。合意ありの run では []。大きさは、承認のハッシュが `- 大きさ:` の行を見ない（#441）ので、ここで申告の行だけを見る:
+    申告が S・M でなければ止める（#441 の前は申告の行の書き換えが承認のハッシュの ERROR で止まった）。数えた大きさは見ない（実装の差分が L に育つのは L の NOTE で stacked PR に分ける）。
+    M の 2 行は承認し直しの門が見る。ここでは止めない。"""
     if not s.get("light"):
         return []
     text = (Path(d) / "spec.md").read_text(encoding="utf-8")
     out = command_errors(text, after_approve=True)
-    size, detail = gate_size(text, count_for(text) if count_for else None)
-    if size not in ("S", "M"):
-        out.append(f"軽量フローの run は大きさが S か M の間だけ進める（申告 {size_of(text) or '無し'}{'・' + detail if detail else ''}）。"
+    if size_of(text) not in ("S", "M"):
+        out.append(f"軽量フローの run は大きさが S か M の間だけ進める（申告 {size_of(text) or '無し'}）。"
                    "`autopilot.py block` で記録して人に戻る（合意ありで進めるなら spec を作り直す）")
     try:
         found = hits(d, s)

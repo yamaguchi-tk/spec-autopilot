@@ -789,6 +789,7 @@ def test_light_approve_refuses_a_spec_declared_m_and_counted_l_in_an_existing_re
 def test_light_approve_passes_a_spec_declared_m_and_counted_s_in_an_existing_repo(repo):
     """申告が大きい側のときは申告で判定する（M の門のまま。相談役 2 段で通る）。"""
     d = existing_spec(repo, size="- 大きさ: M")
+    time.sleep(0.05)  # 相談役の記録を spec.md を書いた時刻（承認の起点）より後にする（-n auto で同じ時刻になって落ちた）
     both_ran(asked=d)
     r = light(repo, "approve", str(d), "--source", "依頼文")
     assert r.returncode == 0, r.stdout + r.stderr
@@ -881,7 +882,7 @@ def test_check_of_a_light_run_stops_when_the_size_row_is_rewritten_to_l_after_ap
 
 
 def test_check_of_a_light_run_does_not_stop_when_the_size_row_is_rewritten_to_m(repo):
-    """M への書き換えは止めない（M の 2 行は承認し直しの門が見る。#441 の前も check は止めなかった）。"""
+    """M への書き換えは止めない（#441 の後は大きさの行がハッシュの外なので止めない。M の 2 行は承認し直しの門が見る）。"""
     d = committed_light(repo)
     edit_spec(d, lambda t: t.replace("- 大きさ: S", "- 大きさ: M"))
     make_done(repo, d)
@@ -895,10 +896,11 @@ def test_check_of_an_agreed_run_does_not_stop_when_the_size_row_is_rewritten_to_
     assert light_rules.errors(Path("/nonexistent"), {}) == []
 
 
-def test_light_rules_errors_counts_for_a_light_run_declared_m_and_counted_l(repo):
-    import light_rules
+def test_check_of_a_light_run_does_not_stop_when_the_implementation_grows_to_counted_l(repo):
+    """spec を変えず実装の差分だけが数えた L に育っても check は止めない（#441 の前 0db5b75c・base と同じく L の NOTE で stacked PR に分ける）。"""
     d = committed_light(repo)
-    edit_spec(d, lambda t: t.replace("- 大きさ: S", "- 大きさ: M"))
-    s = state(d)
-    assert light_rules.errors(d, s, lambda text: lambda: ("L", 6, "数えた大きさ L", [])) != []
-    assert light_rules.errors(d, s, lambda text: lambda: ("M", 2, "数えた大きさ M", [])) == []
+    write_files(repo, {f"src/g{i}.js": f"export const g{i} = {i}\n" for i in range(6)})
+    make_done(repo, d)
+    r = check_pr(repo, d)
+    assert r.returncode == 0, r.stdout + r.stderr
+
