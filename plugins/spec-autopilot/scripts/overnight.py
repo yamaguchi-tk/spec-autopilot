@@ -206,13 +206,10 @@ def workflow_ids(names):
 
 def failing_before(d, s, names):
     """待つ commit より前のこの spec のマージで、最後の結果が failure のままの workflow の名前（待ちの記録の順に、success は起動して通った名前を、
-    failure は failed の名前を足し引きする。failed の欄が無い古い記録は全部。記録が読めなければ全部）。"""
+    failure は failed の名前を足し引きする。failed の欄が無い古い記録は全部）。読めない行があれば UnreadableAwaits を上げる（呼び出し側が行を名指しして止める）。"""
     shas = {m.get("sha") for m in (s.get("merges") or [])[:last_deploy_position(s) - 1] if m.get("sha")}
-    try:
-        recs = sorted((r for r in awaits(d, s) if r.get("kind") == "deploy" and r.get("sha") in shas
-                       and r.get("result") in ("success", "failure")), key=lambda r: r["at"])
-    except UnreadableAwaits:
-        return set(names)
+    recs = sorted((r for r in awaits(d, s) if r.get("kind") == "deploy" and r.get("sha") in shas
+                   and r.get("result") in ("success", "failure")), key=lambda r: r["at"])
     failing = set()
     for r in recs:
         if r["result"] == "success":
@@ -236,7 +233,11 @@ def deploy_target(d, s, a):
     if not workflows:
         sys.exit("spec の `- デプロイの確かめ:` に待つ workflow の名前が無い（`、` で並べる）")
     auto = (scope_rows((d / "spec.md").read_text(encoding="utf-8")) or {}).get("デプロイの起動") == AUTO_DEPLOY
-    return last["sha"], workflows, {"at": float(last.get("at", 0)), "auto": auto, "failing": failing_before(d, s, workflows)}
+    try:
+        failing = failing_before(d, s, workflows)
+    except UnreadableAwaits as e:  # 読めない行を「落ちたまま」に倒して黙って待たず、ファイルと行番号を名指しして止める
+        sys.exit(str(e))
+    return last["sha"], workflows, {"at": float(last.get("at", 0)), "auto": auto, "failing": failing}
 
 
 def await_target(d, s, a):

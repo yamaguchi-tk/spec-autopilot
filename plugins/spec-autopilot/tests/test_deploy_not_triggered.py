@@ -114,3 +114,16 @@ def test_a_workflow_that_failed_in_an_earlier_merge_is_waited_for_not_counted_as
     merge(repo, gh, d, 8, "m2")
     r = await_deploy(repo, gh, d, [gh_run("deploy")])
     assert r.returncode == expected, r.stdout + r.stderr
+
+
+@pytest.mark.parametrize("bad", ["{broken", "[1, 2]", '{"result": "success"}'], ids=["cut-off-json", "not-an-object", "no-at-field"])
+def test_an_unreadable_awaits_line_stops_the_await_naming_the_line_instead_of_waiting_silently(repo, gh, bad):
+    d = two_workflow_spec(repo)
+    merge(repo, gh, d, 7, "m1", minutes_ago=30)
+    assert await_deploy(repo, gh, d, [gh_run("deploy"), gh_run("other")]).returncode == 0
+    with (d / "awaits.jsonl").open("a", encoding="utf-8") as f:
+        f.write(bad + "\n")
+    merge(repo, gh, d, 8, "m2")
+    r = await_deploy(repo, gh, d, [gh_run("deploy")])
+    assert r.returncode not in (0, 2), r.stdout + r.stderr
+    assert "awaits.jsonl:2" in r.stdout + r.stderr, r.stdout + r.stderr
