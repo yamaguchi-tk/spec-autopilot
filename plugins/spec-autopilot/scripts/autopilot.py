@@ -1241,7 +1241,7 @@ def status(d):
         lines.append(handbook.follow(d, s))
     elif (d / "spec.md").is_file():
         lines.append(outside.status_line(s, d, scope_of(d), reply_needed(s, d), __import__('advisor_approval').ASKED))
-    else:  # 子のブランチの外へ切り替えた後。spec.md を読む判定は使えないので、state.json の記録だけで案内する
+    else:  # この spec のブランチの外へ切り替えた後。spec.md を読む判定は使えないので、state.json の記録だけで案内する
         lines.append(outside.detached_line(s, d))
     return lines + [handbook.next_line(d, s)]
 
