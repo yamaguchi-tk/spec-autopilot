@@ -383,3 +383,19 @@ def test_lint_reports_an_error_without_traceback_when_spec_md_cannot_be_read(rep
         d.chmod(0o755)
     assert r.returncode == 1 and "ERROR" in r.stdout and "spec.md を読めない" in r.stdout and "PermissionError" in r.stdout, out(r)
     assert "Traceback" not in r.stdout + r.stderr, out(r)
+
+
+def test_approve_refuses_a_spec_with_a_dependent_spec_line_without_queue_and_passes_once_the_line_is_removed(repo):
+    """依る spec のある spec は --queue でしか承認できない（着手のときに lineup.py next が依る spec の先端に載せ替える）。"""
+    d = init_spec(repo)
+    with_line = GOOD_SPEC.replace("- 大きさ: S", "- 大きさ: M").replace("- playbook: feature", "- playbook: feature\n- 依る spec: 2026-11-30-earlier")
+    (d / "spec.md").write_text(with_line, encoding="utf-8")
+    user_says(repo)
+    refused = run(repo, "approve", str(d), "--by", "OK")
+    assert refused.returncode != 0 and "--queue で承認する" in out(refused), out(refused)
+    assert state(d)["phase"] == "discovery"
+    (d / "spec.md").write_text(with_line.replace("\n- 依る spec: 2026-11-30-earlier", ""), encoding="utf-8")
+    user_says(repo)
+    assert run(repo, "approve", str(d), "--by", "OK").returncode == 0
+    assert state(d)["phase"] == "building"
+

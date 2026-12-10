@@ -1,8 +1,9 @@
 # タスク
 
-- [ ] T1: 変える前の行数（goal.py・goal 専用テスト・scripts と hooks の goal の参照の件数）を wc と grep で測り、記録する [R6]
+- [x] T1: 変える前の行数（goal.py・goal 専用テスト・scripts と hooks の goal の参照の件数）を wc と grep で測り、記録する [R6]
   - メモ: 前提の「約 2,700 行」と合うかを確かめる
-- [ ] T2: test_goal.py の依る spec の --queue の門のテストを test_consent.py に移し、通ることを確かめる [R6]
+  - 測定（変える前。`.claude/.../scratchpad` の measure.sh と同じ wc -l と grep -i goal）: goal.py 426 行、goal 専用テスト（test_goal*.py・test_handoff_memo.py）2,114 行、scripts と hooks の goal を含む行 103、それ以外のテストの goal を含む行 106。goal.py + 専用テスト = 2,540 行で、前提の約 2,700 行（ほかの本体の変更を含む）と同じ桁
+- [x] T2: test_goal.py の依る spec の --queue の門のテストを test_consent.py に移し、通ることを確かめる [R6]
 - [ ] T3: goal.py・goal 専用テストを消し、autopilot.py・stop.py・lineup.py・light.py・consent.py・preflight.py・advisor_approval.py・state.py・outside.py・protected-paths から goal・子の経路を外し、goal の補助関数を import するテストを直す。R1〜R5 を確かめるテストを足す（先に足して落ちることを確かめる） [R1, R2, R3, R4, R5, R6]
   - メモ: 既存のテストは、goal・子のテストを消すほかは書き換えて通さない。1 本目の PR に入る commit にする
 - [ ] T4: README・references・agents・session_start.py・user_prompt.py の目的の spec・子の spec・--goal・親 spec・親の要件を手順として名指しする文を消すか直す [R7]
