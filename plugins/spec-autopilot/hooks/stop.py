@@ -199,7 +199,6 @@ def _unique(dirs, unreadable):
 # background の agent の待ち（Desktop の Agent には前景が無い）。放すのは、待ち中の agent があり、起こし直しの期限
 # timer（background の単独の `sleep <秒>`、15 分以下）が生きているときだけ。timer の生死は、sleep の process を ps で
 # 確かめて決める。死んだ証拠（通知など）を探して外す決め方はしない（拾いそこねた形が放す側に残るため）
-ALIVE_SEC = 15 * 60  # subagent の transcript がこの間に書かれていなければ、終わりを残さずに死んだ agent とみなす
 TIMER_MAX_SEC = 15 * 60
 TIMER_MIN_SEC = 60  # 停止より前に切れて、その終わりの通知が turn の中で使われる短い sleep を timer に数えない
 TIMER_HINT = ("background の agent の終わりを待っている。Bash で `sleep 900` を run_in_background: true で 1 本張り、"
@@ -376,7 +375,7 @@ def _running(st, agent, now):
         meta = transcript._agent_file(st, f"agent-{agent}.meta.json")
         if not isinstance(json.loads(meta.read_text(encoding="utf-8")), dict) or transcript._finished_at(st, agent) is not None:
             return False
-        return now - transcript._agent_file(st, f"agent-{agent}.jsonl").stat().st_mtime < ALIVE_SEC
+        return now - transcript._agent_file(st, f"agent-{agent}.jsonl").stat().st_mtime < transcript.ALIVE_SEC  # この間に書かれていなければ、終わりを残さずに死んだ agent とみなす
     except Exception:
         return False
 
