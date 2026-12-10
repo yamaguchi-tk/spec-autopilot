@@ -1,0 +1,17 @@
+- commit: 4bc280e41fe3dd12b9fcfc389a363b3d9b113885
+
+$ .venv/bin/python3 .autopilot-qa/check421.py
+  R4.own-running-other-finished-big: base='timer' tip=None
+  R4.own-finished-before-launch-copy-after: base='timer' tip='timer'
+  R4.own-finished-before-launch-only: base='timer' tip='timer'
+  R4.anom.single-finished-before: base=1 tip=1
+  R4.anom.copy-of-finished-written-after: base=1 tip=1
+  R4.anom.own-running-other-finished: base=0 tip=1
+R4 pass
+
+$ .venv/bin/python3 -m pytest plugins/spec-autopilot/tests/test_agent_file_421.py -n0 -v
+plugins/spec-autopilot/tests/test_agent_file_421.py::test_wait_state_treats_a_finished_meta_under_another_session_id_as_the_end_when_it_is_the_biggest_copy PASSED
+plugins/spec-autopilot/tests/test_agent_file_421.py::test_wait_state_dates_the_end_by_the_oldest_copy_with_the_same_content_not_by_the_time_it_was_copied PASSED
+plugins/spec-autopilot/tests/test_agent_file_421.py::test_anomalies_counts_the_human_when_the_finished_meta_under_another_session_id_is_before_the_turn PASSED
+plugins/spec-autopilot/tests/test_agent_file_421.py::test_anomalies_dates_the_end_by_the_oldest_copy_of_the_same_finished_meta PASSED
+============================== 13 passed in 1.93s ==============================

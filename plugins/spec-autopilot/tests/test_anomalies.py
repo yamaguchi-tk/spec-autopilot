@@ -436,7 +436,7 @@ def test_anomalies_reads_agent_notices_with_the_same_values_as_the_stop_hook():
     """終わりの知らせの正規表現と定数は、hooks/stop.py と同じ値にする（片方だけを直してずれないように）。"""
     from test_autopilot import load_stop
     stop = load_stop()
-    assert (tr.ALIVE_SEC, tr.INTERIM_SUMMARY) == (stop.ALIVE_SEC, stop.INTERIM_SUMMARY)
+    assert tr.INTERIM_SUMMARY == stop.INTERIM_SUMMARY
     for name in ("_AGENT_ID", "_NOTIFICATION", "_TASK_ID", "_SUMMARY"):
         assert (getattr(tr, name).pattern, getattr(tr, name).flags) == (getattr(stop, name).pattern, getattr(stop, name).flags), name
     assert (tr._HAND_BACK.pattern, tr._HAND_BACK.flags) == (stop._HAND_BACK.pattern, stop._HAND_BACK.flags)

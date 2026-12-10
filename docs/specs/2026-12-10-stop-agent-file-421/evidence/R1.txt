@@ -1,0 +1,20 @@
+- commit: 4bc280e41fe3dd12b9fcfc389a363b3d9b113885
+
+$ git archive 7a7fab9c plugins/spec-autopilot/hooks plugins/spec-autopilot/scripts | tar -x -C .autopilot-qa/base
+$ .venv/bin/python3 .autopilot-qa/check421.py
+  R1.other-only: base=None tip='timer'
+  R1.own-old-other-new: base=None tip='timer'
+  R1.two-others-first-old: base=None tip='timer'
+  R1.three-others-mid-new: base=None tip='timer'
+  R1.small-newer-big-old: base='timer' tip=None
+  R1.small-newer-big-fresh: base='timer' tip='timer'
+R1 pass
+
+$ .venv/bin/python3 -m pytest plugins/spec-autopilot/tests/test_agent_file_421.py -n0 -v
+plugins/spec-autopilot/tests/test_agent_file_421.py::test_wait_state_reads_the_biggest_copy_of_the_agent_record_wherever_it_is[record-only-under-another-session-id] PASSED
+plugins/spec-autopilot/tests/test_agent_file_421.py::test_wait_state_reads_the_biggest_copy_of_the_agent_record_wherever_it_is[own-copy-is-old-and-another-side-is-new] PASSED
+plugins/spec-autopilot/tests/test_agent_file_421.py::test_wait_state_reads_the_biggest_copy_of_the_agent_record_wherever_it_is[first-of-two-other-sides-by-name-is-old] PASSED
+plugins/spec-autopilot/tests/test_agent_file_421.py::test_wait_state_reads_the_biggest_copy_of_the_agent_record_wherever_it_is[small-copy-written-later-does-not-keep-an-old-big-record-alive] PASSED
+plugins/spec-autopilot/tests/test_agent_file_421.py::test_wait_state_reads_the_biggest_copy_of_the_agent_record_wherever_it_is[big-record-stays-alive-while-a-small-copy-is-newer] PASSED
+plugins/spec-autopilot/tests/test_agent_file_421.py::test_stop_hook_blocks_with_the_timer_hint_when_the_agent_record_is_kept_only_under_another_session_id PASSED
+============================== 13 passed in 1.93s ==============================

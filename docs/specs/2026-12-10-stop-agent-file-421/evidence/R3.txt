@@ -1,0 +1,12 @@
+- commit: 4bc280e41fe3dd12b9fcfc389a363b3d9b113885
+
+自分の側に記録の無い agent 225 個 + 別の session のディレクトリ 379 個（約 6,000 ファイル）。値は [結果, subagents の glob の回数, 秒]
+$ .venv/bin/python3 .autopilot-qa/check421.py
+  R3.wait_state: base=[None, 0, 0.004] tip=['timer', 1, 0.151]
+  R3.anomalies: base=[0, 252, 0.411] tip=[0, 1, 0.053]
+R3 pass
+
+$ .venv/bin/python3 -m pytest plugins/spec-autopilot/tests/test_agent_file_421.py -n0 -v
+plugins/spec-autopilot/tests/test_agent_file_421.py::test_wait_state_globs_the_project_once_for_200_agents_whose_records_are_under_another_session_id PASSED
+plugins/spec-autopilot/tests/test_agent_file_421.py::test_anomalies_globs_the_project_once_for_200_agents_whose_records_are_under_another_session_id PASSED
+============================== 13 passed in 1.93s ==============================

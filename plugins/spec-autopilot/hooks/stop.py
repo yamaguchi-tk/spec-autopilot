@@ -199,7 +199,6 @@ def _unique(dirs, unreadable):
 # background の agent の待ち（Desktop の Agent には前景が無い）。放すのは、待ち中の agent があり、起こし直しの期限
 # timer（background の単独の `sleep <秒>`、15 分以下）が生きているときだけ。timer の生死は、sleep の process を ps で
 # 確かめて決める。死んだ証拠（通知など）を探して外す決め方はしない（拾いそこねた形が放す側に残るため）
-ALIVE_SEC = 15 * 60  # subagent の transcript がこの間に書かれていなければ、終わりを残さずに死んだ agent とみなす
 TIMER_MAX_SEC = 15 * 60
 TIMER_MIN_SEC = 60  # 停止より前に切れて、その終わりの通知が turn の中で使われる短い sleep を timer に数えない
 TIMER_HINT = ("background の agent の終わりを待っている。Bash で `sleep 900` を run_in_background: true で 1 本張り、"
@@ -366,15 +365,17 @@ def _sleeping(procs, host, timer, now):
     return False
 
 
-def _running(subagents, agent, launched_at, now, interim=False):
+def _running(st, agent, now):
     """host の meta.json があり、起動・再開より後の finished が無く、transcript が新しい。読めなければ False。
-    途中の完了の知らせが最後に届いた agent（interim）は、finished が真でも終わりとみなさない（host は途中でも finished を書く）。"""
+    記録は同じ project の全 session id の側から、transcript.py の 1 つの規則（いちばん大きい写し）で選ぶ。
+    途中の完了の知らせが最後に届いた agent（st の interim）は、finished が真でも終わりとみなさない（host は途中でも finished を書く）。"""
+    import transcript
+
     try:
-        meta = subagents / f"agent-{agent}.meta.json"
-        d = json.loads(meta.read_text(encoding="utf-8"))
-        if d.get("finished") not in (None, False) and meta.stat().st_mtime >= launched_at and not interim:
+        meta = transcript._agent_file(st, f"agent-{agent}.meta.json")
+        if not isinstance(json.loads(meta.read_text(encoding="utf-8")), dict) or transcript._finished_at(st, agent) is not None:
             return False
-        return now - (subagents / f"agent-{agent}.jsonl").stat().st_mtime < ALIVE_SEC
+        return now - transcript._agent_file(st, f"agent-{agent}.jsonl").stat().st_mtime < transcript.ALIVE_SEC  # この間に書かれていなければ、終わりを残さずに死んだ agent とみなす
     except Exception:
         return False
 
@@ -389,8 +390,10 @@ def wait_state(payload, now=None, processes=_processes, deadline=None):
         fixed = now
         now = time.time() if now is None else now
         agents, timers, fresh, interim = scan(path, deadline)
-        subagents = Path(path).parent / Path(path).stem / "subagents"
-        if not any(_running(subagents, a, at, now, a in interim) for a, at in agents.items()):
+        import transcript
+
+        st = transcript.agent_state(path, interim, agents, deadline)  # 索引は 1 回だけ作り、全部の agent で使い回す
+        if not any(_running(st, a, now) for a in agents):
             return None
         timers = [t for t in timers if t[1] <= now < t[1] + t[3]]  # 時計の上で切れた timer は数えない
         if any(t[0] == fresh for t in timers):
