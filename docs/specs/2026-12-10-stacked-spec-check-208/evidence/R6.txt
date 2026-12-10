@@ -1,37 +1,12 @@
-- commit: f812cc46dafc97136b1431f1878aabfec01761db
+- commit: 216b265d
 
-$ gh pr view 428 --json headRefName,headRefOid
-{"headRefName":"claude/anomaly-windows-207","headRefOid":"0fc4e27e031f76c9e73e7bbbbd180f5c50b7bac1"}
+$ .venv/bin/python .autopilot-qa/check.py   # 本物の gh pr view 428 --json headRefName,headRefOid の答えで、一時の git repo に await --kind ci と merged を記録する
+real gh: {"headRefName": "claude/anomaly-windows-207", "headRefOid": "0fc4e27e031f76c9e73e7bbbbd180f5c50b7bac1"}
+records: {"await_branch": "claude/anomaly-windows-207", "await_sha": "0fc4e27e031f76c9e73e7bbbbd180f5c50b7bac1", "merge_branch": "claude/anomaly-windows-207", "merge_head": "0fc4e27e031f76c9e73e7bbbbd180f5c50b7bac1", "merge_sha": "m1", "pr_view_calls": ["pr view 7 --json headRefOid,headRefName", "pr view 7 --json state,mergedAt,mergeCommit,headRefOid,headRefName,files,changedFiles"]}
+.
+1 passed in 3.37s
 
-$ .venv/bin/python .autopilot-qa/check.py   # base=a752ddb5 の写しと tip で同じ一時の git repo の場面を回す
-[tip] pytest rc=0: 11 passed in 8.91s
-[base] pytest rc=0: 11 passed in 9.41s
-[tip] r1_ci: {"rc": 0, "review_err": false, "merge_err": false, "gh_calls": 0, "branch": "next-spec"}
-[tip] r1r2_merged: {"rc": 0, "review_err": false, "merge_err": false, "gh_calls": 0, "branch": "next-spec"}
-[tip] r2_tests_only: {"rc": 0, "review_err": false, "merge_err": false, "gh_calls": 0, "branch": "next-spec"}
-[tip] r3_detached: {"rc": 1, "review_err": true, "merge_err": true, "gh_calls": 0, "branch": ""}
-[tip] r3_old: {"rc": 1, "review_err": true, "merge_err": false, "gh_calls": 0, "branch": "next-spec"}
-[tip] r3_same: {"rc": 1, "review_err": true, "merge_err": false, "gh_calls": 0, "branch": "main"}
-[tip] r4_ci: {"rc": 1, "review_err": true, "merge_err": false, "gh_calls": 0, "branch": "next-spec"}
-[tip] r4_merged: {"rc": 1, "review_err": true, "merge_err": true, "gh_calls": 0, "branch": "next-spec"}
-[tip] r6: {"await_branch": "claude/anomaly-windows-207", "merge_branch": "claude/anomaly-windows-207", "merge_head": "0fc4e27e031f76c9e73e7bbbbd180f5c50b7bac1", "await_sha": "0fc4e27e031f76c9e73e7bbbbd180f5c50b7bac1", "real": {"headRefName": "claude/anomaly-windows-207", "headRefOid": "0fc4e27e031f76c9e73e7bbbbd180f5c50b7bac1"}}
-[tip] view_fix_reviewed: {"rc": 1, "review_err": true, "merge_err": true, "gh_calls": 0, "branch": "fix-after-merge"}
-[tip] view_fix_unreviewed: {"rc": 0, "review_err": false, "merge_err": false, "gh_calls": 0, "branch": "fix-after-merge"}
-[base] r1_ci: {"rc": 1, "review_err": true, "merge_err": false, "gh_calls": 0, "branch": "next-spec"}
-[base] r1r2_merged: {"rc": 1, "review_err": true, "merge_err": true, "gh_calls": 0, "branch": "next-spec"}
-[base] r2_tests_only: {"rc": 1, "review_err": true, "merge_err": true, "gh_calls": 0, "branch": "next-spec"}
-[base] r3_detached: {"rc": 1, "review_err": true, "merge_err": true, "gh_calls": 0, "branch": ""}
-[base] r3_old: {"rc": 1, "review_err": true, "merge_err": false, "gh_calls": 0, "branch": "next-spec"}
-[base] r3_same: {"rc": 1, "review_err": true, "merge_err": false, "gh_calls": 0, "branch": "main"}
-[base] r4_ci: {"rc": 1, "review_err": true, "merge_err": false, "gh_calls": 0, "branch": "next-spec"}
-[base] r4_merged: {"rc": 1, "review_err": true, "merge_err": true, "gh_calls": 0, "branch": "next-spec"}
-[base] r6: {"await_branch": null, "merge_branch": null, "merge_head": "0fc4e27e031f76c9e73e7bbbbd180f5c50b7bac1", "await_sha": "0fc4e27e031f76c9e73e7bbbbd180f5c50b7bac1", "real": {"headRefName": "claude/anomaly-windows-207", "headRefOid": "0fc4e27e031f76c9e73e7bbbbd180f5c50b7bac1"}}
-[base] view_fix_reviewed: {"rc": 1, "review_err": false, "merge_err": true, "gh_calls": 0, "branch": "fix-after-merge"}
-[base] view_fix_unreviewed: {"rc": 1, "review_err": true, "merge_err": true, "gh_calls": 0, "branch": "fix-after-merge"}
-R1 pass
-R2 pass
-R3 pass
-R4 pass
-R5 pass
 R6 pass
-VIEW fail: マージの後の直しを新しいブランチで commit し handoff を閉じた（未レビュー・未マージ）とき check は落ちる（base rc=1）。tip rc=0 review_err=False merge_err=False; reviewed の形 tip rc=1
+
+$ .venv/bin/python -m pytest plugins/spec-autopilot/tests/test_overnight_equivalence.py plugins/spec-autopilot/tests/test_small_fixes_2.py （ほか merged・await を回すテストのファイル 16 本） -q -n auto
+1120 passed in 128.92s (0:02:08)
