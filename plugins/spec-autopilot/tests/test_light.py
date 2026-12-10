@@ -867,3 +867,38 @@ def test_light_block_of_a_new_repo_still_judges_by_the_stated_size(repo):
     d, r = reapprove_after_edit(repo, lambda t: t.replace("- 大きさ: S", "- 大きさ: M").replace(
         "- 前提: なし（新しく作るので、頼る既存の振る舞いが無い）", UNCONFIRMED))
     assert r.returncode == 1 and "- 未確認: 確かめていない" in r.stdout, r.stdout + r.stderr
+
+
+# --- 軽量フローの run の check: 承認の後に申告を L に書き換えても止める（#441 が承認のハッシュから大きさの行を外した穴）---
+
+@pytest.mark.parametrize("existing", [True, False])
+def test_check_of_a_light_run_stops_when_the_size_row_is_rewritten_to_l_after_approval(repo, existing):
+    d = committed_light(repo) if existing else light_approved(repo)
+    edit_spec(d, lambda t: t.replace("- 大きさ: S", "- 大きさ: L"))
+    make_done(repo, d)
+    r = check_pr(repo, d)
+    assert r.returncode == 1 and "ERROR" in r.stdout and "大きさ" in r.stdout and "autopilot.py block" in r.stdout, r.stdout + r.stderr
+
+
+def test_check_of_a_light_run_does_not_stop_when_the_size_row_is_rewritten_to_m(repo):
+    """M への書き換えは止めない（M の 2 行は承認し直しの門が見る。#441 の前も check は止めなかった）。"""
+    d = committed_light(repo)
+    edit_spec(d, lambda t: t.replace("- 大きさ: S", "- 大きさ: M"))
+    make_done(repo, d)
+    r = check_pr(repo, d)
+    assert r.returncode == 0, r.stdout + r.stderr
+
+
+def test_check_of_an_agreed_run_does_not_stop_when_the_size_row_is_rewritten_to_l(repo):
+    """合意ありの run は #441 のまま（大きさの行の書き換えで止めない）。"""
+    import light_rules
+    assert light_rules.errors(Path("/nonexistent"), {}) == []
+
+
+def test_light_rules_errors_counts_for_a_light_run_declared_m_and_counted_l(repo):
+    import light_rules
+    d = committed_light(repo)
+    edit_spec(d, lambda t: t.replace("- 大きさ: S", "- 大きさ: M"))
+    s = state(d)
+    assert light_rules.errors(d, s, lambda text: lambda: ("L", 6, "数えた大きさ L", [])) != []
+    assert light_rules.errors(d, s, lambda text: lambda: ("M", 2, "数えた大きさ M", [])) == []

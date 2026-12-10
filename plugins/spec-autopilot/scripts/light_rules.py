@@ -182,11 +182,18 @@ def reapproval_errors(s, text, count=None):
     return [f"{e}。相談役だけでは承認し直せない（入口と同じ形に限る）。人の返事が要る" for e in size_errors(text, count)]
 
 
-def errors(d, s):
-    """軽量フローの run の check の ERROR。合意ありの run では []。"""
+def errors(d, s, count_for=None):
+    """軽量フローの run の check の ERROR。合意ありの run では []。大きさは、承認のハッシュが `- 大きさ:` の行を見ない（#441）ので、ここで見る:
+    申告が S・M でなければ、既存の repo では数えた大きさも見て大きい方が L なら止める（M の 2 行は承認し直しの門が見る。ここでは止めない）。
+    count_for は spec.md の本文から、数えた大きさの関数（gate_size の count）を返す関数。新しく作る repo は None を返す。"""
     if not s.get("light"):
         return []
-    out = command_errors((Path(d) / "spec.md").read_text(encoding="utf-8"), after_approve=True)
+    text = (Path(d) / "spec.md").read_text(encoding="utf-8")
+    out = command_errors(text, after_approve=True)
+    size, detail = gate_size(text, count_for(text) if count_for else None)
+    if size not in ("S", "M"):
+        out.append(f"軽量フローの run は大きさが S か M の間だけ進める（申告 {size_of(text) or '無し'}{'・' + detail if detail else ''}）。"
+                   "`autopilot.py block` で記録して人に戻る（合意ありで進めるなら spec を作り直す）")
     try:
         found = hits(d, s)
     except (RuntimeError, OSError, ValueError) as e:  # 数えられないときは止める側に倒す
