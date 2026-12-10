@@ -408,6 +408,31 @@ def test_next_starts_a_small_declared_spec_counted_medium_and_tells_the_counted_
     assert "NOTE: 大きさ S は数えた大きさ M" in r.stdout and "数えた大きさで進める" in r.stdout, r.stdout
 
 
+def test_next_starts_a_medium_declared_spec_counted_large_with_a_note_naming_the_counted_size(repo):
+    """申告 M・数えた大きさ L の spec の着手は、block にせず、数えた大きさ L を含む NOTE を出して building にする（R3）。"""
+    d = existing_spec(repo, size="- 大きさ: M")
+    write_files(repo, {"src/board.js": "x\n", "src/game.js": "y\n"})
+    queue(repo, d)
+    six_changed_files(repo)
+    r = line(repo, "next")
+    assert r.returncode == 0, r.stdout + r.stderr
+    assert state(d)["phase"] == "building", state(d).get("blocked")
+    assert "数えた大きさ L" in r.stdout and "申告 M" in r.stdout, r.stdout
+
+
+def test_approve_again_after_a_block_with_a_medium_declared_spec_counted_large_passes_with_a_note(repo):
+    """block の後の承認し直しは、申告 M・数えた大きさ L でも ERROR にせず、数えた大きさの NOTE を出して building にする（R3）。"""
+    d = existing_spec(repo, size="- 大きさ: M")
+    write_files(repo, {"src/board.js": "x\n", "src/game.js": "y\n"})
+    block_it(d)
+    six_changed_files(repo)
+    user_says(repo)
+    r = run(repo, "approve", str(d), "--by", "OK")
+    assert r.returncode == 0, r.stdout + r.stderr
+    assert state(d)["phase"] == "building"
+    assert "数えた大きさ L" in r.stdout, r.stdout
+
+
 def test_lint_of_a_dependent_large_spec_gives_the_split_pr_note_without_an_error(repo):
     """依る spec のある既存の repo の申告 L の spec は、lint が ERROR を出さず、stacked PR に分ける NOTE を出す（R1）。"""
     _, b = dependent(repo, size="- 大きさ: L")
