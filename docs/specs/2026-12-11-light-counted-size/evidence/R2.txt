@@ -1,0 +1,22 @@
+- commit: 34af1e84e1cabc86a2d92aec039def4b43537069
+
+一時の git repo（.autopilot-qa/tmp の下）で、base（f9183486）と tip の scripts を同じ手順で動かした（.autopilot-qa/check.py）。
+QA の方向性の「QA の書き込み先を書く」は「## 自走の範囲」の節を変え、base でも範囲の節の変更（human_errors）で人の返事になるため、M の 2 行のもう片方（未確認の前提）で確かめた。
+
+$ .venv/bin/python3 .autopilot-qa/check.py   # R2 の部分
+$ autopilot.py approve docs/specs/2026-12-11-game --by 直した --by-advisor  # f9183486: 軽量 M で承認→block→申告を S に書き換え、未確認の前提を足した（数えた M）
+--- f9183486: exit 0
+dispatch を引き継がなかった: 前の巡に dispatch が無い
+NOTE: 大きさ S は数えた大きさ M（変える 2・呼び出し元 0・別の実装 0）より小さい。数えた大きさで進める（「## 制約」を `- 大きさ: M` に直してもよい）
+approved: 予算 30 分。ここから自走する
+$ autopilot.py approve docs/specs/2026-12-11-game --by 直した --by-advisor  # tip: 軽量 M で承認→block→申告を S に書き換え、未確認の前提を足した（数えた M）
+--- tip: exit 1
+ERROR: M の軽量フローは未確認の前提がある spec を通さない（人が確かめる）: - 未確認: 確かめていない。相談役だけでは承認し直せない（入口と同じ形に限る）。人の返事が要る
+NOTE: 大きさ S は数えた大きさ M（変える 2・呼び出し元 0・別の実装 0）より小さい。数えた大きさで進める（「## 制約」を `- 大きさ: M` に直してもよい）
+R2 pass
+
+$ bash .autopilot-qa/mut.sh R2 1 plugins/spec-autopilot/scripts/autopilot.py plugins/spec-autopilot/tests/test_light.py::test_light_block_rewritten_to_s_but_counted_m_gets_the_m_rows_in_an_existing_repo
+変異の前: pass
+FAILED plugins/spec-autopilot/tests/test_light.py::test_light_block_rewritten_to_s_but_counted_m_gets_the_m_rows_in_an_existing_repo
+1 failed in 2.81s
+pytest exit: 1
