@@ -108,8 +108,9 @@
   - path: plugins/spec-autopilot/scripts/after.py:12（AFTER）
   - path: plugins/spec-autopilot/scripts/consent.py:44（after_errors）
   - コマンド: `grep -n "import goal" plugins/spec-autopilot/scripts/*.py plugins/spec-autopilot/hooks/*.py` → autopilot.py・lineup.py・light.py と、stop.py の関数の中
-- 前提: 子の承認は approve の --by-advisor の分岐で goal.child_errors に入り、子でない discovery の --queue --by-advisor は advisor_gate_errors で block の後と同じ門に入る
+- 前提: 今は discovery の --queue --by-advisor は親 spec の行によらず goal.child_errors に入り、親 spec の行が無ければ断る。child の分岐を消すと advisor_gate_errors から human_errors に入り、人の返事を求めて断る
   - path: plugins/spec-autopilot/scripts/autopilot.py:1087-1092
+  - path: plugins/spec-autopilot/scripts/goal.py:223-224
   - path: plugins/spec-autopilot/scripts/autopilot.py:1071-1073（advisor_gate_errors）
 
 ## 作り方
