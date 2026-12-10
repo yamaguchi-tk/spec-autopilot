@@ -1,5 +1,5 @@
-- commit: ccdffc4c
-$ git grep -n -E -e '--goal|親 spec|親の要件|目的の spec|子の spec|目的の子|goal\.py|goals\.json|handoff\.md|autopilot\.py goal' -- plugins/spec-autopilot/README.md plugins/spec-autopilot/references plugins/spec-autopilot/agents plugins/spec-autopilot/hooks plugins/spec-autopilot/commands plugins/spec-autopilot/templates README.md
-rc=1
-（当たり 0 件）
+- commit: aa33a014
+$ python3 .autopilot-qa/check.py
+（git grep -n -E -e '--goal|親 spec|親の要件|目的の spec|子の spec|目的の子|goal\.py|goals\.json|handoff\.md|autopilot\.py goal|lint <dir> --goal|子へ分け|子に分け' -- plugins/spec-autopilot/README.md plugins/spec-autopilot/references plugins/spec-autopilot/agents plugins/spec-autopilot/hooks plugins/spec-autopilot/commands plugins/spec-autopilot/templates README.md を回し、rc 1・当たり 0 件なら pass）
 R7 pass
+rc=0
