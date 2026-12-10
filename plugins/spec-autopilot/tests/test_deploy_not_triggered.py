@@ -116,6 +116,22 @@ def test_a_workflow_that_failed_in_an_earlier_merge_is_waited_for_not_counted_as
     assert r.returncode == expected, r.stdout + r.stderr
 
 
+def test_a_workflow_that_failed_then_passed_in_later_merges_is_not_started_when_it_has_no_run_in_the_latest_merge(repo, gh):
+    d = two_workflow_spec(repo)
+    merge(repo, gh, d, 7, "m1", minutes_ago=30)
+    r1 = await_deploy(repo, gh, d, [gh_run("deploy"), gh_run("other", conclusion="failure")])
+    assert r1.returncode == 1, r1.stdout + r1.stderr
+    merge(repo, gh, d, 8, "m2", minutes_ago=20)
+    r2 = await_deploy(repo, gh, d, [gh_run("deploy"), gh_run("other")])
+    assert r2.returncode == 0, r2.stdout + r2.stderr
+    merge(repo, gh, d, 9, "m3", minutes_ago=11)
+    r3 = await_deploy(repo, gh, d, [gh_run("deploy")])
+    assert r3.returncode == 0, r3.stdout + r3.stderr
+    assert f"other: {NOT_STARTED}" in r3.stdout
+    last = awaits(d)[-1]
+    assert last["result"] == "success" and last["not_started"] == ["other"], last
+
+
 @pytest.mark.parametrize("bad", ["{broken", "[1, 2]", '{"result": "success"}'], ids=["cut-off-json", "not-an-object", "no-at-field"])
 def test_an_unreadable_awaits_line_stops_the_await_naming_the_line_instead_of_waiting_silently(repo, gh, bad):
     d = two_workflow_spec(repo)
