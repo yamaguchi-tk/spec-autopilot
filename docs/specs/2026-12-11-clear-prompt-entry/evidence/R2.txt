@@ -1,19 +1,246 @@
-- commit: 77896b5b09fccf3797c10bf28c975f25436ddcdc
+- commit: 54b81a61481497bfe645fca9ad97e5f561684288
 
-$ python3 -m pytest .autopilot-qa/test_qa_heard.py -q -s -p no:cacheprovider --rootdir .autopilot-qa -k R2_
-R2 origin_less_row_only: rc=1 / ERROR: QA の書き込み先が空でない（書き込みは人が決める）: - QA の書き込み先: 検証用のバケット。相談役だけでは最初の承認はできない。人の返事が要る | ERROR: 依頼の許可の `- QA の書き込み先:` 「検証用のバケットに書いてよい」は、人の発言に見つからない（…）。親セッションの人の原文なら、行の末尾に `（session: <親の CLAUDE_CODE_SESSION_ID>）` を足せる
-R2 no_origin_in_transcript: rc=1 / （同じ 2 本の ERROR）
-R2 only_in_an_unnamed_other_session: rc=1 / （同じ 2 本の ERROR）
-R2 parent_agent_wrote_it: rc=1 / （同じ 2 本の ERROR）
-4 passed
+$ CLAUDE_CODE_SESSION_ID=s1 python3 /Users/takashi-yamaguchi/repository/other/spec-autopilot/.claude/worktrees/clear-prompt-entry/plugins/spec-autopilot/scripts/autopilot.py init game
+(rc=0)
+/Users/takashi-yamaguchi/repository/other/spec-autopilot/.claude/worktrees/epic-fermat-752823/.autopilot-qa/tmp/r2-originless_row_in_own/repo/docs/specs/2026-12-11-game
 
-$ python3 -m pytest .autopilot-qa/probe_heard.py -q -s -p no:cacheprovider --rootdir .autopilot-qa -k fragment
-quote='て': rc=0 phase=building / NOTE: 依頼の許可の `- QA の書き込み先:` を、最初の承認の人の返事の代わりに数えた（原文は s1.jsonl の人の発言にあった）
-quote=' ': rc=0（同じ NOTE）
-quote='。': rc=0（同じ NOTE）
-3 failed（期待は rc=1 の人の返事を求める ERROR）
+$ CLAUDE_CODE_SESSION_ID=s1 python3 /Users/takashi-yamaguchi/repository/other/spec-autopilot/.claude/worktrees/clear-prompt-entry/plugins/spec-autopilot/scripts/autopilot.py approve /Users/takashi-yamaguchi/repository/other/spec-autopilot/.claude/worktrees/epic-fermat-752823/.autopilot-qa/tmp/r2-originless_row_in_own/repo/docs/specs/2026-12-11-game --by 依頼の許可 --by-advisor
+(rc=1)
+ERROR: QA の書き込み先が空でない（書き込みは人が決める）: - QA の書き込み先: 検証用のバケット。相談役だけでは最初の承認はできない。人の返事が要る
+ERROR: 依頼の許可の `- QA の書き込み先:` 「検証用のバケットに書いてよい」は、人の発言に見つからない（探すのは、このセッションと、行の末尾の `（session: <id>）` が名指しした親セッションの、人が打った発言だけ。原文は、始まりと終わりが文の切れ目〔本文の頭と終わり・改行・。！？!? の直後〕に当たる 1 文以上のまとまりで引く）。親セッションの人の原文なら、行の末尾に `（session: <親の CLAUDE_CODE_SESSION_ID>）` を足せる
 
-$ git apply mut-R2-1.patch && python3 -m pytest "plugins/spec-autopilot/tests/test_heard.py::test_approve_by_advisor_still_asks_the_human_when_the_quote_is_not_in_a_human_prompt[quote_only_inside_a_bash_stdout]" -q
-変異の前: 1 passed
-変異の後: E       assert (0 == 1) / 1 failed
-（git apply -R で戻した: restored）
+$ CLAUDE_CODE_SESSION_ID=s1 python3 /Users/takashi-yamaguchi/repository/other/spec-autopilot/.claude/worktrees/clear-prompt-entry/plugins/spec-autopilot/scripts/autopilot.py init game
+(rc=0)
+/Users/takashi-yamaguchi/repository/other/spec-autopilot/.claude/worktrees/epic-fermat-752823/.autopilot-qa/tmp/r2-own_has_no_origin/repo/docs/specs/2026-12-11-game
+
+$ CLAUDE_CODE_SESSION_ID=s1 python3 /Users/takashi-yamaguchi/repository/other/spec-autopilot/.claude/worktrees/clear-prompt-entry/plugins/spec-autopilot/scripts/autopilot.py approve /Users/takashi-yamaguchi/repository/other/spec-autopilot/.claude/worktrees/epic-fermat-752823/.autopilot-qa/tmp/r2-own_has_no_origin/repo/docs/specs/2026-12-11-game --by 依頼の許可 --by-advisor
+(rc=1)
+ERROR: QA の書き込み先が空でない（書き込みは人が決める）: - QA の書き込み先: 検証用のバケット。相談役だけでは最初の承認はできない。人の返事が要る
+ERROR: 依頼の許可の `- QA の書き込み先:` 「検証用のバケットに書いてよい」は、人の発言に見つからない（探すのは、このセッションと、行の末尾の `（session: <id>）` が名指しした親セッションの、人が打った発言だけ。原文は、始まりと終わりが文の切れ目〔本文の頭と終わり・改行・。！？!? の直後〕に当たる 1 文以上のまとまりで引く）。親セッションの人の原文なら、行の末尾に `（session: <親の CLAUDE_CODE_SESSION_ID>）` を足せる
+
+$ CLAUDE_CODE_SESSION_ID=s1 python3 /Users/takashi-yamaguchi/repository/other/spec-autopilot/.claude/worktrees/clear-prompt-entry/plugins/spec-autopilot/scripts/autopilot.py init game
+(rc=0)
+/Users/takashi-yamaguchi/repository/other/spec-autopilot/.claude/worktrees/epic-fermat-752823/.autopilot-qa/tmp/r2-unnamed_parent_only/repo/docs/specs/2026-12-11-game
+
+$ CLAUDE_CODE_SESSION_ID=s1 python3 /Users/takashi-yamaguchi/repository/other/spec-autopilot/.claude/worktrees/clear-prompt-entry/plugins/spec-autopilot/scripts/autopilot.py approve /Users/takashi-yamaguchi/repository/other/spec-autopilot/.claude/worktrees/epic-fermat-752823/.autopilot-qa/tmp/r2-unnamed_parent_only/repo/docs/specs/2026-12-11-game --by 依頼の許可 --by-advisor
+(rc=1)
+ERROR: QA の書き込み先が空でない（書き込みは人が決める）: - QA の書き込み先: 検証用のバケット。相談役だけでは最初の承認はできない。人の返事が要る
+ERROR: 依頼の許可の `- QA の書き込み先:` 「検証用のバケットに書いてよい」は、人の発言に見つからない（探すのは、このセッションと、行の末尾の `（session: <id>）` が名指しした親セッションの、人が打った発言だけ。原文は、始まりと終わりが文の切れ目〔本文の頭と終わり・改行・。！？!? の直後〕に当たる 1 文以上のまとまりで引く）。親セッションの人の原文なら、行の末尾に `（session: <親の CLAUDE_CODE_SESSION_ID>）` を足せる
+
+$ CLAUDE_CODE_SESSION_ID=s1 python3 /Users/takashi-yamaguchi/repository/other/spec-autopilot/.claude/worktrees/clear-prompt-entry/plugins/spec-autopilot/scripts/autopilot.py init game
+(rc=0)
+/Users/takashi-yamaguchi/repository/other/spec-autopilot/.claude/worktrees/epic-fermat-752823/.autopilot-qa/tmp/r2-named_other_session/repo/docs/specs/2026-12-11-game
+
+$ CLAUDE_CODE_SESSION_ID=s1 python3 /Users/takashi-yamaguchi/repository/other/spec-autopilot/.claude/worktrees/clear-prompt-entry/plugins/spec-autopilot/scripts/autopilot.py approve /Users/takashi-yamaguchi/repository/other/spec-autopilot/.claude/worktrees/epic-fermat-752823/.autopilot-qa/tmp/r2-named_other_session/repo/docs/specs/2026-12-11-game --by 依頼の許可 --by-advisor
+(rc=1)
+ERROR: QA の書き込み先が空でない（書き込みは人が決める）: - QA の書き込み先: 検証用のバケット。相談役だけでは最初の承認はできない。人の返事が要る
+ERROR: 依頼の許可の `- QA の書き込み先:` 「検証用のバケットに書いてよい」は、人の発言に見つからない（探すのは、このセッションと、行の末尾の `（session: <id>）` が名指しした親セッションの、人が打った発言だけ。原文は、始まりと終わりが文の切れ目〔本文の頭と終わり・改行・。！？!? の直後〕に当たる 1 文以上のまとまりで引く）。親セッションの人の原文なら、行の末尾に `（session: <親の CLAUDE_CODE_SESSION_ID>）` を足せる
+
+$ CLAUDE_CODE_SESSION_ID=s1 python3 /Users/takashi-yamaguchi/repository/other/spec-autopilot/.claude/worktrees/clear-prompt-entry/plugins/spec-autopilot/scripts/autopilot.py init game
+(rc=0)
+/Users/takashi-yamaguchi/repository/other/spec-autopilot/.claude/worktrees/epic-fermat-752823/.autopilot-qa/tmp/r2-peer_row_in_named/repo/docs/specs/2026-12-11-game
+
+$ CLAUDE_CODE_SESSION_ID=s1 python3 /Users/takashi-yamaguchi/repository/other/spec-autopilot/.claude/worktrees/clear-prompt-entry/plugins/spec-autopilot/scripts/autopilot.py approve /Users/takashi-yamaguchi/repository/other/spec-autopilot/.claude/worktrees/epic-fermat-752823/.autopilot-qa/tmp/r2-peer_row_in_named/repo/docs/specs/2026-12-11-game --by 依頼の許可 --by-advisor
+(rc=1)
+ERROR: QA の書き込み先が空でない（書き込みは人が決める）: - QA の書き込み先: 検証用のバケット。相談役だけでは最初の承認はできない。人の返事が要る
+ERROR: 依頼の許可の `- QA の書き込み先:` 「検証用のバケットに書いてよい」は、人の発言に見つからない（探すのは、このセッションと、行の末尾の `（session: <id>）` が名指しした親セッションの、人が打った発言だけ。原文は、始まりと終わりが文の切れ目〔本文の頭と終わり・改行・。！？!? の直後〕に当たる 1 文以上のまとまりで引く）。親セッションの人の原文なら、行の末尾に `（session: <親の CLAUDE_CODE_SESSION_ID>）` を足せる
+
+$ CLAUDE_CODE_SESSION_ID=s1 python3 /Users/takashi-yamaguchi/repository/other/spec-autopilot/.claude/worktrees/clear-prompt-entry/plugins/spec-autopilot/scripts/autopilot.py init game
+(rc=0)
+/Users/takashi-yamaguchi/repository/other/spec-autopilot/.claude/worktrees/epic-fermat-752823/.autopilot-qa/tmp/r2-task_notification_row_in_own/repo/docs/specs/2026-12-11-game
+
+$ CLAUDE_CODE_SESSION_ID=s1 python3 /Users/takashi-yamaguchi/repository/other/spec-autopilot/.claude/worktrees/clear-prompt-entry/plugins/spec-autopilot/scripts/autopilot.py approve /Users/takashi-yamaguchi/repository/other/spec-autopilot/.claude/worktrees/epic-fermat-752823/.autopilot-qa/tmp/r2-task_notification_row_in_own/repo/docs/specs/2026-12-11-game --by 依頼の許可 --by-advisor
+(rc=1)
+ERROR: QA の書き込み先が空でない（書き込みは人が決める）: - QA の書き込み先: 検証用のバケット。相談役だけでは最初の承認はできない。人の返事が要る
+ERROR: 依頼の許可の `- QA の書き込み先:` 「検証用のバケットに書いてよい」は、人の発言に見つからない（探すのは、このセッションと、行の末尾の `（session: <id>）` が名指しした親セッションの、人が打った発言だけ。原文は、始まりと終わりが文の切れ目〔本文の頭と終わり・改行・。！？!? の直後〕に当たる 1 文以上のまとまりで引く）。親セッションの人の原文なら、行の末尾に `（session: <親の CLAUDE_CODE_SESSION_ID>）` を足せる
+
+$ CLAUDE_CODE_SESSION_ID=s1 python3 /Users/takashi-yamaguchi/repository/other/spec-autopilot/.claude/worktrees/clear-prompt-entry/plugins/spec-autopilot/scripts/autopilot.py init game
+(rc=0)
+/Users/takashi-yamaguchi/repository/other/spec-autopilot/.claude/worktrees/epic-fermat-752823/.autopilot-qa/tmp/r2-quote_only_in_bash_stdout_of_human_row/repo/docs/specs/2026-12-11-game
+
+$ CLAUDE_CODE_SESSION_ID=s1 python3 /Users/takashi-yamaguchi/repository/other/spec-autopilot/.claude/worktrees/clear-prompt-entry/plugins/spec-autopilot/scripts/autopilot.py approve /Users/takashi-yamaguchi/repository/other/spec-autopilot/.claude/worktrees/epic-fermat-752823/.autopilot-qa/tmp/r2-quote_only_in_bash_stdout_of_human_row/repo/docs/specs/2026-12-11-game --by 依頼の許可 --by-advisor
+(rc=1)
+ERROR: QA の書き込み先が空でない（書き込みは人が決める）: - QA の書き込み先: 検証用のバケット。相談役だけでは最初の承認はできない。人の返事が要る
+ERROR: 依頼の許可の `- QA の書き込み先:` 「検証用のバケットに書いてよい」は、人の発言に見つからない（探すのは、このセッションと、行の末尾の `（session: <id>）` が名指しした親セッションの、人が打った発言だけ。原文は、始まりと終わりが文の切れ目〔本文の頭と終わり・改行・。！？!? の直後〕に当たる 1 文以上のまとまりで引く）。親セッションの人の原文なら、行の末尾に `（session: <親の CLAUDE_CODE_SESSION_ID>）` を足せる
+
+$ CLAUDE_CODE_SESSION_ID=s1 python3 /Users/takashi-yamaguchi/repository/other/spec-autopilot/.claude/worktrees/clear-prompt-entry/plugins/spec-autopilot/scripts/autopilot.py init game
+(rc=0)
+/Users/takashi-yamaguchi/repository/other/spec-autopilot/.claude/worktrees/epic-fermat-752823/.autopilot-qa/tmp/r2-quote_only_in_bash_stderr_of_human_row/repo/docs/specs/2026-12-11-game
+
+$ CLAUDE_CODE_SESSION_ID=s1 python3 /Users/takashi-yamaguchi/repository/other/spec-autopilot/.claude/worktrees/clear-prompt-entry/plugins/spec-autopilot/scripts/autopilot.py approve /Users/takashi-yamaguchi/repository/other/spec-autopilot/.claude/worktrees/epic-fermat-752823/.autopilot-qa/tmp/r2-quote_only_in_bash_stderr_of_human_row/repo/docs/specs/2026-12-11-game --by 依頼の許可 --by-advisor
+(rc=1)
+ERROR: QA の書き込み先が空でない（書き込みは人が決める）: - QA の書き込み先: 検証用のバケット。相談役だけでは最初の承認はできない。人の返事が要る
+ERROR: 依頼の許可の `- QA の書き込み先:` 「検証用のバケットに書いてよい」は、人の発言に見つからない（探すのは、このセッションと、行の末尾の `（session: <id>）` が名指しした親セッションの、人が打った発言だけ。原文は、始まりと終わりが文の切れ目〔本文の頭と終わり・改行・。！？!? の直後〕に当たる 1 文以上のまとまりで引く）。親セッションの人の原文なら、行の末尾に `（session: <親の CLAUDE_CODE_SESSION_ID>）` を足せる
+
+$ CLAUDE_CODE_SESSION_ID=s1 python3 /Users/takashi-yamaguchi/repository/other/spec-autopilot/.claude/worktrees/clear-prompt-entry/plugins/spec-autopilot/scripts/autopilot.py init game
+(rc=0)
+/Users/takashi-yamaguchi/repository/other/spec-autopilot/.claude/worktrees/epic-fermat-752823/.autopilot-qa/tmp/r2-quote_only_in_local_command_stdout/repo/docs/specs/2026-12-11-game
+
+$ CLAUDE_CODE_SESSION_ID=s1 python3 /Users/takashi-yamaguchi/repository/other/spec-autopilot/.claude/worktrees/clear-prompt-entry/plugins/spec-autopilot/scripts/autopilot.py approve /Users/takashi-yamaguchi/repository/other/spec-autopilot/.claude/worktrees/epic-fermat-752823/.autopilot-qa/tmp/r2-quote_only_in_local_command_stdout/repo/docs/specs/2026-12-11-game --by 依頼の許可 --by-advisor
+(rc=1)
+ERROR: QA の書き込み先が空でない（書き込みは人が決める）: - QA の書き込み先: 検証用のバケット。相談役だけでは最初の承認はできない。人の返事が要る
+ERROR: 依頼の許可の `- QA の書き込み先:` 「検証用のバケットに書いてよい」は、人の発言に見つからない（探すのは、このセッションと、行の末尾の `（session: <id>）` が名指しした親セッションの、人が打った発言だけ。原文は、始まりと終わりが文の切れ目〔本文の頭と終わり・改行・。！？!? の直後〕に当たる 1 文以上のまとまりで引く）。親セッションの人の原文なら、行の末尾に `（session: <親の CLAUDE_CODE_SESSION_ID>）` を足せる
+
+$ CLAUDE_CODE_SESSION_ID=s1 python3 /Users/takashi-yamaguchi/repository/other/spec-autopilot/.claude/worktrees/clear-prompt-entry/plugins/spec-autopilot/scripts/autopilot.py init game
+(rc=0)
+/Users/takashi-yamaguchi/repository/other/spec-autopilot/.claude/worktrees/epic-fermat-752823/.autopilot-qa/tmp/r2-quote_only_in_system_reminder_of_list_content/repo/docs/specs/2026-12-11-game
+
+$ CLAUDE_CODE_SESSION_ID=s1 python3 /Users/takashi-yamaguchi/repository/other/spec-autopilot/.claude/worktrees/clear-prompt-entry/plugins/spec-autopilot/scripts/autopilot.py approve /Users/takashi-yamaguchi/repository/other/spec-autopilot/.claude/worktrees/epic-fermat-752823/.autopilot-qa/tmp/r2-quote_only_in_system_reminder_of_list_content/repo/docs/specs/2026-12-11-game --by 依頼の許可 --by-advisor
+(rc=1)
+ERROR: QA の書き込み先が空でない（書き込みは人が決める）: - QA の書き込み先: 検証用のバケット。相談役だけでは最初の承認はできない。人の返事が要る
+ERROR: 依頼の許可の `- QA の書き込み先:` 「検証用のバケットに書いてよい」は、人の発言に見つからない（探すのは、このセッションと、行の末尾の `（session: <id>）` が名指しした親セッションの、人が打った発言だけ。原文は、始まりと終わりが文の切れ目〔本文の頭と終わり・改行・。！？!? の直後〕に当たる 1 文以上のまとまりで引く）。親セッションの人の原文なら、行の末尾に `（session: <親の CLAUDE_CODE_SESSION_ID>）` を足せる
+
+$ CLAUDE_CODE_SESSION_ID=s1 python3 /Users/takashi-yamaguchi/repository/other/spec-autopilot/.claude/worktrees/clear-prompt-entry/plugins/spec-autopilot/scripts/autopilot.py init game
+(rc=0)
+/Users/takashi-yamaguchi/repository/other/spec-autopilot/.claude/worktrees/epic-fermat-752823/.autopilot-qa/tmp/r2-quote_split_across_two_human_rows/repo/docs/specs/2026-12-11-game
+
+$ CLAUDE_CODE_SESSION_ID=s1 python3 /Users/takashi-yamaguchi/repository/other/spec-autopilot/.claude/worktrees/clear-prompt-entry/plugins/spec-autopilot/scripts/autopilot.py approve /Users/takashi-yamaguchi/repository/other/spec-autopilot/.claude/worktrees/epic-fermat-752823/.autopilot-qa/tmp/r2-quote_split_across_two_human_rows/repo/docs/specs/2026-12-11-game --by 依頼の許可 --by-advisor
+(rc=1)
+ERROR: QA の書き込み先が空でない（書き込みは人が決める）: - QA の書き込み先: 検証用のバケット。相談役だけでは最初の承認はできない。人の返事が要る
+ERROR: 依頼の許可の `- QA の書き込み先:` 「検証用のバケットに書いてよい」は、人の発言に見つからない（探すのは、このセッションと、行の末尾の `（session: <id>）` が名指しした親セッションの、人が打った発言だけ。原文は、始まりと終わりが文の切れ目〔本文の頭と終わり・改行・。！？!? の直後〕に当たる 1 文以上のまとまりで引く）。親セッションの人の原文なら、行の末尾に `（session: <親の CLAUDE_CODE_SESSION_ID>）` を足せる
+
+$ CLAUDE_CODE_SESSION_ID=s1 python3 /Users/takashi-yamaguchi/repository/other/spec-autopilot/.claude/worktrees/clear-prompt-entry/plugins/spec-autopilot/scripts/autopilot.py init game
+(rc=0)
+/Users/takashi-yamaguchi/repository/other/spec-autopilot/.claude/worktrees/epic-fermat-752823/.autopilot-qa/tmp/r2-frag-one_char/repo/docs/specs/2026-12-11-game
+
+$ CLAUDE_CODE_SESSION_ID=s1 python3 /Users/takashi-yamaguchi/repository/other/spec-autopilot/.claude/worktrees/clear-prompt-entry/plugins/spec-autopilot/scripts/autopilot.py approve /Users/takashi-yamaguchi/repository/other/spec-autopilot/.claude/worktrees/epic-fermat-752823/.autopilot-qa/tmp/r2-frag-one_char/repo/docs/specs/2026-12-11-game --by 依頼の許可 --by-advisor
+(rc=1)
+ERROR: QA の書き込み先が空でない（書き込みは人が決める）: - QA の書き込み先: 検証用のバケット。相談役だけでは最初の承認はできない。人の返事が要る
+ERROR: 依頼の許可の `- QA の書き込み先:` 「て」は、人の発言に見つからない（探すのは、このセッションと、行の末尾の `（session: <id>）` が名指しした親セッションの、人が打った発言だけ。原文は、始まりと終わりが文の切れ目〔本文の頭と終わり・改行・。！？!? の直後〕に当たる 1 文以上のまとまりで引く）。親セッションの人の原文なら、行の末尾に `（session: <親の CLAUDE_CODE_SESSION_ID>）` を足せる
+
+$ CLAUDE_CODE_SESSION_ID=s1 python3 /Users/takashi-yamaguchi/repository/other/spec-autopilot/.claude/worktrees/clear-prompt-entry/plugins/spec-autopilot/scripts/autopilot.py init game
+(rc=0)
+/Users/takashi-yamaguchi/repository/other/spec-autopilot/.claude/worktrees/epic-fermat-752823/.autopilot-qa/tmp/r2-frag-space/repo/docs/specs/2026-12-11-game
+
+$ CLAUDE_CODE_SESSION_ID=s1 python3 /Users/takashi-yamaguchi/repository/other/spec-autopilot/.claude/worktrees/clear-prompt-entry/plugins/spec-autopilot/scripts/autopilot.py approve /Users/takashi-yamaguchi/repository/other/spec-autopilot/.claude/worktrees/epic-fermat-752823/.autopilot-qa/tmp/r2-frag-space/repo/docs/specs/2026-12-11-game --by 依頼の許可 --by-advisor
+(rc=1)
+ERROR: QA の書き込み先が空でない（書き込みは人が決める）: - QA の書き込み先: 検証用のバケット。相談役だけでは最初の承認はできない。人の返事が要る
+ERROR: 依頼の許可の `- QA の書き込み先:` 「 」は、人の発言に見つからない（探すのは、このセッションと、行の末尾の `（session: <id>）` が名指しした親セッションの、人が打った発言だけ。原文は、始まりと終わりが文の切れ目〔本文の頭と終わり・改行・。！？!? の直後〕に当たる 1 文以上のまとまりで引く）。親セッションの人の原文なら、行の末尾に `（session: <親の CLAUDE_CODE_SESSION_ID>）` を足せる
+
+$ CLAUDE_CODE_SESSION_ID=s1 python3 /Users/takashi-yamaguchi/repository/other/spec-autopilot/.claude/worktrees/clear-prompt-entry/plugins/spec-autopilot/scripts/autopilot.py init game
+(rc=0)
+/Users/takashi-yamaguchi/repository/other/spec-autopilot/.claude/worktrees/epic-fermat-752823/.autopilot-qa/tmp/r2-frag-punct/repo/docs/specs/2026-12-11-game
+
+$ CLAUDE_CODE_SESSION_ID=s1 python3 /Users/takashi-yamaguchi/repository/other/spec-autopilot/.claude/worktrees/clear-prompt-entry/plugins/spec-autopilot/scripts/autopilot.py approve /Users/takashi-yamaguchi/repository/other/spec-autopilot/.claude/worktrees/epic-fermat-752823/.autopilot-qa/tmp/r2-frag-punct/repo/docs/specs/2026-12-11-game --by 依頼の許可 --by-advisor
+(rc=1)
+ERROR: QA の書き込み先が空でない（書き込みは人が決める）: - QA の書き込み先: 検証用のバケット。相談役だけでは最初の承認はできない。人の返事が要る
+ERROR: 依頼の許可の `- QA の書き込み先:` 「。」は、人の発言に見つからない（探すのは、このセッションと、行の末尾の `（session: <id>）` が名指しした親セッションの、人が打った発言だけ。原文は、始まりと終わりが文の切れ目〔本文の頭と終わり・改行・。！？!? の直後〕に当たる 1 文以上のまとまりで引く）。親セッションの人の原文なら、行の末尾に `（session: <親の CLAUDE_CODE_SESSION_ID>）` を足せる
+
+$ CLAUDE_CODE_SESSION_ID=s1 python3 /Users/takashi-yamaguchi/repository/other/spec-autopilot/.claude/worktrees/clear-prompt-entry/plugins/spec-autopilot/scripts/autopilot.py init game
+(rc=0)
+/Users/takashi-yamaguchi/repository/other/spec-autopilot/.claude/worktrees/epic-fermat-752823/.autopilot-qa/tmp/r2-frag-mid_sentence_head/repo/docs/specs/2026-12-11-game
+
+$ CLAUDE_CODE_SESSION_ID=s1 python3 /Users/takashi-yamaguchi/repository/other/spec-autopilot/.claude/worktrees/clear-prompt-entry/plugins/spec-autopilot/scripts/autopilot.py approve /Users/takashi-yamaguchi/repository/other/spec-autopilot/.claude/worktrees/epic-fermat-752823/.autopilot-qa/tmp/r2-frag-mid_sentence_head/repo/docs/specs/2026-12-11-game --by 依頼の許可 --by-advisor
+(rc=1)
+ERROR: QA の書き込み先が空でない（書き込みは人が決める）: - QA の書き込み先: 検証用のバケット。相談役だけでは最初の承認はできない。人の返事が要る
+ERROR: 依頼の許可の `- QA の書き込み先:` 「バケットに書いてよい」は、人の発言に見つからない（探すのは、このセッションと、行の末尾の `（session: <id>）` が名指しした親セッションの、人が打った発言だけ。原文は、始まりと終わりが文の切れ目〔本文の頭と終わり・改行・。！？!? の直後〕に当たる 1 文以上のまとまりで引く）。親セッションの人の原文なら、行の末尾に `（session: <親の CLAUDE_CODE_SESSION_ID>）` を足せる
+
+$ CLAUDE_CODE_SESSION_ID=s1 python3 /Users/takashi-yamaguchi/repository/other/spec-autopilot/.claude/worktrees/clear-prompt-entry/plugins/spec-autopilot/scripts/autopilot.py init game
+(rc=0)
+/Users/takashi-yamaguchi/repository/other/spec-autopilot/.claude/worktrees/epic-fermat-752823/.autopilot-qa/tmp/r2-frag-mid_sentence_tail/repo/docs/specs/2026-12-11-game
+
+$ CLAUDE_CODE_SESSION_ID=s1 python3 /Users/takashi-yamaguchi/repository/other/spec-autopilot/.claude/worktrees/clear-prompt-entry/plugins/spec-autopilot/scripts/autopilot.py approve /Users/takashi-yamaguchi/repository/other/spec-autopilot/.claude/worktrees/epic-fermat-752823/.autopilot-qa/tmp/r2-frag-mid_sentence_tail/repo/docs/specs/2026-12-11-game --by 依頼の許可 --by-advisor
+(rc=1)
+ERROR: QA の書き込み先が空でない（書き込みは人が決める）: - QA の書き込み先: 検証用のバケット。相談役だけでは最初の承認はできない。人の返事が要る
+ERROR: 依頼の許可の `- QA の書き込み先:` 「検証用のバケットに」は、人の発言に見つからない（探すのは、このセッションと、行の末尾の `（session: <id>）` が名指しした親セッションの、人が打った発言だけ。原文は、始まりと終わりが文の切れ目〔本文の頭と終わり・改行・。！？!? の直後〕に当たる 1 文以上のまとまりで引く）。親セッションの人の原文なら、行の末尾に `（session: <親の CLAUDE_CODE_SESSION_ID>）` を足せる
+
+$ CLAUDE_CODE_SESSION_ID=s1 python3 /Users/takashi-yamaguchi/repository/other/spec-autopilot/.claude/worktrees/clear-prompt-entry/plugins/spec-autopilot/scripts/autopilot.py init game
+(rc=0)
+/Users/takashi-yamaguchi/repository/other/spec-autopilot/.claude/worktrees/epic-fermat-752823/.autopilot-qa/tmp/r2-frag-clause_before_comma/repo/docs/specs/2026-12-11-game
+
+$ CLAUDE_CODE_SESSION_ID=s1 python3 /Users/takashi-yamaguchi/repository/other/spec-autopilot/.claude/worktrees/clear-prompt-entry/plugins/spec-autopilot/scripts/autopilot.py approve /Users/takashi-yamaguchi/repository/other/spec-autopilot/.claude/worktrees/epic-fermat-752823/.autopilot-qa/tmp/r2-frag-clause_before_comma/repo/docs/specs/2026-12-11-game --by 依頼の許可 --by-advisor
+(rc=1)
+ERROR: QA の書き込み先が空でない（書き込みは人が決める）: - QA の書き込み先: 検証用のバケット。相談役だけでは最初の承認はできない。人の返事が要る
+ERROR: 依頼の許可の `- QA の書き込み先:` 「検証用のバケットに書いてよい」は、人の発言に見つからない（探すのは、このセッションと、行の末尾の `（session: <id>）` が名指しした親セッションの、人が打った発言だけ。原文は、始まりと終わりが文の切れ目〔本文の頭と終わり・改行・。！？!? の直後〕に当たる 1 文以上のまとまりで引く）。親セッションの人の原文なら、行の末尾に `（session: <親の CLAUDE_CODE_SESSION_ID>）` を足せる
+
+$ CLAUDE_CODE_SESSION_ID=s1 python3 /Users/takashi-yamaguchi/repository/other/spec-autopilot/.claude/worktrees/clear-prompt-entry/plugins/spec-autopilot/scripts/autopilot.py init game
+(rc=0)
+/Users/takashi-yamaguchi/repository/other/spec-autopilot/.claude/worktrees/epic-fermat-752823/.autopilot-qa/tmp/r2-frag-whole_sentence_with_stop/repo/docs/specs/2026-12-11-game
+
+$ CLAUDE_CODE_SESSION_ID=s1 python3 /Users/takashi-yamaguchi/repository/other/spec-autopilot/.claude/worktrees/clear-prompt-entry/plugins/spec-autopilot/scripts/autopilot.py approve /Users/takashi-yamaguchi/repository/other/spec-autopilot/.claude/worktrees/epic-fermat-752823/.autopilot-qa/tmp/r2-frag-whole_sentence_with_stop/repo/docs/specs/2026-12-11-game --by 依頼の許可 --by-advisor
+(rc=0)
+NOTE: 依頼の許可の `- QA の書き込み先:` を、最初の承認の人の返事の代わりに数えた（原文は s1.jsonl の人の発言にあった）
+approved: 予算 30 分。ここから自走する
+
+$ CLAUDE_CODE_SESSION_ID=s1 python3 /Users/takashi-yamaguchi/repository/other/spec-autopilot/.claude/worktrees/clear-prompt-entry/plugins/spec-autopilot/scripts/autopilot.py init game
+(rc=0)
+/Users/takashi-yamaguchi/repository/other/spec-autopilot/.claude/worktrees/epic-fermat-752823/.autopilot-qa/tmp/r2-frag-two_sentences/repo/docs/specs/2026-12-11-game
+
+$ CLAUDE_CODE_SESSION_ID=s1 python3 /Users/takashi-yamaguchi/repository/other/spec-autopilot/.claude/worktrees/clear-prompt-entry/plugins/spec-autopilot/scripts/autopilot.py approve /Users/takashi-yamaguchi/repository/other/spec-autopilot/.claude/worktrees/epic-fermat-752823/.autopilot-qa/tmp/r2-frag-two_sentences/repo/docs/specs/2026-12-11-game --by 依頼の許可 --by-advisor
+(rc=0)
+NOTE: 依頼の許可の `- QA の書き込み先:` を、最初の承認の人の返事の代わりに数えた（原文は s1.jsonl の人の発言にあった）
+approved: 予算 30 分。ここから自走する
+
+$ CLAUDE_CODE_SESSION_ID=s1 python3 /Users/takashi-yamaguchi/repository/other/spec-autopilot/.claude/worktrees/clear-prompt-entry/plugins/spec-autopilot/scripts/autopilot.py init game
+(rc=0)
+/Users/takashi-yamaguchi/repository/other/spec-autopilot/.claude/worktrees/epic-fermat-752823/.autopilot-qa/tmp/r2-frag-short_whole_message/repo/docs/specs/2026-12-11-game
+
+$ CLAUDE_CODE_SESSION_ID=s1 python3 /Users/takashi-yamaguchi/repository/other/spec-autopilot/.claude/worktrees/clear-prompt-entry/plugins/spec-autopilot/scripts/autopilot.py approve /Users/takashi-yamaguchi/repository/other/spec-autopilot/.claude/worktrees/epic-fermat-752823/.autopilot-qa/tmp/r2-frag-short_whole_message/repo/docs/specs/2026-12-11-game --by 依頼の許可 --by-advisor
+(rc=0)
+NOTE: 依頼の許可の `- QA の書き込み先:` を、最初の承認の人の返事の代わりに数えた（原文は s1.jsonl の人の発言にあった）
+approved: 予算 30 分。ここから自走する
+
+$ CLAUDE_CODE_SESSION_ID=s1 python3 /Users/takashi-yamaguchi/repository/other/spec-autopilot/.claude/worktrees/clear-prompt-entry/plugins/spec-autopilot/scripts/autopilot.py init game
+(rc=0)
+/Users/takashi-yamaguchi/repository/other/spec-autopilot/.claude/worktrees/epic-fermat-752823/.autopilot-qa/tmp/r2-frag-after_newline_with_spaces/repo/docs/specs/2026-12-11-game
+
+$ CLAUDE_CODE_SESSION_ID=s1 python3 /Users/takashi-yamaguchi/repository/other/spec-autopilot/.claude/worktrees/clear-prompt-entry/plugins/spec-autopilot/scripts/autopilot.py approve /Users/takashi-yamaguchi/repository/other/spec-autopilot/.claude/worktrees/epic-fermat-752823/.autopilot-qa/tmp/r2-frag-after_newline_with_spaces/repo/docs/specs/2026-12-11-game --by 依頼の許可 --by-advisor
+(rc=0)
+NOTE: 依頼の許可の `- QA の書き込み先:` を、最初の承認の人の返事の代わりに数えた（原文は s1.jsonl の人の発言にあった）
+approved: 予算 30 分。ここから自走する
+
+$ CLAUDE_CODE_SESSION_ID=s1 python3 /Users/takashi-yamaguchi/repository/other/spec-autopilot/.claude/worktrees/clear-prompt-entry/plugins/spec-autopilot/scripts/autopilot.py init game
+(rc=0)
+/Users/takashi-yamaguchi/repository/other/spec-autopilot/.claude/worktrees/epic-fermat-752823/.autopilot-qa/tmp/r2-broken/repo/docs/specs/2026-12-11-game
+
+$ CLAUDE_CODE_SESSION_ID=s1 python3 /Users/takashi-yamaguchi/repository/other/spec-autopilot/.claude/worktrees/clear-prompt-entry/plugins/spec-autopilot/scripts/autopilot.py approve /Users/takashi-yamaguchi/repository/other/spec-autopilot/.claude/worktrees/epic-fermat-752823/.autopilot-qa/tmp/r2-broken/repo/docs/specs/2026-12-11-game --by 依頼の許可 --by-advisor
+(rc=1)
+ERROR: QA の書き込み先が空でない（書き込みは人が決める）: - QA の書き込み先: 検証用のバケット。相談役だけでは最初の承認はできない。人の返事が要る
+ERROR: 依頼の許可の `- QA の書き込み先:` 「検証用のバケットに書いてよい」は、人の発言に見つからない（探すのは、このセッションと、行の末尾の `（session: <id>）` が名指しした親セッションの、人が打った発言だけ。原文は、始まりと終わりが文の切れ目〔本文の頭と終わり・改行・。！？!? の直後〕に当たる 1 文以上のまとまりで引く）。親セッションの人の原文なら、行の末尾に `（session: <親の CLAUDE_CODE_SESSION_ID>）` を足せる
+NOTE: parent-1.jsonl の壊れた行 1 本を読み飛ばした
+
+$ CLAUDE_CODE_SESSION_ID=s1 python3 /Users/takashi-yamaguchi/repository/other/spec-autopilot/.claude/worktrees/clear-prompt-entry/plugins/spec-autopilot/scripts/autopilot.py init game
+(rc=0)
+/Users/takashi-yamaguchi/repository/other/spec-autopilot/.claude/worktrees/epic-fermat-752823/.autopilot-qa/tmp/info-short-quote/repo/docs/specs/2026-12-11-game
+
+$ CLAUDE_CODE_SESSION_ID=s1 python3 /Users/takashi-yamaguchi/repository/other/spec-autopilot/.claude/worktrees/clear-prompt-entry/plugins/spec-autopilot/scripts/autopilot.py approve /Users/takashi-yamaguchi/repository/other/spec-autopilot/.claude/worktrees/epic-fermat-752823/.autopilot-qa/tmp/info-short-quote/repo/docs/specs/2026-12-11-game --by 依頼の許可 --by-advisor
+(rc=1)
+ERROR: QA の書き込み先が空でない（書き込みは人が決める）: - QA の書き込み先: 検証用のバケット。相談役だけでは最初の承認はできない。人の返事が要る
+ERROR: 依頼の許可の `- QA の書き込み先:` 「よい」は、人の発言に見つからない（探すのは、このセッションと、行の末尾の `（session: <id>）` が名指しした親セッションの、人が打った発言だけ。原文は、始まりと終わりが文の切れ目〔本文の頭と終わり・改行・。！？!? の直後〕に当たる 1 文以上のまとまりで引く）。親セッションの人の原文なら、行の末尾に `（session: <親の CLAUDE_CODE_SESSION_ID>）` を足せる
+
+$ CLAUDE_CODE_SESSION_ID=s1 python3 /Users/takashi-yamaguchi/repository/other/spec-autopilot/.claude/worktrees/clear-prompt-entry/plugins/spec-autopilot/scripts/autopilot.py init game
+(rc=0)
+/Users/takashi-yamaguchi/repository/other/spec-autopilot/.claude/worktrees/epic-fermat-752823/.autopilot-qa/tmp/info-other-project/repo/docs/specs/2026-12-11-game
+
+$ CLAUDE_CODE_SESSION_ID=s1 python3 /Users/takashi-yamaguchi/repository/other/spec-autopilot/.claude/worktrees/clear-prompt-entry/plugins/spec-autopilot/scripts/autopilot.py approve /Users/takashi-yamaguchi/repository/other/spec-autopilot/.claude/worktrees/epic-fermat-752823/.autopilot-qa/tmp/info-other-project/repo/docs/specs/2026-12-11-game --by 依頼の許可 --by-advisor
+(rc=0)
+NOTE: 依頼の許可の `- QA の書き込み先:` を、最初の承認の人の返事の代わりに数えた（原文は unrelated-9.jsonl の人の発言にあった）
+approved: 予算 30 分。ここから自走する
+
+$ CLAUDE_CODE_SESSION_ID=s1 python3 /Users/takashi-yamaguchi/repository/other/spec-autopilot/.claude/worktrees/clear-prompt-entry/plugins/spec-autopilot/scripts/autopilot.py init game
+(rc=0)
+/Users/takashi-yamaguchi/repository/other/spec-autopilot/.claude/worktrees/epic-fermat-752823/.autopilot-qa/tmp/info-close-tag/repo/docs/specs/2026-12-11-game
+
+$ CLAUDE_CODE_SESSION_ID=s1 python3 /Users/takashi-yamaguchi/repository/other/spec-autopilot/.claude/worktrees/clear-prompt-entry/plugins/spec-autopilot/scripts/autopilot.py approve /Users/takashi-yamaguchi/repository/other/spec-autopilot/.claude/worktrees/epic-fermat-752823/.autopilot-qa/tmp/info-close-tag/repo/docs/specs/2026-12-11-game --by 依頼の許可 --by-advisor
+(rc=1)
+ERROR: QA の書き込み先が空でない（書き込みは人が決める）: - QA の書き込み先: 検証用のバケット。相談役だけでは最初の承認はできない。人の返事が要る
+ERROR: 依頼の許可の `- QA の書き込み先:` 「検証用のバケットに書いてよい」は、人の発言に見つからない（探すのは、このセッションと、行の末尾の `（session: <id>）` が名指しした親セッションの、人が打った発言だけ。原文は、始まりと終わりが文の切れ目〔本文の頭と終わり・改行・。！？!? の直後〕に当たる 1 文以上のまとまりで引く）。親セッションの人の原文なら、行の末尾に `（session: <親の CLAUDE_CODE_SESSION_ID>）` を足せる
+
+$ CLAUDE_CODE_SESSION_ID=s1 python3 /Users/takashi-yamaguchi/repository/other/spec-autopilot/.claude/worktrees/clear-prompt-entry/plugins/spec-autopilot/scripts/autopilot.py init game
+(rc=0)
+/Users/takashi-yamaguchi/repository/other/spec-autopilot/.claude/worktrees/epic-fermat-752823/.autopilot-qa/tmp/info-mid-reminder/repo/docs/specs/2026-12-11-game
+
+$ CLAUDE_CODE_SESSION_ID=s1 python3 /Users/takashi-yamaguchi/repository/other/spec-autopilot/.claude/worktrees/clear-prompt-entry/plugins/spec-autopilot/scripts/autopilot.py approve /Users/takashi-yamaguchi/repository/other/spec-autopilot/.claude/worktrees/epic-fermat-752823/.autopilot-qa/tmp/info-mid-reminder/repo/docs/specs/2026-12-11-game --by 依頼の許可 --by-advisor
+(rc=1)
+ERROR: QA の書き込み先が空でない（書き込みは人が決める）: - QA の書き込み先: 検証用のバケット。相談役だけでは最初の承認はできない。人の返事が要る
+ERROR: 依頼の許可の `- QA の書き込み先:` 「検証用のバケットに書いてよい」は、人の発言に見つからない（探すのは、このセッションと、行の末尾の `（session: <id>）` が名指しした親セッションの、人が打った発言だけ。原文は、始まりと終わりが文の切れ目〔本文の頭と終わり・改行・。！？!? の直後〕に当たる 1 文以上のまとまりで引く）。親セッションの人の原文なら、行の末尾に `（session: <親の CLAUDE_CODE_SESSION_ID>）` を足せる
+
+$ CLAUDE_CODE_SESSION_ID=s1 python3 /Users/takashi-yamaguchi/repository/other/spec-autopilot/.claude/worktrees/clear-prompt-entry/plugins/spec-autopilot/scripts/heard.py /Users/takashi-yamaguchi/repository/other/spec-autopilot/.claude/worktrees/epic-fermat-752823/.autopilot-qa/tmp/info-heard-missing-dir/repo/docs/specs/nothing
+(rc=0)
+heard: 人の発言を読めない（spec.md を読めない: FileNotFoundError）
+
+$ (tip の写し 86c6c20c = 54b81a61 の plugin) git apply mut-R2-4.patch && python3 -m pytest plugins/spec-autopilot/tests/test_heard.py::test_approve_by_advisor_asks_the_human_when_the_quote_is_not_a_whole_sentence_of_a_human_prompt -q
+変異の前: 8 passed / 変異の後: E assert (0 == 1)・FAILED [one_character_fragment]・[starts_in_the_middle_of_a_sentence] ほか / git apply -R で戻した
+
+$ git apply mut-R2-5.patch && python3 -m pytest plugins/spec-autopilot/tests/test_heard.py::test_approve_by_advisor_still_asks_the_human_when_the_quote_is_not_in_a_human_prompt -q
+変異の前: 13 passed / 変異の後: E assert (0 == 1) 6 本以上 / git apply -R で戻した
