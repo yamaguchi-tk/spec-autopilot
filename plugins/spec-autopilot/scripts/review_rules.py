@@ -3,7 +3,7 @@ overnight.py（dispatch・handoff）・autopilot.py の check と hooks/agent_ga
 import re
 from pathlib import Path
 
-from deploy import head, stacked_head
+from deploy import head, stacked_head, stacked_prefix
 import stages
 from stages import SPEC_FILES, git_lines, only_tests_and_docs, repo_root
 
@@ -123,9 +123,12 @@ def sha_errors(d, s):
     if not reviews or "sha" not in reviews[-1]:
         return []  # レビューが無いことは ladder_errors が言う。sha の無い旧い記録は今までどおり
     root = repo_root(d)
-    now = stacked_head(d, s) or head(root)  # 同じ worktree で後の spec のブランチに進んだ後は、PR の head で判定する
+    pr_head = stacked_head(d, s)
+    now = pr_head or head(root)  # 同じ worktree で後の spec のブランチに進んだ後は、PR の head で判定する
     if reviews[-1]["sha"] == now or only_tests_and_docs(root, reviews[-1]["sha"], now):
         return []
+    if pr_head and stacked_prefix(root, reviews[-1]["sha"], pr_head, head(root)):
+        return []  # stacked PR の前の PR（作業ブランチの履歴の中の commit）。今の HEAD と最後のレビューの違いがテスト・文書だけ
     merges = s.get("merges") or []
     if merges and merges[-1].get("rollback") and only_tests_and_docs(root, merges[-1].get("head"), now):
         return []  # 戻した PR は、spec のマージを戻したことを merged --rollback が git で確かめている

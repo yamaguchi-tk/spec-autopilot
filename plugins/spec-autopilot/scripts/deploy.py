@@ -254,6 +254,50 @@ def stacked_head(d, s):
     return sha
 
 
+def stacked_prefix(root, reviewed, pr_head, now):
+    """stacked PR の前の PR の判定: PR の head が今の HEAD（now）の祖先で、今の HEAD と最後のレビューの違いがテスト・文書だけ（同じも含む）。
+    gh は呼ばず、評価役の sha が今の HEAD の祖先かは問わない（塊ごとの commit に組み直した列は、tree の比べで通る）。"""
+    return bool(reviewed and pr_head and now and contains(root, pr_head, now)
+                and (reviewed == now or stages.only_tests_and_docs(root, reviewed, now)))
+
+
+def pr_paths(v):
+    """gh pr view の files・changedFiles の全部を読めたときの、PR が変えたパスの列。読めなければ None（gh は 100 件で切る）。"""
+    files, total = v.get("files"), v.get("changedFiles")
+    if not isinstance(files, list) or not all(isinstance(f, dict) and isinstance(f.get("path"), str) for f in files) \
+            or not isinstance(total, int) or len(files) < total:
+        return None
+    return [f["path"] for f in files]
+
+
+def prefix_code_error(root, pr_head, now, v):
+    """前の PR が変えた code のファイルの中身が、PR の head と今の HEAD で同じか。違う・比べられない・全部を読めないなら断る文、同じなら None。
+    git に渡すのは sha と `--` の後のパスだけで、PR のファイル名は pathspec の魔法を読ませない（--literal-pathspecs）。"""
+    paths = pr_paths(v)
+    if paths is None:
+        return "前の PR が変えたファイルの全部を読めない（gh は 100 件で切る）ので、後の commit が前の PR のコードを変えていないと言えない"
+    code = [p for p in paths if stages.is_code(p)]
+    if not code:
+        return None
+    cmp = stages.try_git(root, ["--literal-pathspecs", "diff", "--quiet", *stages.GATE_DIFF, pr_head, now, "--", *code])
+    if cmp is None or cmp.returncode not in (0, 1):
+        return "前の PR の code のファイルを今の HEAD と比べられない"
+    if cmp.returncode == 1:
+        return "前の PR が変えた code のファイルが、後の commit で変わっている: " + ", ".join(code[:5]) + (f" ほか {len(code) - 5} 件" if len(code) > 5 else "")
+    return None
+
+
+def parked_merge(d, s):
+    """マージの段を積んだ記録があるか: done より前のマージの数で積んだ park の merge（要件を名指ししない）か、done より前に記録した最後のマージより後の、上限を過ぎた承認の待ち（exempt_kinds が merge を免除する経路）。
+    done の後のマージは時刻の基準にしない（2 本目の merged を通す）。"""
+    done_at = s.get("done_at")
+    done_at = float(done_at) if isinstance(done_at, (int, float)) and not isinstance(done_at, bool) else float("inf")
+    before = [m for m in s.get("merges") or [] if isinstance(m, dict) and float(m.get("at", 0)) < done_at]
+    since = max((float(m.get("at", 0)) for m in before), default=0)
+    return any(isinstance(p, dict) and p.get("kind") == "merge" and not p.get("req") and p.get("merges", 0) == len(before) for p in s.get("parked") or []) \
+        or any(a.get("kind") == "review" and a["at"] > since for a in carry.this_round_timeouts(awaits(d, s, strict=False), s))
+
+
 def _merge_confirmed(root, s, merges, stacked=False):
     """最後のマージが今の HEAD を含む（持ち越した spec は、置き場の中だけの差も含む）。
     stacked（今のブランチが記録した PR の head のブランチと違う）なら、最後のマージの head が最後のレビューと同じか、違いがテスト・文書だけ。"""
