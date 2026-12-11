@@ -88,10 +88,9 @@ spec-autopilot は LLM の工程と手順を足し続け、遅く・止まりや
 - 運用: 3 本の PR のマージの後、人が `claude plugin update spec-autopilot@spec-autopilot` で入れ、/autopilot で回す。戻すときは tag v0.1.55 から入れ直す
   - 人の発言: 「外しちゃって良い。社内ツールにしか使ってない」
 - 普通のやり方: 非決定論の工程を直列に積まず、出口を決定論の Quality Gate にする（Zenn の記事）。価格.com DODAI はワークフロー型 32/65 に対し自律型 2 体で 65/65。meta-lang は守るファイルを glob と SHA-256 で lock する（出典: https://github.com/karamage/meta-lang ）
-- 過去: runs.jsonl の 352 本の集計（親のセッションで集計）。評価役は物差しの spec でも本物の欠陥 2 件を見つけたので 1 体残す。ADR docs/adr/2026-12-11-deterministic-ruler.md（物差しのブランチ）は梯子・反証探し役・照合役を外さないと決めており、この spec の ADR で人の決定により覆す
-- 前提: 物差しの spec（ブランチ claude/deterministic-ruler）は main にマージされておらず PR も無い。lock と check の仕組みはその ruler.py を元にするので、この spec の C の自走は物差しの spec のマージの後に始める
-  - コマンド: `git log origin/main -- plugins/spec-autopilot/scripts/ruler.py` → 0 件
-  - コマンド: `gh pr list --head claude/deterministic-ruler --state all` → 0 件
+- 過去: runs.jsonl の 352 本の集計（親のセッションで集計）。評価役は物差しの spec でも本物の欠陥 2 件を見つけたので 1 体残す。ADR docs/adr/2026-12-11-deterministic-ruler.md は梯子・反証探し役・照合役を外さないと決めており、この spec の ADR で人の決定により覆す
+- 前提: 物差しの spec は PR #460（コード）と #461（文書）で main にマージ済みで、lock と check の仕組みはその ruler.py を元にする
+  - コマンド: `gh pr list --state all --search 物差し` → #460・#461 が MERGED
 - 前提: Stop hook は今、check を呼んで判定する
   - path: plugins/spec-autopilot/hooks/stop.py:67（judge）
 
@@ -152,6 +151,5 @@ spec-autopilot は LLM の工程と手順を足し続け、遅く・止まりや
 - AWS の profile: なし
 
 ## 止まる条件
-- 物差しの spec が main にマージされていないとき（C に入らない）
 - 合意した要件のどれかを満たす方法が無いと分かったとき
 - 承認した自走の範囲の外の操作が要るとき
