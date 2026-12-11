@@ -9,7 +9,6 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import autopilot  # noqa: E402
 import autopilot_r3_before as before  # noqa: E402
-import goal  # noqa: E402
 from test_autopilot import existing_repo, head, repo  # noqa: E402,F401（repo は fixture）
 from test_main_progress import MAIN_ONLY, advance_main, commit, git, with_origin  # noqa: E402
 
@@ -34,11 +33,10 @@ ARGVS = {
     "lint": ["lint", "d"],
     "done": ["done", "d"],
     "status": ["status", "d"],
-    "goal": ["goal", "d"],
     "check": ["check", "d"],
     "check_pr": ["check", "d", "--stage", "pr"],
     "approve": ["approve", "d", "--by", "ok"],
-    "approve_all_flags": ["approve", "d", "--by", "ok", "--queue", "--by-advisor", "--goal"],
+    "approve_all_flags": ["approve", "d", "--by", "ok", "--queue", "--by-advisor"],
     "block": ["block", "d", "--req", "R1", "--reason", "r", "--evidence", "e"],
     "block_no_rollback": ["block", "d", "--req", "R1", "--reason", "r", "--evidence", "e", "--no-rollback", "x"],
     "wait": ["wait", "d", "--reason", "r"],
@@ -59,10 +57,9 @@ ARGVS = {
 
 
 def spy(monkeypatch, calls):
-    """全部の cmd_ の関数と goal.cmd を、呼ばれたことと受けた引数を残す差し替えにする。"""
+    """全部の cmd_ の関数を、呼ばれたことと受けた引数を残す差し替えにする。"""
     for name in [n for n in vars(autopilot) if n.startswith("cmd_")]:
         monkeypatch.setattr(autopilot, name, lambda a, n=name: calls.append((n, vars(a))) or n)
-    monkeypatch.setattr(goal, "cmd", lambda a: calls.append(("goal.cmd", vars(a))) or "goal.cmd")
 
 
 @pytest.mark.parametrize("name", ARGVS)
@@ -73,21 +70,12 @@ def test_main_dispatches_each_subcommand_like_before(monkeypatch, name):
     now_calls_seen = list(now_calls)
     spy(monkeypatch, was_calls)
     assert outcome(before.main, ARGVS[name]) == got
-    # lint の `--goal`・`--queue`、block の `--outside`（どれも False が既定）と、goal の `--satisfied`・`--by`（None が既定）は意図して足した引数。前の main には無いので、比べるときは外す
+    # lint の `--queue`、block の `--outside`（どれも False が既定）は意図して足した引数。前の main には無いので、比べるときは外す
     assert was_calls == [
-        (n, {k: v for k, v in a.items() if not (v is False and (n == "cmd_lint" and k in ("goal", "queue") or n == "cmd_block" and k == "outside")
-                                                  or v is None and n == "goal.cmd" and k in ("satisfied", "by"))})
+        (n, {k: v for k, v in a.items() if not (v is False and (n == "cmd_lint" and k == "queue" or n == "cmd_block" and k == "outside"))})
         for n, a in now_calls_seen
     ]
     assert (len(now_calls_seen) == 1) == (got[0] == "return")
-
-
-def test_main_calls_goal_cmd_for_goal_and_the_cmd_function_for_the_rest(monkeypatch):
-    calls = []
-    spy(monkeypatch, calls)
-    assert autopilot.main(["goal", "d"]) == "goal.cmd"
-    assert autopilot.main(["lint", "d"]) == "cmd_lint"
-    assert [c[0] for c in calls] == ["goal.cmd", "cmd_lint"]
 
 
 def test_main_looks_the_cmd_function_up_when_it_is_called(monkeypatch):

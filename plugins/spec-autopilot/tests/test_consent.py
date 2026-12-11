@@ -7,7 +7,6 @@ import time
 
 from test_advisor_approval import both_ran, out
 from test_autopilot import CLI, GOOD_SPEC, PLUGIN, approved, init_spec, repo, run, state, user_says  # noqa: F401（repo は fixture）
-from test_goal_child import child_spec, parent_goal, queue_by_advisor
 
 sys.path.insert(0, str(PLUGIN / "scripts"))
 import consent  # noqa: E402
@@ -250,7 +249,7 @@ def test_concurrent_lints_keep_the_other_keys_and_the_first_seen_time(repo):
     assert not list(d.glob("*.lock")) and not list(d.glob(".state.json*"))  # ロック用のファイルや一時ファイルを spec のディレクトリに残さない
 
 
-# --- R3: --by-advisor の承認し直しと、目的の spec の子の承認も、同じ起点を使う ---
+# --- R3: --by-advisor の承認し直しも、同じ起点を使う ---
 
 def blocked_numbered(repo, slug="game", text=NUMBERED):
     """連番の ADR を指す spec を lint で通して人が承認し、block した後。相談役 2 本はこの後に起動する側で回す。"""
@@ -298,42 +297,6 @@ def test_by_advisor_reapproval_refuses_a_text_change_or_an_unlinted_spec(repo):
     assert state(d)["phase"] == "blocked"
 
 
-def numbered_child(repo, parent, slug="child"):
-    d = child_spec(repo, parent, slug)
-    (repo / OLD).write_text("# ADR: canvas で描く\n\n- 直し方: 要らなくする\n", encoding="utf-8")
-    (d / "spec.md").write_text((d / "spec.md").read_text(encoding="utf-8").replace("docs/adr/2026-01-01-game.md", OLD), encoding="utf-8")
-    return d
-
-
-def test_child_queue_by_advisor_passes_after_only_the_adr_number_is_fixed(repo):
-    parent = parent_goal(repo)
-    d = numbered_child(repo, parent)
-    lint_ok(repo, d)
-    both_ran(asked=d)
-    renumber(repo, d, (d / "spec.md").read_text(encoding="utf-8"))
-    r = queue_by_advisor(repo, d)
-    assert r.returncode == 0, out(r)
-    assert state(d)["phase"] == "queued"
-
-
-def test_child_queue_by_advisor_refuses_a_text_change_or_an_unlinted_spec(repo):
-    parent = parent_goal(repo)
-    d = numbered_child(repo, parent, "req")
-    lint_ok(repo, d)
-    both_ran(asked=d)
-    renumber(repo, d, (d / "spec.md").read_text(encoding="utf-8").replace("横 1 列がそろったとき", "横 2 列がそろったとき"))
-    r = queue_by_advisor(repo, d)
-    assert r.returncode == 1 and "fable-advisor" in r.stdout, out(r)
-    assert state(d)["phase"] == "discovery"
-    (repo / NEW).rename(repo / OLD)
-    d = numbered_child(repo, parent, "nolint")  # lint を回していない子は、連番だけの直しでも spec.md の最後の変更が起点
-    both_ran(asked=d)
-    renumber(repo, d, (d / "spec.md").read_text(encoding="utf-8"))
-    r = queue_by_advisor(repo, d)
-    assert r.returncode == 1 and "fable-advisor" in r.stdout, out(r)
-    assert state(d)["phase"] == "discovery"
-
-
 def test_lint_notes_and_exits_0_when_the_spec_directory_is_not_writable_and_leaves_no_tmp(repo):
     d = init_spec(repo)
     d.chmod(0o555)
@@ -360,19 +323,6 @@ def test_lint_notes_and_exits_0_when_the_spec_directory_is_not_readable(repo):
     assert "consent" not in state(d)
 
 
-def test_goal_reports_an_error_without_traceback_when_the_spec_directory_is_not_readable(repo):
-    """R4: goal.py の os.open も、読み取り権の無い spec のディレクトリ（0o311）で traceback を出さず、開けないことを ERROR で返す。"""
-    parent = parent_goal(repo)
-    parent.chmod(0o311)
-    try:
-        r = run(repo, "goal", str(parent))
-    finally:
-        parent.chmod(0o755)
-    assert r.returncode == 1 and "ERROR" in r.stdout and "PermissionError" in r.stdout, out(r)
-    assert "Traceback" not in r.stdout + r.stderr, out(r)
-    assert state(parent)["phase"] == "discovery"
-
-
 def test_lint_reports_an_error_without_traceback_when_spec_md_cannot_be_read(repo):
     """R4: r も x も無い spec のディレクトリ（0o000）では、lint は spec.md を読めないことを ERROR で返し、traceback を出さない。"""
     d = init_spec(repo)
@@ -383,3 +333,19 @@ def test_lint_reports_an_error_without_traceback_when_spec_md_cannot_be_read(rep
         d.chmod(0o755)
     assert r.returncode == 1 and "ERROR" in r.stdout and "spec.md を読めない" in r.stdout and "PermissionError" in r.stdout, out(r)
     assert "Traceback" not in r.stdout + r.stderr, out(r)
+
+
+def test_approve_refuses_a_spec_with_a_dependent_spec_line_without_queue_and_passes_once_the_line_is_removed(repo):
+    """依る spec のある spec は --queue でしか承認できない（着手のときに lineup.py next が依る spec の先端に載せ替える）。"""
+    d = init_spec(repo)
+    with_line = GOOD_SPEC.replace("- 大きさ: S", "- 大きさ: M").replace("- playbook: feature", "- playbook: feature\n- 依る spec: 2026-11-30-earlier")
+    (d / "spec.md").write_text(with_line, encoding="utf-8")
+    user_says(repo)
+    refused = run(repo, "approve", str(d), "--by", "OK")
+    assert refused.returncode != 0 and "--queue で承認する" in out(refused), out(refused)
+    assert state(d)["phase"] == "discovery"
+    (d / "spec.md").write_text(with_line.replace("\n- 依る spec: 2026-11-30-earlier", ""), encoding="utf-8")
+    user_says(repo)
+    assert run(repo, "approve", str(d), "--by", "OK").returncode == 0
+    assert state(d)["phase"] == "building"
+

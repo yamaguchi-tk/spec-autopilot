@@ -7,7 +7,6 @@ from pathlib import Path
 import pytest
 
 from test_autopilot import approved, repo, run, stop_hook  # noqa: F401
-from test_goal_stop import demand, feedback_row, goal_with_children, human_row, stop, write_transcript  # noqa: F401
 from test_watch import home
 
 PLUGIN = Path(__file__).resolve().parents[1]
@@ -22,6 +21,28 @@ GOOD = (
     "この草案で承認してよいですか？"
 )
 ASK = "この草案で承認してよいですか？"
+
+
+def human_row():
+    return {"type": "user", "origin": {"kind": "human"}, "message": {"role": "user", "content": "目的 OK"}}
+
+
+def feedback_row(reason):
+    return {"type": "user", "isMeta": True, "message": {"role": "user", "content": "Stop hook feedback:\n" + reason}}
+
+
+def write_transcript(tmp_path, *rows):
+    path = tmp_path / "main.jsonl"
+    path.write_text("".join(json.dumps(r, ensure_ascii=False) + "\n" for r in rows), encoding="utf-8")
+    return path
+
+
+def stop(repo, tmp_path, *rows, session="s1", active=False, transcript=None):
+    """transcript に rows を置いて Stop hook を 1 回回し、出力の JSON（出なければ {}）を返す。"""
+    path = transcript or write_transcript(tmp_path, *rows)
+    r = stop_hook(repo, {"session_id": session, "transcript_path": str(path), "stop_hook_active": active})
+    assert r.returncode == 0, r.stderr
+    return json.loads(r.stdout) if r.stdout.strip() else {}
 
 
 def reply(text):
@@ -192,9 +213,3 @@ def test_stop_puts_the_check_reason_of_a_building_spec_before_the_question_shape
     d = approved(repo)
     out = asked(repo, tmp_path, ASK)
     assert blocked(out) and d.name in out["reason"] and ASK not in out["reason"]
-
-
-
-def test_goal_demand_tells_to_write_the_spec_directory_line_in_both_advisor_prompts(repo, tmp_path):
-    goal_with_children(repo, ("c1", "R1", "discovery"))
-    assert "行の先頭が `spec のディレクトリ:" in demand(repo, tmp_path)

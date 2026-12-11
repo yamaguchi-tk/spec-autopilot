@@ -8,7 +8,7 @@ import subprocess
 import sys
 
 import autopilot
-from autopilot import git_lines, goal
+from autopilot import git_lines
 
 COMMENT_BLOCK = re.compile(r"<!--.*?-->", re.S)  # advisor_approval.py の写し
 
@@ -65,7 +65,7 @@ def main(argv=None):
     p = argparse.ArgumentParser(prog="autopilot.py")
     sub = p.add_subparsers(dest="cmd", required=True)
     sub.add_parser("init").add_argument("slug")
-    for name in ("lint", "done", "status", "goal"):
+    for name in ("lint", "done", "status"):
         sub.add_parser(name).add_argument("dir")
     cp = sub.add_parser("check")
     cp.add_argument("dir")
@@ -75,7 +75,6 @@ def main(argv=None):
     ap.add_argument("--by", required=True)
     ap.add_argument("--queue", action="store_true")
     ap.add_argument("--by-advisor", action="store_true")
-    ap.add_argument("--goal", action="store_true")
     bp = sub.add_parser("block")
     bp.add_argument("dir")
     for flag in ("--req", "--reason", "--evidence"):
@@ -104,4 +103,4 @@ def main(argv=None):
     sub.add_parser("active")
     sub.add_parser("anomalies").add_argument("paths", nargs="+")
     a = p.parse_args(argv)
-    return (goal.cmd if a.cmd == "goal" else vars(autopilot)[f"cmd_{a.cmd}"])(a)
+    return vars(autopilot)[f"cmd_{a.cmd}"](a)

@@ -1183,10 +1183,9 @@ LIGHT_LINE = "承認者: 軽量フロー（人の承認なし）（Issue #1 の�
 
 
 def approval_step(repo, d, step):
-    """承認の経路の 1 手。approve:X（人）・queue:X（人の --queue）・advisor:X（spec を直して相談役 2 段で承認し直す）・child:X（目的の子を --queue --by-advisor）・
+    """承認の経路の 1 手。approve:X（人）・queue:X（人の --queue）・advisor:X（spec を直して相談役 2 段で承認し直す）・
     light（軽量フロー）・block（自走中の block）・edit（spec.md を直して commit。次の lineup next が着手の前に block する）・next（lineup next）・done（phase を done にする）。"""
     from test_carry import commit
-    from test_goal_child import queue_by_advisor
     from test_lineup import line, set_phase
     from test_light import light
     kind, _, by = step.partition(":")
@@ -1199,9 +1198,6 @@ def approval_step(repo, d, step):
         time.sleep(0.02)
         both_ran(asked=d)
         r = run(repo, "approve", str(d), "--by", by, "--by-advisor")
-    elif kind == "child":
-        both_ran(asked=d)
-        r = queue_by_advisor(repo, d, by)
     elif kind == "light":
         r = light(repo, "approve", str(d), "--source", "Issue #1 の受入条件")
     elif kind == "block":
@@ -1244,20 +1240,14 @@ APPROVAL_PATHS = [
      ["承認者: 人（OK1）", "承認者: 人（OK2）", "承認者: 人（OK3）"]),
     ("plain", ["light"], "building", [LIGHT_LINE]),
     ("plain", ["light", "block", "advisor:直した"], "building", [LIGHT_LINE, f"{ADVISOR}（直した）"]),
-    ("child", ["child:子 OK", "next"], "building", [f"{ADVISOR}（子 OK）"]),
-    ("child", ["child:子 OK", "next", "block", "queue:OK2", "next"], "building", [f"{ADVISOR}（子 OK）", "承認者: 人（OK2）"]),
 ]
 
 
 @pytest.mark.parametrize("start,steps,phase,expected", APPROVAL_PATHS, ids=["-".join([start, *steps]) for start, steps, _, _ in APPROVAL_PATHS])
 def test_the_morning_report_lists_each_approval_exactly_once_on_every_approval_path(repo, start, steps, phase, expected):
-    """approved_by を上書き・history へ移す経路（approve の begin・enqueue、light.py、lineup の block・着手、目的の子の承認）を並べ、
+    """approved_by を上書き・history へ移す経路（approve の begin・enqueue、light.py、lineup の block・着手）を並べ、
     どの順でも 1 回の承認が朝の報告にちょうど 1 行、古い順に並ぶ。"""
-    if start == "child":
-        from test_goal_child import child_spec, parent_goal
-        d = child_spec(repo, parent_goal(repo))
-    else:
-        d = init_spec(repo)
+    d = init_spec(repo)
     for step in steps:
         approval_step(repo, d, step)
     assert state(d)["phase"] == phase

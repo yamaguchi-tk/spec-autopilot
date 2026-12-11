@@ -130,20 +130,6 @@ def test_wakes_a_session_when_one_recorded_spec_has_no_state_json_and_another_is
     assert len(calls(bin_dir, "claude", 1)) == 1 and woken() == ["s1"]
 
 
-def test_does_not_wake_a_session_that_only_has_the_goal_demand(repo, bin_dir, tmp_path):
-    """目的の spec の残りの子の求め（R2）は、人の返事待ちで止まったセッションを起こし続けないよう、見回り役は読まない。"""
-    from test_goal_child import child_spec, parent_goal
-    parent = parent_goal(repo)
-    c = child_spec(repo, parent, "c", reqs="R1、R2")
-    log = tmp_path / "main.jsonl"
-    log.write_text(json.dumps({"type": "user", "origin": {"kind": "human"}, "message": {"role": "user", "content": "目的 OK"}}) + "\n", encoding="utf-8")
-    out = stop_hook(repo, {"session_id": "s1", "transcript_path": str(log)})
-    assert json.loads(out.stdout)["decision"] == "block" and c.name in out.stdout  # Stop hook は残りの子を求める
-    host(repo)
-    watch(bin_dir)
-    assert woken() == [] and calls(bin_dir, "claude") == []
-
-
 @pytest.mark.parametrize("session", ["--dangerously-skip-permissions", "-x", ".hidden", "a b"])
 def test_does_not_wake_a_session_whose_id_is_not_a_plain_name(repo, bin_dir, session):
     """session id はファイル名から取るので、先頭が英数字の名前だけを claude の引数にする（option と読まれないように）。"""

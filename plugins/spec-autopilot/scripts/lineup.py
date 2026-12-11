@@ -26,7 +26,6 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 import autopilot as ap  # noqa: E402
-import goal  # noqa: E402
 import out  # noqa: E402
 import premises  # noqa: E402
 import stages  # noqa: E402
@@ -183,7 +182,7 @@ def start(d, s, dep, ds):
     state.save_state(d, s)
     split = [f"NOTE: {n}" for n in notes if n.startswith((ap.SPLIT_PR, "大きさ "))]  # 数えた大きさ L（PR の分け方は C の 5 で決める）と、申告が数えた大きさより小さいときの NOTE
     tips = [f"NOTE: 着手の時点の照合: {e}（依る spec の先端と合わない。tasks.md のタスクのメモに写す）" for e in on_tip]
-    print("\n".join([f"started: {d}。予算 {budget} 分。/autopilot の C の手順で進める", *split, *tips, *goal.handoff_lines(d)]))
+    print("\n".join([f"started: {d}。予算 {budget} 分。/autopilot の C の手順で進める", *split, *tips]))
     return True
 
 

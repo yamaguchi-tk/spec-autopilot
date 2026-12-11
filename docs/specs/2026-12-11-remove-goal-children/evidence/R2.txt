@@ -1,0 +1,8 @@
+- commit: ccdffc4c
+$ python3 <wt>/plugins/spec-autopilot/scripts/autopilot.py goal <run>/r2/docs/specs/2026-12-11-game
+rc=2
+[stderr]
+usage: autopilot.py [-h]
+                    {init,done,status,lint,check,approve,block,wait,resume,adopt,fail,review,rework,size,active,anomalies} ...
+autopilot.py: error: argument cmd: invalid choice: 'goal' (choose from 'init', 'done', 'status', 'lint', 'check', 'approve', 'block', 'wait', 'resume', 'adopt', 'fail', 'review', 'rework', 'size', 'active', 'anomalies')
+R2 pass

@@ -1,0 +1,17 @@
+- commit: ccdffc4c
+（一時の repo は <wt>/.autopilot-qa/run/r1。init と人の発言の記録の後に本物の autopilot.py を打った。<wt> は worktree）
+$ python3 <wt>/plugins/spec-autopilot/scripts/autopilot.py approve <run>/r1/docs/specs/2026-12-11-game --by 目的 OK --goal
+rc=2
+[stderr]
+usage: autopilot.py [-h]
+                    {init,done,status,lint,check,approve,block,wait,resume,adopt,fail,review,rework,size,active,anomalies} ...
+autopilot.py: error: unrecognized arguments: --goal
+$ python3 <wt>/plugins/spec-autopilot/scripts/autopilot.py lint <run>/r1/docs/specs/2026-12-11-game --goal
+rc=2
+[stderr]
+usage: autopilot.py [-h]
+                    {init,done,status,lint,check,approve,block,wait,resume,adopt,fail,review,rework,size,active,anomalies} ...
+autopilot.py: error: unrecognized arguments: --goal
+$ python3 -c "print(sorted(json.load(open('<run>/r1/docs/specs/2026-12-11-game/state.json'))))"（check.py の中で読んだ）
+state.json のキー: ['created_at', 'existing', 'init_start', 'last_active_at', 'phase', 'slug']
+R1 pass

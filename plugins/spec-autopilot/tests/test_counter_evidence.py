@@ -8,8 +8,7 @@ from pathlib import Path
 import pytest
 
 from test_autopilot import approved, repo, run, stop_hook  # noqa: F401
-from test_goal_stop import feedback_row, goal_with_children, human_row, stop, write_transcript  # noqa: F401
-from test_question_shape import ASK, GOOD, reply
+from test_question_shape import ASK, GOOD, feedback_row, human_row, reply, stop, write_transcript
 
 PLUGIN = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(PLUGIN / "scripts"))
@@ -104,9 +103,9 @@ def test_stop_pushes_the_question_shape_first_and_without_the_counter_evidence_d
 
 
 def test_stop_keeps_the_other_reason_for_a_reply_with_a_recommendation(repo, tmp_path):
-    goal_with_children(repo, ("c1", "R1", "done"), ("c2", "R2", "discovery"))
+    d = approved(repo)  # 自走中の spec の check の理由が先に出る
     out = stop(repo, tmp_path, human_row(), reply(REC))
-    assert blocked(out) and "lineup.py next" in out["reason"] and AGENT not in out["reason"]
+    assert blocked(out) and d.name in out["reason"] and AGENT not in out["reason"]
 
 
 # --- transcript.counter_evidence_ran ---
