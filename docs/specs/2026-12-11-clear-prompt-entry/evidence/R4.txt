@@ -1,27 +1,6 @@
-- commit: d835fca3c7bb15238b288cde1bc0760d44e8b663
+- commit: 77896b5b09fccf3797c10bf28c975f25436ddcdc
 
-$ CLAUDE_CODE_SESSION_ID=s1 python3 /Users/takashi-yamaguchi/repository/other/spec-autopilot/.claude/worktrees/clear-prompt-entry/plugins/spec-autopilot/scripts/autopilot.py init game
-(rc=0)
-/Users/takashi-yamaguchi/repository/other/spec-autopilot/.claude/worktrees/epic-fermat-752823/.autopilot-qa/tmp/r4/repo/docs/specs/2026-12-11-game
-
-$ CLAUDE_CODE_SESSION_ID=s1 python3 /Users/takashi-yamaguchi/repository/other/spec-autopilot/.claude/worktrees/clear-prompt-entry/plugins/spec-autopilot/scripts/heard.py /Users/takashi-yamaguchi/repository/other/spec-autopilot/.claude/worktrees/epic-fermat-752823/.autopilot-qa/tmp/r4/repo/docs/specs/2026-12-11-game
-(rc=0)
-heard: /Users/takashi-yamaguchi/repository/other/spec-autopilot/.claude/worktrees/epic-fermat-752823/.autopilot-qa/tmp/r4/.autopilot-home/heard/2026-12-11-game.parent-1.md
-
-$ cat /Users/takashi-yamaguchi/repository/other/spec-autopilot/.claude/worktrees/epic-fermat-752823/.autopilot-qa/tmp/r4/.autopilot-home/heard/2026-12-11-game.parent-1.md
-## 発言 1
-
-親の人の発言 1
-
-## 発言 2
-
-親の人の発言 2
-
-
-$ CLAUDE_CODE_SESSION_ID=s1 python3 /Users/takashi-yamaguchi/repository/other/spec-autopilot/.claude/worktrees/clear-prompt-entry/plugins/spec-autopilot/scripts/autopilot.py init game
-(rc=0)
-/Users/takashi-yamaguchi/repository/other/spec-autopilot/.claude/worktrees/epic-fermat-752823/.autopilot-qa/tmp/r4-broken/repo/docs/specs/2026-12-11-game
-
-$ CLAUDE_CODE_SESSION_ID=s1 python3 /Users/takashi-yamaguchi/repository/other/spec-autopilot/.claude/worktrees/clear-prompt-entry/plugins/spec-autopilot/scripts/heard.py /Users/takashi-yamaguchi/repository/other/spec-autopilot/.claude/worktrees/epic-fermat-752823/.autopilot-qa/tmp/r4-broken/repo/docs/specs/2026-12-11-game
-(rc=0)
-heard: /Users/takashi-yamaguchi/repository/other/spec-autopilot/.claude/worktrees/epic-fermat-752823/.autopilot-qa/tmp/r4-broken/.autopilot-home/heard/2026-12-11-game.parent-1.md（壊れた行 1 本を読み飛ばした）
+$ python3 -m pytest .autopilot-qa/test_qa_heard.py -q -s -p no:cacheprovider --rootdir .autopilot-qa -k R4_
+R4: heard: <tmp>/.autopilot-home/heard/2026-12-11-game.parent-1.md / body='## 発言 1\n\n親の人の発言 1\n\n## 発言 2\n\n親の人の発言 2\n\n'
+（peer の行と origin の無い行は入らず、ファイルの mode は 0o600、置き場は repo の外）
+1 passed
