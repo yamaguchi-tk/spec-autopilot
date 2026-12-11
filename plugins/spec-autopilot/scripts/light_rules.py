@@ -135,7 +135,16 @@ def size_errors(text, count=None):
     return errs + [f"M の軽量フローは未確認の前提がある spec を通さない（人が確かめる）: {m}" for m in unconfirmed]
 
 
-def command_errors(text, after_approve=False, first=False):
+ALLOWED = {"デプロイの起動": (deploy.AUTO_DEPLOY, deploy.NO_DEPLOY), "ロールバック": (deploy.REVERT,)}
+
+
+def command_keys(text):
+    """許可の形の外のコマンドを書いた行のキー（KEYS の順）。"""
+    rows = deploy.scope_rows(text) or {}
+    return [k for k in KEYS if (rows.get(k) or "") not in ("", *ALLOWED[k])]
+
+
+def command_errors(text, after_approve=False, first=False, skip=()):
     """軽量フローの spec のデプロイ・ロールバックを許可リストで確かめる。合意ありでは承認のときに人がこの 2 行を見るが、
     軽量フローでは誰も見ない（block の後の返事も spec の全体を見たものではない）ので、agent の書いたコマンドを打たせない。
     - `## 自走の範囲` の見出し（この綴りのまま。コードブロックやコメントの中も数える）は 1 つだけで、コメントを外した後、`- <キー>: <値>` の行と空行だけ。`デプロイの起動` は「マージで自動」か「なし（マージした commit で QA）」か空、`ロールバック` は revert の PR か空
@@ -156,22 +165,51 @@ def command_errors(text, after_approve=False, first=False):
     n = len(re.findall(rf"^## {re.escape(deploy.SCOPE_SECTION)}\s*$", text, re.M))  # 読み手は最初の節だけを見る（コードブロックの中も数える）
     if n > 1:
         out.append(f"{head} `## {deploy.SCOPE_SECTION}` の節を 1 つにまとめる（{n} 個ある）。{way}")
-    rows = deploy.scope_rows(text) or {}
-    allowed = {"デプロイの起動": (deploy.AUTO_DEPLOY, deploy.NO_DEPLOY), "ロールバック": (deploy.REVERT,)}
-    found = {k for k in KEYS if (rows.get(k) or "") not in ("", *allowed[k])}
-    return out + [f"{head} `- {key}:` は「{'」か「'.join(allowed[key])}」か空だけにする"
+    found = set(command_keys(text)) - set(skip)  # skip は、最初の承認で依頼の許可が通した行（節の形の ERROR は外さない）
+    return out + [f"{head} `- {key}:` は「{'」か「'.join(ALLOWED[key])}」か空だけにする"
                   f"（人が見ないままコマンドを打つことになる）。{way}" for key in KEYS if key in found]
 
 
-def first_errors(text):
+GRANT_ROW = re.compile(r"^- (QA の書き込み先|デプロイの起動|ロールバック|iac):[ \t]*「(.+)」(?:（session: ([A-Za-z0-9_-]+)）)?[ \t]*$", re.M)
+
+
+def grant_lines(text):
+    """`## 依頼の許可` の空でない行（コメントは外す）と GRANT_ROW の一致（形に当たらなければ None）の一覧。"""
+    body = COMMENT_BLOCK.sub("", section(text, "依頼の許可") or "")
+    return [(line, GRANT_ROW.fullmatch(line)) for line in body.split("\n") if line.strip()]
+
+
+def grants(text):
+    """`## 依頼の許可` の行: (種類, 原文, 親の session id か None) の一覧。"""
+    return [m.groups() for _, m in grant_lines(text) if m]
+
+
+def first_errors(text, heard=None):
     """壁打ち中の spec の最初の承認を相談役 2 段だけで通さない形（人の返事が要る）の ERROR。大きさは見ない。
-    QA の書き込み先が空でない・未確認の前提がある・playbook に iac を含む・デプロイの起動かロールバックが許可の形（command_errors）の外。"""
+    QA の書き込み先が空でない・未確認の前提がある・playbook に iac を含む・デプロイの起動かロールバックが許可の形（command_errors）の外。
+    heard（種類・原文・session id を受け、原文が人の発言にあれば transcript のファイル名、無ければ None を返す関数。autopilot を import できない層なので呼び出し側が渡す）が
+    `## 依頼の許可` の行の原文を見つけた種類の ERROR は外す（未確認の前提と節の形の ERROR は外さない）。見つからなかった行と、節の中の形に当たらない行は、
+    残った ERROR の後ろに書く（ERROR が無ければ、形に当たらない行で止めない）。"""
+    rows = grants(text)
     target, unconfirmed = human_rows(text)
-    errs = [f"QA の書き込み先が空でない（書き込みは人が決める）: - QA の書き込み先: {target}"] if target else []
+    needs = {"QA の書き込み先": bool(target), "iac": bool(deploy.iac_playbook(text)), **{k: True for k in command_keys(text)}}  # ERROR がある種類だけ照合する
+    passed = set()
+    for kind, quote, session in rows:
+        if kind not in passed and needs.get(kind) and heard and heard(kind, quote, session):
+            passed.add(kind)
+    errs = [f"QA の書き込み先が空でない（書き込みは人が決める）: - QA の書き込み先: {target}"] if target and "QA の書き込み先" not in passed else []
     errs += [f"未確認の前提がある（人が確かめる）: {m}" for m in unconfirmed]
-    if deploy.iac_playbook(text):
+    iac = deploy.iac_playbook(text) and "iac" not in passed
+    if iac:
         errs.append(f"playbook に {deploy.IAC} を含む（取り消しにくい IaC は人が見る）")
-    return [f"{e}。相談役だけでは最初の承認はできない。人の返事が要る" for e in errs + command_errors(text, first=True)]
+    errs = [f"{e}。相談役だけでは最初の承認はできない。人の返事が要る" for e in errs + command_errors(text, first=True, skip=passed)]
+    left = {"QA の書き込み先": bool(target) and "QA の書き込み先" not in passed, "iac": bool(iac), **{k: k not in passed for k in command_keys(text)}}
+    errs += [f"依頼の許可の `- {kind}:` 「{quote}」は、人の発言に見つからない（探すのは、このセッションと、行の末尾の `（session: <id>）` が名指しした親セッションの、"
+             "人が打った発言だけ。原文は、始まりと終わりが文の切れ目〔本文の頭と終わり・改行・。！？!? の直後〕に当たる 1 文以上のまとまりで引く）。"
+             "親セッションの人の原文なら、行の末尾に `（session: <親の CLAUDE_CODE_SESSION_ID>）` を足せる"
+             for kind, quote, _ in rows if kind not in passed and left.get(kind)]
+    return errs and errs + [f"`## 依頼の許可` の行「{line.strip()}」は形に当たらないので読んでいない（形は `- <種類>: 「<原文>」`。種類は QA の書き込み先・デプロイの起動・"
+                            "ロールバック・iac。親セッションの原文なら末尾に全角の括弧で `（session: <id>）`）" for line, m in grant_lines(text) if not m]
 
 
 def reapproval_errors(s, text, count=None):

@@ -54,6 +54,7 @@ from stages import (  # noqa: E402（deploy.py・stages.py が autopilot に依�
 from light_rules import EMPTY_TREE, errors as light_errors, first_errors, reapproval_errors  # noqa: E402（light.py の判定を下の層に出した。light.py は autopilot.py の上に立つ入口）
 import outside  # noqa: E402（外の原因の block から resume で戻す判定と案内。building・stages だけに依る下の層）
 import morning  # noqa: E402（overnight.py から出した朝の報告と通知。deploy・transcript・stages・state だけを import する下の層。`from morning import report` は out.report とぶつかるので使わない）
+import heard  # noqa: E402（依頼の許可の原文を人の発言と照合する。transcript・light_rules・stages だけを import する下の層）
 import review_rules  # noqa: E402（overnight.py から出した review の前提の判定。stages・deploy だけを import する下の層）
 from out import refuse, report  # noqa: E402（下の層に移した名前。テストは autopilot.<名前> で使い続ける）
 from session import open_record, read_recorded, release, session_file  # noqa: E402
@@ -1052,8 +1053,8 @@ def reply_needed(s, d):  # block の後の spec が、相談役で承認し直�
     return reapproval_errors(s, text, light_count(s, d, text)) or human_errors(s, scope_sha(section(text, "自走の範囲")))
 
 
-def advisor_gate_errors(d, s, text, scope, queued):  # 相談役だけで承認する前の門。壁打ち中の最初の承認と、block の後の承認し直しで見る形が違う
-    if s.get("phase") == "discovery" and not queued: return first_errors(text)  # noqa: E701
+def advisor_gate_errors(d, s, text, scope, queued, notes):  # 相談役だけで承認する前の門。壁打ち中の最初の承認と、block の後の承認し直しで見る形が違う。notes には、依頼の許可で数えた種類の NOTE を足す
+    if s.get("phase") == "discovery" and not queued: return first_errors(text, heard.matcher(find_transcript(prompt_record(d).get("transcript_path"), os.environ.get("CLAUDE_CODE_SESSION_ID")), notes))  # noqa: E701
     return reapproval_errors(s, text, light_count(s, d, text)) + human_errors(s, scope)
 
 
@@ -1067,7 +1068,7 @@ def cmd_approve(a):
     s = load_state(d)
     text = (d / "spec.md").read_text(encoding="utf-8")
     scope = scope_sha(section(text, "自走の範囲"))
-    if a.by_advisor and (errors := advisor_gate_errors(d, s, text, scope, a.queue)): return report(errors, warnings, "")  # noqa: E701
+    if a.by_advisor and (errors := advisor_gate_errors(d, s, text, scope, a.queue, warnings)): return report(errors, warnings, "")  # noqa: E701
     if errors := consent.phase_errors(d): return report(errors, warnings, "")  # 相談役の検査の後、人の発言の門の前  # noqa: E701
     since, what = since_of(s, consent.origin(d, s))
     session = os.environ.get("CLAUDE_CODE_SESSION_ID") if a.by_advisor else require_user_after(d, since, what)

@@ -1,0 +1,19 @@
+- commit: b0902bba6cc9f82b10593404c92cbfee67c5061c
+
+$ python3 ~/repository/other/spec-autopilot/.claude/worktrees/clear-prompt-entry/plugins/spec-autopilot/scripts/heard.py ~/repository/other/spec-autopilot/.claude/worktrees/epic-fermat-752823/.autopilot-qa/tmp/r4/repo/docs/specs/2026-12-11-game
+(rc=0)
+heard: ~/repository/other/spec-autopilot/.claude/worktrees/epic-fermat-752823/.autopilot-qa/tmp/r4/.autopilot-home/heard/2026-12-11-game.parent-1.md
+
+$ cat ~/repository/other/spec-autopilot/.claude/worktrees/epic-fermat-752823/.autopilot-qa/tmp/r4/.autopilot-home/heard/2026-12-11-game.parent-1.md
+## 発言 1
+
+親の人の発言 1
+
+## 発言 2
+
+親の人の発言 2
+2 行目
+
+$ stat -f %Lp ~/repository/other/spec-autopilot/.claude/worktrees/epic-fermat-752823/.autopilot-qa/tmp/r4/.autopilot-home/heard/2026-12-11-game.parent-1.md
+0o600
+
