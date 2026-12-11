@@ -1,0 +1,7 @@
+- commit: da746c345cd335d47c85122fc10a7a1f75c4b01e
+$ grep -n -o "stacked PR は前から 1 本ずつ[^。]*。[^）]*）\|範囲が「マージまで」なら、ここで \`CLI done <dir>\` に進む（stacked PR は最後の PR の merged の後[^）]*）" plugins/spec-autopilot/references/after-pr.md
+21:stacked PR は前から 1 本ずつ、ready・マージ・merged の順で回す。マージしたら次の PR の base を既定のブランチに変え（`gh pr edit <n> --base <既定のブランチ>`。前の PR のブランチを消す前に。CI は走り直さず、同じ head の CI の記録で ready は通る）
+22:範囲が「マージまで」なら、ここで `CLI done <dir>` に進む（stacked PR は最後の PR の merged の後。「マージ・デプロイ・QA まで」の 3 へ進むのも同じ）
+$ grep -n -o "前の PR のブランチは、作業ブランチの履歴の中の commit で切る[^。]*。commit の境目[^）]*）[^）]*）\|done の後も受け、マージを park に積むか承認の待ちが上限を過ぎた spec の人のマージ後も可" plugins/spec-autopilot/references/stages/c-build.md
+22:前の PR のブランチは、作業ブランチの履歴の中の commit で切る（後の PR の head が前の PR の head を含む）。commit の境目が塊と合わなければ、push の前に作業ブランチを塊ごとの commit の列に組み直す（最後の tree が評価役の見た版と同じことを `git diff --quiet <評価役の sha> HEAD` で確かめる。塊の順は依存される側を先にし、前の PR だけで CI が通る順にする。ready は、前の PR の head が今の HEAD の祖先でないか、前の PR の code のファイルが最後の版と違えば断る）。各 PR の本文に、マージの順番を書く。本文に、`NIGHT report <dir>` の承認者の行、spec と ADR へのリンク（commit しなかったものは、リンクの代わりに要件と作り方の選択の要約）
+24:done の後も受け、マージを park に積むか承認の待ちが上限を過ぎた spec の人のマージ後も可
