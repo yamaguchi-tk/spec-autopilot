@@ -9,9 +9,9 @@
 
 ## 要件
 - R1: 壁打ち中の spec の最初の承認（`autopilot.py approve --by-advisor`）で、`## 依頼の許可` の行（`- QA の書き込み先: 「<原文>」`・`- デプロイの起動: 「<原文>」`・`- ロールバック: 「<原文>」`・`- iac: 「<原文>」`。親セッションの人の原文なら、行の末尾に `（session: <親の session id>）` を足す）の原文が、人の発言（このセッションの人の発言と、行が名指しした親セッションの人の発言）の中にそのまま含まれるとき、approve はその行と同じ種類の人の返事を求める ERROR を出さず、相談役 2 段の記録の確かめに進む。
-- R2: R1 の原文が人の発言に見つからないとき（agent が書いた文、親の agent が書き足した文、名指ししていないセッションにだけある原文、人の発言を読めないとき）、approve は今と同じ ERROR で人の返事を求め、見つからなかった行を ERROR の文に書く。
-- R4: `heard.py <dir>` は、`## 依頼の許可` の行が名指しした親セッションの人の発言を repo の外のファイルに書いてパスを出す（照合役と相談役 2 段が、承認の前に原文の前後を読める。said.py と同じ書き先の置き場）。
+- R2: R1 の原文が人の発言に見つからないとき（agent が書いた文、親の agent が書き足した文、名指ししていないセッションにだけある原文、人の発言を読めないとき）、approve は今と同じ ERROR で人の返事を求め、見つからなかった行と、親セッションの人の原文なら行の末尾に `（session: <親の session id〔親の CLAUDE_CODE_SESSION_ID〕>）` を足せることを ERROR の文に書く。
 - R3: approve が R1 で人の返事の代わりに数えたとき、approve の出力は、数えた行の種類と、原文が見つかった transcript のファイル名を NOTE に出す。
+- R4: `heard.py <dir>` は、`## 依頼の許可` の行が名指しした親セッションの人の発言を repo の外のファイルに書いてパスを出す（照合役と相談役 2 段が、承認の前に原文の前後を読める。said.py と同じ書き先の置き場）。
 
 ## 非目標
 - 未確認の前提（`## 前提` の `  - 未確認:` の行）を依頼の許可で通すこと。依頼文は事実を確かめないので、今のまま人の返事を求める（運用の前提は、今も `  - 人の発言:` で出どころを引ける）
@@ -41,10 +41,11 @@
 - 回帰テスト: python3 -m pytest plugins/spec-autopilot/tests/test_advisor_approval.py plugins/spec-autopilot/tests/test_said.py plugins/spec-autopilot/tests/test_light.py plugins/spec-autopilot/tests/test_import_layers.py plugins/spec-autopilot/tests/test_consent.py plugins/spec-autopilot/tests/test_context_budget.py -q -n auto
 
 ## 変えない挙動
+- デプロイの起動・ロールバックの節の形の ERROR（節に行のほかがある・節が 2 つ以上・コメントの数が合わない）は、依頼の許可があっても外さない: plugins/spec-autopilot/tests/test_advisor_approval.py
 - 依頼の許可の節が無い spec の最初の承認は、今と同じ 4 つの形で人の返事を求める: plugins/spec-autopilot/tests/test_advisor_approval.py
 
 ## 前提
-- 目的に届く: 依頼文に QA の書き込み先・デプロイやロールバックのコマンド・iac の許可を書いた依頼は、人の原文を引けば最初の承認で止まらない。未確認の前提が残る spec は今のまま止まる。引いた原文の意味が spec の行と合うかは、相談役 2 段の目に頼る
+- 目的に届く: 依頼文に QA の書き込み先・デプロイやロールバックのコマンド・iac の許可を書いた依頼は、人の原文を引けば最初の承認で止まらない。親セッションの依頼は、親が人の原文と自分の session id を依頼文に書いたときだけ通る（子は R2 の ERROR の文と b-agree.md の B の 4 で書き方を知り、親の id が依頼文に無ければ親セッションに 1 回聞いて足す。親が答えなかった依頼は今のまま止まる）。未確認の前提が残る spec は今のまま止まる。引いた原文の意味が spec の行と合うかは、相談役 2 段の目に頼る
 - 運用: main（このセッションか、親から依頼を受けたセッション）が、依頼文の許可を spec の `## 依頼の許可` に原文のまま引き、`approve --by-advisor` で相談役 2 段の承認に進む
   - 人の発言: 「その方向でspecを作って / 親も人間も同様」
   - path: plugins/spec-autopilot/references/stages/b-agree.md:17
@@ -78,7 +79,7 @@ spec に `## 依頼の許可` の節を足し、許可の種類ごとに人の�
 | 要件 | 段 | 確かめ方 | 合格基準 |
 |---|---|---|---|
 | R1 | 手元で実物 | 一時の git repo の spec に QA の書き込み先と依頼の許可を書き、origin が human の行に原文を含む transcript を一時の設定の置き場に置いて、相談役 2 段の記録を作ってから `approve --by-advisor` にかける。base と tip で比べる | base は人の返事を求める ERROR、tip は approved |
-| R2 | 手元で実物 | 同じ spec で、原文が origin の無い行にだけある transcript と、原文が名指ししていない別の session の transcript にだけある spec を `approve --by-advisor` にかける | どちらも人の返事を求める ERROR で、見つからなかった行を書く |
+| R2 | 手元で実物 | 同じ spec で、原文が origin の無い行にだけある transcript、origin がどの行にも無い transcript、原文が名指ししていない別の session の transcript にだけある spec を `approve --by-advisor` にかける | どれも人の返事を求める ERROR で、見つからなかった行と `（session: <id>）` の足し方を書く |
 | R4 | 手元で実物 | 親の session id を名指しした spec で `heard.py <dir>` を回し、出力のファイルを読む | 親セッションの origin が human の行の本文が、親の分として入っている |
 | R3 | 手元で実物 | R1 の tip の approve の出力を読む | 外した種類と transcript のファイル名の NOTE がある |
 
