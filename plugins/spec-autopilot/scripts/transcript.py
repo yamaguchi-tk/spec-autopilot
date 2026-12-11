@@ -1,6 +1,8 @@
 """transcript を読んで、自走の異常を型ごとに数える（autopilot.py anomalies・done の報告・Stop hook の知らせ・human_said_at が使う）。"""
 import datetime
+import os
 import re
+import tempfile
 import time
 from pathlib import Path
 
@@ -61,6 +63,82 @@ def _text(content):
     if isinstance(content, list):
         return "".join(b["text"] for b in content if isinstance(b, dict) and b.get("type") == "text" and isinstance(b.get("text"), str))
     return ""
+
+
+_BASH_TAGS = ("<bash-input>", "<bash-stdout>", "<bash-stderr>", "<local-command-stdout>", "<local-command-stderr>")
+_REMINDER = "<system-reminder>"
+
+
+def _spoken(content):
+    """人の発言の本文のうち、人が打った部分（許可リスト）。bash モードの行は空。文字列は 1 つの塊として、list なら
+    text の塊ごとに、最初の system-reminder の開きタグより前だけを読む（閉じタグの文字列は見ない）。"""
+    if isinstance(content, list):
+        blocks = [b["text"] for b in content if isinstance(b, dict) and b.get("type") == "text" and isinstance(b.get("text"), str)]
+    else:
+        blocks = [content] if isinstance(content, str) else []
+    whole = "".join(blocks)
+    text = "".join(t.split(_REMINDER, 1)[0] for t in blocks)
+    return "" if any(tag in whole for tag in _BASH_TAGS) else text
+
+
+def _human_row(o):
+    """transcript の行が人の発言か。host が書く origin.kind が human のものだけを受ける（許可リスト）。
+    入力中に打った発言は user 行、作業中に送った発言は queued_command の attachment に残る。"""
+    if not isinstance(o, dict) or o.get("isSidechain") or o.get("isMeta"):
+        return False
+    if o.get("type") == "user":
+        content = (o.get("message") or {}).get("content") if isinstance(o.get("message"), dict) else None
+        if isinstance(content, list) and any(isinstance(b, dict) and b.get("type") == "tool_result" for b in content):
+            return False
+        origin = o.get("origin")
+    elif o.get("type") == "attachment" and isinstance(o.get("attachment"), dict) and o["attachment"].get("type") == "queued_command":
+        origin = o["attachment"].get("origin")
+    else:
+        return False
+    return isinstance(origin, dict) and origin.get("kind") == "human"
+
+
+def human_texts(path, spoken=False):
+    """(transcript の origin が human の行の本文の並び, 読み飛ばした壊れた行の数)。origin のある行が 1 つも無ければ
+    本文の並びは None。読めなければ例外を投げる。origin を含まない行は読まない。origin を含む行が壊れていれば
+    読み飛ばして数える（黙って捨てない）。spoken なら本文を人が打った部分（_spoken）だけにする。said.py と heard.py が使う。"""
+    pick = _spoken if spoken else _text
+    out, has_origin, broken = [], False, 0
+    for line in transcript_lines(path):
+        if '"origin"' not in line:
+            continue
+        try:
+            o = stages.loads(line, "transcript の行")
+        except ValueError:
+            broken += 1
+            continue
+        if not isinstance(o, dict):
+            continue
+        att = o["attachment"] if isinstance(o.get("attachment"), dict) else {}
+        has_origin = has_origin or isinstance(o.get("origin"), dict) or isinstance(att.get("origin"), dict)
+        if not _human_row(o) or o.get("isCompactSummary"):
+            continue
+        if o.get("type") == "attachment":
+            text = pick(att.get("prompt"))
+        else:
+            text = pick(o["message"].get("content")) if isinstance(o.get("message"), dict) else ""
+        if text.strip():
+            out.append(text)
+    return (out if has_origin else None), broken
+
+
+def write_texts(target, texts):
+    """人の発言の並びを target に書く。同時に走っても、置き換えは 1 回で完結する（一時ファイルに書いてから置き換える）。"""
+    target.parent.mkdir(parents=True, exist_ok=True)
+    body = "".join(f"## 発言 {i}\n\n{t}\n\n" for i, t in enumerate(texts, 1))
+    fd, tmp = tempfile.mkstemp(dir=target.parent, prefix=".said-")
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8") as h:
+            h.write(body)
+        os.replace(tmp, target)
+    except BaseException:
+        Path(tmp).unlink(missing_ok=True)
+        raise
 
 
 def _results(content):
