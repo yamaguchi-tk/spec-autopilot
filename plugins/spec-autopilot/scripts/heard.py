@@ -12,15 +12,37 @@
   だけ（許可リスト。transcript._spoken）: bash モードの行（bash-input・bash-stdout などのタグを含む。出力に agent が書いた spec が
   入る）は行ごと数えず、host が差し込む system-reminder は、文字列と list の text の塊のそれぞれで、最初の開きタグから後ろを読まない。読めない transcript・壊れた行は、見つからないものとして扱い、
   読めなかった型と壊れた行の数を NOTE（CLI は出力の行）に足す
+- 原文は人の発言の 1 文以上のまとまりで引く（in_sentences。断片は人の許可の文ではない。docs/adr/2026-12-11-clear-prompt-entry-2.md）
 """
 import glob
 import os
+import re
 import sys
 from pathlib import Path
 
 import stages
 from light_rules import grants
 from transcript import human_texts, write_texts
+
+STOPS = "。！？!?"  # 文の終わりの記号。本文の頭と終わり・改行も文の切れ目に数える
+_HEAD = re.compile(rf"(?:\A|[\r\n{STOPS}])[^\S\r\n]*\Z")  # 原文の前が文の切れ目（改行のほかの空白は挟んでよい）
+_TAIL = re.compile(rf"[^\S\r\n]*(?:\Z|[\r\n{STOPS}])")  # 原文の後ろが文の終わり（本文の終わり・改行・終わりの記号の直前）
+
+
+def in_sentences(quote, text):
+    """原文（前後の空白を除く）が text の中で、始まりと終わりがどちらも文の切れ目に当たる所にあるか。
+    文の切れ目は、本文の頭と終わり・改行・STOPS の直後。原文の終わりは STOPS の直前でもよい（「マージしてよい。」の「マージしてよい」）。
+    文字も数字も無い原文（空白・句読点・記号だけ）は通さない。字数の下限は置かない。"""
+    q = quote.strip()
+    if not any(c.isalnum() for c in q):
+        return False
+    i = text.find(q)
+    while i >= 0:
+        if _HEAD.search(text, 0, i) and (q[-1] in STOPS or _TAIL.match(text, i + len(q))):
+            return True
+        i = text.find(q, i + 1)
+    return False
+
 
 def named_transcripts(session):
     """名指しした session の transcript（設定の置き場の projects/*/<id>.jsonl）。"""
@@ -49,7 +71,7 @@ def matcher(own, notes):
 
     def heard(kind, quote, session):
         for path in [str(own)] * bool(own) + [str(p) for p in named_transcripts(session)]:
-            if any(quote in t for t in humans(path)):
+            if any(in_sentences(quote, t) for t in humans(path)):
                 notes.append(f"依頼の許可の `- {kind}:` を、最初の承認の人の返事の代わりに数えた（原文は {Path(path).name} の人の発言にあった）")
                 return Path(path).name
         return None
