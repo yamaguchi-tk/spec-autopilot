@@ -1,0 +1,19 @@
+- commit: 676b0026
+
+$ python3 .autopilot-qa/check.py
+not-json: rc=0 notes=['NOTE: ほかのセッションの記録から spec を外せなかった（sessA: JSONDecodeError）。この spec を含んでいれば、そのセッションの Stop hook は止め続ける']
+not-list: rc=0 notes=['NOTE: ほかのセッションの記録から spec を外せなかった（sessA: ValueError）。この spec を含んでいれば、そのセッションの Stop hook は止め続ける']
+readonly: rc=0 B=['<worktree>/.autopilot-qa/run-tip/r3-readonly/docs/specs/2026-12-11-game'] notes=['NOTE: ほかのセッションの記録から spec を外せなかった（sessA: PermissionError）。この spec を含んでいれば、そのセッションの Stop hook は止め続ける'] tmps=[]
+R3 pass
+
+$ python3 -m pytest plugins/spec-autopilot/tests/test_session_record_453.py -k "cannot_be_read or read_only" -q   # 変異の前
+4 passed, 3 deselected in 3.71s
+
+$ git apply .autopilot-qa/mut-R3-3.patch && perl -e 'alarm 200; exec @ARGV' -- python3 -m pytest plugins/spec-autopilot/tests/test_session_record_453.py -k "cannot_be_read or read_only" -q; git apply -R .autopilot-qa/mut-R3-3.patch   # NOTE に例外の文（記録のパス入り）を足す変異
+E       AssertionError: assert '/private/va...topilot-home' not in 'NOTE: ほかのセッ... C の手順で続ける\n'
+E       AssertionError: assert '/private/va...topilot-home' not in 'NOTE: ほかのセッ... C の手順で続ける\n'
+E       AssertionError: assert '/private/va...topilot-home' not in 'NOTE: ほかのセッ... C の手順で続ける\n'
+3 failed, 1 passed, 3 deselected in 9.92s
+
+$ git status --short   # 戻した後
+?? docs/specs/2026-12-11-take-over-releases-453/evidence/

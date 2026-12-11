@@ -3,7 +3,7 @@ import sys
 from pathlib import Path
 
 from after import PAIRS_NAME, pairs
-from session import record_spec, recorded_specs
+from session import record_spec, recorded_specs, release_others
 from state import load_state, save_state, why
 
 
@@ -28,13 +28,14 @@ def clear_waits_on(d):
 
 
 def take_over(d, session, what):
-    """自走を引き受けるセッションの記録に spec を足し、d の block を待っていた後の spec の待ちの記録を消す。足せなければ state を変えずに止める（記録の無い自走は Stop hook が止めない）。"""
+    """自走を引き受けるセッションの記録に spec を足し、ほかのセッションの記録からは外し（Stop hook が止めるのは最後に引き受けたセッションだけ。Issue #453）、d の block を待っていた後の spec の待ちの記録を消す。足せなければ state を変えずに止める（記録の無い自走は Stop hook が止めない）。"""
     try:
         ok = record_spec(d, session)
     except OSError as e:
         sys.exit(f"このセッションの spec の記録を書けない（{type(e).__name__}）ので{what}しない")
     if not ok:
         sys.exit(f"{what}したセッションが分からない（CLAUDE_CODE_SESSION_ID も発言の記録の session_id も無い）ので{what}しない")
+    release_others(d, session)
     clear_waits_on(d)
 
 
