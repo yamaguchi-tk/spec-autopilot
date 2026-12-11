@@ -8,3 +8,4 @@
 - [x] T5: heard.py に CLI（`heard.py <dir>`）を足し、`## 依頼の許可` の名指しした親の transcript の人の発言を said.collect で集め、said.py と同じ置き場のファイルに書いてパスを出す。b-agree.md の B の 3 に、said.py の次にこれを回し、出力を照合役と相談役 2 段に渡すと書く [R4]
 - [x] T3: light_rules.first_errors に照合の関数を引数で渡し、`## 依頼の許可` の行のうち照合が通った種類の ERROR を外す。通らない行は ERROR の文に書く。autopilot.advisor_gate_errors から渡し、行を増やさない。approve の出力に外した種類と transcript のファイル名の NOTE を出す [R1, R2, R3]
 - [x] T4: templates/spec.md に `## 依頼の許可` の書き方をコメントで足し、references/stages/b-agree.md の B の 4 に、依頼文の許可を原文で引けば最初の承認で人の返事が要らないことを書く。同じ項に、親セッションから受けた依頼の原文を引くときは行の末尾に親の session id（親の CLAUDE_CODE_SESSION_ID）を足し、依頼文に無ければ親セッションに 1 回聞くことを書く [R1, R2]
+- [ ] T6: 評価役の high を直す。(1) 人の発言の行の本文から、system-reminder に加えて bash-stdout・bash-stderr・local-command-stdout の塊も外してから照合する（bash-stdout にだけある原文は ERROR。inputs/R2.md）。(2) heard.py の CLI が said.py と同じく、壊れた行の数と読めない理由を出力の行に出す（inputs/R4.md）。low も直す: 外す ERROR が無い種類では照合も NOTE もしない。matcher で読めなかった・壊れた行の数を notes に足す [R2, R3, R4]
