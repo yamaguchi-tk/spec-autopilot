@@ -184,11 +184,12 @@ def first_errors(text, heard=None):
     heard（種類・原文・session id を受け、原文が人の発言にあれば transcript のファイル名、無ければ None を返す関数。autopilot を import できない層なので呼び出し側が渡す）が
     `## 依頼の許可` の行の原文を見つけた種類の ERROR は外す（未確認の前提と節の形の ERROR は外さない）。見つからなかった行は、残った ERROR の後ろに書く。"""
     rows = grants(text)
+    target, unconfirmed = human_rows(text)
+    needs = {"QA の書き込み先": bool(target), "iac": bool(deploy.iac_playbook(text)), **{k: True for k in command_keys(text)}}  # ERROR がある種類だけ照合する
     passed = set()
     for kind, quote, session in rows:
-        if kind not in passed and heard and heard(kind, quote, session):
+        if kind not in passed and needs.get(kind) and heard and heard(kind, quote, session):
             passed.add(kind)
-    target, unconfirmed = human_rows(text)
     errs = [f"QA の書き込み先が空でない（書き込みは人が決める）: - QA の書き込み先: {target}"] if target and "QA の書き込み先" not in passed else []
     errs += [f"未確認の前提がある（人が確かめる）: {m}" for m in unconfirmed]
     iac = deploy.iac_playbook(text) and "iac" not in passed

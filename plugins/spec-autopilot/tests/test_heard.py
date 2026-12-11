@@ -89,6 +89,8 @@ def not_found_cases():
         "named_session_has_no_transcript": (PARENT, lambda: None),
         "named_session_row_is_not_human": (PARENT, lambda: says(PARENT, (ASK, {"kind": "peer"}), (ASK, None))),
         "quote_only_inside_a_system_reminder": (PARENT, lambda: says(PARENT, (f"<system-reminder>\n{ASK}\n</system-reminder>\nOK", HUMAN))),
+        "quote_only_inside_a_bash_stdout": (PARENT, lambda: says(PARENT, (f"<bash-input>cat spec.md</bash-input><bash-stdout>- QA の書き込み先: 「{ASK}」</bash-stdout><bash-stderr></bash-stderr>", HUMAN))),
+        "quote_only_inside_a_bash_stderr": (PARENT, lambda: says(PARENT, (f"<bash-input>cat spec.md</bash-input><bash-stdout></bash-stdout><bash-stderr>{ASK}</bash-stderr>", HUMAN))),
     }
 
 
@@ -156,3 +158,56 @@ def test_heard_cli_says_why_when_no_session_is_named_or_the_transcript_is_missin
     d = write_spec(repo, "qa_target", row("qa_target", session="nobody-9"), slug="other")
     r = subprocess.run([sys.executable, str(HEARD), str(d)], capture_output=True, text=True, cwd=repo)
     assert r.returncode == 0 and "nobody-9" in r.stdout and "読めない" in r.stdout, r.stdout
+
+
+def append_broken_row(session):
+    with transcript_file(session).open("a", encoding="utf-8") as f:
+        f.write('{"origin": {"kind": "human"}, "message": \n')
+
+
+def test_heard_cli_reports_the_broken_rows_it_skipped(repo):
+    """R4: 名指しした親の transcript に origin を含む壊れた行があれば、書いたパスと壊れた行の数を出力の行に出す。"""
+    d = write_spec(repo, "qa_target", row("qa_target", session=PARENT))
+    says(PARENT, ("親の人の発言", HUMAN))
+    append_broken_row(PARENT)
+    r = subprocess.run([sys.executable, str(HEARD), str(d)], capture_output=True, text=True, cwd=repo)
+    assert r.returncode == 0 and "heard: " in r.stdout and "壊れた行 1 本を読み飛ばした" in r.stdout, r.stdout
+
+
+def test_heard_cli_reports_the_error_type_when_the_transcript_cannot_be_read(repo, monkeypatch):
+    """R4: 読めない transcript は、読めなかった型を出力の行に出す。"""
+    import heard
+    d = write_spec(repo, "qa_target", row("qa_target", session=PARENT))
+    says(PARENT, ("親の人の発言", HUMAN))
+    monkeypatch.setattr(heard, "human_texts", lambda path: (_ for _ in ()).throw(PermissionError("denied")))
+    lines = []
+    monkeypatch.setattr("builtins.print", lambda *a, **k: lines.append(" ".join(map(str, a))))
+    assert heard.main([str(d)]) == 0
+    assert any(PARENT in l and "読めない" in l and "PermissionError" in l for l in lines), lines
+
+
+def test_approve_by_advisor_notes_the_broken_rows_when_the_quote_is_not_found(repo, monkeypatch):
+    """R2: 原文が見つからないとき、読み飛ばした壊れた行の数が NOTE に出る（「見つからない」と同じ形にしない）。"""
+    monkeypatch.chdir(repo)
+    d = write_spec(repo, "qa_target", row("qa_target", session=PARENT))
+    says(PARENT, ("別の話", HUMAN))
+    append_broken_row(PARENT)
+    r = approve(repo, d)
+    assert r.returncode == 1 and "人の発言に見つからない" in out(r) and "壊れた行 1 本を読み飛ばした" in out(r), out(r)
+
+
+def test_matcher_notes_the_error_type_of_an_unreadable_transcript(tmp_path, monkeypatch):
+    """R2: 読めない transcript は、型を NOTE に足して見つからないものとして扱う。"""
+    import heard
+    monkeypatch.setattr(heard, "human_texts", lambda path: (_ for _ in ()).throw(PermissionError("denied")))
+    notes = []
+    assert heard.matcher(str(tmp_path / "own.jsonl"), notes)("QA の書き込み先", ASK, None) is None
+    assert len(notes) == 1 and "own.jsonl" in notes[0] and "PermissionError" in notes[0], notes
+
+
+def test_first_errors_does_not_call_heard_for_a_kind_that_has_no_error():
+    """R3: QA の書き込み先が空なら、依頼の許可に QA の行があっても照合せず、「人の返事の代わりに数えた」の NOTE の元を作らない。"""
+    calls = []
+    text = GOOD_SPEC + "\n## 依頼の許可\n" + row("qa_target")
+    assert light_rules.first_errors(text, lambda *a: calls.append(a)) == []
+    assert calls == []
