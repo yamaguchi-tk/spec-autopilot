@@ -19,9 +19,10 @@
       phase は building のまま。待ちの記録は spec の await.json と awaits.jsonl に書き、state.json には書かない。
       Stop hook は、このプロセスが host の子孫として生きていて期限の内にある間だけ放す。待った時間は予算に数えない
   overnight.py await <dir> --kind review --pr <n>   レビューの承認を待つ（gh pr merge が承認の要件で断られたときだけ。既定の上限 600 分）
-  overnight.py ready <dir> --pr <n> [--rollback]    マージの前に、評価役が見た HEAD と PR の head が同じかを確かめる。本番が壊れたままなら、
+  overnight.py ready <dir> --pr <n> [--rollback]    マージの前に、評価役が見た HEAD と PR の head が同じかを確かめる（stacked PR の前の PR は、head が今の HEAD の祖先で、
+                                                    前の PR が変えた code のファイルが今の HEAD と同じ中身で、今の HEAD と評価役の違いがテスト・文書だけなら通す）。本番が壊れたままなら、
                                                     spec のマージを戻す PR（--rollback）だけを受ける
-  overnight.py merged <dir> --pr <n> [--rollback --reason <理由>]   マージを gh で確かめて記録する（冪等）。自走中（building）はマージ後の予算をここから数える。done の後は範囲が「PR まで」の spec だけ受け、GitHub のマージの時刻を残す
+  overnight.py merged <dir> --pr <n> [--rollback --reason <理由>]   マージを gh で確かめて記録する（冪等）。自走中（building）はマージ後の予算をここから数える。done の後は範囲が「PR まで」の spec と、マージを park に積んで done にした spec（承認の待ちが上限を過ぎた spec を含む）だけ受け、GitHub のマージの時刻を残す
   overnight.py applied <dir> --at <ISO 8601>     範囲が「PR まで」の spec の done の後に apply が終わった時刻を残し、runs.jsonl に done まで・マージまで・apply までの分を書く（stacked PR は全部のマージを merged で記録してから打つ。同じ時刻なら冪等、違う時刻は止める）
   overnight.py qa <dir> --evidence <file> --smoke pass|fail|unknown   デプロイの後に実環境で QA を回した証拠と、変えない挙動の smoke を記録する
       （`- デプロイの起動: なし（マージした commit で QA）` の spec は、デプロイの代わりに最後のマージの記録の後に書いた証拠を受ける）
@@ -55,7 +56,7 @@ import stages  # noqa: E402
 from deploy import (  # noqa: E402
     AUTO_DEPLOY, AWAITS_LOG, AWAIT_FILE, DEFAULT_TIMEOUT, FLAKE, GRACE_SEC, MAX_DEPLOY_FIXES, OK, PARK_KINDS,
     PENDING, RUN_ID, SKIP, SMOKE, UNREADABLE_PROD, UnreadableAwaits, awaits, contains, deploy_exhausted,
-    PR, deploy_floor, deploy_workflows, head, last_deploy_merge, last_deploy_position, no_deploy, parked_ops, records_only, scope_of, scope_rows,
+    PR, deploy_floor, parked_merge, prefix_code_error, stacked_prefix, pr_paths, deploy_workflows, head, last_deploy_merge, last_deploy_position, no_deploy, parked_ops, records_only, scope_of, scope_rows,
     WORKFLOW_FILE, agent_cannot_rollback, production_errors, production_label, rollback_cmd, rollback_error,
 )
 from light_rules import EMPTY_TREE  # noqa: E402
@@ -707,8 +708,17 @@ def cmd_ready(a):
         return 1
     reviews = got(s, "reviews", [])
     reviewed = reviews[-1].get("sha") if reviews else None
-    pr_head = gh_json("pr", "view", str(a.pr), "--json", "state,headRefOid").get("headRefOid")
-    if not reviewed or (pr_head != reviewed and not stages.only_tests_and_docs(stages.repo_root(d), reviewed, pr_head)):
+    v = gh_json("pr", "view", str(a.pr), "--json", "state,headRefOid,files,changedFiles")
+    pr_head = v.get("headRefOid")
+    root, now = stages.repo_root(d), head(stages.repo_root(d))
+    if reviewed and pr_head != reviewed and not stages.only_tests_and_docs(root, reviewed, pr_head) \
+            and stacked_prefix(root, reviewed, pr_head, now):  # stacked PR の前の PR: 履歴の中の commit で、前の PR の code が今の HEAD と同じ
+        why = prefix_code_error(root, pr_head, now, v)
+        if why:
+            print(f"ERROR: PR {a.pr} は stacked PR の前の PR だが、{why}。評価役が見た HEAD と PR の head が違い、テスト・文書の外も変わっている")
+            return 1
+        reviewed = pr_head
+    if not reviewed or (pr_head != reviewed and not stages.only_tests_and_docs(root, reviewed, pr_head)):
         print(f"ERROR: 評価役が見た HEAD（{reviewed}）と PR の head（{pr_head}）が違い、テスト・文書の外も変わっている。"
               "評価役を 1 本だけ回し直して review を記録してからマージする")
         return 1
@@ -775,11 +785,9 @@ def pr_file_verdict(d, s, pr, v, reviewed):
     cat = stages.try_git(root, ["cat-file", "-e", f"{head}^{{commit}}"]) if isinstance(head, str) and stages.FULL_SHA.match(head) else None
     if cat is None or cat.returncode != 0:
         return f"PR {pr} の head の commit（{str(head)[:12]}）が手元で読めない。head を fetch してから打ち直す（git fetch origin pull/{pr}/head）", False
-    files, total = v.get("files"), v.get("changedFiles")
-    if not isinstance(files, list) or not all(isinstance(f, dict) and isinstance(f.get("path"), str) for f in files) or not isinstance(total, int) \
-            or len(files) < total:
+    paths = pr_paths(v)
+    if paths is None:
         return f"PR {pr} が変えたファイルの全部を読めない（gh は 100 件で切る）ので、この spec の PR かを見分けられない。記録しない", False
-    paths = [f["path"] for f in files]
     extra = sorted(p for p in paths if stages.is_code(p) and p not in mine)
     if extra:
         shown = ", ".join(extra[:5]) + (f" ほか {len(extra) - 5} 件" if len(extra) > 5 else "")
@@ -802,8 +810,8 @@ def cmd_merged(a):
         out.refuse(s, "merged は自走中（building）か done の後だけ受ける（範囲が「PR まで」の spec は done の後にマージする）")
     if a.rollback and refuses_rollback(d, s):
         return 1
-    if s.get("phase") == "done" and scope_of(d) != PR:
-        print(f"ERROR: done の後のマージの記録は、範囲が「{PR}」の spec だけ（範囲がマージ以上の spec は自走の中でマージを記録する）")
+    if s.get("phase") == "done" and scope_of(d) != PR and not parked_merge(d, s):
+        print(f"ERROR: done の後のマージの記録は、範囲が「{PR}」の spec と、マージを park に積むか承認の待ちが上限を過ぎて done にした spec だけ（それ以外の範囲がマージ以上の spec は自走の中でマージを記録する）")
         return 1
     if s.get("phase") == "done" and not all(isinstance(s.get(k), (int, float)) for k in ("done_at", "created_at")):
         print("ERROR: done_at か created_at が読めないので、done の後のマージを記録できない")
