@@ -80,7 +80,7 @@ def open_record(session):
 
 
 def release(d):
-    """done・block の後に、このセッション（CLAUDE_CODE_SESSION_ID）の記録から spec を外す（take_over の対）。
+    """done・block の後に、このセッション（CLAUDE_CODE_SESSION_ID）の記録から spec を外す（waits.take_over が record_spec で足した分を外す）。
     外せないときは記録を残して NOTE を出す（残るのは止める側。壊れた記録は書き直さない）。"""
     session = os.environ.get("CLAUDE_CODE_SESSION_ID")
     f = session_file(session)
@@ -95,3 +95,37 @@ def release(d):
             tmp.replace(f)
     except (OSError, ValueError) as e:
         print(f"NOTE: このセッションの spec の記録から外せなかった（{type_name(e)}）。spec のディレクトリが消えると Stop hook が 1 回止める")
+
+
+def release_others(d, session):
+    """spec を引き受けたセッション（session）以外の記録から、spec を外す（waits.take_over が record_spec の後に呼ぶ。Issue #453）。
+    見るのは記録の置き場の `<id>.json`（stem が SESSION_ID に合うもの）だけで、.host.json・.prompt.json などは見ない。
+    spec を含まない記録は書かず、外す記録だけを pid 入りの tmp に書いて置き換える（release の `<id>.json.tmp` と重ならない）。
+    読めない・書けない記録は変えずに飛ばし、全体で NOTE を 1 行（セッションの id と元の型名。手元のパスは出さない）出す。"""
+    mine = session_file(session)
+    if mine is None:
+        return
+    target = str(d.resolve())
+    failed = []
+    try:
+        files = sorted(mine.parent.glob("*.json"))
+    except OSError as e:
+        files = []
+        failed.append(f"記録の置き場: {type_name(e)}")
+    for f in files:
+        if f == mine or not SESSION_ID.fullmatch(f.stem):
+            continue
+        tmp = f.with_name(f"{f.name}.{os.getpid()}.tmp")
+        try:
+            paths = [str(x) for x in recorded_specs(f.stem)]
+            if target in paths:
+                tmp.write_text(json.dumps([x for x in paths if x != target], ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+                tmp.replace(f)
+        except (OSError, ValueError) as e:
+            failed.append(f"{f.stem}: {type_name(e)}")
+            try:
+                tmp.unlink(missing_ok=True)
+            except OSError:
+                pass
+    if failed:
+        print(f"NOTE: ほかのセッションの記録から spec を外せなかった（{', '.join(failed)}）。そのセッションの Stop hook は、この spec で止め続ける")
