@@ -1,7 +1,7 @@
 # タスク
 
 <!-- `- [ ] T1: <やること> [R1, R2]` の形。終えたら [x]。すべての要件をどれかのタスクが受け持つ -->
-- [ ] T1: 再現の手順を、落ちる自動テストにして先に commit する [R1, R2, R3]
+- [x] T1: 再現の手順を、落ちる自動テストにして先に commit する [R1, R2, R3]
   - メモ: base で落ちることを確かめてから commit する。テストは plugins/spec-autopilot/tests/test_session_record_453.py に置き、A で approve・B で adopt を CLI で回して、A・B の Stop hook の判定と記録の中身を見る。R2 は A の記録のほかの spec と A.host.json・A.prompt.json、R3 は JSON でない記録と、記録の置き場のディレクトリを読み取りだけにした形を置く（root で回すと chmod が効かないので、そのときは skip する）。approve・resume・light.py approve の入口も、A の記録に spec を置いてから B で打って確かめる
 - [ ] T2: 根本の原因を直す [R1, R2, R3]
   - メモ: 否定された仮説から足したコードは戻す。session.py に外す関数を足し（release と同じく tmp に書いて置き換える）、waits.py の take_over から record_spec の後に呼ぶ。tmp の名前は release の `<id>.json.tmp` と重ならないものにする（ほかのセッションの release と同時に書くと重なるため）。take_over と release の docstring を直す。読めない・書けない記録の NOTE は、件数によらず全体で 1 行（id を並べる）にする。比べるのは `str(d.resolve())`、読むのは recorded_specs、型名は type_name。tmp は pid 入りの名前（手本: after.py の `f"{f.name}.{os.getpid()}.tmp"`）
