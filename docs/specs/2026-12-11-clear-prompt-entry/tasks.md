@@ -11,5 +11,5 @@
 - [x] T6: 評価役の high を直す。(1) 人の発言の行の本文から、system-reminder に加えて bash-stdout・bash-stderr・local-command-stdout の塊も外してから照合する（bash-stdout にだけある原文は ERROR。inputs/R2.md）。(2) heard.py の CLI が said.py と同じく、壊れた行の数と読めない理由を出力の行に出す（inputs/R4.md）。low も直す: 外す ERROR が無い種類では照合も NOTE もしない。matcher で読めなかった・壊れた行の数を notes に足す [R2, R3, R4]
 - [x] T7: 評価役 2 巡目の high（R2）を、形を 1 つずつ塞がずに直す。外す塊を列挙する（否定のリスト）のをやめ、人の発言として読む部分を許可リストにする: (1) bash-input・bash-stdout・bash-stderr・local-command-stdout・local-command-stderr のどれかを含む行は、行ごと人の発言に数えない（bash モードの行は許可の文ではない）。(2) 本文が list なら、system-reminder で始まる text の塊を除いた text の塊だけを読む。文字列なら、最初の system-reminder の開きタグより前だけを読む。閉じタグの文字列が本文に入っていても後ろを読まない。inputs/R2.md の閉じタグの行をテストに足す [R2]
   - メモ: 前の巡で bash-stdout を足し、この巡で閉じタグの形が出た。同じ部品に 2 巡続けて high なので、否定のリストを許可リストに作り直す
-- [ ] T8: 評価役 3 巡目の low を直す。(1) transcript._spoken で、本文が list のときも各 text の塊に文字列と同じく最初の system-reminder の開きタグより前だけを読む。(2) heard.py <dir> は spec.md を読めないとき、said.py と同じ形で理由を出して rc=0 で終わる [R2, R4]
+- [x] T8: 評価役 3 巡目の low を直す。(1) transcript._spoken で、本文が list のときも各 text の塊に文字列と同じく最初の system-reminder の開きタグより前だけを読む。(2) heard.py <dir> は spec.md を読めないとき、said.py と同じ形で理由を出して rc=0 で終わる [R2, R4]
   - メモ: 原文の短さ（「よい」でも通る）は、意味の照合を相談役 2 段に任せる非目標のとおり直さず、PR 本文の限界に書く

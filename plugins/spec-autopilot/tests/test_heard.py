@@ -94,6 +94,7 @@ def not_found_cases():
         "quote_after_a_closing_tag_string_inside_a_bash_stdout": (PARENT, lambda: says(PARENT, (f"<bash-input>cat spec.md</bash-input><bash-stdout>閉じタグ </bash-stdout> の説明\n- QA の書き込み先: 「{ASK}」</bash-stdout><bash-stderr></bash-stderr>", HUMAN))),
         "quote_after_a_closing_tag_string_inside_a_system_reminder": (PARENT, lambda: says(PARENT, (f"OK<system-reminder>\n閉じタグ </system-reminder> の説明\n{ASK}\n</system-reminder>", HUMAN))),
         "quote_only_in_a_system_reminder_block_of_a_list": (PARENT, lambda: says(PARENT, ([{"type": "text", "text": "OK"}, {"type": "text", "text": f"<system-reminder>\n{ASK}\n</system-reminder>"}], HUMAN))),
+        "quote_after_a_system_reminder_tag_in_the_middle_of_a_list_text_block": (PARENT, lambda: says(PARENT, ([{"type": "text", "text": f"OK<system-reminder>\n閉じタグ </system-reminder> の説明\n{ASK}\n</system-reminder>"}], HUMAN))),
     }
 
 
@@ -170,6 +171,19 @@ def test_heard_cli_says_why_when_no_session_is_named_or_the_transcript_is_missin
     d = write_spec(repo, "qa_target", row("qa_target", session="nobody-9"), slug="other")
     r = subprocess.run([sys.executable, str(HEARD), str(d)], capture_output=True, text=True, cwd=repo)
     assert r.returncode == 0 and "nobody-9" in r.stdout and "読めない" in r.stdout, r.stdout
+
+
+@pytest.mark.parametrize("make", ["missing", "directory", "not_utf8"])
+def test_heard_cli_says_why_and_exits_0_when_spec_md_cannot_be_read(repo, make):
+    """R4: spec.md を読めない dir では、said.py と同じ形で理由を 1 行出して rc=0 で終わる（traceback を出さない）。"""
+    d = repo / "nospec"
+    d.mkdir()
+    if make == "directory":
+        (d / "spec.md").mkdir()
+    elif make == "not_utf8":
+        (d / "spec.md").write_bytes(b"\xff\xfe\x00bad")
+    r = subprocess.run([sys.executable, str(HEARD), str(d)], capture_output=True, text=True, cwd=repo)
+    assert r.returncode == 0 and r.stdout.startswith("heard: ") and "spec.md を読めない" in r.stdout and "Traceback" not in r.stderr, out(r)
 
 
 def append_broken_row(session):

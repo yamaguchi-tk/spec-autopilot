@@ -70,15 +70,14 @@ _REMINDER = "<system-reminder>"
 
 
 def _spoken(content):
-    """人の発言の本文のうち、人が打った部分（許可リスト）。bash モードの行は空。list なら system-reminder で始まる
-    text の塊を除いた text の塊、文字列なら最初の system-reminder の開きタグより前だけ（閉じタグの文字列は見ない）。"""
+    """人の発言の本文のうち、人が打った部分（許可リスト）。bash モードの行は空。文字列は 1 つの塊として、list なら
+    text の塊ごとに、最初の system-reminder の開きタグより前だけを読む（閉じタグの文字列は見ない）。"""
     if isinstance(content, list):
         blocks = [b["text"] for b in content if isinstance(b, dict) and b.get("type") == "text" and isinstance(b.get("text"), str)]
-        text = "".join(t for t in blocks if not t.lstrip().startswith(_REMINDER))
-        whole = "".join(blocks)
     else:
-        whole = content if isinstance(content, str) else ""
-        text = whole.split(_REMINDER, 1)[0]
+        blocks = [content] if isinstance(content, str) else []
+    whole = "".join(blocks)
+    text = "".join(t.split(_REMINDER, 1)[0] for t in blocks)
     return "" if any(tag in whole for tag in _BASH_TAGS) else text
 
 

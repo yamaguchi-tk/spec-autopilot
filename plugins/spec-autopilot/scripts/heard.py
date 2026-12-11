@@ -4,12 +4,13 @@
 
   heard.py <dir>    `## 依頼の許可` の行が `（session: <id>）` で名指しした親セッションの人の発言を、repo の外
                     （SPEC_AUTOPILOT_HOME の下の heard/<spec のディレクトリ名>.<session id>.md）に書いてパスを出す。
-                    照合役と相談役 2 段が、承認の前に原文の前後を読める（said.py と同じ置き場の作り）
+                    照合役と相談役 2 段が、承認の前に原文の前後を読める（said.py と同じ置き場の作り）。
+                    spec.md を読めないときは、said.py と同じ形で理由を 1 行出して rc=0 で終わる
 
 - 人の発言に数えるのは、このセッションの transcript と、行が名指しした session の transcript（設定の置き場
   〔CLAUDE_CONFIG_DIR か ~/.claude〕の projects/*/<id>.jsonl）の、origin が human の行の本文のうち、人が打った部分
   だけ（許可リスト。transcript._spoken）: bash モードの行（bash-input・bash-stdout などのタグを含む。出力に agent が書いた spec が
-  入る）は行ごと数えず、host が差し込む system-reminder は、list なら塊ごと、文字列なら最初の開きタグから後ろを読まない。読めない transcript・壊れた行は、見つからないものとして扱い、
+  入る）は行ごと数えず、host が差し込む system-reminder は、文字列と list の text の塊のそれぞれで、最初の開きタグから後ろを読まない。読めない transcript・壊れた行は、見つからないものとして扱い、
   読めなかった型と壊れた行の数を NOTE（CLI は出力の行）に足す
 """
 import glob
@@ -58,7 +59,12 @@ def matcher(own, notes):
 
 def main(argv):
     d = Path(argv[0]).resolve() if argv else Path.cwd()
-    sessions = list(dict.fromkeys(s for _, _, s in grants((d / "spec.md").read_text(encoding="utf-8")) if s))
+    try:
+        text = (d / "spec.md").read_text(encoding="utf-8")
+    except (OSError, UnicodeDecodeError) as e:
+        print(f"heard: 人の発言を読めない（spec.md を読めない: {type(e).__name__}）")
+        return 0
+    sessions = list(dict.fromkeys(s for _, _, s in grants(text) if s))
     if not sessions:
         print("heard: 親セッションを名指しした行が無い（`## 依頼の許可` の行の末尾に `（session: <id>）` を足した行だけ読む）")
     home = Path(os.environ.get("SPEC_AUTOPILOT_HOME") or Path.home() / ".claude" / "spec-autopilot")
