@@ -18,7 +18,7 @@ sys.path.insert(0, str(PLUGIN / "scripts"))
 FULL = "マージ・デプロイ・QA まで"
 
 FAKE_GH = r'''#!/usr/bin/env python3
-import json, os, sys
+import json, os, re, sys
 d = os.environ["FAKE_GH_DIR"]
 args = sys.argv[1:]
 with open(os.path.join(d, "calls.log"), "a") as f:
@@ -27,6 +27,8 @@ key = " ".join(args[:2])
 path = os.path.join(d, "script.json")
 script = json.load(open(path))
 seq = script.get(key)
+if seq is None and re.fullmatch(r"api repos/\{owner\}/\{repo\}/pulls/\d+/comments", key):
+    seq = [{"out": ""}]  # PR の inline のコメントの既定は 0 件（読めない場合のテストは script に exit 1 を置く）
 if seq is None:
     sys.stderr.write("fake gh: no answer for " + key + "\n")
     sys.exit(1)
