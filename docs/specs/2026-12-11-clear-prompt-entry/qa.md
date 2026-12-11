@@ -4,6 +4,6 @@
 | 要件 | 結果 | 証拠 |
 |---|---|---|
 | R1 | pass | plugins/spec-autopilot/tests/test_heard.py::test_approve_by_advisor_counts_a_grant_quoted_from_this_sessions_human_prompt・::test_approve_by_advisor_counts_a_grant_quoted_from_the_named_parent_session・::test_first_errors_takes_a_function_and_drops_only_the_kinds_it_passes |
-| R2 | fail | 入力: このセッションの origin が human の行で、原文が bash-stdout の中にだけある（人が `!cat spec.md` で spec を表示した形）。期待: 人の返事を求める ERROR。実際: approved |
+| R2 | fail | 入力: このセッションの origin が human の行で、`!cat spec.md` の出力に閉じタグ `</bash-stdout>` の文字列があり、その後ろに許可の行がある。期待: 人の返事を求める ERROR。実際: approved（塊を外す正規表現が最初の閉じタグで止まる） |
 | R3 | pass | plugins/spec-autopilot/tests/test_heard.py::test_approve_by_advisor_counts_a_grant_quoted_from_this_sessions_human_prompt・::test_approve_by_advisor_counts_a_grant_quoted_from_the_named_parent_session |
-| R4 | fail | 入力: 名指しした親の transcript に origin を含む壊れた行 1 本。期待: said.py と同じく読み飛ばした数を出す。実際: パスだけを出し、数を捨てた |
+| R4 | pass | plugins/spec-autopilot/tests/test_heard.py::test_heard_cli_writes_the_named_parents_human_prompts_outside_the_repo・::test_heard_cli_reports_the_broken_rows_it_skipped・::test_heard_cli_reports_the_error_type_when_the_transcript_cannot_be_read |
