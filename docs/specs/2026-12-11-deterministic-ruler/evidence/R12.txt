@@ -1,0 +1,6 @@
+- commit: bb2c8cf22a6bf5f2bcc8c45918256efe96ae3c75
+$ grep -c "回し直さず（`CLI check` が HEAD で回した結果を使う）\|「## 物差し」の節が無い spec だけ見る\|受入テストの中身が要件の値と境界を確かめているかを読んで確かめる" plugins/spec-autopilot/agents/autopilot-reviewer*.md
+plugins/spec-autopilot/agents/autopilot-reviewer-fable.md:2
+plugins/spec-autopilot/agents/autopilot-reviewer-xhigh.md:2
+plugins/spec-autopilot/agents/autopilot-reviewer.md:2
+（2 の「受入テストのコマンドは回し直さず、受入テストの中身が要件の値と境界を確かめているかを読む。コマンドの無い要件は今のまま」と、6 の「テストを弱めた跡は物差しの節が無い spec だけ見る」の 2 文が 3 つの定義にあり、「spec の値をそのまま期待値にしているかを読んで確かめる」の文は残っている）

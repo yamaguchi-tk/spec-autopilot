@@ -1,0 +1,8 @@
+- commit: 4923cfeed909717caa79091d03b8ba1f6fb1e3b3
+$ python3 .autopilot-qa/check.py
+R4 pass (1 passed in 2.65s)
+$ sh .autopilot-qa/mut.sh .autopilot-qa/mut-R4-2.patch 4923cfeed909717caa79091d03b8ba1f6fb1e3b3 plugins/spec-autopilot/scripts/ruler.py plugins/spec-autopilot/tests/test_ruler.py::test_relock_only_after_reapproval
+1 passed in 2.69s
+--- 変異の後
+E       AssertionError: assert (0 == 1)
+1 failed in 1.81s

@@ -1,0 +1,8 @@
+- commit: 4cdea439a4893093f8097fd86a2d4064fafadb9c
+$ python3 .autopilot-qa/check.py
+R5 fail: 期待 全部 pass / 実際 1 failed, 5 passed in 21.00s
+R6 pass (3 passed in 8.88s)
+R8 pass (1 passed in 2.00s)
+R10 pass (1 passed in 3.15s)
+$ python3 -m pytest <spec の - 回帰テスト: の 16 ファイル> -q -n auto -p no:cacheprovider
+1547 passed in 201.86s (0:03:21)

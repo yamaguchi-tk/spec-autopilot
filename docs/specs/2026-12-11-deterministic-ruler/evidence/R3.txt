@@ -1,0 +1,6 @@
+- commit: bb2c8cf22a6bf5f2bcc8c45918256efe96ae3c75
+$ python3 -m pytest plugins/spec-autopilot/tests/test_ruler.py::test_lock_records_hashes -q
+1 passed in 1.95s
+$ python3 -m pytest .autopilot-qa/test_qa_ruler.py::test_R3_untracked_guard_file_refused -q
+1 passed in 1.53s
+（守る glob に当たる未追跡の tests/accept_r9.py があると lock は rc 1 で「commit していない」を出し、ruler を書かない）

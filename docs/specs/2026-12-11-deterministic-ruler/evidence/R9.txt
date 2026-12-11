@@ -1,0 +1,17 @@
+- commit: bb2c8cf22a6bf5f2bcc8c45918256efe96ae3c75
+$ python3 -m pytest plugins/spec-autopilot/tests/test_ruler.py::test_escape_hatches -q
+1 passed in 2.45s
+$ python3 -m pytest .autopilot-qa/test_qa_ruler.py::test_R9_every_word_and_spec_docs -q
+1 passed in 2.04s
+（16 の文字列を 1 行ずつ足したファイルで、16 語とも「`<語>` が増えた」が出て、行の番号が合い、docs/adr・docs/specs の下は出ない）
+$ python3 -m pytest .autopilot-qa/test_qa_ruler.py::test_R9_main_only_files_excluded -q
+1 passed in 2.22s
+（origin/HEAD から取り込んだ vendor.py の `# noqa` は出ず、自分の mine.py の `# noqa` は出る）
+$ bash .autopilot-qa/mut.sh bb2c8cf22a6bf5f2bcc8c45918256efe96ae3c75 .autopilot-qa/mut-R9-1.patch plugins/spec-autopilot/tests/test_ruler.py::test_escape_hatches
+== 変異の前
+1 passed in 2.39s
+== 変異の後
+>       assert "src/extra.py:3 に `pytest.mark.skip` が増えた" in r.stdout and "逃げ道の許可" in r.stdout
+E       AssertionError
+1 failed in 2.02s
+mutant rc=1

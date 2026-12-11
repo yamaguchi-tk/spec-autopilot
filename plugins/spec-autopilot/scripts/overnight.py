@@ -50,6 +50,7 @@ import autopilot  # noqa: E402
 import building  # noqa: E402
 import out  # noqa: E402
 import regression  # noqa: E402
+import ruler  # noqa: E402
 import state  # noqa: E402
 import ladder  # noqa: E402
 import stages  # noqa: E402
@@ -596,7 +597,7 @@ def cmd_handoff(a):
         errors += open_dispatch_errors(root, dispatches[-1], now)
     elif closed[-1].get("tip") != now:  # 閉じた後に HEAD が動いた: main が書いたコードを見分ける
         errors += after_close_errors(root, closed[-1].get("tip"), now)
-    errors += every_handoff_errors(d, s, a.task, got(dispatches[-1], "reqs", []), root)
+    errors += every_handoff_errors(d, s, a.task, got(dispatches[-1], "reqs", []), root) + ruler.guard_errors(d, s)  # 守るファイルが lock の後に変わっていないか
     try:
         files, main_head = changed_files(root, s.get("start"), now, s)
     except RuntimeError as e:

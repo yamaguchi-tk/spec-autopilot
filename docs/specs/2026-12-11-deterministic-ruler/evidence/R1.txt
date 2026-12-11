@@ -1,0 +1,11 @@
+- commit: bb2c8cf22a6bf5f2bcc8c45918256efe96ae3c75
+$ python3 -m pytest plugins/spec-autopilot/tests/test_ruler.py::test_lint_requires_ruler_section -q
+1 passed in 2.16s
+$ bash .autopilot-qa/mut.sh bb2c8cf22a6bf5f2bcc8c45918256efe96ae3c75 .autopilot-qa/mut-R1-1.patch plugins/spec-autopilot/tests/test_ruler.py::test_lint_requires_ruler_section
+== 変異の前
+1 passed in 2.18s
+== 変異の後
+>       assert r.returncode == 1 and "`- 守る: <glob>` が 1 つも無い" in r.stdout
+E       AssertionError: assert (0 == 1)
+1 failed in 1.80s
+mutant rc=1

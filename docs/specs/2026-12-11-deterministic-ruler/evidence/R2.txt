@@ -1,0 +1,8 @@
+- commit: 4923cfeed909717caa79091d03b8ba1f6fb1e3b3
+$ python3 .autopilot-qa/check.py
+R2 pass (1 passed in 5.50s)
+$ sh .autopilot-qa/mut.sh .autopilot-qa/mut-R2-2.patch 4923cfeed909717caa79091d03b8ba1f6fb1e3b3 plugins/spec-autopilot/scripts/ruler.py plugins/spec-autopilot/tests/test_ruler.py::test_lock_refuses_passing_command
+1 passed in 5.47s
+--- 変異の後
+E       AssertionError: assert (0 == 1)
+1 failed in 1.62s

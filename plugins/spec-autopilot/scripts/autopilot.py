@@ -8,6 +8,7 @@
                                                    （done の後は、PR のレビューなどで人に直しを頼まれたとき。done の後の人の発言が要る）
   autopilot.py check <dir> [--stage pr]            要件→タスク→QA の証拠の対応を検査する（既定は範囲の完了条件も見る。
                                                    pr は PR を作る前の検査で、マージ・デプロイ・QA の記録を見ない）
+  autopilot.py lock <dir>                          受入テストを commit した後に、物差し（コマンドと守るファイルの sha256）を固定する（承認し直しを挟まずに 2 回は打てない）
   autopilot.py done <dir>                          check が通れば phase=done にする
   autopilot.py block <dir> --req R<n> --reason .. --evidence .. [--outside]   満たせない要件を記録する（phase=blocked）。--outside は原因が spec の外のとき（outside.py）
   autopilot.py wait <dir> --reason ..             安全規則の確認を人に求める間、自走を止める（phase=wait）
@@ -46,6 +47,7 @@ from building import begin, head_and_body, sha  # noqa: E402（同上。light.py
 from consent import ADR_LINE, ADR_NUMBER, adr_error  # noqa: E402
 import handbook  # noqa: E402
 import premises  # noqa: E402
+import ruler  # noqa: E402（物差しの節の読み書きと、lock・守るファイル・受入テスト・逃げ道の形の検査。building・stages・state・regression だけに依る下の層）
 from premises import RANGE, at_start  # noqa: E402（前提の節の文法を下の層に移した。RANGE は影響範囲の文法も使う）
 import stages  # noqa: E402
 from stages import (  # noqa: E402（deploy.py・stages.py が autopilot に依らないよう下の層に移した名前。テストは autopilot.<名前> で使い続ける）
@@ -496,7 +498,7 @@ def _form_errors(text):
     """節・要件・QA の方向性・予算の検査。(ERROR の一覧, 要件の dict) を返す。"""
     errors = [f"spec.md に「## {name}」の節が無い" for name in SECTIONS if section(text, name) is None]
     req_errors, reqs = _requirement_errors(text)
-    return errors + req_errors + _plan_errors(text, reqs), reqs
+    return errors + req_errors + _plan_errors(text, reqs) + ruler.lint(text, reqs), reqs
 
 
 def _premise_lint(d, text, base):
@@ -679,13 +681,21 @@ def _result_problems(root, reqs, rows, errors, notes):
                 errors.append(f"{rid} の証拠: {problem}")
 
 
-def check(d, stage="all"):
-    """(errors, notes) を返す。stage="pr" は PR を作る前の検査（範囲の完了条件〔マージ・デプロイ・QA〕を見ない）。"""
+def spec_changed_files(root, start, tip):
+    """この spec が tip までに変えたファイル（取り込んだ既定のブランチだけが変えたファイルを除く。overnight.changed_files の origin を確かめない版）。"""
+    return sorted(set(git_lines(root, "diff", "--name-only", *stages.GATE_DIFF, start or EMPTY_TREE, tip)) - main_only(root, start, tip))
+
+
+def check(d, stage="all", run=False):
+    """(errors, notes) を返す。stage="pr" は PR を作る前の検査（範囲の完了条件〔マージ・デプロイ・QA〕を見ない）。
+    run を真にした CLI の check・done だけが、物差しの受入テストを回す（Stop hook・ready・status は green の記録を読む）。"""
     s = load_state(d)
     if s.get("phase") not in ("building", "done"):
         return [f"承認されていない（phase={s.get('phase')}）"], []
     if not (d / "spec.md").exists():
         return [f"spec.md が無い（{d / 'spec.md'}）。承認した spec.md を元の場所に戻す"], []
+    if stopped := ruler.guard_errors(d, s):  # 守るファイルが lock の後に変わったときは、ほかの合否を出さない
+        return stopped, []
     errors, notes = [], []
     if sha(d) != s.get("spec_sha256"):
         errors.append("spec.md の要件・QA の方向性・制約などが承認の後に変わった。"
@@ -700,6 +710,7 @@ def check(d, stage="all"):
     _result_problems(repo_root(d), reqs, rows, errors, notes)
     import deploy
     errors += ladder_errors(s) + review_rules.review_errors(d, s) + review_rules.round_cap_errors(d, s)
+    errors += ruler.errors(d, s, run, spec_changed_files)
     errors += deploy.stage_errors(d, s, {r: rows[r] for r in reqs if r in rows}, stage)
     return errors + (deploy.scope_errors(d, s) if stage != "pr" else []) + light_errors(d, s), notes
 
@@ -1102,15 +1113,21 @@ def cmd_size(a):
 
 def cmd_check(a):
     d = Path(a.dir)
-    errors, notes = check(d, a.stage)
+    errors, notes = check(d, a.stage, run=True)
     if a.stage == "pr" and not errors and (d / "spec.md").exists():  # PR を作る前に、PR を分けるかを決められるようにする（done の NOTE と同じ）。errors があるときは base と同じ ERROR だけ出す
         notes += size_notes(d, load_state(d))
     return report(errors, notes, "check: OK")
 
 
+def cmd_lock(a):
+    """受入テストを commit した後に、物差し（コマンドと守るファイルの sha256）を state.json に固定する。"""
+    errors, notes = ruler.lock(Path(a.dir))
+    return report(errors, notes, "lock: OK")
+
+
 def cmd_done(a):
     d = Path(a.dir)
-    errors, notes = check(d)
+    errors, notes = check(d, run=True)
     if report(errors, notes, "check: OK"):
         return 1
     s = load_state(d)
@@ -1409,7 +1426,7 @@ def main(argv=None):
     p = argparse.ArgumentParser(prog="autopilot.py")
     sub = p.add_subparsers(dest="cmd", required=True)
     sub.add_parser("init").add_argument("slug")
-    for name in ("done", "status"):
+    for name in ("done", "status", "lock"):
         sub.add_parser(name).add_argument("dir")
     lp = sub.add_parser("lint")
     lp.add_argument("dir")
@@ -1452,7 +1469,7 @@ def main(argv=None):
     sub.add_parser("anomalies").add_argument("paths", nargs="+")
     a = p.parse_args(argv)
     cmds = {"init": cmd_init, "lint": cmd_lint, "done": cmd_done, "status": cmd_status, "check": cmd_check,  # main が呼ばれたときに名前で引く（テストの差し替えが効く）
-            "approve": cmd_approve, "block": cmd_block, "wait": cmd_wait, "resume": cmd_resume, "adopt": cmd_adopt, "fail": cmd_fail,
+            "approve": cmd_approve, "block": cmd_block, "wait": cmd_wait, "resume": cmd_resume, "adopt": cmd_adopt, "fail": cmd_fail, "lock": cmd_lock,
             "review": cmd_review, "rework": cmd_rework, "size": cmd_size, "active": cmd_active, "anomalies": cmd_anomalies}
     return enter(cmds[a.cmd], a, detached_ok=a.cmd == "status")  # spec.md の無い spec は、spec.md 無しで動くと確かめた status のほかを既定で断る
 
