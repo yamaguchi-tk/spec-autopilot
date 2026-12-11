@@ -1,7 +1,7 @@
 # ADR: 依頼文の許可を、人の発言の写しと確かめて最初の承認の返事の代わりに数える
 
 - 日付: 2026-12-11
-- 状態: Accepted
+- 状態: Superseded（docs/adr/2026-12-11-clear-prompt-entry-2.md）
 - spec: docs/specs/2026-12-11-clear-prompt-entry
 
 ## Context

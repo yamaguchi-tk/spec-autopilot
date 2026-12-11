@@ -65,7 +65,7 @@
 - 過去: 運用の前提は `  - 人の発言: 「<原文>」` で出どころを引けるが、原文が人の発言にあるかは機械で確かめていない（plugins/spec-autopilot/scripts/premises.py:44）
 
 ## 作り方
-spec に `## 依頼の許可` の節を足し、許可の種類ごとに人の原文を 1 行で引く。最初の承認の門（first_errors）は、原文が人の発言の記録にそのまま見つかった種類の ERROR を外す。照合は新しい heard.py が行う。人の発言は、このセッションの transcript と、行の `（session: <id>）` が名指しした transcript（同じ設定の置き場〔CLAUDE_CONFIG_DIR か ~/.claude〕の projects/*/<id>.jsonl。find_transcript と同じ引き方）の、origin が human の行の本文とする。本文の集め方は said.collect を使う。読めない transcript の行は、見つからないものとして扱う。host は子の transcript に親の session id を書かない（このセッションの transcript の行の key に、親セッションを指すものが無かった）ので、親は行で名指しさせる。id は agent が書くが、原文は host の記録で確かめる（docs/adr/2026-12-11-clear-prompt-entry.md）。
+spec に `## 依頼の許可` の節を足し、許可の種類ごとに人の原文を 1 行で引く。最初の承認の門（first_errors）は、原文が人の発言の記録にそのまま見つかった種類の ERROR を外す。照合は新しい heard.py が行う。原文は、前後の空白を除いて、人の発言の中で始まりと終わりが文の切れ目（本文の頭と終わり、改行、。・！・？・!・? の直後）に当たるときだけ通す（断片は通さない。docs/adr/2026-12-11-clear-prompt-entry-2.md）。人の発言は、このセッションの transcript と、行の `（session: <id>）` が名指しした transcript（同じ設定の置き場〔CLAUDE_CONFIG_DIR か ~/.claude〕の projects/*/<id>.jsonl。find_transcript と同じ引き方）の、origin が human の行の本文とする。本文の集め方は said.collect を使う。読めない transcript の行は、見つからないものとして扱う。host は子の transcript に親の session id を書かない（このセッションの transcript の行の key に、親セッションを指すものが無かった）ので、親は行で名指しさせる。id は agent が書くが、原文は host の記録で確かめる（docs/adr/2026-12-11-clear-prompt-entry.md）。
 
 ## 要件と作り方
 | 要件 | 作り方 | 満たすか |
