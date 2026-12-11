@@ -65,6 +65,23 @@ def _text(content):
     return ""
 
 
+_BASH_TAGS = ("<bash-input>", "<bash-stdout>", "<bash-stderr>", "<local-command-stdout>", "<local-command-stderr>")
+_REMINDER = "<system-reminder>"
+
+
+def _spoken(content):
+    """人の発言の本文のうち、人が打った部分（許可リスト）。bash モードの行は空。list なら system-reminder で始まる
+    text の塊を除いた text の塊、文字列なら最初の system-reminder の開きタグより前だけ（閉じタグの文字列は見ない）。"""
+    if isinstance(content, list):
+        blocks = [b["text"] for b in content if isinstance(b, dict) and b.get("type") == "text" and isinstance(b.get("text"), str)]
+        text = "".join(t for t in blocks if not t.lstrip().startswith(_REMINDER))
+        whole = "".join(blocks)
+    else:
+        whole = content if isinstance(content, str) else ""
+        text = whole.split(_REMINDER, 1)[0]
+    return "" if any(tag in whole for tag in _BASH_TAGS) else text
+
+
 def _human_row(o):
     """transcript の行が人の発言か。host が書く origin.kind が human のものだけを受ける（許可リスト）。
     入力中に打った発言は user 行、作業中に送った発言は queued_command の attachment に残る。"""
@@ -82,10 +99,11 @@ def _human_row(o):
     return isinstance(origin, dict) and origin.get("kind") == "human"
 
 
-def human_texts(path):
+def human_texts(path, spoken=False):
     """(transcript の origin が human の行の本文の並び, 読み飛ばした壊れた行の数)。origin のある行が 1 つも無ければ
     本文の並びは None。読めなければ例外を投げる。origin を含まない行は読まない。origin を含む行が壊れていれば
-    読み飛ばして数える（黙って捨てない）。said.py と heard.py が使う。"""
+    読み飛ばして数える（黙って捨てない）。spoken なら本文を人が打った部分（_spoken）だけにする。said.py と heard.py が使う。"""
+    pick = _spoken if spoken else _text
     out, has_origin, broken = [], False, 0
     for line in transcript_lines(path):
         if '"origin"' not in line:
@@ -102,9 +120,9 @@ def human_texts(path):
         if not _human_row(o) or o.get("isCompactSummary"):
             continue
         if o.get("type") == "attachment":
-            text = _text(att.get("prompt"))
+            text = pick(att.get("prompt"))
         else:
-            text = _text(o["message"].get("content")) if isinstance(o.get("message"), dict) else ""
+            text = pick(o["message"].get("content")) if isinstance(o.get("message"), dict) else ""
         if text.strip():
             out.append(text)
     return (out if has_origin else None), broken

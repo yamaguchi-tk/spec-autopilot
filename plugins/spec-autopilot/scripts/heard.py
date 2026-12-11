@@ -7,23 +7,19 @@
                     照合役と相談役 2 段が、承認の前に原文の前後を読める（said.py と同じ置き場の作り）
 
 - 人の発言に数えるのは、このセッションの transcript と、行が名指しした session の transcript（設定の置き場
-  〔CLAUDE_CONFIG_DIR か ~/.claude〕の projects/*/<id>.jsonl）の、origin が human の行の本文。host が差し込む
-  system-reminder の塊と、bash モードのコマンドの出力（bash-stdout・bash-stderr・local-command-stdout・local-command-stderr。
-  agent が書いた spec の中身が人の発言に見える）は外してから照合する。読めない transcript・壊れた行は、見つからないものとして扱い、
+  〔CLAUDE_CONFIG_DIR か ~/.claude〕の projects/*/<id>.jsonl）の、origin が human の行の本文のうち、人が打った部分
+  だけ（許可リスト。transcript._spoken）: bash モードの行（bash-input・bash-stdout などのタグを含む。出力に agent が書いた spec が
+  入る）は行ごと数えず、host が差し込む system-reminder は、list なら塊ごと、文字列なら最初の開きタグから後ろを読まない。読めない transcript・壊れた行は、見つからないものとして扱い、
   読めなかった型と壊れた行の数を NOTE（CLI は出力の行）に足す
 """
 import glob
 import os
-import re
 import sys
 from pathlib import Path
 
 import stages
 from light_rules import grants
 from transcript import human_texts, write_texts
-
-NOT_HUMAN = re.compile(r"<(system-reminder|bash-stdout|bash-stderr|local-command-stdout|local-command-stderr)>.*?(?:</\1>|\Z)", re.S)
-
 
 def named_transcripts(session):
     """名指しした session の transcript（設定の置き場の projects/*/<id>.jsonl）。"""
@@ -38,16 +34,16 @@ def matcher(own, notes):
     own はこのセッションの transcript のパス（無ければ None）。見つけたら、数えた種類と transcript のファイル名の NOTE を notes に足す。"""
     cache = {}
 
-    def humans(path):  # host の差し込みとコマンドの出力の塊を外した、人の発言の本文の並び。読めなければ空
+    def humans(path):  # 人が打った部分だけの、人の発言の本文の並び。読めなければ空
         if path not in cache:
             try:
-                texts, broken = human_texts(path)
+                texts, broken = human_texts(path, spoken=True)
             except OSError as e:
                 texts, broken = None, 0
                 notes.append(f"{Path(path).name} を読めない（{type(e).__name__}）ので、人の発言に見つからないものとして扱った")
             if broken:
                 notes.append(f"{Path(path).name} の壊れた行 {broken} 本を読み飛ばした")
-            cache[path] = [NOT_HUMAN.sub("", t) for t in texts or []]
+            cache[path] = texts or []
         return cache[path]
 
     def heard(kind, quote, session):
@@ -70,7 +66,7 @@ def main(argv):
         texts, broken, failed = [], 0, []
         for path in named_transcripts(session):
             try:
-                t, b = human_texts(path)
+                t, b = human_texts(path, spoken=True)
             except OSError as e:
                 failed.append(type(e).__name__)
                 continue

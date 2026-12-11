@@ -91,7 +91,19 @@ def not_found_cases():
         "quote_only_inside_a_system_reminder": (PARENT, lambda: says(PARENT, (f"<system-reminder>\n{ASK}\n</system-reminder>\nOK", HUMAN))),
         "quote_only_inside_a_bash_stdout": (PARENT, lambda: says(PARENT, (f"<bash-input>cat spec.md</bash-input><bash-stdout>- QA の書き込み先: 「{ASK}」</bash-stdout><bash-stderr></bash-stderr>", HUMAN))),
         "quote_only_inside_a_bash_stderr": (PARENT, lambda: says(PARENT, (f"<bash-input>cat spec.md</bash-input><bash-stdout></bash-stdout><bash-stderr>{ASK}</bash-stderr>", HUMAN))),
+        "quote_after_a_closing_tag_string_inside_a_bash_stdout": (PARENT, lambda: says(PARENT, (f"<bash-input>cat spec.md</bash-input><bash-stdout>閉じタグ </bash-stdout> の説明\n- QA の書き込み先: 「{ASK}」</bash-stdout><bash-stderr></bash-stderr>", HUMAN))),
+        "quote_after_a_closing_tag_string_inside_a_system_reminder": (PARENT, lambda: says(PARENT, (f"OK<system-reminder>\n閉じタグ </system-reminder> の説明\n{ASK}\n</system-reminder>", HUMAN))),
+        "quote_only_in_a_system_reminder_block_of_a_list": (PARENT, lambda: says(PARENT, ([{"type": "text", "text": "OK"}, {"type": "text", "text": f"<system-reminder>\n{ASK}\n</system-reminder>"}], HUMAN))),
     }
+
+
+def test_approve_by_advisor_counts_a_human_text_block_next_to_a_system_reminder_block(repo):
+    """R2: 本文が list なら、system-reminder で始まる塊を除いた text の塊は人の発言として読む。"""
+    d = write_spec(repo, "qa_target", row("qa_target", session=PARENT))
+    says(PARENT, ([{"type": "text", "text": "<system-reminder>\n文脈\n</system-reminder>"}, {"type": "text", "text": f"{ASK}。頼む"}], HUMAN))
+    r = approve(repo, d)
+    assert r.returncode == 0, out(r)
+    assert f"{PARENT}.jsonl" in out(r), out(r)
 
 
 def user_this(text, origin=HUMAN, extra=()):
@@ -179,7 +191,7 @@ def test_heard_cli_reports_the_error_type_when_the_transcript_cannot_be_read(rep
     import heard
     d = write_spec(repo, "qa_target", row("qa_target", session=PARENT))
     says(PARENT, ("親の人の発言", HUMAN))
-    monkeypatch.setattr(heard, "human_texts", lambda path: (_ for _ in ()).throw(PermissionError("denied")))
+    monkeypatch.setattr(heard, "human_texts", lambda path, **_: (_ for _ in ()).throw(PermissionError("denied")))
     lines = []
     monkeypatch.setattr("builtins.print", lambda *a, **k: lines.append(" ".join(map(str, a))))
     assert heard.main([str(d)]) == 0
@@ -199,7 +211,7 @@ def test_approve_by_advisor_notes_the_broken_rows_when_the_quote_is_not_found(re
 def test_matcher_notes_the_error_type_of_an_unreadable_transcript(tmp_path, monkeypatch):
     """R2: 読めない transcript は、型を NOTE に足して見つからないものとして扱う。"""
     import heard
-    monkeypatch.setattr(heard, "human_texts", lambda path: (_ for _ in ()).throw(PermissionError("denied")))
+    monkeypatch.setattr(heard, "human_texts", lambda path, **_: (_ for _ in ()).throw(PermissionError("denied")))
     notes = []
     assert heard.matcher(str(tmp_path / "own.jsonl"), notes)("QA の書き込み先", ASK, None) is None
     assert len(notes) == 1 and "own.jsonl" in notes[0] and "PermissionError" in notes[0], notes
