@@ -55,12 +55,13 @@ from stages import (  # noqa: E402（deploy.py・stages.py が autopilot に依�
 from light_rules import EMPTY_TREE, errors as light_errors, first_errors, reapproval_errors  # noqa: E402（light.py の判定を下の層に出した。light.py は autopilot.py の上に立つ入口）
 import outside  # noqa: E402（外の原因の block から resume で戻す判定と案内。building・stages だけに依る下の層）
 import morning  # noqa: E402（overnight.py から出した朝の報告と通知。deploy・transcript・stages・state だけを import する下の層。`from morning import report` は out.report とぶつかるので使わない）
+import heard  # noqa: E402（依頼の許可の原文を人の発言と照合する。transcript・light_rules・stages だけを import する下の層）
 import review_rules  # noqa: E402（overnight.py から出した review の前提の判定。stages・deploy だけを import する下の層）
 from out import refuse, report  # noqa: E402（goal.py が autopilot に依らないよう下の層に移した名前。テストは autopilot.<名前> で使い続ける）
 from session import open_record, read_recorded, release, session_file  # noqa: E402
 from state import approver_line, enter, load_state, missing_line, read_specs, save_state, why  # noqa: E402
 from waits import running_other, take_over  # noqa: E402（自走を引き受けるセッションの記録。light.py は waits.take_over で使う）
-from transcript import _iso_epoch, anomaly_line, cmd_anomalies, done_anomalies, done_usage, transcript_lines, usage_line  # noqa: E402
+from transcript import _human_row, _iso_epoch, anomaly_line, cmd_anomalies, done_anomalies, done_usage, transcript_lines, usage_line  # noqa: E402
 
 TEMPLATES = Path(__file__).resolve().parents[1] / "templates"
 ARTIFACTS = ("spec.md", "tasks.md", "qa.md")
@@ -156,23 +157,6 @@ def last_user_prompt(d):
         return float(rec["at"]), os.environ.get("CLAUDE_CODE_SESSION_ID") or rec.get("session_id")
     except (KeyError, TypeError, ValueError):
         return None, None
-
-
-def _human_row(o):
-    """transcript の行が人の発言か。host が書く origin.kind が human のものだけを受ける（許可リスト）。
-    入力中に打った発言は user 行、作業中に送った発言は queued_command の attachment に残る。"""
-    if not isinstance(o, dict) or o.get("isSidechain") or o.get("isMeta"):
-        return False
-    if o.get("type") == "user":
-        content = (o.get("message") or {}).get("content") if isinstance(o.get("message"), dict) else None
-        if isinstance(content, list) and any(isinstance(b, dict) and b.get("type") == "tool_result" for b in content):
-            return False
-        origin = o.get("origin")
-    elif o.get("type") == "attachment" and isinstance(o.get("attachment"), dict) and o["attachment"].get("type") == "queued_command":
-        origin = o["attachment"].get("origin")
-    else:
-        return False
-    return isinstance(origin, dict) and origin.get("kind") == "human"
 
 
 def _originless_row(o):
@@ -1072,8 +1056,8 @@ def reply_needed(s, d):  # block の後の spec が、相談役で承認し直�
     return reapproval_errors(s, text, light_count(s, d, text)) or human_errors(s, scope_sha(section(text, "自走の範囲")))
 
 
-def advisor_gate_errors(d, s, text, scope, queued):  # 相談役だけで承認する前の門。壁打ち中の最初の承認と、block の後の承認し直しで見る形が違う
-    if s.get("phase") == "discovery" and not queued: return first_errors(text)  # noqa: E701
+def advisor_gate_errors(d, s, text, scope, queued, notes):  # 相談役だけで承認する前の門。壁打ち中の最初の承認と、block の後の承認し直しで見る形が違う。notes には、依頼の許可で数えた種類の NOTE を足す
+    if s.get("phase") == "discovery" and not queued: return first_errors(text, heard.matcher(find_transcript(prompt_record(d).get("transcript_path"), os.environ.get("CLAUDE_CODE_SESSION_ID")), notes))  # noqa: E701
     return reapproval_errors(s, text, light_count(s, d, text)) + human_errors(s, scope)
 
 
@@ -1089,7 +1073,7 @@ def cmd_approve(a):
     text = (d / "spec.md").read_text(encoding="utf-8")
     scope = scope_sha(section(text, "自走の範囲"))
     child = a.by_advisor and a.queue and s.get("phase") == "discovery"  # 目的の spec の子の承認（親の記録と相談役 2 本で通す）
-    if a.by_advisor and not child and (errors := advisor_gate_errors(d, s, text, scope, a.queue)): return report(errors, warnings, "")  # noqa: E701
+    if a.by_advisor and not child and (errors := advisor_gate_errors(d, s, text, scope, a.queue, warnings)): return report(errors, warnings, "")  # noqa: E701
     if errors := consent.phase_errors(d, a.goal): return report(errors, warnings, "")  # 相談役の検査の後、人の発言の門の前  # noqa: E701
     since, what = since_of(s, consent.origin(d, s))
     session = os.environ.get("CLAUDE_CODE_SESSION_ID") if a.by_advisor else require_user_after(d, since, what)

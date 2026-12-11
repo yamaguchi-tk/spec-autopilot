@@ -28,8 +28,8 @@ KINDS = {
 ASK = "検証用のバケットに書いてよい"
 
 
-def write_spec(repo, kind, rows, extra=""):
-    d = init_spec(repo)
+def write_spec(repo, kind, rows, extra="", slug="game"):
+    d = init_spec(repo, slug)
     old, new, _ = KINDS[kind]
     text = GOOD_SPEC.replace(old, new) + extra + "\n## 依頼の許可\n" + rows
     (d / "spec.md").write_text(text, encoding="utf-8")
@@ -130,7 +130,7 @@ def test_first_errors_takes_a_function_and_drops_only_the_kinds_it_passes():
     """R1: 照合の関数（種類・原文・session を受けてファイル名か None を返す）が通した種類の ERROR だけを外す。"""
     text = GOOD_SPEC.replace("- QA の書き込み先:", "- QA の書き込み先: 検証用のバケット").replace("- ロールバック:", "- ロールバック: コマンド: ./rollback.sh") \
         + "\n## 依頼の許可\n" + row("qa_target") + row("rollback_command", "戻してよい")
-    assert len(light_rules.first_errors(text)) == 2
+    assert len(light_rules.first_errors(text)) == 4  # 残った 2 つの ERROR と、見つからなかった 2 行
     errs = light_rules.first_errors(text, lambda kind, quote, session: "t.jsonl" if kind == "QA の書き込み先" else None)
     assert len(errs) == 2 and "ロールバック" in errs[0] and "戻してよい" in errs[1], errs
     assert light_rules.first_errors(text, lambda kind, quote, session: "t.jsonl") == []
@@ -153,6 +153,6 @@ def test_heard_cli_says_why_when_no_session_is_named_or_the_transcript_is_missin
     d = write_spec(repo, "qa_target", row("qa_target"))
     r = subprocess.run([sys.executable, str(HEARD), str(d)], capture_output=True, text=True, cwd=repo)
     assert r.returncode == 0 and "名指し" in r.stdout and not (Path(os.environ["SPEC_AUTOPILOT_HOME"]) / "heard").exists(), r.stdout
-    d = write_spec(repo, "qa_target", row("qa_target", session="nobody-9"))
+    d = write_spec(repo, "qa_target", row("qa_target", session="nobody-9"), slug="other")
     r = subprocess.run([sys.executable, str(HEARD), str(d)], capture_output=True, text=True, cwd=repo)
     assert r.returncode == 0 and "nobody-9" in r.stdout and "読めない" in r.stdout, r.stdout
