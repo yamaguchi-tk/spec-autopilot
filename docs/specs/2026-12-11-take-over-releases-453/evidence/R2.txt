@@ -1,0 +1,5 @@
+- commit: a6802948b9947fa8418bd5907ee0fec212ba1463
+
+$ python3 .autopilot-qa/check.py
+adopt rc=0 A=['<worktree>/.autopilot-qa/run-tip/r2/docs/specs/other-spec'] changed=[] sessC_rewritten=False tmps=[]
+R2 pass

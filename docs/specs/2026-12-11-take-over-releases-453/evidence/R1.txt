@@ -1,0 +1,14 @@
+- commit: a6802948b9947fa8418bd5907ee0fec212ba1463
+
+$ python3 .autopilot-qa/check.py base   # base 1856d6b4 の plugin（git archive で .autopilot-qa/base に展開）
+adopt rc=0 stdout='adopt: このセッションが引き継いだ。/autopilot の C の手順で続ける'
+A blocks before adopt=True after=True; B blocks after=True; A=['<worktree>/.autopilot-qa/run-base/r1/docs/specs/2026-12-11-game'] B=['<worktree>/.autopilot-qa/run-base/r1/docs/specs/2026-12-11-game']
+R1 base pass: A の Stop hook は adopt の後も止める（直す前の不具合を再現）
+
+$ python3 .autopilot-qa/check.py   # tip の plugin
+adopt rc=0 stdout='adopt: このセッションが引き継いだ。/autopilot の C の手順で続ける'
+A blocks before adopt=True after=False; B blocks after=True; A=[] B=['<worktree>/.autopilot-qa/run-tip/r1/docs/specs/2026-12-11-game']
+approve: rc=0 in A=False in B=True
+resume: rc=0 in A=False in B=True
+light.py approve: rc=0 in A=False in B=True
+R1 pass
