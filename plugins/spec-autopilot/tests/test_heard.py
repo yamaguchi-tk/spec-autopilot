@@ -237,3 +237,80 @@ def test_first_errors_does_not_call_heard_for_a_kind_that_has_no_error():
     text = GOOD_SPEC + "\n## 依頼の許可\n" + row("qa_target")
     assert light_rules.first_errors(text, lambda *a: calls.append(a)) == []
     assert calls == []
+
+
+def fragment_cases():
+    """(人の発言, 原文)。どれも人の発言の 1 文以上のまとまりではない原文（inputs/R2.md の最後の 3 行と、同じ判定を通る形）。"""
+    said = "夜に回して。 以上。"
+    return {
+        "one_character_fragment": (said, "て"),
+        "only_whitespace": (said, " "),
+        "only_punctuation": (said, "。"),
+        "punctuation_standing_alone_between_sentence_breaks": ("夜に回して。！ 以上。", "！"),
+        "symbols_standing_alone_between_sentence_breaks": ("夜に回して。→。", "→"),
+        "starts_in_the_middle_of_a_sentence": (f"夜に回す。{ASK}。", "バケットに書いてよい"),
+        "ends_in_the_middle_of_a_sentence": (f"夜に回す。{ASK}。", "検証用のバケット"),
+        "starts_after_a_comma": (f"夜に回して、{ASK}。", ASK),
+    }
+
+
+@pytest.mark.parametrize("case", fragment_cases())
+def test_approve_by_advisor_asks_the_human_when_the_quote_is_not_a_whole_sentence_of_a_human_prompt(repo, case):
+    """R2: 原文の始まりと終わりが人の発言の文の切れ目に当たらないか、空白・句読点・記号だけなら、見つからないものとして人の返事を求める。"""
+    said, quote = fragment_cases()[case]
+    d = write_spec(repo, "qa_target", row("qa_target", quote))
+    user_says(repo, prompt=said)
+    r = approve(repo, d)
+    assert r.returncode == 1 and state(d)["phase"] == "discovery", out(r)
+    assert "人の返事" in out(r) and f"「{quote}」は、人の発言に見つからない" in out(r), out(r)
+
+
+@pytest.mark.parametrize("case", fragment_cases())
+def test_quote_is_not_in_sentences_when_it_is_a_fragment(case):
+    import heard
+    said, quote = fragment_cases()[case]
+    assert not heard.in_sentences(quote, said)
+
+
+@pytest.mark.parametrize("said,quote", [
+    (f"夜に回す。{ASK}。以上", ASK),
+    (f"夜に回す。{ASK}。以上", f"{ASK}。"),
+    (f"夜に回す。{ASK}。以上", f"夜に回す。{ASK}"),
+    ("マージしてよい", "マージしてよい"),
+    ("夜に回して。 以上。", "以上"),
+    (f"夜に回す\n  {ASK}\n以上", ASK),
+    (f"夜に回す\r\n{ASK}\r\n", ASK),
+    (f"頼む！{ASK}?", ASK),
+    (f"{ASK}。", f" {ASK} "),
+    (f"{ASK}かは後で決める。{ASK}。", ASK),
+], ids=["before_a_full_stop", "with_its_full_stop", "two_sentences", "whole_body", "short_sentence_after_a_space",
+        "indented_line", "crlf_line", "after_an_exclamation_and_before_a_question", "spaces_inside_the_brackets", "second_occurrence_is_whole"])
+def test_quote_is_in_sentences_when_both_ends_fall_on_sentence_breaks(said, quote):
+    """R1: 始まりと終わりが文の切れ目（本文の頭と終わり・改行・。！？!? の直後。原文の終わりは句点の直前でもよい）なら、短くても通す。"""
+    import heard
+    assert heard.in_sentences(quote, said)
+
+
+@pytest.mark.parametrize("bad", [
+    f"- QA の書き込み先: 「{ASK}」(session: {PARENT})",
+    f"-QA の書き込み先: 「{ASK}」",
+    f"- QA の書き込み先: {ASK}",
+    f"  - QA の書き込み先: 「{ASK}」",
+    f"- QA の書込先: 「{ASK}」",
+], ids=["half_width_parentheses", "no_space_after_the_dash", "no_brackets", "indented", "unknown_kind"])
+def test_first_errors_names_a_grant_row_out_of_form_while_a_human_reply_is_needed(bad):
+    """R2（low）: `## 依頼の許可` の行のうち形に当たらない行を、人の返事を求める ERROR に名指しする。人の返事が要らない spec は止めない。"""
+    needs = GOOD_SPEC.replace("- QA の書き込み先:", "- QA の書き込み先: 検証用のバケット")
+    errs = light_rules.first_errors(needs + "\n## 依頼の許可\n" + bad + "\n", lambda *a: "t.jsonl")
+    assert any(bad.strip() in e and "形に当たらない" in e for e in errs), errs
+    assert light_rules.first_errors(GOOD_SPEC + "\n## 依頼の許可\n" + bad + "\n", lambda *a: "t.jsonl") == []
+
+
+def test_approve_by_advisor_names_the_grant_row_written_with_half_width_parentheses(repo):
+    """R2（low）: 半角の括弧で `(session: <id>)` と書いた行は数えず、ERROR にその行を出す。"""
+    bad = f"- QA の書き込み先: 「{ASK}」(session: {PARENT})"
+    d = write_spec(repo, "qa_target", bad + "\n")
+    says(PARENT, (f"{ASK}。", HUMAN))
+    r = approve(repo, d)
+    assert r.returncode == 1 and state(d)["phase"] == "discovery", out(r)
+    assert bad in out(r) and "形に当たらない" in out(r), out(r)
