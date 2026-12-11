@@ -74,7 +74,9 @@ LINT_OPTIONS = {
 
 @pytest.mark.parametrize("opts", LINT_OPTIONS)
 @pytest.mark.parametrize("name", NEW_REPO_SPECS)
-def test_lint_new_repo_matches_the_original(repo, name, opts):
+def test_lint_new_repo_matches_the_original(repo, name, opts, monkeypatch):
+    """物差しの節の検査（ruler.lint）は写しに無い新しい機能なので、ここでは外して比べる（test_ruler.py が見る）。"""
+    monkeypatch.setattr(autopilot.ruler, "lint", lambda text, reqs: [])
     d = init_spec(repo)
     (d / "spec.md").write_text(NEW_REPO_SPECS[name](GOOD_SPEC), encoding="utf-8")
     same(autopilot.lint, autopilot_before.lint, d, **LINT_OPTIONS[opts])
