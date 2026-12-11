@@ -59,7 +59,7 @@ from out import refuse, report  # noqa: E402（下の層に移した名前。テ
 from session import open_record, read_recorded, release, session_file  # noqa: E402
 from state import approver_line, enter, load_state, missing_line, read_specs, save_state, why  # noqa: E402
 from waits import running_other, take_over  # noqa: E402（自走を引き受けるセッションの記録。light.py は waits.take_over で使う）
-from transcript import _iso_epoch, anomaly_line, cmd_anomalies, done_anomalies, done_usage, transcript_lines, usage_line  # noqa: E402
+from transcript import _human_row, _iso_epoch, anomaly_line, cmd_anomalies, done_anomalies, done_usage, transcript_lines, usage_line  # noqa: E402
 
 TEMPLATES = Path(__file__).resolve().parents[1] / "templates"
 ARTIFACTS = ("spec.md", "tasks.md", "qa.md")
@@ -155,23 +155,6 @@ def last_user_prompt(d):
         return float(rec["at"]), os.environ.get("CLAUDE_CODE_SESSION_ID") or rec.get("session_id")
     except (KeyError, TypeError, ValueError):
         return None, None
-
-
-def _human_row(o):
-    """transcript の行が人の発言か。host が書く origin.kind が human のものだけを受ける（許可リスト）。
-    入力中に打った発言は user 行、作業中に送った発言は queued_command の attachment に残る。"""
-    if not isinstance(o, dict) or o.get("isSidechain") or o.get("isMeta"):
-        return False
-    if o.get("type") == "user":
-        content = (o.get("message") or {}).get("content") if isinstance(o.get("message"), dict) else None
-        if isinstance(content, list) and any(isinstance(b, dict) and b.get("type") == "tool_result" for b in content):
-            return False
-        origin = o.get("origin")
-    elif o.get("type") == "attachment" and isinstance(o.get("attachment"), dict) and o["attachment"].get("type") == "queued_command":
-        origin = o["attachment"].get("origin")
-    else:
-        return False
-    return isinstance(origin, dict) and origin.get("kind") == "human"
 
 
 def _originless_row(o):

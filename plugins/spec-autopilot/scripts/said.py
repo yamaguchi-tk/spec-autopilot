@@ -13,54 +13,10 @@
 import os
 import re
 import sys
-import tempfile
 from pathlib import Path
 
 import autopilot
-import stages
-from transcript import _text, transcript_lines
-
-
-def collect(path):
-    """(transcript の origin が human の行の本文の並び, 読み飛ばした壊れた行の数)。origin のある行が 1 つも無ければ
-    本文の並びは None。読めなければ例外を投げる。origin を含まない行は読まない。origin を含む行が壊れていれば
-    読み飛ばして数える（黙って捨てない）。"""
-    out, has_origin, broken = [], False, 0
-    for line in transcript_lines(path):
-        if '"origin"' not in line:
-            continue
-        try:
-            o = stages.loads(line, "transcript の行")
-        except ValueError:
-            broken += 1
-            continue
-        if not isinstance(o, dict):
-            continue
-        att = o["attachment"] if isinstance(o.get("attachment"), dict) else {}
-        has_origin = has_origin or isinstance(o.get("origin"), dict) or isinstance(att.get("origin"), dict)
-        if not autopilot._human_row(o) or o.get("isCompactSummary"):
-            continue
-        if o.get("type") == "attachment":
-            text = _text(att.get("prompt"))
-        else:
-            text = _text(o["message"].get("content")) if isinstance(o.get("message"), dict) else ""
-        if text.strip():
-            out.append(text)
-    return (out if has_origin else None), broken
-
-
-def write(target, texts):
-    """同時に走っても、置き換えは 1 回で完結する（一時ファイルに書いてから置き換える）。"""
-    target.parent.mkdir(parents=True, exist_ok=True)
-    body = "".join(f"## 発言 {i}\n\n{t}\n\n" for i, t in enumerate(texts, 1))
-    fd, tmp = tempfile.mkstemp(dir=target.parent, prefix=".said-")
-    try:
-        with os.fdopen(fd, "w", encoding="utf-8") as h:
-            h.write(body)
-        os.replace(tmp, target)
-    except BaseException:
-        Path(tmp).unlink(missing_ok=True)
-        raise
+from transcript import human_texts as collect, write_texts as write  # heard.py も使う（autopilot が heard を import するので、transcript に置いた）
 
 
 def main(argv):
