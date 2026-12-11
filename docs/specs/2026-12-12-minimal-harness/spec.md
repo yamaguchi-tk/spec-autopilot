@@ -16,7 +16,7 @@ spec-autopilot は LLM の工程と手順を足し続け、遅く・止まりや
 - R8: 0.2.0 の plugin を読むとき、agents/ は autopilot-implementer.md・autopilot-reviewer.md・fable-advisor.md の 3 つだけで、hooks/hooks.json は Stop と UserPromptSubmit と SessionStart だけを持ち、scripts/ には照合役・advice-checker・梯子・変異テスト・反証探し役・軽量フロー・大きさの判定・playbook・park・夜の見回りの script が無い。
 - R9: commands・agents・references の各 md は 4,000 字以内、その合計は 16,000 字以内、SessionStart の hook が入れる文は 800 字以内で、context-budget.json のテストが超えたら落ちる。
 - R10: `## 物差し` の節が無い spec（0.1.x で承認した spec）を lint・approve・check に渡したとき、autopilot.py は「0.1.55 の tag で終えるか、新しい形で書き直す」と ERROR に出して rc 1 で終わる。
-- R11: plugin.json の version は 0.2.0 で、marketplace.json の description は plugin.json と同じで、plugins/spec-autopilot/README.md の変更点に、0.2.0 で外したもの・0.1.55 に戻す方法・旧形式の spec の扱いがある。
+- R11: plugin.json の version は 0.2.0 で、marketplace.json の description は plugin.json と同じで、plugins/spec-autopilot/README.md の変更点に、0.2.0 で外したもの・0.1.55 に戻す方法・旧形式の spec の扱いがあり、origin に tag `v0.1.55` が 0.1.55 の版上げの commit（194b8bd7）を指して在る。
 - R12: autopilot.py が runs.jsonl に done・block の行を書くとき、行に `version`（plugin.json の版数）と承認からの分数を持たせる。
 
 ## 物差し
@@ -30,7 +30,7 @@ spec-autopilot は LLM の工程と手順を足し続け、遅く・止まりや
 - R8: `python3 -m pytest plugins/spec-autopilot/tests/test_min_layout.py -q`
 - R9: `python3 -m pytest plugins/spec-autopilot/tests/test_context_budget.py -q`
 - R10: `python3 -m pytest plugins/spec-autopilot/tests/test_min_lint.py -q -k old_format`
-- R11: `python3 -m pytest plugins/spec-autopilot/tests/test_spec_autopilot_wiring.py -q`
+- R11: `python3 -m pytest plugins/spec-autopilot/tests/test_spec_autopilot_wiring.py -q`、tag は `git ls-remote --tags origin v0.1.55` で確かめる
 - R12: `python3 -m pytest plugins/spec-autopilot/tests/test_min_runlog.py -q`
 - 守る: plugins/spec-autopilot/tests/test_min_*.py、plugins/spec-autopilot/tests/test_context_budget.py、plugins/spec-autopilot/tests/context-budget.json、.github/workflows/*.yml
 - 逃げ道の許可: なし
@@ -60,6 +60,10 @@ spec-autopilot は LLM の工程と手順を足し続け、遅く・止まりや
 - 変える: plugins/spec-autopilot/agents/autopilot-reviewer.md（全体）
 - 変える: plugins/spec-autopilot/agents/fable-advisor.md（全体）
 - 変える: plugins/spec-autopilot/commands/autopilot.md（全体）
+- 変える: plugins/spec-autopilot/commands/spec.md（全体）
+  - メモ: 2 本目の PR で 4,000 字以内に書き直す（今 5,245 字）
+- 変える: plugins/spec-autopilot/commands/setup.md（全体）
+  - メモ: 2 本目の PR で、新版に要る設定だけに書き直す
 - 変える: plugins/spec-autopilot/templates/spec.md（全体）
 - 変える: plugins/spec-autopilot/tests/context-budget.json（全体）
 - 変える: plugins/spec-autopilot/tests/test_context_budget.py（全体）
@@ -92,7 +96,7 @@ spec-autopilot は LLM の工程と手順を足し続け、遅く・止まりや
   - path: plugins/spec-autopilot/hooks/stop.py:67（judge）
 
 ## 作り方
-同じ plugin を 0.2.0 として作り直し、0.1.55 は git tag で凍結する。互換の層は作らない。PR は 3 本の stacked PR に分ける。1 本目: 新しい機械（lint・approve・lock・check・review・merge・Stop hook・runs.jsonl の版数）を autopilot.py に書き直し、受入テストと一緒に入れる。2 本目: agent 3 体（実装役 sonnet-high・評価役・fable-advisor）と command・spec の雛形を、字数の上限に収めて書き直す。3 本目: 使わなくなった script・agent・hook・references・テストを消し、README の変更点を書き、版を 0.2.0 に上げる。
+同じ plugin を 0.2.0 として作り直し、0.1.55 は git tag で凍結する。互換の層は作らない。PR は 3 本の stacked PR に分ける。1 本目: 新しい機械（lint・approve・lock・check・review・merge・Stop hook・runs.jsonl の版数）を autopilot.py に書き直し、受入テストと一緒に入れる。2 本目: agent 3 体（実装役 sonnet-high・評価役・fable-advisor）と command・spec の雛形を、字数の上限に収めて書き直す。3 本目: 使わなくなった script・agent・hook・references・テストを消し、README の変更点を書き、版を 0.2.0 に上げる。tag `v0.1.55` は 1 本目の PR を出す前に 194b8bd7 に打って push する。
 
 ## 要件と作り方
 | 要件 | 作り方 | 満たすか |
