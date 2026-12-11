@@ -44,7 +44,6 @@ import consent  # noqa: E402
 from after import NEXT, after_name, remember  # noqa: E402（lineup.py から出した下の層。remember は対の記録を読む pairs と同じ after.py）
 from building import begin, head_and_body, sha  # noqa: E402（同上。light.py・lineup.py も使う）
 from consent import ADR_LINE, ADR_NUMBER, adr_error  # noqa: E402
-import goal  # noqa: E402
 import handbook  # noqa: E402
 import premises  # noqa: E402
 from premises import RANGE, at_start  # noqa: E402（前提の節の文法を下の層に移した。RANGE は影響範囲の文法も使う）
@@ -57,7 +56,7 @@ import outside  # noqa: E402（外の原因の block から resume で戻す判�
 import morning  # noqa: E402（overnight.py から出した朝の報告と通知。deploy・transcript・stages・state だけを import する下の層。`from morning import report` は out.report とぶつかるので使わない）
 import heard  # noqa: E402（依頼の許可の原文を人の発言と照合する。transcript・light_rules・stages だけを import する下の層）
 import review_rules  # noqa: E402（overnight.py から出した review の前提の判定。stages・deploy だけを import する下の層）
-from out import refuse, report  # noqa: E402（goal.py が autopilot に依らないよう下の層に移した名前。テストは autopilot.<名前> で使い続ける）
+from out import refuse, report  # noqa: E402（下の層に移した名前。テストは autopilot.<名前> で使い続ける）
 from session import open_record, read_recorded, release, session_file  # noqa: E402
 from state import approver_line, enter, load_state, missing_line, read_specs, save_state, why  # noqa: E402
 from waits import running_other, take_over  # noqa: E402（自走を引き受けるセッションの記録。light.py は waits.take_over で使う）
@@ -549,16 +548,16 @@ def _method_lint(text, reqs):
 
 def _closing_lint(d, text, warnings, first_agreement, night):
     """範囲・夜通しの前提・合意の ADR の段の行の検査。ERROR の一覧を返し、NOTE は warnings に足す（合意の ADR の NOTE が先、範囲と夜通しの NOTE が後）。
-    night は夜通しの前提を見るときの (ahead, goal)、見ないなら None。"""
+    night は夜通しの前提を見るときの ahead（前に並ぶ spec の分）、見ないなら None。"""
     import deploy  # 範囲と段の規則は PR の後のループと一緒に置く（このファイルの行の予算のため）
     more_err, more_warn = deploy.scope_lint(text, repo_root(d))
-    pre_err, pre_warn = __import__("preflight").check(text, time.time() + night[0] * 60, goal=night[1]) if night else ([], [])  # 夜通しの前提は人がいる lint と承認のとき
+    pre_err, pre_warn = __import__("preflight").check(text, time.time() + night * 60) if night is not None else ([], [])  # 夜通しの前提は人がいる lint と承認のとき
     errors = more_err + pre_err + (__import__("rootcause").consent(d, text, warnings) if first_agreement else [])  # 合意の ADR の段の行（初回の合意だけ）
     warnings += more_warn + pre_warn
     return errors
 
 
-def lint(d, at_approve=False, preflight=False, base=None, ahead=0, goal=False):
+def lint(d, at_approve=False, preflight=False, base=None, ahead=0):
     """(errors, warnings) を返す。大きさ L は止めず、stacked PR に分ける NOTE にする。base が偽なら init の時点との突き合わせを外し、書式だけを見る（依る spec の着手で回す）。
     base が None なら、着手の前の依る spec（「## 制約」に `- 依る spec:`）だけ外す。ahead は前に並ぶ spec の分。"""
     text = (d / "spec.md").read_text(encoding="utf-8")
@@ -572,7 +571,7 @@ def lint(d, at_approve=False, preflight=False, base=None, ahead=0, goal=False):
     constraints = COMMENT_BLOCK.sub("", section(text, "制約") or "")
     stated, size_err = stated_size(constraints)
     errors += ([size_err] if size_err else []) + __import__("playbooks").lint(constraints)
-    first_agreement = ((st := load_state(d)).get("phase") == "discovery" or (st.get("phase") == "queued" and st.get("queued_from", "discovery") == "discovery")) and not goal  # 初回の合意だけ（queued_from は queue に入れる前の phase。承認し直しは数えない）。目的の spec（--goal）は数えない
+    first_agreement = ((st := load_state(d)).get("phase") == "discovery" or (st.get("phase") == "queued" and st.get("queued_from", "discovery") == "discovery"))  # 初回の合意だけ（queued_from は queue に入れる前の phase。承認し直しは数えない）
     errors += [DEPENDENT_SMALL] if first_agreement and stated == "S" and after_name(d) else []  # 前の spec の変更が載っていない木には試作を作れない
     if not is_new_repo(load_state(d)):
         more_err, more_warn = _existing_repo_lint(d, text, stated, size_err, (base, at_approve))
@@ -584,7 +583,7 @@ def lint(d, at_approve=False, preflight=False, base=None, ahead=0, goal=False):
     method_err, method_note = _method_lint(text, reqs)
     errors += method_err
     warnings += method_note
-    errors += _closing_lint(d, text, warnings, first_agreement, (ahead, goal) if at_approve or preflight else None)
+    errors += _closing_lint(d, text, warnings, first_agreement, ahead if at_approve or preflight else None)
     for rid, body in reqs.items():
         for word in VAGUE:
             if word in body:
@@ -940,14 +939,12 @@ def exclude_check_scripts(root):
 
 
 def cmd_lint(a):
-    """lint の CLI。state.json の無いディレクトリ（Issue 306）は、lint・goal とも enter に投げ返して state.missing_line の 1 行にする。
-    範囲: lint と goal の、state.json の無いディレクトリでの FileNotFoundError・NotADirectoryError の文だけ。権限の誤りと state.json のあるディレクトリの文は変えない
+    """lint の CLI。state.json の無いディレクトリ（Issue 306）は、enter に投げ返して state.missing_line の 1 行にする。
+    範囲: lint の、state.json の無いディレクトリでの FileNotFoundError・NotADirectoryError の文だけ。権限の誤りと state.json のあるディレクトリの文は変えない
     想定する脅威: 事故（spec を init していない作業ツリーやパスの打ち間違いに打つ）だけ
     やらないこと: 通す・止めるの判定と終了コードを変えること"""
-    __import__("goal").refuse_mix(a)  # approve --goal と同じく --queue と一緒には使えない
     try:
-        errors, warnings = lint(Path(a.dir), at_approve=a.goal, preflight=True, goal=a.goal, ahead=ahead_minutes(Path(a.dir)) if a.queue else 0)
-        errors += consent.refusals(Path(a.dir), goal=True) if a.goal else []  # approve --goal が人の発言のほかで断る検査（依る spec・phase・ADR 行）
+        errors, warnings = lint(Path(a.dir), preflight=True, ahead=ahead_minutes(Path(a.dir)) if a.queue else 0)
     except OSError as e:  # spec.md や state.json を開けない（読み取り権が無い）。traceback にせず、lint を通せないと返す
         if isinstance(e, (FileNotFoundError, NotADirectoryError)) and not os.path.lexists(os.path.join(a.dir, "state.json")):
             raise  # state.json の無いディレクトリは、enter が state.missing_line の 1 行にする（Issue 306）
@@ -1063,30 +1060,23 @@ def advisor_gate_errors(d, s, text, scope, queued, notes):  # 相談役だけで
 
 def cmd_approve(a):
     d, busy = Path(a.dir), None if a.queue else running_other(Path(a.dir), session_of(Path(a.dir)))  # ほかの spec が自走中なら、block の後の承認し直しは行列に入れる（lint・門は --queue なしのまま。着手のとき next が lint し直す）
-    import advisor_approval, goal  # noqa: E401
-    goal.refuse_mix(a)
-    errors, warnings = queue_lint(d) if a.queue else lint(d, at_approve=True, goal=a.goal)
+    import advisor_approval
+    errors, warnings = queue_lint(d) if a.queue else lint(d, at_approve=True)
     errors += consent.after_errors(d, a.queue)
     if errors:
         return report(errors, warnings, "")
     s = load_state(d)
     text = (d / "spec.md").read_text(encoding="utf-8")
     scope = scope_sha(section(text, "自走の範囲"))
-    child = a.by_advisor and a.queue and s.get("phase") == "discovery"  # 目的の spec の子の承認（親の記録と相談役 2 本で通す）
-    if a.by_advisor and not child and (errors := advisor_gate_errors(d, s, text, scope, a.queue, warnings)): return report(errors, warnings, "")  # noqa: E701
-    if errors := consent.phase_errors(d, a.goal): return report(errors, warnings, "")  # 相談役の検査の後、人の発言の門の前  # noqa: E701
+    if a.by_advisor and (errors := advisor_gate_errors(d, s, text, scope, a.queue, warnings)): return report(errors, warnings, "")  # noqa: E701
+    if errors := consent.phase_errors(d): return report(errors, warnings, "")  # 相談役の検査の後、人の発言の門の前  # noqa: E701
     since, what = since_of(s, consent.origin(d, s))
     session = os.environ.get("CLAUDE_CODE_SESSION_ID") if a.by_advisor else require_user_after(d, since, what)
-    errors, excused = (goal.child_errors(d, scope, session, since) if child else advisor_approval.reply_errors(session, since, d)) if a.by_advisor else ([], [])
+    errors, excused = advisor_approval.reply_errors(session, since, d) if a.by_advisor else ([], [])
     if errors:
-        if child:  # 断った子も、spec.md が追われないブランチへ切り替えた後に親の要件の受け持ちから落ちないよう、親のつながりを残す（ここだけ自分で save する）
-            goal.remember_parent(d, s)
-            save_state(d, s)
         return report(errors, warnings, "")
     by = (advisor_approval.BY_PREFIX if a.by_advisor else "") + stages.masked(d, a.by)  # 承認の要約の手元のパスは伏せる（印は伏せる文の外）
-    if a.goal: return goal.approve(d, by, scope, warnings, session)  # noqa: E701
     advisor_approval.record_approval(s, scope, excused)  # 次の --by-advisor が突き合わせる控えと、数えなかった確かめられないの主張を state に置く（enqueue・begin はそのまま save する）
-    goal.remember_parent(d, s)  # 承認の道（--queue の有無・--by・--by-advisor・block の後の承認し直し）を問わず、spec.md が追われないブランチへ切り替えた後も goal・次の子の承認が親のつながりを読めるように残す
     if a.queue or busy: return enqueue(d, s, by, session, warnings + ([f"{busy} が自走中なので、自走させずに行列に入れた（その spec の後に lineup.py next が着手する）"] if busy else []))  # noqa: E701
     budget = begin(d, s, by, s.get("phase"))
     take_over(d, session, "承認")
@@ -1239,9 +1229,9 @@ def status(d):
         lines.append(handbook.follow(d, s))
     elif (d / "spec.md").is_file():
         lines.append(outside.status_line(s, d, scope_of(d), reply_needed(s, d), __import__('advisor_approval').ASKED))
-    else:  # 子のブランチの外へ切り替えた後。spec.md を読む判定は使えないので、state.json の記録だけで案内する
+    else:  # この spec のブランチの外へ切り替えた後。spec.md を読む判定は使えないので、state.json の記録だけで案内する
         lines.append(outside.detached_line(s, d))
-    return lines + goal.handoff_lines(d) + [handbook.next_line(d, s)]
+    return lines + [handbook.next_line(d, s)]
 
 
 def cmd_status(a):
@@ -1421,14 +1411,9 @@ def main(argv=None):
     sub.add_parser("init").add_argument("slug")
     for name in ("done", "status"):
         sub.add_parser(name).add_argument("dir")
-    gp = sub.add_parser("goal")  # 目的の spec の受け持ちの表と親の done（goal.py の cmd）
-    gp.add_argument("dir")
-    gp.add_argument("--satisfied", action="append")  # 人が別の PR で満たしたと決めた親の要件（何本でも）
-    gp.add_argument("--by")
     lp = sub.add_parser("lint")
     lp.add_argument("dir")
     lp.add_argument("--queue", action="store_true")  # approve --queue と同じく、前に並ぶ spec の分を足して夜通しの前提を見る
-    lp.add_argument("--goal", action="store_true")  # 目的の spec: approve --goal と同じ判定で ERROR を数える（大きさ L を止めない）
     cp = sub.add_parser("check")
     cp.add_argument("dir")
     cp.add_argument("--stage", choices=("all", "pr"), default="all")  # pr: PR を作る前（範囲の完了条件を見ない）
@@ -1437,7 +1422,6 @@ def main(argv=None):
     ap.add_argument("--by", required=True)
     ap.add_argument("--queue", action="store_true")  # 承認だけして着手は lineup.py next に回す
     ap.add_argument("--by-advisor", action="store_true")  # 夜の間の承認し直し: 人の発言の代わりに相談役 2 本の記録を受ける
-    ap.add_argument("--goal", action="store_true")  # 目的の spec の承認: 大きさ L を止めず、目的として承認した記録だけを残す（phase は discovery のまま）
     bp = sub.add_parser("block")
     bp.add_argument("dir")
     for flag in ("--req", "--reason", "--evidence"):
@@ -1467,17 +1451,10 @@ def main(argv=None):
     sub.add_parser("active")
     sub.add_parser("anomalies").add_argument("paths", nargs="+")
     a = p.parse_args(argv)
-    if a.cmd == "goal" and a.by and not a.satisfied:
-        gp.error("--by は --satisfied と一緒に使う")
-    if a.cmd == "goal" and a.satisfied:
-        a.by or gp.error("--satisfied には --by \"<どこで満たしたか>\" が要る")
-        if (at := goal.approved_at(Path(a.dir))) is not None:  # 親が読めない・目的でなければ門を当てず、goal.cmd が断る
-            require_user_after(Path(a.dir), at, "目的の承認")
-        a.gate_at = at  # goal.cmd はロックの中の goal.at がこれと同じときだけ通す（間に approve --goal が書いた at で門を飛ばさない）
-    cmds = {"init": cmd_init, "lint": cmd_lint, "done": cmd_done, "status": cmd_status, "goal": goal.cmd, "check": cmd_check,  # main が呼ばれたときに名前で引く（テストの差し替えが効く）
+    cmds = {"init": cmd_init, "lint": cmd_lint, "done": cmd_done, "status": cmd_status, "check": cmd_check,  # main が呼ばれたときに名前で引く（テストの差し替えが効く）
             "approve": cmd_approve, "block": cmd_block, "wait": cmd_wait, "resume": cmd_resume, "adopt": cmd_adopt, "fail": cmd_fail,
             "review": cmd_review, "rework": cmd_rework, "size": cmd_size, "active": cmd_active, "anomalies": cmd_anomalies}
-    return enter(cmds[a.cmd], a, detached_ok=a.cmd in ("status", "goal"))  # spec.md の無い spec は、spec.md 無しで動くと確かめた status・goal のほかを既定で断る
+    return enter(cmds[a.cmd], a, detached_ok=a.cmd == "status")  # spec.md の無い spec は、spec.md 無しで動くと確かめた status のほかを既定で断る
 
 if __name__ == "__main__":
     sys.exit(main())

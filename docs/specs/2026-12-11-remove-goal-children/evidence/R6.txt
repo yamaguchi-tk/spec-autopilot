@@ -1,0 +1,40 @@
+- commit: 777e8a44
+（b の制約に `- 依る spec: 2026-12-11-a`・大きさ M。人の発言の記録の後に打った）
+$ python3 <wt>/plugins/spec-autopilot/scripts/autopilot.py approve <run>/r6/docs/specs/2026-12-11-b --by OK
+rc=1
+[stdout]
+ERROR: 依る spec のある spec は --queue で承認する（着手のときに lineup.py next が依る spec の先端に載せ替える）
+$ python3 <wt>/plugins/spec-autopilot/scripts/autopilot.py approve <run>/r6/docs/specs/2026-12-11-a --by OK --queue
+rc=0
+[stdout]
+queued: 承認した。lineup.py next で承認した順に着手する（人の発言は要らない）
+$ python3 <wt>/plugins/spec-autopilot/scripts/autopilot.py approve <run>/r6/docs/specs/2026-12-11-b --by OK --queue
+rc=0
+[stdout]
+queued: 承認した。lineup.py next で承認した順に着手する（人の発言は要らない）
+$ python3 <wt>/plugins/spec-autopilot/scripts/lineup.py next
+rc=0
+[stdout]
+origin の fetch に失敗した（終了コード 128）。手元の ref のまま着手の lint を続ける
+started: <run>/r6/docs/specs/2026-12-11-a。予算 30 分。/autopilot の C の手順で進める
+$ python3 <wt>/plugins/spec-autopilot/scripts/autopilot.py block <run>/r6/docs/specs/2026-12-11-a --req R1 --reason x --evidence x
+rc=0
+$ python3 <wt>/plugins/spec-autopilot/scripts/lineup.py next
+rc=0
+[stdout]
+waiting: 2026-12-11-b（依る spec 2026-12-11-a が block）
+着手できる spec は無い
+a.phase=blocked b.phase=queued b.waiting_on={'reason': '依る spec 2026-12-11-a が block', ...}
+R6 pass
+（先端の上への載せ替えは test_lineup.py::test_next_starts_a_dependent_spec_on_top_of_its_dependency が回帰テストの中で通った）
+
+$ python3 -m pytest <回帰テストの 18 ファイル> plugins/spec-autopilot/tests/test_remove_goal_children.py -q -n auto
+1721 passed in 212.08s (0:03:32)
+
+変異（--queue なしを断る条件を外す）
+$ bash .autopilot-qa/mut.sh .autopilot-qa/mut-R6-1.patch plugins/spec-autopilot/scripts/consent.py 777e8a44... "plugins/spec-autopilot/tests/test_consent.py::test_approve_refuses_a_spec_with_a_dependent_spec_line_without_queue_and_passes_once_the_line_is_removed"
+1 passed in 1.60s   （変異の前）
+E       AssertionError: approved: 予算 30 分。ここから自走する
+plugins/spec-autopilot/tests/test_consent.py:345: AssertionError
+1 failed in 1.36s
+mutant pytest rc=1   （戻した後 git status に変更なし、applied の印なし）

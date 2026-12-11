@@ -75,8 +75,8 @@ def test_build_section_is_two_stage_files_and_the_router_keeps_only_the_heading_
     assert [l[:2] for l in build if re.match(r"\d\. ", l)] == ["1.", "2.", "3.", "4.", "5.", "6."]
     assert not [l for l in build if l.startswith("### ")]
     after = (PLUGIN / "references" / "stages" / "c-after-done.md").read_text(encoding="utf-8").splitlines()
-    assert after[0].startswith("段のファイル（C. 自走の done の後の直しと行き詰まり、目的の spec の子の区切り）。振り分け役 `commands/autopilot.md` の同じ見出しから読む。")
-    assert [l for l in after if l.startswith("#")] == ["### done の後に直しを頼まれたとき", "### 行き詰まり", "### 目的の spec の子の区切りで会話を軽くする"]
+    assert after[0].startswith("段のファイル（C. 自走の done の後の直しと行き詰まり）。振り分け役 `commands/autopilot.md` の同じ見出しから読む。")
+    assert [l for l in after if l.startswith("#")] == ["### done の後に直しを頼まれたとき", "### 行き詰まり"]
 
 
 def test_after_pr_and_dead_end_name_the_stage_file_that_holds_c():
@@ -134,12 +134,12 @@ def test_cli_messages_point_to_existing_command_sections():
     assert not names - heads, f"見出しに無い節: {sorted(names - heads)}"
 
 
-def test_version_is_raised_past_0_1_51():
-    """範囲: plugin.json の版数を 0.1.52 に上げ、前の版を超えたことだけを確かめる
+def test_version_is_raised_past_0_1_52():
+    """範囲: plugin.json の版数を 0.1.53 に上げ、前の版を超えたことだけを確かめる
     想定する脅威: 事故（版数の上げ忘れ・下げ間違い）だけ
     やらないこと: marketplace.json と挙動を変えること"""
     v = _load(MANIFEST)["version"]
-    assert tuple(int(x) for x in v.split(".")) > (0, 1, 51)
+    assert tuple(int(x) for x in v.split(".")) > (0, 1, 52)
 
 
 def test_setup_command_exists_and_its_ladder_commands_run(tmp_path):

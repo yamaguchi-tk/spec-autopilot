@@ -165,8 +165,8 @@ def test_evidence_and_size_note_are_folded_into_autopilot():
     assert {"evidence_items", "size_notes"} <= names
 
 
-def test_autopilot_imports_twenty_two_scripts_modules():  # 名前は他の spec の影響範囲が名指しするので変えない（数は undecided を足して 23、waits を足して 24、heard を足して 25）
-    assert len(imported(tree("autopilot.py")) & MODULES) == 25
+def test_autopilot_imports_twenty_two_scripts_modules():  # 名前は他の spec の影響範囲が名指しするので変えない（数は undecided を足して 23、waits を足して 24、goal を外して 23、heard を足して 24）
+    assert len(imported(tree("autopilot.py")) & MODULES) == 24
 
 
 def test_outside_imports_only_building_and_never_autopilot():
@@ -184,10 +184,10 @@ def test_autopilot_has_no_sys_modules_subscript_and_no_import_by_a_variable_name
     assert not [n.lineno for n in ast.walk(t) if isinstance(n, ast.Subscript) and "modules" in ast.dump(n.value) and "__name__" in ast.dump(n.slice)]
     assert not [n.lineno for n in ast.walk(t) if isinstance(n, ast.Call) and isinstance(n.func, ast.Name) and n.func.id == "__import__"
                 and not (n.args and isinstance(n.args[0], ast.Constant) and isinstance(n.args[0].value, str))]
-    assert "goal" in imported(t) and "<dynamic>" not in imported(t)
+    assert "<dynamic>" not in imported(t)
 
 
-ENTRY_MODULES = {"lineup", "overnight", "autopilot", "light", "goal"}
+ENTRY_MODULES = {"lineup", "overnight", "autopilot", "light"}
 
 
 def test_premises_rootcause_consent_import_no_entry_module_and_take_no_module_argument():
@@ -215,19 +215,6 @@ def test_premise_grammar_and_at_start_live_in_premises_and_adr_error_in_consent_
 
 
 LOWER = {"state": {"load_state", "save_state", "read_specs"}, "out": {"report", "refuse"}, "session": {"session_file", "read_recorded", "release"}}
-
-
-def test_goal_does_not_import_or_name_autopilot_even_inside_functions():
-    t = tree("goal.py")
-    assert "autopilot" not in imported(t)
-    assert not {"importlib", "<dynamic>"} & imported(t)
-    for n in ast.walk(t):
-        assert not (isinstance(n, ast.Name) and n.id in ("autopilot", "ap")), f"goal.py:{n.lineno}"
-        assert not (isinstance(n, ast.Attribute) and n.attr == "modules" and isinstance(n.value, ast.Name) and n.value.id == "sys"), f"goal.py:{n.lineno}"
-
-
-def test_goal_is_outside_the_import_cycle():
-    assert "goal" not in in_cycle()
 
 
 def test_state_out_session_import_only_stages_among_scripts():

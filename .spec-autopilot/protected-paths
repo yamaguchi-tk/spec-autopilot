@@ -2,7 +2,6 @@
 plugins/spec-autopilot/scripts/autopilot.py
 plugins/spec-autopilot/scripts/consent.py
 plugins/spec-autopilot/scripts/advisor_approval.py
-plugins/spec-autopilot/scripts/goal.py
 plugins/spec-autopilot/scripts/ladder.py
 plugins/spec-autopilot/scripts/light.py
 plugins/spec-autopilot/scripts/light_rules.py

@@ -68,7 +68,6 @@ LINT_OPTIONS = {
     "default": {},
     "at_approve": {"at_approve": True},
     "preflight_and_ahead": {"preflight": True, "ahead": 90},
-    "goal": {"goal": True},
     "base_off": {"base": False},
 }
 
