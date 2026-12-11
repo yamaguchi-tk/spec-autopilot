@@ -1,0 +1,11 @@
+- commit: bb2c8cf22a6bf5f2bcc8c45918256efe96ae3c75
+$ python3 -m pytest plugins/spec-autopilot/tests/test_ruler.py::test_stop_hook_reads_green_only -q
+1 passed in 3.02s
+$ bash .autopilot-qa/mut.sh bb2c8cf22a6bf5f2bcc8c45918256efe96ae3c75 .autopilot-qa/mut-R7-1.patch plugins/spec-autopilot/tests/test_ruler.py::test_stop_hook_reads_green_only
+== 変異の前
+1 passed in 3.03s
+== 変異の後
+>       assert json.loads(out)["decision"] == "block" and f"autopilot.py check {d}" in json.loads(out)["reason"]
+E       AssertionError: assert ('block' == 'block'
+1 failed in 2.38s
+mutant rc=1

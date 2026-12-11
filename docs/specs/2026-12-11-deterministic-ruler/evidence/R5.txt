@@ -1,0 +1,21 @@
+- commit: 4923cfeed909717caa79091d03b8ba1f6fb1e3b3
+$ python3 .autopilot-qa/check.py
+R5 pass (13 passed in 38.89s)
+R2 pass (1 passed in 5.50s)
+R4 pass (1 passed in 2.65s)
+R6 pass (3 passed in 6.82s)
+R8 pass (1 passed in 1.58s)
+R10 pass (1 passed in 1.98s)
+$ python3 -m pytest -q -p no:cacheprovider -s .autopilot-qa/test_qa_ruler.py::test_R5_first_lock_of_unapproved_section
+lock1 1 ERROR: spec.md が承認の後に変わった。承認していない物差しは lock しない（spec.md を承認の時点に戻すか、承認し直す）
+check1 1 ERROR: spec.md の要件・QA の方向性・制約などが承認の後に変わった。spec.md を承認の時点に戻す。（以下略）
+check2(戻した後) 1 ERROR: T1 が終わっていない
+lock2(戻した後) 0 NOTE: lock した（HEAD fb171fd7、守るファイル 2 本、コマンド 1 本）
+1 passed in 2.49s
+$ python3 -m pytest <spec の - 回帰テスト: の 16 ファイル> -q -n auto -p no:cacheprovider
+1551 passed in 172.24s (0:02:52)
+$ sh .autopilot-qa/mut.sh .autopilot-qa/mut-R5-3.patch 4923cfeed909717caa79091d03b8ba1f6fb1e3b3 plugins/spec-autopilot/scripts/ruler.py plugins/spec-autopilot/tests/test_ruler.py::test_first_lock_refuses_unapproved_section
+1 passed in 13.96s
+--- 変異の後
+E       AssertionError: assert (0 == 1)
+1 failed in 1.62s

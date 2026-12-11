@@ -1,0 +1,12 @@
+- commit: bb2c8cf22a6bf5f2bcc8c45918256efe96ae3c75
+$ grep -n "物差し" plugins/spec-autopilot/templates/spec.md
+53:## 物差し
+（54〜56 行のコメントに、行の書き方、「承認では、この glob が受入テストのファイルを覆うことを読む」、「skip・`# noqa`・`eslint-disable` などを足す見込みのファイルは、先にここへ書いて承認を受ける」がある）
+$ grep -n "CLI lock" plugins/spec-autopilot/references/stages/c-build.md plugins/spec-autopilot/references/stages/light.md
+plugins/spec-autopilot/references/stages/light.md:9:3. ここからは C の自走と同じ（…「## 物差し」に受入テストのコマンドがある spec は、T1 を受入テストだけのタスクにし、その handoff の後に main が `CLI lock <dir>` を打ってから次のタスクを dispatch する〔C の 3〕…
+plugins/spec-autopilot/references/stages/c-build.md:13:   - 受入テストのタスク（T1）の handoff が通ったら、次のタスクを dispatch する前に main が `CLI lock <dir>` を Bash の `timeout` 600000 ms で打つ…
+$ grep -c "実装を書かずにテストだけを commit する" plugins/spec-autopilot/agents/autopilot-implementer*.md
+plugins/spec-autopilot/agents/autopilot-implementer-opus.md:1
+plugins/spec-autopilot/agents/autopilot-implementer-opus-xhigh.md:1
+plugins/spec-autopilot/agents/autopilot-implementer-fable.md:1
+plugins/spec-autopilot/agents/autopilot-implementer.md:1
