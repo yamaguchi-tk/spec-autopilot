@@ -8,8 +8,9 @@
 依頼文に書いた許可を、人の発言の原文と照合できたときだけ、その返事の代わりに数える。人が直接打った依頼も、親が人の言葉をそのまま渡した依頼も、条件がそろっていれば夜に止まらない。人は写しを照合する案（「1: 写しを照合する」）を選んだ。
 
 ## 要件
-- R1: 壁打ち中の spec の最初の承認（`autopilot.py approve --by-advisor`）で、`## 依頼の許可` の行（`- QA の書き込み先: 「<原文>」`・`- デプロイの起動: 「<原文>」`・`- ロールバック: 「<原文>」`・`- iac: 「<原文>」`）の原文が、人の発言（このセッションの人の発言と、親セッションの人の発言）の中にそのまま含まれるとき、approve はその行と同じ種類の人の返事を求める ERROR を出さず、相談役 2 段の記録の確かめに進む。
-- R2: R1 の原文が人の発言に見つからないとき（agent が書いた文、親の agent が書き足した文、8 字に満たない原文、人の発言を読めないとき）、approve は今と同じ ERROR で人の返事を求め、見つからなかった行を ERROR の文に書く。
+- R1: 壁打ち中の spec の最初の承認（`autopilot.py approve --by-advisor`）で、`## 依頼の許可` の行（`- QA の書き込み先: 「<原文>」`・`- デプロイの起動: 「<原文>」`・`- ロールバック: 「<原文>」`・`- iac: 「<原文>」`。親セッションの人の原文なら、行の末尾に `（session: <親の session id>）` を足す）の原文が、人の発言（このセッションの人の発言と、行が名指しした親セッションの人の発言）の中にそのまま含まれるとき、approve はその行と同じ種類の人の返事を求める ERROR を出さず、相談役 2 段の記録の確かめに進む。
+- R2: R1 の原文が人の発言に見つからないとき（agent が書いた文、親の agent が書き足した文、名指ししていないセッションにだけある原文、人の発言を読めないとき）、approve は今と同じ ERROR で人の返事を求め、見つからなかった行を ERROR の文に書く。
+- R4: `heard.py <dir>` は、`## 依頼の許可` の行が名指しした親セッションの人の発言を repo の外のファイルに書いてパスを出す（照合役と相談役 2 段が、承認の前に原文の前後を読める。said.py と同じ書き先の置き場）。
 - R3: approve が R1 で人の返事の代わりに数えたとき、approve の出力は、数えた行の種類と、原文が見つかった transcript のファイル名を NOTE に出す。
 
 ## 非目標
@@ -33,7 +34,7 @@
 - 変える: plugins/spec-autopilot/references/stages/b-agree.md:17（全体）
   - メモ: b-agree.md と templates/spec.md には字数の上限がある（tests/context-budget.json:36・43）。超えるなら文を縮め、上げるなら理由を PR 本文に書く
 - 呼び出し元: plugins/spec-autopilot/scripts/autopilot.py:1092
-- 別の実装: plugins/spec-autopilot/scripts/said.py:22-49
+- 別の実装: plugins/spec-autopilot/scripts/said.py:24-49
 - 同じ入力: 人の発言
 - 手本: plugins/spec-autopilot/tests/test_said.py:1
 - 手本: plugins/spec-autopilot/tests/test_advisor_approval.py:656
@@ -63,20 +64,22 @@
 - 過去: 運用の前提は `  - 人の発言: 「<原文>」` で出どころを引けるが、原文が人の発言にあるかは機械で確かめていない（plugins/spec-autopilot/scripts/premises.py:44）
 
 ## 作り方
-spec に `## 依頼の許可` の節を足し、許可の種類ごとに人の原文を 1 行で引く。最初の承認の門（first_errors）は、原文が人の発言の記録にそのまま見つかった種類の ERROR を外す。照合は新しい heard.py が行う。人の発言は、このセッションの transcript と、同じ設定の置き場（CLAUDE_CONFIG_DIR か ~/.claude）の projects/*/*.jsonl のうち 7 日以内に更新された transcript（親セッションを含む。subagents の下は読まない）の、origin が human の行の本文とする。本文の集め方は said.collect を使い、読めない transcript は飛ばす。このセッションの transcript を読めないときは、人の発言を読めないものとして扱う（docs/adr/2026-12-11-clear-prompt-entry.md）。
+spec に `## 依頼の許可` の節を足し、許可の種類ごとに人の原文を 1 行で引く。最初の承認の門（first_errors）は、原文が人の発言の記録にそのまま見つかった種類の ERROR を外す。照合は新しい heard.py が行う。人の発言は、このセッションの transcript と、行の `（session: <id>）` が名指しした transcript（同じ設定の置き場〔CLAUDE_CONFIG_DIR か ~/.claude〕の projects/*/<id>.jsonl。find_transcript と同じ引き方）の、origin が human の行の本文とする。本文の集め方は said.collect を使う。読めない transcript の行は、見つからないものとして扱う。host は子の transcript に親の session id を書かない（このセッションの transcript の行の key に、親セッションを指すものが無かった）ので、親は行で名指しさせる。id は agent が書くが、原文は host の記録で確かめる（docs/adr/2026-12-11-clear-prompt-entry.md）。
 
 ## 要件と作り方
 | 要件 | 作り方 | 満たすか |
 |---|---|---|
 | R1 | first_errors が依頼の許可の行を読み、heard.py の照合が通した種類の ERROR を外す | 全部 |
 | R2 | 照合が通らない行は今の ERROR に残し、見つからなかった行を文に足す | 全部 |
+| R4 | heard.py の CLI が `## 依頼の許可` の名指しを読み、親の transcript の人の発言を said.collect で集めて書く。b-agree.md の B の 3 で said.py の次に回す | 全部 |
 | R3 | approve が外した種類と transcript のファイル名を NOTE に出す | 全部 |
 
 ## QA の方向性
 | 要件 | 段 | 確かめ方 | 合格基準 |
 |---|---|---|---|
 | R1 | 手元で実物 | 一時の git repo の spec に QA の書き込み先と依頼の許可を書き、origin が human の行に原文を含む transcript を一時の設定の置き場に置いて、相談役 2 段の記録を作ってから `approve --by-advisor` にかける。base と tip で比べる | base は人の返事を求める ERROR、tip は approved |
-| R2 | 手元で実物 | 同じ spec で、原文が origin の無い行にだけある transcript と、原文が 7 字の spec を `approve --by-advisor` にかける | どちらも人の返事を求める ERROR で、見つからなかった行を書く |
+| R2 | 手元で実物 | 同じ spec で、原文が origin の無い行にだけある transcript と、原文が名指ししていない別の session の transcript にだけある spec を `approve --by-advisor` にかける | どちらも人の返事を求める ERROR で、見つからなかった行を書く |
+| R4 | 手元で実物 | 親の session id を名指しした spec で `heard.py <dir>` を回し、出力のファイルを読む | 親セッションの origin が human の行の本文が、親の分として入っている |
 | R3 | 手元で実物 | R1 の tip の approve の出力を読む | 外した種類と transcript のファイル名の NOTE がある |
 
 - 目的の確かめ: R1
