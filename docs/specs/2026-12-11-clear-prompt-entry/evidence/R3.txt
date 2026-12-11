@@ -1,4 +1,4 @@
-- commit: aba62c0d0dbe3bf4a7e3f23f32dacec47dfe16bd
+- commit: d835fca3c7bb15238b288cde1bc0760d44e8b663
 
 $ CLAUDE_CODE_SESSION_ID=s1 python3 /Users/takashi-yamaguchi/repository/other/spec-autopilot/.claude/worktrees/clear-prompt-entry/plugins/spec-autopilot/scripts/autopilot.py approve /Users/takashi-yamaguchi/repository/other/spec-autopilot/.claude/worktrees/epic-fermat-752823/.autopilot-qa/tmp/r1-tip-0/repo/docs/specs/2026-12-11-game --by 依頼の許可 --by-advisor
 (rc=0)
