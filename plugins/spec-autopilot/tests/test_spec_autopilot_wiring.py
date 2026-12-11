@@ -134,12 +134,12 @@ def test_cli_messages_point_to_existing_command_sections():
     assert not names - heads, f"見出しに無い節: {sorted(names - heads)}"
 
 
-def test_version_is_raised_past_0_1_53():
-    """範囲: plugin.json の版数を 0.1.54 に上げ、前の版を超えたことだけを確かめる
+def test_version_is_raised_past_0_1_54():
+    """範囲: plugin.json の版数を 0.1.55 に上げ、前の版を超えたことだけを確かめる
     想定する脅威: 事故（版数の上げ忘れ・下げ間違い）だけ
     やらないこと: marketplace.json と挙動を変えること"""
     v = _load(MANIFEST)["version"]
-    assert tuple(int(x) for x in v.split(".")) > (0, 1, 53)
+    assert tuple(int(x) for x in v.split(".")) > (0, 1, 54)
 
 
 def test_setup_command_exists_and_its_ladder_commands_run(tmp_path):
