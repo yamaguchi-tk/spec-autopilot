@@ -128,4 +128,4 @@ def release_others(d, session):
             except OSError:
                 pass
     if failed:
-        print(f"NOTE: ほかのセッションの記録から spec を外せなかった（{', '.join(failed)}）。そのセッションの Stop hook は、この spec で止め続ける")
+        print(f"NOTE: ほかのセッションの記録から spec を外せなかった（{', '.join(failed)}）。この spec を含んでいれば、そのセッションの Stop hook は止め続ける")
