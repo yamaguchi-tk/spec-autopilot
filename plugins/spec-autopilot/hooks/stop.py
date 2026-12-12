@@ -3,6 +3,7 @@
 phase=merged（マージの後、デプロイ後の QA が通るまで）の spec は、今の HEAD の待ちが無ければ `autopilot.py qa` を打つよう block を返す。
 
 git が追跡している state.json は読まない（今進めていない spec の記録）。state.json の green の記録と、CI・デプロイの待ち（wait）の記録の HEAD の sha だけを読む（今の HEAD の待ちがあれば block しない）。受入テストも LLM も起動しない。人に戻すときは `autopilot.py block` で phase を blocked にする（hook は放す）。
+payload の background_tasks に終わっていない task（status が DONE_STATUS 以外の object）が 1 つでもあれば、spec を読まずに何も出さず放す（task が終われば main が起き、その後の停止で判定する）。
 読めない state.json と判定中の例外は、黙って終えさせず、その旨を reason に入れて block する（続行中〔stop_hook_active〕だけは systemMessage で放す）。
 """
 import json
@@ -16,6 +17,7 @@ import core  # noqa: E402
 
 AUTOPILOT = core.PLUGIN / "scripts" / "autopilot.py"
 ACTIVE = re.compile(rb'"stop_hook_active"\s*:\s*true')
+DONE_STATUS = {"completed", "failed", "killed", "stopped", "cancelled"}
 
 
 def emit(answer):
@@ -30,6 +32,11 @@ def reason(stale, unreadable):
             "（PR が無ければ先に PR を出し、評価役 1 回と CI を済ませる）。人に戻すときは autopilot.py block <dir> --reason <理由>:\n" + "\n".join(lines))
 
 
+def background_running(payload):
+    tasks = payload.get("background_tasks")
+    return isinstance(tasks, list) and any(isinstance(t, dict) and not (isinstance(t.get("status"), str) and t["status"] in DONE_STATUS) for t in tasks)
+
+
 def undecided(raw, e):
     why = f"spec-autopilot の Stop hook が判定を出せなかった（{type(e).__name__}: {e}）"
     if ACTIVE.search(raw):
@@ -41,6 +48,8 @@ def main():
     raw = sys.stdin.buffer.read()
     try:
         payload = json.loads(raw or b"{}")
+        if background_running(payload):
+            return 0
         root = core.repo_root(payload.get("cwd") or os.getcwd())
         active, unreadable = core.scan_specs(root)
         if not active and not unreadable:
