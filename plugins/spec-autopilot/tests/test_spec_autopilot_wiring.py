@@ -64,4 +64,4 @@ def test_version_is_raised_past_0_1_56():
 
 
 def test_version_is_0_2_0_for_the_minimal_harness():
-    assert _load(MANIFEST)["version"] == "0.2.0"
+    assert _load(MANIFEST)["version"] == "0.2.1"
