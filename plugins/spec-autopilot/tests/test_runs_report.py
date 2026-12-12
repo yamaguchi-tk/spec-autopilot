@@ -206,9 +206,10 @@ def test_r3_does_not_add_a_later_done_row_of_the_same_approval_after_a_block(rep
 def test_r4_lists_specs_in_the_order_of_the_first_approval_one_line_each_with_minutes_budget_and_over(repo):
     for i in range(3):
         add_spec(repo, nm(i), budget=str(30 + i))
-    write(row(nm(2), "done", 40, BASE + 300, repo), row(nm(0), "done", 33, BASE + 100, repo), row(nm(1), "done", 20, BASE + 200, repo))
+    # 承認の順（charlie → alpha → bravo）は名前の順と食い違わせる
+    write(row(nm(2), "done", 40, BASE + 100, repo), row(nm(0), "done", 33, BASE + 200, repo), row(nm(1), "done", 20, BASE + 300, repo))
     text = report(repo)
-    assert text.index(nm(0)) < text.index(nm(1)) < text.index(nm(2))
+    assert text.index(nm(2)) < text.index(nm(0)) < text.index(nm(1))
     over, within = line_of(text, nm(2)), line_of(text, nm(1))
     assert has(over, nm(2), 40) and has(over, nm(2), 32) and "予算超え" in over
     assert has(within, nm(1), 20) and has(within, nm(1), 31) and "予算超え" not in within
@@ -221,6 +222,7 @@ def test_r4_prints_the_reasons_of_the_block_rows_of_the_spec(repo):
           row(nm(0), "done", 9, BASE + 1000, repo))
     line = line_of(report(repo), nm(0))
     assert "理由その一" in line and "理由その二" in line
+    assert re.search(r"block 2(?!\d)", line)
 
 
 def test_r4_reads_the_budget_from_the_spec_of_the_repo_field_before_the_root(repo):
@@ -306,13 +308,13 @@ def test_r5_prints_the_defect_line_only_for_first_5(repo):
 def test_r5_prints_the_median_of_the_judged_minutes_and_the_number_of_specs_with_a_block(repo):
     add_spec(repo, nm(5), None)  # 予算を判定できない spec。分数も block も数えない
     write(row(nm(5), "done", 999, BASE - 1000, repo), row(nm(5), "block", 1, BASE - 1000, repo, reason="数えない"))
-    names = five(repo, [50, 10, 40, 20, 30], budget="100")
+    names = five(repo, [50, 10, 40, 20, 5], budget="100")  # 中央値は 20、平均は 25
     write(row(names[0], "block", 3, BASE, repo, at=BASE + 50 * 60 + 5, reason="止まった一"),  # done の後の block。分数に足さない
           row(names[3], "block", 4, BASE + 3000, repo, at=BASE + 3000 + 20 * 60 + 5, reason="止まった二"))
     text = report(repo)
     assert "予算超え 0 / 5（判定できない 1）" in text
     summary = [x for x in text.splitlines() if not any(n in x for n in WORDS) and not any(nm(i) in x for i in range(6))]
     median = [x for x in summary if "中央値" in x]
-    assert median and has(median[0], "", 30) and not has(median[0], "", 999)
+    assert median and has(median[0], "", 20) and not has(median[0], "", 25) and not has(median[0], "", 999)
     blocks = [x for x in summary if "block" in x]
     assert blocks and re.search(r"(?<![\d.])2(?![\d.])", blocks[0])
