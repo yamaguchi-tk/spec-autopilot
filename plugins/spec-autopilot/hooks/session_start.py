@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """起動・再開・compaction の後に、承認済みで done でない spec（phase=building・merged）の状態を新しい文脈に渡す SessionStart hook。
-状態は spec のディレクトリの state.json が正本で、会話の記憶に頼らない。止めない（読めなかったことは文に残す）。出力は ASCII の JSON。
+状態は spec のディレクトリの state.json が正本で、会話の記憶に頼らない（git が追跡している state.json は読まない）。止めない（読めなかったことは文に残す）。出力は ASCII の JSON。
 """
 import json
 import os
