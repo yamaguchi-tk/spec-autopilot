@@ -26,6 +26,7 @@ LLM の工程と手順を足し続けて遅く・止まりやすくなったの�
 
 - 外したもの: 照合役・advice-checker・評価役の梯子（段の切り替え）・変異テスト・反証探し役（Stop hook の counter-evidence）・軽量フロー・大きさの判定・playbook・park・夜の見回り・段ごとの手順の md の大半・実装役と評価役の model 違いの定義。agent は実装役・評価役・fable-advisor の 3 体、hook は Stop・UserPromptSubmit・SessionStart の 3 つだけ
 - 残したもの: 受入テストと守るファイルの lock、check が決める出口、評価役 1 回（物差しの spec でも本物の欠陥 2 件を見つけた）
+- 0.1 系で夜の見回りの launchd のジョブを入れていたら、1 回だけ `launchctl bootout gui/$(id -u)/com.spec-autopilot.watch` で外し、`~/Library/LaunchAgents/com.spec-autopilot.watch.plist` を消す
 - 字数: commands・agents・references の md は 1 本 4,000 字・合計 16,000 字、SessionStart の文は 800 字まで（`tests/test_context_budget.py` が守る）
 
 ### 0.1.55 に戻す方法
