@@ -41,7 +41,7 @@ def _lines(root, rev, path):
 def _added(root, sha, path):
     """sha（第 1 親との diff。root commit は空の tree との diff）が path に足した行（前後の空白を除いて空でないもの）。"""
     parent = _commit(root, f"{sha}^1") or EMPTY_TREE
-    r = _git(root, "diff", "--no-color", "--no-ext-diff", "--no-textconv", "--no-renames", "-U0", parent, sha, "--", path)
+    r = _git(root, "diff", "--no-color", "--no-ext-diff", "--no-textconv", *stages.GATE_DIFF, "-U0", parent, sha, "--", path)
     if r.returncode != 0:
         raise Unreadable(f"{sha[:SHORT]} の差分を読めない")
     added, in_hunk = set(), False
