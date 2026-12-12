@@ -20,9 +20,10 @@
       Stop hook は、このプロセスが host の子孫として生きていて期限の内にある間だけ放す。待った時間は予算に数えない
   overnight.py await <dir> --kind review --pr <n>   レビューの承認を待つ（gh pr merge が承認の要件で断られたときだけ。既定の上限 600 分）
   overnight.py ready <dir> --pr <n> [--rollback]    マージの前に、評価役が見た HEAD と PR の head が同じかを確かめる（stacked PR の前の PR は、head が今の HEAD の祖先で、
-                                                    前の PR が変えた code のファイルが今の HEAD と同じ中身で、今の HEAD と評価役の違いがテスト・文書だけなら通す）。本番が壊れたままなら、
+                                                    前の PR が変えた code のファイルが今の HEAD と同じ中身で、今の HEAD と評価役の違いがテスト・文書だけなら通す）。PR の inline のレビューのスレッドで、人の最後のコメントが名指しした
+                                                    commit が足した行が head で全部消えていれば断る（スレッドに返信して回し直す）。本番が壊れたままなら、
                                                     spec のマージを戻す PR（--rollback）だけを受ける
-  overnight.py merged <dir> --pr <n> [--rollback --reason <理由>]   マージを gh で確かめて記録する（冪等）。自走中（building）はマージ後の予算をここから数える。done の後は範囲が「PR まで」の spec と、マージを park に積んで done にした spec（承認の待ちが上限を過ぎた spec を含む）だけ受け、GitHub のマージの時刻を残す
+  overnight.py merged <dir> --pr <n> [--rollback --reason <理由>]   マージを gh で確かめて記録する（冪等）。自走中（building）はマージ後の予算をここから数える。自走中は ready と同じスレッドの検査を通らなければ記録しない。done の後は範囲が「PR まで」の spec と、マージを park に積んで done にした spec（承認の待ちが上限を過ぎた spec を含む）だけ受け、GitHub のマージの時刻を残す
   overnight.py applied <dir> --at <ISO 8601>     範囲が「PR まで」の spec の done の後に apply が終わった時刻を残し、runs.jsonl に done まで・マージまで・apply までの分を書く（stacked PR は全部のマージを merged で記録してから打つ。同じ時刻なら冪等、違う時刻は止める）
   overnight.py qa <dir> --evidence <file> --smoke pass|fail|unknown   デプロイの後に実環境で QA を回した証拠と、変えない挙動の smoke を記録する
       （`- デプロイの起動: なし（マージした commit で QA）` の spec は、デプロイの代わりに最後のマージの記録の後に書いた証拠を受ける）
@@ -54,6 +55,7 @@ import ruler  # noqa: E402
 import state  # noqa: E402
 import ladder  # noqa: E402
 import stages  # noqa: E402
+import stale_replies  # noqa: E402
 from deploy import (  # noqa: E402
     AUTO_DEPLOY, AWAITS_LOG, AWAIT_FILE, DEFAULT_TIMEOUT, FLAKE, GRACE_SEC, MAX_DEPLOY_FIXES, OK, PARK_KINDS,
     PENDING, RUN_ID, SKIP, SMOKE, UNREADABLE_PROD, UnreadableAwaits, awaits, contains, deploy_exhausted,
@@ -121,6 +123,31 @@ def gh_json(*args, empty_when=None):
         return stages.loads(out, "gh の出力")
     except ValueError:
         raise RuntimeError(f"gh {' '.join(args)} が読めない（exit {code}）: {err.strip()[:300]}")
+
+
+def stale_reply_error(root, pr, head, merged=False):
+    """PR の inline のレビューのスレッドを読み、人の最後のコメントが名指しした commit の直しが head で全部消えていれば、断る文。通すなら None。
+    読み取り（gh）はここ、判定は stale_replies.py（git だけ）。ready と merged で 1 つを共有し、末尾の案内だけを分ける。"""
+    read = f"gh api repos/{{owner}}/{{repo}}/pulls/{pr}/comments --paginate"
+    try:
+        code, text, err = gh("api", f"repos/{{owner}}/{{repo}}/pulls/{pr}/comments", "--paginate", "--jq", ".[]")
+        if code != 0:
+            raise ValueError(f"exit {code}: {err.strip()[:200]}")
+        rows = [stages.loads(x, "gh の出力") for x in text.splitlines() if x.strip()]
+        if not all(isinstance(x, dict) for x in rows):
+            raise ValueError("コメントがオブジェクトでない")
+        found = stale_replies.stale_threads(rows, root, head)
+    except (ValueError, OSError, subprocess.TimeoutExpired, stale_replies.Unreadable) as e:
+        return f"PR {pr} の inline のコメントを読めなかった・判定できなかった（{e}）。`{read}` が通るのを確かめ（head が手元に無ければ git fetch し）、回し直す"
+    if not found:
+        return None
+    lines = "\n".join(f"  - {t['path']} {t['url']}（名指しした commit {t['sha']}）" for t in found)
+    if merged:
+        tail = ("マージ済みなので、直し直しは後続の PR で行う。スレッドには今どこで成り立つか（ファイルと行）か後続の PR の番号を返してから、merged を打ち直す"
+                "（マージは記録していない）")
+    else:
+        tail = "元の指摘を読み直し、直し直すか、今どこで成り立つか（ファイルと行、または新しい sha）をそのスレッドに返してから、ready を回し直す"
+    return (f"PR {pr} の inline のレビューのスレッドで、人の最後のコメントが名指しした commit の直しが、PR の head（{head}）で全部消えている:\n{lines}\n{tail}")
 
 
 def _state(value):
@@ -726,6 +753,10 @@ def cmd_ready(a):
     if not any(x.get("kind") == "ci" and x.get("result") == "success" and x.get("sha") == pr_head for x in awaits(d, s)):
         print(f"ERROR: PR の head（{pr_head}）で CI が通った記録が無い。overnight.py await <dir> --kind ci --pr {a.pr}")
         return 1
+    stale = stale_reply_error(root, a.pr, pr_head)
+    if stale:
+        print("ERROR: " + stale)
+        return 1
     errors, _ = autopilot.check(d, stage="pr")
     if errors:
         print("ERROR: " + "\nERROR: ".join(errors))
@@ -825,6 +856,11 @@ def cmd_merged(a):
     if v.get("state") != "MERGED" or not v.get("mergedAt"):
         print(f"ERROR: PR {a.pr} はマージされていない（state={v.get('state')}）。branch protection に断られたら回避せず park する")
         return 1
+    if s.get("phase") == "building" and not a.rollback:
+        stale = stale_reply_error(stages.repo_root(d), a.pr, v.get("headRefOid"), merged=True)
+        if stale:
+            print("ERROR: " + stale)
+            return 1
     sha = got(v, "mergeCommit", {}).get("oid")
     at = iso_time(v["mergedAt"]) if s.get("phase") == "done" else time.time()  # done の後は人が先にマージしているので GitHub の時刻。自走中は予算の時計なので打った時刻
     entry = {"pr": a.pr, "at": at, "sha": sha, "head": v.get("headRefOid"), "head_branch": v.get("headRefName")}
