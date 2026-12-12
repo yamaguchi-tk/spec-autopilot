@@ -1,7 +1,7 @@
 """背景のタスクの status が文字列でないとき（list・dict など）も、終わりの値ではないので走っているものとして数え、Stop hook は何も出さない（R1）。"""
 import pytest
 
-from test_min_fixtures import approved, repo  # noqa: F401（repo は fixture）
+from test_min_fixtures import approved, repo
 from test_stop_while_background import stop_with, task
 
 
