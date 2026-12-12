@@ -176,6 +176,39 @@ def ci_errors(root, tip):
     return [f"PR の CI が全部 pass ではない（`gh pr checks` が終了コード {r.returncode}）: {detail}"], False
 
 
+def stale_reply_errors(root, tip):
+    """PR の inline のスレッドで、人が名指しした commit の直しが今の HEAD で全部消えているものの ERROR の一覧。PR が無ければ判定しない。"""
+    try:
+        v = subprocess.run(["gh", "pr", "view", "--json", "number", "--jq", ".number"], cwd=root, capture_output=True, text=True, timeout=120)
+        number = v.stdout.strip() if v.returncode == 0 else ""
+        if not number.isdigit():
+            return []
+        endpoint = f"repos/{{owner}}/{{repo}}/pulls/{number}/comments"
+        r = subprocess.run(["gh", "api", endpoint, "--paginate", "--jq", ".[]"], cwd=root, capture_output=True, text=True, timeout=120)
+    except (OSError, subprocess.TimeoutExpired) as e:
+        return [f"PR の inline のコメントを `gh` で読めない（{type(e).__name__}）。`gh pr view --json number` で PR を確かめ、読み直してからもう一度 check を打つ"]
+    unread = f"PR の inline のコメントを読めない。`gh api {endpoint} --paginate` を読み直してから、もう一度 check を打つ"
+    if r.returncode != 0:
+        return [f"{unread}（終了コード {r.returncode}）: {' '.join(r.stderr.split())[-200:]}"]
+    comments = []
+    for line in r.stdout.splitlines():
+        if not line.strip():
+            continue
+        try:
+            row = json.loads(line)
+        except ValueError:
+            row = None
+        if not isinstance(row, dict):
+            return [f"{unread}（1 行 1 JSON の object として読めない行がある）"]
+        comments.append(row)
+    try:
+        stale = core.stale_threads(comments, root, tip)
+    except core.Unreadable as e:
+        return [f"対応済みの返信の検査に要るものを git で読めない: {e}"]
+    return [f"スレッドの返信が名指しした commit の直しが、今の HEAD で全部消えている: {t['path']}（{t['url']}、{t['sha']}）。"
+            f"元の指摘を読み直し、直し直すか、今どこで成り立つか（ファイルと行、または新しい sha）をそのスレッドに返す" for t in stale]
+
+
 def check_errors(d, s, p):
     """(ERROR の一覧, 回した HEAD, CI が pending か)。"""
     root = core.repo_root(d)
@@ -198,7 +231,7 @@ def check_errors(d, s, p):
     if not any(r.get("high") == 0 and r.get("head") == tip for r in s.get("reviews") or []):
         errors.append(f"最後の commit（{tip[:8]}）より後に、評価役の high 0 の記録が無い。評価役を 1 回回し、`autopilot.py review {d} --high <件数>` を打つ")
     ci, pending = ci_errors(root, tip)
-    return errors + ci, tip, pending
+    return errors + ci + stale_reply_errors(root, tip), tip, pending
 
 
 def cmd_check(a):
