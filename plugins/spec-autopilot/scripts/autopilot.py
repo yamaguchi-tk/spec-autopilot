@@ -484,21 +484,15 @@ def spec_report(rows):
 
 
 def budget_of(name, rows, root):
-    """(予算, 状態)。spec の行の repo の spec.md、無ければ root の spec.md の `- 予算: <整数> 分`。状態は budget・none・unreadable。"""
-    seen, readable = [], False
+    """(予算, 状態)。最初に読めた spec.md（spec の行の repo、無ければ root） の `- 予算: <整数> 分`。状態は budget・none・unreadable。"""
     for base in [Path(r["repo"]) for r in sorted(rows, key=lambda r: r["at"])] + [root]:
-        if base in seen:
-            continue
-        seen.append(base)
         try:
             text = (base / "docs" / "specs" / name / "spec.md").read_text(encoding="utf-8")
         except (OSError, ValueError):
             continue
-        readable = True
         m = BUDGET_LINE.search(text)
-        if m:
-            return int(m[1]), "budget"
-    return None, "none" if readable else "unreadable"
+        return (int(m[1]), "budget") if m else (None, "none")
+    return None, "unreadable"
 
 
 def cmd_runs(a):
