@@ -13,6 +13,8 @@ PLUGIN = Path(__file__).resolve().parents[1]
 REPO = PLUGIN.parents[1]
 LIMITS = PLUGIN / "tests" / "context-budget.json"
 HOOK_KEY = "SessionStart hook (ADVISE + HEADER + OTHERS)"
+TOTAL_KEY = "commands・agents・references の md の合計"
+BUDGETED = re.compile(r"^plugins/spec-autopilot/(?:commands|agents|references)/")  # 1 本 4,000 字・合計 16,000 字・SessionStart 800 字の対象（上限は JSON）
 
 
 def _tracked_docs():
@@ -31,6 +33,7 @@ def _hook_text():
 def counts():
     result = {p: len((REPO / p).read_text(encoding="utf-8")) for p in _tracked_docs()}
     result[HOOK_KEY] = len(_hook_text())
+    result[TOTAL_KEY] = sum(n for p, n in result.items() if BUDGETED.match(p))
     return result
 
 
@@ -51,6 +54,13 @@ def test_every_document_is_within_its_limit():
 def test_limits_json_and_targets_have_the_same_names():
     problems = name_diff(counts(), json.loads(LIMITS.read_text(encoding="utf-8")))
     assert not problems, "対象と上限のキーが合わない:\n" + "\n".join(problems)
+
+
+def test_command_agent_and_reference_limits_are_4000_each_16000_in_total_and_800_for_the_hook():
+    limits = json.loads(LIMITS.read_text(encoding="utf-8"))
+    each = [n for p, n in limits.items() if BUDGETED.match(p)]
+    assert each and max(each) <= 4000 and limits[TOTAL_KEY] <= 16000 and limits[HOOK_KEY] <= 800
+    assert set(counts()) - set(limits) == set() and not [p for p in _tracked_docs() if BUDGETED.match(p) and p not in limits]
 
 
 def test_over_limit_message_names_the_file_chars_and_limit():

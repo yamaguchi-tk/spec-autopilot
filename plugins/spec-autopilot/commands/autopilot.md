@@ -1,5 +1,5 @@
 ---
-description: 要件を人と壁打ちで詰め、要件・作り方・QA の方向性・制約・予算を 1 つの spec で 1 回合意したら、TDD 実装→レビュー→QA→PR 作成まで人に聞かずに進める。人に戻るのは合意した要件を満たす方法が無いときだけ。spec・ADR・QA の証拠を repo に残し、完了は script で機械的に検査する。
+description: 要件を人と詰めて spec 1 枚を承認したら、受入テストを lock し、実装役 1 体が実装し、決定論の check と評価役 1 回を通して、PR（範囲が「マージまで」ならマージ）まで人に聞かずに進める。人に戻るのは、合意した要件を満たす方法が無いときだけ。
 argument-hint: <やりたいこと>
 ---
 
@@ -7,52 +7,38 @@ argument-hint: <やりたいこと>
 
 依頼: $ARGUMENTS
 
-この本文の `CLI <sub> ...` は、`python3 "${CLAUDE_PLUGIN_ROOT}/scripts/autopilot.py" <sub> ...` をそのまま実行することを指す（シェル変数に入れない。zsh では分割されない）。`NIGHT <sub> ...`（本文で `overnight.py <sub>` と書くものも）は、同じく `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/overnight.py" <sub> ...` を指す。`lineup.py <sub>` も同じく `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/lineup.py" <sub>` を指す。工程は 3 つで、人と話すのは A と B だけ（小さい修正〔大きさ S〕と、相談役 2 段が通した M で A・B を省く軽量フローは L）。
+`CLI <sub> ...` は `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/autopilot.py" <sub> ...` をそのまま実行することを指す（シェル変数に入れない）。ユーザーの CLAUDE.md の安全規則（インフラ操作の 1 操作ごとの確認など）は、この本文より優先する。
 
-| 段 | 人 | 成果物 | 機械の検査 |
-|---|---|---|---|
-| A 壁打ち | 話す | （まだ無い） | なし |
-| B 合意 | 1 回承認する | spec.md・ADR | `CLI lint`（誤りがあれば承認に進めない）→ `CLI approve` |
-| C 自走 | 聞かない | tasks.md・コード・テスト・qa.md・PR | `CLI check`。通るまで Stop hook が turn を終えさせない |
-| L 軽量フロー | 聞かない（A・B を省く。範囲は spec の `- 範囲:`） | spec.md・ADR と C と同じもの | `light.py approve`（M は先に相談役 2 段）→ `CLI check`（保護 path に触れたら止まる） |
+流れ: spec の承認 → 受入テストの lock → 実装 → 評価役 1 回 → check → マージ。出口は check（決定論）が決める。承認済みで未完了の spec がある間は、今の HEAD で check が通るまで Stop hook が turn を終えさせない。
 
-ユーザーの CLAUDE.md の安全規則（インフラ操作の 1 操作ごとの確認など）は、この本文より優先する。
+## 1. spec を作る
 
-今の phase（`CLI status <dir>` が出す）ごとに、次に読む段のファイルは下の表のとおり。
+依頼に要件と完了条件が明示されていなければ、先に `/spec` の壁打ちをする。`docs/specs/<YYYY-MM-DD>-<slug>/spec.md` を `templates/spec.md` から作り（目的・要件・物差し・自走の範囲が必須）、`CLI lint <dir>` が通るまで直す。state.json は git に入れない（`/spec-autopilot:setup`）。
 
-| phase | 次に読む |
-|---|---|
-| discovery（spec.md の「## 要件」に `- R<n>:` の行がまだ無い） | `references/stages/prepare-a.md` |
-| discovery（要件の行がある） | `references/stages/b-agree.md` |
-| queued・building | `references/stages/c-build.md` |
-| queued・building（軽量フロー。state.json の `light` が真） | `references/stages/light.md` |
-| wait・blocked | `references/stages/return.md` |
-| done | `references/stages/c-after-done.md` |
+## 2. 承認
 
-## 0. 準備
+人に spec を示し（要件・物差しの守る glob・自走の範囲を先頭に）、返事を受けたら `CLI approve <dir> --by human`。承認の後に spec.md を変えたら check が止まる。変えるなら承認し直す。人が返事を出せない自走では、fable-advisor を起動し（`advisor.md` を書かせる）、`CLI approve <dir> --by-advisor`。
 
-`references/stages/prepare-a.md` を読む。
+## 3. 受入テスト（T1）
 
-## A. 壁打ち
+autopilot-implementer に、「## 物差し」のコマンドが回すテストだけを書かせて commit させる（実装は書かせない）。実装の前に落ちることを確かめ、`CLI lock <dir>`。lock の後、守るファイルと skip・`# noqa` などの逃げ道は変えられない。
 
-`references/stages/prepare-a.md` を読む。
+## 4. 実装
 
-## B. 合意
+autopilot-implementer に、実装を任せる（spec のディレクトリと受け持つ範囲を渡す。model は渡さない）。直しの指摘は、再現手順と期待を添えて渡す。
 
-`references/stages/b-agree.md` を読む。
+## 5. 評価・PR・check
 
-## C. 自走
+1. 実装が commit されたら push して、PR を出す
+2. autopilot-reviewer を 1 回起動し、最後の行の `high: <件数>` を `CLI review <dir> --high <件数>` に渡す。high があれば実装役に直させて評価をもう 1 回。high が 2 回目になると state.json が blocked になる（人に戻す）
+3. `CLI check <dir>`。ERROR は要件の番号かパスと出力が出るので、直して commit し、評価（直しが入ったとき）と check を回し直す。CI が pending なら「CI を待つ」と rc 3 で終わり（Stop hook は今の HEAD の待ちの間は止めない）、`gh pr checks --watch` で待って check を打ち直す
+4. check が通ったら、`- 範囲:` が「マージまで」か「マージ・デプロイ・QA まで」なら `CLI merge <dir>`。「PR まで」なら PR を示して終わる
+5. 「マージ・デプロイ・QA まで」は、マージの後に `CLI qa <dir>`。デプロイの確かめの workflow がマージの commit でまだ終わっていなければ rc 3（待って打ち直す）、失敗なら rc 1（workflow の名前と URL が出る）。全部成功したら物差しの `- QA:` のコマンドを回し、全部 0 なら done を記録する。落ちた QA のコマンドは直して新しい PR にする
 
-`references/stages/c-build.md` を読む（done の後の直しと行き詰まりは `references/stages/c-after-done.md`）。
+## 6. 人に戻るとき
 
-## 中断・引き継ぎ・compaction の後の再開
+合意した要件を満たす方法が無い・範囲の外の操作が要るときは、`CLI block <dir> --reason "<理由>"`（Stop hook が放す）。人に出す 1 通は、何が問題か・分かった事実・選択肢ごとに何が変わるか・推奨を、内部の呼び名を使わずに書く。
 
-`references/stages/return.md` を読む。
+## 7. 再開
 
-## L. 軽量フロー（人との spec 合意を省く）
-
-`references/stages/light.md` を読む。
-
-## 人に戻るとき
-
-`references/stages/return.md` を読む。
+状態は spec のディレクトリの state.json が正本（SessionStart が今の状態を出す）。lock・評価・check のどこまで済んだかはそこから続ける。
