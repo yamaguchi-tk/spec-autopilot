@@ -1,0 +1,8 @@
+- commit: 1addcb5fbd860e8ec881158bc81684f3d8dc909d
+$ python3 .autopilot-qa/check.py
+R4 pass
+$ grep -n -e '人が最後に名指しした commit' -e 'ready と同じ検査で止まったら' -e 'ここを通らない' plugins/spec-autopilot/references/after-pr.md
+16:2. **マージ**: CI が通ったら、`NIGHT await <dir> --kind review --pr <n>` でレビューの承認を待つ（必須レビューのある repo。まとめて承認した spec（queued）が残っていれば、待たずに `lineup.py hold <dir> --pr <n>` でこの spec を脇に置き、`lineup.py next` で次の spec に着手する。承認が付いたら `lineup.py next` がこの spec を building に戻し、マージから続ける。上限を過ぎたら積んだものとして朝の報告に載り、マージの段は積んだものとして扱われる）。`NIGHT ready <dir> --pr <n>` が通ってから、`gh pr merge <n>`（repo が許すマージの方法）を main の Bash で打つ。ready
+20:   - マージしたら `NIGHT merged <dir> --pr <n>` で記録する（gh で mergedAt を確かめる。冪等。ready と同じ検査で止まったら記録せず、6 の後続の PR で直し、ファイルと行か PR の番号をスレッドに返してから打ち直す）。マージ後の予算（`- マージ後の予算:`、無ければ予算と同じ）はここから数える
+23:3. **デプロイ**: `デプロイの起動:` が「なし（マージした commit で QA）」なら（デプロイの workflow が無い repo）、ここは待たずに 4 へ進む。`NIGHT merged` が記録したマージ（時刻と commit）が QA の起点で、5 の「デプロイを待ち」も飛ばし、戻す PR のマージの記録の後に smoke を確かめ直す。軽量フローの run（state.json の `light` が true）では、起動のコマンドは無い。spec のどこにコマンドが書いてあっても打たず、マージで自動のデプロイを待つだけにする。`デプロイの起動:` が `コマンド: <cmd>` なら、そのコマンドを打つ（global の規則が 1 操作ごとの確認を求める形なら打たずに `NIGHT park --kind deploy`。打たずに積んだマージは、本番を変え
+24:4. **実環境での QA**: 対象の repo に verify skill があれば（この spec のために作ったものを除く）、QA を始める前にその Doctor を通し（通らなければ操作せず、落ちた項目を smoke の unknown として扱う）、smoke と評価役の確かめはその手順で行う。QA を始める前と、評価役が返った後に、spec の「変えない挙動」（既存の機能が今までどおり動くこと）を本番で smoke として確かめる（起動が「なし（マージした commit で QA）」なら、本番はマージした commit を spec の QA の環境で動かしたもの）。 QA の段がデプロイ後の要件が無い spec は、ここを通らない（3 は通る。デプロイが落ちたときの smoke だけを行う）。ある spec は、評価役を起動し、渡すのは spec のディレクトリ・マ
