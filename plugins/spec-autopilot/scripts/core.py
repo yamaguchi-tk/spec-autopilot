@@ -163,9 +163,15 @@ def prompt_file(session):
 
 
 def scan_specs(root):
-    """root の docs/specs の下の ((承認済みで done でない spec〔phase=building、または merge の後 qa が通るまでの merged〕の (ディレクトリ, state)), (読めない state.json の (ディレクトリ, 理由)))。"""
+    """root の docs/specs の下の ((承認済みで done でない spec〔phase=building、または merge の後 qa が通るまでの merged〕の (ディレクトリ, state)), (読めない state.json の (ディレクトリ, 理由)))。git が追跡している state.json（0.2.0 は git に入れない約束で、今進めていない spec の記録）は読まずに飛ばす。git ls-files が失敗したら追跡なしとして読む。"""
+    try:
+        tracked = set(git_lines(root, "ls-files", "--", "docs/specs/*/state.json"))
+    except (OSError, RuntimeError):
+        tracked = set()
     found, unreadable = [], []
     for f in sorted(Path(root).glob("docs/specs/*/state.json")):
+        if f.relative_to(Path(root)).as_posix() in tracked:
+            continue
         try:
             s = load_state(f.parent)
         except (OSError, ValueError) as e:
