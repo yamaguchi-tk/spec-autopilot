@@ -180,7 +180,9 @@ def stale_reply_errors(root, tip):
     """PR の inline のスレッドで、人が名指しした commit の直しが今の HEAD で全部消えているものの ERROR の一覧。PR が無ければ判定しない。"""
     try:
         v = subprocess.run(["gh", "pr", "view", "--json", "number", "--jq", ".number"], cwd=root, capture_output=True, text=True, timeout=120)
-        number = v.stdout.strip() if v.returncode == 0 else ""
+        if v.returncode != 0:
+            return [f"PR の番号を `gh pr view --json number` で読めない（終了コード {v.returncode}）: {' '.join((v.stdout + v.stderr).split())[-200:]}。読み直してから、もう一度 check を打つ"]
+        number = v.stdout.strip()
         if not number.isdigit():
             return []
         endpoint = f"repos/{{owner}}/{{repo}}/pulls/{number}/comments"

@@ -199,10 +199,13 @@ def _commit(root, word):
 
 
 def _lines(root, rev, path):
-    """rev のファイルの、前後の空白を除いて空でない行の数え。ファイルが無ければ空。"""
+    """rev のファイルの、前後の空白を除いて空でない行の数え。ファイルが無い（rev の tree が読め、path が無い）ときだけ空。ほかの失敗は Unreadable。"""
     r = _git_bytes(root, "show", f"{rev}:{path}")
     if r.returncode != 0:
-        return Counter()
+        t = _git_bytes(root, "ls-tree", "-z", rev, "--", path)
+        if t.returncode == 0 and not t.stdout:
+            return Counter()
+        raise Unreadable(f"{rev[:SHORT]} の {path} を読めない。`git show {rev[:SHORT]}:{path}` で確かめる")
     return Counter(x.strip() for x in r.stdout.decode("utf-8", "replace").splitlines() if x.strip())
 
 
@@ -223,7 +226,9 @@ def _added(root, sha, path):
 
 def _touches(root, sha, path):
     r = _git_bytes(root, "diff-tree", "--root", "--no-commit-id", "-r", "-z", "--name-only", sha)
-    return r.returncode == 0 and path in r.stdout.decode("utf-8", "replace").split("\0")
+    if r.returncode != 0:
+        raise Unreadable(f"{sha[:SHORT]} が変えたファイルを読めない。`git diff-tree --root --no-commit-id -r --name-only {sha[:SHORT]}` で確かめる")
+    return path in r.stdout.decode("utf-8", "replace").split("\0")
 
 
 def _named(root, body, path):
