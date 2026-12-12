@@ -18,7 +18,7 @@
 5. **check**: `autopilot.py check <dir>` が、受入テストを HEAD で回し、守るファイルの変化・逃げ道の文字列の増加・評価の記録・PR の CI（`gh pr checks`）を見る。通れば HEAD の sha と一緒に green を記録する
 6. **マージ**: 範囲が「マージまで」なら `autopilot.py merge <dir>` が、今の HEAD の green があるときだけ `gh pr merge` を打つ
 
-done・block・merged は `runs.jsonl`（`SPEC_AUTOPILOT_HOME`、無ければ `~/.claude/spec-autopilot`）に、版数と承認からの分数つきで残る。`/spec-autopilot:setup` で、state.json を git の追跡から外す。
+done・block・merged は `runs.jsonl`（`SPEC_AUTOPILOT_HOME`、無ければ `~/.claude/spec-autopilot`）に、版数・承認の時刻・承認からの分数つきで残る。`autopilot.py runs` が、最初の 5 本の分数・block・予算超えを数える。`/spec-autopilot:setup` で、state.json を git の追跡から外す。
 
 ## 変更点（0.2.0）
 
