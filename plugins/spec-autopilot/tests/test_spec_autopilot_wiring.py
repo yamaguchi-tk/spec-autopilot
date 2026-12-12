@@ -55,13 +55,13 @@ def test_hooks_json_points_to_existing_scripts():
             assert (PLUGIN / rel).is_file(), f"hooks.json が指す {rel} が無い"
 
 
-def test_version_is_raised_past_0_1_56():
-    """範囲: plugin.json の版数が前の版（0.1.56）を超えたことを確かめる
+def test_version_is_raised_past_0_2_1():
+    """範囲: plugin.json の版数が前の版（0.2.1）を超えたことを確かめる
     想定する脅威: 事故（版数の上げ忘れ・下げ間違い）だけ
     やらないこと: marketplace.json と挙動を変えること"""
     v = _load(MANIFEST)["version"]
-    assert tuple(int(x) for x in v.split(".")) > (0, 1, 56)
+    assert tuple(int(x) for x in v.split(".")) > (0, 2, 1)
 
 
 def test_version_is_0_2_0_for_the_minimal_harness():
-    assert _load(MANIFEST)["version"] == "0.2.1"
+    assert _load(MANIFEST)["version"] == "0.2.2"
