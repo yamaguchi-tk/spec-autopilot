@@ -143,10 +143,10 @@ def minutes_since_approval(s, now=None):
 
 
 def log(kind, d, s, **extra):
-    """runs.jsonl に 1 行を追記する（版数と承認からの分数つき）。書けなければ NOTE を出し、本体は止めない。"""
+    """runs.jsonl に 1 行を追記する（版数・承認の時刻 approved_at・承認からの分数つき）。書けなければ NOTE を出し、本体は止めない。"""
     try:
         row = {"kind": kind, "at": time.time(), "spec": Path(d).resolve().name, "repo": str(repo_root(d).resolve()),
-               "version": version(), "active_min": minutes_since_approval(s), **extra}
+               "version": version(), "active_min": minutes_since_approval(s), "approved_at": s.get("approved_at"), **extra}
         f = home() / "runs.jsonl"
         f.parent.mkdir(parents=True, exist_ok=True)
         with f.open("a", encoding="utf-8") as fh:

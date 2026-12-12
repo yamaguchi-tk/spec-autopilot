@@ -9,8 +9,9 @@
   autopilot.py merge <dir>                        範囲が「マージまで」か「マージ・デプロイ・QA まで」で、今の HEAD の green があればマージ（R7）
   autopilot.py qa <dir>                           マージの後、デプロイの workflow を待ち（rc 3）、物差しの `- QA:` を回して done を記録（R13）
   autopilot.py block <dir> --reason <理由>        人に戻す
+  autopilot.py runs [--first N]                   runs.jsonl から最初の N 本（既定 5）の分数・block・予算超えを数える（dir は取らない）
 
-承認から先は state.json（spec のディレクトリ。git には入れない）が持つ。done・block・merged の行は runs.jsonl に版数と承認からの分数つきで書く（R12）。
+承認から先は state.json（spec のディレクトリ。git には入れない）が持つ。done・block・merged の行は runs.jsonl に版数・承認の時刻（approved_at）・承認からの分数つきで書く（R12）。
 check は CI が pending なら「CI を待つ」と出して rc 3 で終わり、その HEAD の待ちを state.json の wait に記録する（R14）。
 `## 物差し` の節が無い spec（0.1.x で承認した spec）は、lint・approve・check が断る（R10）。
 """
@@ -18,6 +19,7 @@ import argparse
 import json
 import os
 import re
+import statistics
 import subprocess
 import sys
 import time
@@ -428,6 +430,108 @@ def count(value):
     return n
 
 
+BUDGET_LINE = re.compile(r"^- 予算:[ \t]*(\d+)[ \t]*分[ \t]*$", re.M)
+VERSION_HEAD = re.compile(r"(\d+)\.(\d+)")
+
+
+def _num(x):
+    return isinstance(x, (int, float)) and not isinstance(x, bool)
+
+
+def git_root(cwd):
+    """git の共通ディレクトリの親（linked worktree の中でも、本体の root）。"""
+    r = core.git(cwd, "rev-parse", "--git-common-dir")
+    if r.returncode != 0:
+        raise ValueError(r.stderr.strip() or "git の repo の中で回す")
+    return (Path(cwd) / r.stdout.strip()).resolve().parent
+
+
+def read_runs(root):
+    """(root かその下の repo・0.2 以上・approved_at ありの done・block の行, 飛ばした行の数)。runs.jsonl が無ければ (None, 0)。"""
+    f = core.home() / "runs.jsonl"
+    if not f.exists():
+        return None, 0
+    rows, skipped = [], 0
+    for line in f.read_text(encoding="utf-8", errors="replace").splitlines():
+        if not line.strip():
+            continue
+        try:
+            r = json.loads(line)
+        except ValueError:
+            r = None
+        if not isinstance(r, dict):
+            skipped += 1
+            continue
+        m = VERSION_HEAD.match(r["version"]) if isinstance(r.get("version"), str) else None
+        repo = r.get("repo")
+        if not (m and (int(m[1]), int(m[2])) >= (0, 2) and r.get("kind") in ("done", "block") and isinstance(r.get("spec"), str)
+                and isinstance(repo, str) and _num(r.get("approved_at")) and _num(r.get("active_min")) and _num(r.get("at"))):
+            continue
+        p = Path(repo)
+        if p == root or root in p.parents:
+            rows.append(r)
+    return rows, skipped
+
+
+def spec_report(rows):
+    """1 本の spec の行から (最初の承認の時刻, 分数, block の行の理由の並び)。承認ごとに at の最も早い行の active_min だけを足す。"""
+    first = {}
+    for r in rows:
+        if r["approved_at"] not in first or r["at"] < first[r["approved_at"]]["at"]:
+            first[r["approved_at"]] = r
+    blocks = sorted((r for r in rows if r["kind"] == "block"), key=lambda r: r["at"])
+    return min(first), round(sum(r["active_min"] for r in first.values()), 1), [str(r.get("reason", "")).replace("\n", " ") for r in blocks]
+
+
+def budget_of(name, rows, root):
+    """(予算, 状態)。最初に読めた spec.md（spec の行の repo、無ければ root） の `- 予算: <整数> 分`。状態は budget・none・unreadable。"""
+    for base in [Path(r["repo"]) for r in sorted(rows, key=lambda r: r["at"])] + [root]:
+        try:
+            text = (base / "docs" / "specs" / name / "spec.md").read_text(encoding="utf-8")
+        except (OSError, ValueError):
+            continue
+        m = BUDGET_LINE.search(text)
+        return (int(m[1]), "budget") if m else (None, "none")
+    return None, "unreadable"
+
+
+def cmd_runs(a):
+    root = git_root(Path.cwd())
+    rows, skipped = read_runs(root)
+    if rows is None:
+        print(f"runs.jsonl が無い（{core.home() / 'runs.jsonl'}）。数える行が無い")
+        return 0
+    by_spec = {}
+    for r in rows:
+        by_spec.setdefault(r["spec"], []).append(r)
+    reports = sorted(((*spec_report(rs), name, rs) for name, rs in by_spec.items()), key=lambda x: (x[0], x[3]))
+    if skipped:
+        print(f"JSON の object として読めない行を {skipped} 行飛ばした")
+    judged, unjudged, over, with_block = [], 0, 0, 0
+    for _, minutes, reasons, name, rs in reports:
+        if len(judged) >= a.first:
+            break
+        budget, state = budget_of(name, rs, root)
+        tail = f"block {len(reasons)}" + (f"（理由: {' / '.join(reasons)}）" if reasons else "")
+        if state == "budget":
+            is_over = minutes > budget
+            judged.append(minutes)
+            over += is_over
+            with_block += bool(reasons)
+            print(f"{name}  {minutes:g} 分 / 予算 {budget} 分  {'予算超え' if is_over else '予算内'}  {tail}")
+        else:
+            unjudged += 1
+            print(f"{name}  {minutes:g} 分  {'予算なし' if state == 'none' else 'spec を読めない'}  {tail}")
+    print(f"分数の中央値（予算を判定できた spec）: {statistics.median(judged):g} 分" if judged else "分数の中央値（予算を判定できた spec）: なし")
+    print(f"block の行がある spec: {with_block} 本")
+    print(f"予算超え {over} / {len(judged)}（判定できない {unjudged}）")
+    if len(judged) < a.first:
+        print(f"まだ {a.first} 本に届かない")
+    elif a.first == 5 and over >= 3:
+        print("`/autopilot` の欠陥として直す")
+    return 0
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser(prog="autopilot.py", description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = ap.add_subparsers(dest="cmd", required=True)
@@ -442,6 +546,9 @@ def main(argv=None):
             p.add_argument("--high", type=count, required=True)
         if name == "block":
             p.add_argument("--reason", required=True)
+    p = sub.add_parser("runs")
+    p.add_argument("--first", type=count, default=5)
+    p.set_defaults(fn=cmd_runs)
     a = ap.parse_args(argv)
     try:
         return a.fn(a)
