@@ -34,7 +34,7 @@ def reason(stale, unreadable):
 
 def background_running(payload):
     tasks = payload.get("background_tasks")
-    return isinstance(tasks, list) and any(isinstance(t, dict) and t.get("status") not in DONE_STATUS for t in tasks)
+    return isinstance(tasks, list) and any(isinstance(t, dict) and not (isinstance(t.get("status"), str) and t["status"] in DONE_STATUS) for t in tasks)
 
 
 def undecided(raw, e):
