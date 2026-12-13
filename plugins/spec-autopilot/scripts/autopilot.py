@@ -56,7 +56,7 @@ def summary_lines(text):
     body = core.section(text, "要点")
     if body is None:
         return None
-    found = {n: re.search(rf"^- {n}:[ \t\u3000]*(\S.*?)[ \t\u3000]*$", body, re.M) for n in SUMMARY_NAMES}
+    found = {n: re.search(rf"^- {n}:[^\S\n]*(\S.*?)[^\S\n]*$", body, re.M) for n in SUMMARY_NAMES}
     return {n: m.group(0).rstrip() for n, m in found.items() if m}
 
 
