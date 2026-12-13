@@ -50,3 +50,9 @@ def test_old_format_spec_is_refused_with_the_0_1_55_tag_and_a_rewrite(repo, cmd)
     assert r.returncode == 1
     assert "ERROR" in out(r) and "0.1.55 の tag で終えるか、新しい形で書き直す" in out(r)
     assert state(d).get("approved_at") == 1.0  # 断った後も state.json を書き換えない
+
+
+def test_lint_accepts_a_summary_line_whose_content_follows_a_full_width_space(repo):
+    d = make_spec(repo, text=spec_text().replace("- 例: ", "- 例:　"))
+    r = run(repo, "lint", str(d))
+    assert r.returncode == 0, out(r)
