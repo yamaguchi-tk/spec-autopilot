@@ -13,11 +13,11 @@ argument-hint: <やりたいこと>
 
 ## 1. spec を作る
 
-依頼に要件と完了条件が明示されていなければ、先に `/spec` の壁打ちをする。`docs/specs/<YYYY-MM-DD>-<slug>/spec.md` を `templates/spec.md` から作り（目的・要件・物差し・自走の範囲が必須）、`CLI lint <dir>` が通るまで直す。state.json は git に入れない（`/spec-autopilot:setup`）。
+依頼に要件と完了条件が明示されていなければ、先に `/spec` の壁打ちをする。`docs/specs/<YYYY-MM-DD>-<slug>/spec.md` を `templates/spec.md` から作り（要点・目的・要件・物差し・自走の範囲が必須）、`CLI lint <dir>` が通るまで直す。state.json は git に入れない（`/spec-autopilot:setup`）。
 
 ## 2. 承認
 
-人に spec を示し（要件・物差しの守る glob・自走の範囲を先頭に）、返事を受けたら `CLI approve <dir> --by human`。承認の後に spec.md を変えたら check が止まる。変えるなら承認し直す。人が返事を出せない自走では、fable-advisor を起動し（`advisor.md` を書かせる）、`CLI approve <dir> --by-advisor`。
+人に spec を示し（lint の表示（要点と自走の範囲）を先頭に示す。要件・物差しの守る glob が続く）、返事を受けたら `CLI approve <dir> --by human`。承認の後に spec.md を変えたら check が止まる。変えるなら承認し直す。人が返事を出せない自走では、fable-advisor を起動し（`advisor.md` を書かせる）、`CLI approve <dir> --by-advisor`。
 
 ## 3. 受入テスト（T1）
 

@@ -77,7 +77,7 @@ def set_runs(*rows):
 def qa_text(qa, deploy="deploy", launch="マージで自動（push の workflow）"):
     ruler = ("- R1: `python3 tests/accept_r1.py`\n- R2: なし（目で見る）\n- 守る: tests/accept_r*.py\n- 逃げ道の許可: なし\n"
              + "".join(f"- QA: `{c}`\n" for c in qa))
-    return (f"# demo\n\n## 目的\n足す。\n\n## 要件\n- R1: 要件 R1\n- R2: 要件 R2\n\n## 物差し\n{ruler}\n"
+    return (f"# demo\n\n## 要点\n- できあがるもの: demo\n- できないこと: なし\n- 例: なし\n\n## 目的\n足す。\n\n## 要件\n- R1: 要件 R1\n- R2: 要件 R2\n\n## 物差し\n{ruler}\n"
             f"## 自走の範囲\n- 範囲: {SCOPE}\n- デプロイの起動: {launch}\n- デプロイの確かめ: {deploy}\n")
 
 
