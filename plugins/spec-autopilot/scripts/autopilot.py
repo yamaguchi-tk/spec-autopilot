@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """spec-autopilot 0.2.0 の機械。spec 1 枚の承認 → 受入テストの lock → 実装 → check → 評価 1 回 → マージ。出口は check（決定論）が決める。
 
-  autopilot.py lint <dir>                         spec.md の節と番号の検査（R1）
+  autopilot.py lint <dir>                         spec.md の節（要点の 3 行を含む）と番号の検査。通ると要点と自走の範囲を表示（R1）
   autopilot.py approve <dir> --by human|--by-advisor   承認を state.json に記録（R2）
   autopilot.py lock <dir>                         受入テストが HEAD で落ちることを確かめ、守るファイルとコマンドを記録（R3）
   autopilot.py check <dir>                        受入テスト・守るファイル・逃げ道・評価・CI を見て、全部満たせば HEAD の green を記録（R4）
@@ -29,9 +29,10 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import core  # noqa: E402
 import ruler  # noqa: E402
 
-SECTIONS = ("目的", "要件", "物差し", "自走の範囲")
+SECTIONS = ("要点", "目的", "要件", "物差し", "自走の範囲")
 OLD_FORMAT = "`## 物差し` の節が無い spec は 0.1.x の形。0.1.55 の tag で終えるか、新しい形で書き直す（plugin を v0.1.55 の tag から入れ直すと 0.1.x の spec を終えられる）"
 ADVISOR_OK = re.compile(r"^承認:[ \t]*可[ \t]*$", re.M)
+SUMMARY_NAMES = ("できあがるもの", "できないこと", "例")
 SCOPE_LINE = re.compile(r"^- 範囲:[ \t]*(\S.*?)[ \t]*$", re.M)
 MERGE_SCOPE = "マージまで"
 QA_SCOPE = "マージ・デプロイ・QA まで"
@@ -50,8 +51,20 @@ def read_spec(d):
     return (d / "spec.md").read_text(encoding="utf-8")
 
 
+def summary_lines(text):
+    """`## 要点` の節の {名前: 行}（コロンの後が空白だけの行は含めない）。節が無ければ None。"""
+    body = core.section(text, "要点")
+    if body is None:
+        return None
+    found = {n: re.search(rf"^- {n}:[ \t]*(\S.*?)[ \t]*$", body, re.M) for n in SUMMARY_NAMES}
+    return {n: m.group(0).rstrip() for n, m in found.items() if m}
+
+
 def lint_errors(text):
     errors = [f"spec.md に `## {name}` の節が無い" for name in SECTIONS if core.section(text, name) is None]
+    found = summary_lines(text)
+    if found is not None:
+        errors += [f"`## 要点` に `- {n}: <中身>` の行が無いか、中身が空" for n in SUMMARY_NAMES if n not in found]
     if core.section(text, "物差し") is None:
         errors.append(OLD_FORMAT)
     elif core.section(text, "要件") is not None:
@@ -71,10 +84,13 @@ def old_format(text):
 
 
 def cmd_lint(a):
-    errors = lint_errors(read_spec(a.dir))
+    text = read_spec(a.dir)
+    errors = lint_errors(text)
     if errors:
         return fail(errors)
     print("OK: spec.md の節と物差しの行がそろっている")
+    print("\n".join(summary_lines(text).values()))
+    print("## 自走の範囲" + core.section(text, "自走の範囲").rstrip())
     return 0
 
 

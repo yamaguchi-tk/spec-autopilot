@@ -11,7 +11,7 @@
 
 要件と完了条件が書かれていない依頼は、`/spec` の速い往復の壁打ちで始まります。
 
-1. **spec**: `docs/specs/<日付>-<slug>/spec.md` に 目的・要件（`- R<n>:`）・物差し・自走の範囲 を書く。物差しは要件ごとに受入テストのコマンド（か `なし（理由）`）と、書き換えさせないファイルの glob（`- 守る:`）、skip などの逃げ道の許可（`- 逃げ道の許可:`）。`autopilot.py lint` が節と番号を確かめる
+1. **spec**: `docs/specs/<日付>-<slug>/spec.md` に 要点・目的・要件（`- R<n>:`）・物差し・自走の範囲 を書く。物差しは要件ごとに受入テストのコマンド（か `なし（理由）`）と、書き換えさせないファイルの glob（`- 守る:`）、skip などの逃げ道の許可（`- 逃げ道の許可:`）。`autopilot.py lint` が節と番号を確かめる
 2. **承認**: 人の返事の後に `autopilot.py approve <dir> --by human`。人が返事を出せない自走では、fable-advisor の `承認: 可` を `advisor.md` に残して `--by-advisor`
 3. **lock**: 受入テストを commit し、`autopilot.py lock <dir>` が、テストが HEAD で落ちることを確かめて、守るファイルの中身とコマンドを記録する
 4. **実装と評価**: 実装役（Sonnet 5.5・high）が実装し、評価役（Opus・high）が 1 回、要件ごとに動かして確かめる。`autopilot.py review <dir> --high <件数>` で記録し、high が 2 回目になると blocked（人に戻す）
