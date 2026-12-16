@@ -147,3 +147,10 @@ def test_a_long_check_of_a_done_spec_does_not_take_it_from_the_session_that_appr
              "autopilot.cmd_check = slow\nsys.exit(autopilot.main(['check', sys.argv[3]]))\n"
     r = subprocess.run([sys.executable, "-c", script, str(AUTOPILOT.parent), str(AUTOPILOT), str(d)], cwd=repo, capture_output=True, text=True, env={**os.environ, "CLAUDE_CODE_SESSION_ID": OTHER})
     assert (state(d)["phase"], state(d)["session"]) == ("building", SESSION), out(r)
+
+
+def test_the_session_that_blocks_a_done_spec_takes_over(repo):
+    d = locked(repo)
+    edit_state(d, phase="done")
+    assert by(repo, OTHER, "block", str(d), "--reason", "x").returncode == 0
+    assert (state(d)["phase"], state(d)["session"]) == ("blocked", OTHER)

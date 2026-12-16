@@ -383,6 +383,7 @@ def cmd_block(a):
     snap = {}
 
     def record(cur):
+        start_driving(cur)
         cur.update(phase="blocked", blocked={"reason": a.reason, "at": time.time()})
         snap["state"] = dict(cur)
     core.update(d, record)
