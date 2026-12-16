@@ -31,7 +31,7 @@ import core  # noqa: E402
 import ruler  # noqa: E402
 
 SECTIONS = ruler.AGREEMENT + ("要件", "物差し")
-BEHAVIOR = re.compile(r"^- (B\d+):", re.M)
+BEHAVIOR = re.compile(r"^- (B\d+):[ \t]*\S", re.M)
 DECISION = re.compile(r"^- (?:D\d+:[ \t]*\S|なし（[^）\s][^）]*）)", re.M)
 OLD_FORMAT = "`## 物差し` の節が無い spec は 0.1.x の形。0.1.55 の tag で終えるか、新しい形で書き直す（plugin を v0.1.55 の tag から入れ直すと 0.1.x の spec を終えられる）"
 SUMMARY_NAMES = ("できあがるもの", "できないこと", "例")
@@ -39,7 +39,8 @@ SCOPE_LINE = re.compile(r"^- 範囲:[ \t]*(\S.*?)[ \t]*$", re.M)
 MERGE_SCOPE = "マージまで"
 QA_SCOPE = "マージ・デプロイ・QA まで"
 QA_LINE = re.compile(r"^- QA(?: (B\d+))?:[ \t]*`([^`]+)`", re.M)
-SATISFIED = re.compile(r"^- (B\d+):[ \t]*満たす(?![ぁ-ん一-龠])", re.M)
+QA_MD_LINE = re.compile(r"^- (B\d+):(.*)$", re.M)
+SATISFIED = re.compile(r"[ \t]*満たす(?:[ \t]+—[ \t]*\S.*)?[ \t]*")  # `- B<n>: 満たす` か `- B<n>: 満たす — <結果>`
 LAUNCH_LINE = re.compile(r"^- デプロイの起動:[ \t]*(.*?)[ \t]*$", re.M)
 VERIFY_LINE = re.compile(r"^- デプロイの確かめ:[ \t]*(.*?)[ \t]*$", re.M)
 
@@ -73,9 +74,9 @@ def lint_errors(text):
         errors.append("`## 先に決めること` に `- D<n>: <決めたこと>` か `- なし（<理由>）` の行が無い")
     behaviors = list(dict.fromkeys(BEHAVIOR.findall(expected or "")))
     if expected is not None and not behaviors:
-        errors.append("`## 期待する動作` に `- B<n>: <動作>` の行が 1 つも無い")
+        errors.append("`## 期待する動作` に `- B<n>: <動作>` の行が 1 つも無い（中身が空の行は数えない）")
     if method is not None:
-        errors += [f"`## QA 方法` に {b} の行が無い（`- {b}: <確かめる方法>`）" for b in behaviors if b not in BEHAVIOR.findall(method)]
+        errors += [f"`## QA 方法` に {b} の行が無いか、中身が空（`- {b}: <確かめる方法>`）" for b in behaviors if b not in BEHAVIOR.findall(method)]
     if core.section(text, "物差し") is None:
         errors.append(OLD_FORMAT)
     elif core.section(text, "要件") is not None:
@@ -133,11 +134,13 @@ def cmd_approve(a):
     by, root, sha = ("human" if a.by else "advisor"), core.repo_root(d), ruler.agreement_sha(text)
 
     def record(s):
-        if not a.by and s.get("human_agreement_sha256") not in (None, sha):
-            raise RuntimeError("人が承認した合意の節が変わった。advisor は承認できない。人に示して返事を受けてから `--by human` で打つ")
+        human = s.get("human_agreement_sha256")
+        if not a.by and (human not in (None, sha) or (human is None and s.get("approved_by") == "human")):
+            raise RuntimeError("人が承認した合意の節が変わった（か、人が承認した記録に合意の節の sha が無い）。advisor は承認できない。人に示して返事を受けてから `--by human` で打つ")
+        merged = s.get("phase") in ("merged", "blocked") and s.get("merged") and (s.get("ruler") or {}).get("at", 0) <= s["merged"].get("at", 0)
         for k in ("green", "blocked", "done_at"):
             s.pop(k, None)
-        s.update(phase="building", approved_at=time.time(), approved_by=by, agreement_sha256=sha, start=core.head_of(root), reviews=[])
+        s.update(phase="merged" if merged else "building", approved_at=time.time(), approved_by=by, agreement_sha256=sha, start=core.head_of(root), reviews=[])
         if a.by:  # 人が合意した事実は、advisor が承認し直しても残す（advisor が合意の節を変えて通る抜け道を塞ぐ）
             s["human_agreement_sha256"] = sha
     try:
@@ -162,6 +165,7 @@ def load_building(d, phases=("building",)):
 def cmd_lock(a):
     d = a.dir
     s, errors = load_building(d, ("building", "merged"))
+    errors = errors or lint_errors(read_spec(d))
     p = ruler.parse(read_spec(d)) if not errors else None
     rec = None
     if not errors:
@@ -405,11 +409,14 @@ def deploy_state(root, names, branch):
 
 
 def qa_satisfied(d, merged_at):
-    """qa.md（今回のマージより新しいもの）の `- B<n>: 満たす` の B<n> の集合。"""
+    """qa.md（今回のマージより新しいもの）で、行が全部「満たす」（か「満たす — <結果>」）の B<n> の集合。同じ番号に別の行（満たさない・一部・写し残し）があれば数えない。"""
     f = d / "qa.md"
     if not f.is_file() or f.stat().st_mtime <= merged_at:
         return set()
-    return set(SATISFIED.findall(f.read_text(encoding="utf-8")))
+    rows = {}
+    for b, rest in QA_MD_LINE.findall(f.read_text(encoding="utf-8")):
+        rows.setdefault(b, []).append(bool(SATISFIED.fullmatch(rest)))
+    return {b for b, oks in rows.items() if all(oks)}
 
 
 def cmd_qa(a):
@@ -449,7 +456,7 @@ def cmd_qa(a):
         satisfied = qa_satisfied(d, s["merged"].get("at") or 0)
         remaining = [b for b in behaviors if b in failed or b not in satisfied]
         if remaining:
-            errors.append(f"期待する動作 {'・'.join(remaining)} がまだ QA で確かめられていない（`{d}/qa.md` の `- B<n>: 満たす` の行が無いか、QA のコマンドが落ちた）。"
+            errors.append(f"期待する動作 {'・'.join(remaining)} がまだ QA で確かめられていない（`{d}/qa.md` の `- B<n>: 満たす`（後ろは ` — <結果>` だけ。同じ番号に別の行があれば数えない）が無いか、QA のコマンドが落ちた）。"
                           f"次の PR に進む: 残りの要件と受入テストを書いて `autopilot.py lock {d}`")
     snap = {}
 

@@ -61,10 +61,10 @@ def test_state_json_stays_when_the_branch_moves_to_a_new_one_after_the_merge_and
     assert answer["decision"] == "block" and f"autopilot.py qa {d}" in answer["reason"] and f"autopilot.py lock {d}" in answer["reason"]
 
 
-def test_qa_md_line_that_continues_the_satisfied_word_with_more_words_does_not_count(repo, tmp_path):
+def test_qa_md_counts_only_a_satisfied_line_that_ends_or_continues_with_a_dash_and_the_result(repo, tmp_path):
     d, _ = merged_qa(repo, tmp_path)
     write_qa(d, "- B1: 満たす\n- B2: 満たすとは言えない\n", time.time() + 100)
     r = run(repo, "qa", str(d))
     assert r.returncode == 1 and "B2" in out(r), out(r)
-    write_qa(d, "- B1: 満たす（理由: 保存された）\n- B2: 満たす。確かめた\n", time.time() + 200)
+    write_qa(d, "- B1: 満たす — 保存された\n- B2: 満たす\n", time.time() + 200)
     assert run(repo, "qa", str(d)).returncode == 0

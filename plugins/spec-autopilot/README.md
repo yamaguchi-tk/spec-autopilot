@@ -30,7 +30,7 @@
 
 ## 前提と制限
 
-- Python 3.9 以上が要ります（標準ライブラリだけ）。git と、PR の CI とマージに使う `gh` も要ります
+- Python 3.9 以上が要ります（標準ライブラリだけ）。git（2.36 以上。取り込みの解決を見る `git log --remerge-diff` を使う。古い git では守るファイルの検査が「読めない」で止まる）と、PR の CI とマージに使う `gh` も要ります
 - 想定する脅威は事故と手抜き。state.json・spec.md・advisor.md・qa.md を agent が意図して書き換える攻撃は考えない
 - `approve --by human` は、UserPromptSubmit hook の記録の時刻が spec.md の最後の変更より後かだけを見る。人に示して返事を受けてから打つ
 - 字数の上限は `tests/context-budget.json`。設計の ADR は `docs/adr/2026-12-16-agree-on-goal-only.md`

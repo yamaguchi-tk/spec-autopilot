@@ -141,6 +141,8 @@ def lock(d, s, p):
     errors = [f"守る: {g} に当たるファイルが HEAD に 1 つも無い（受入テストを commit するか、glob を直す）" for g in p["guard"] if not any(hits([g], f) for f in tracked)]
     errors += [f"守るファイル {f} に commit していない変更がある。commit してから lock する" for f in dirty]
     known = set(((prev or {}).get("commands") or {}).values())
+    if prev and s["phase"] == "merged" and any(tracked.get(f) != h for f, h in prev["files"].items()):
+        known = set()  # 次の PR で、前の lock の守るファイルの中身を変えたときは、同じコマンドでも落ちることを確かめ直す
     before = core.snapshot(root)
     for rid, (cmd, prior) in p["commands"].items():
         if prior or cmd in known:
@@ -196,30 +198,36 @@ def acceptance_errors(root, commands):
 
 
 def default_branch(root):
-    """既定のブランチの ref（origin/HEAD、無ければ main）。読めなければ None。"""
-    for args in (("symbolic-ref", "-q", "refs/remotes/origin/HEAD"), ("rev-parse", "--verify", "-q", "refs/heads/main")):
-        r = core.git(root, *args)
-        if r.returncode == 0 and r.stdout.strip():
-            return r.stdout.strip()
+    """既定のブランチの ref（origin/HEAD、無ければ origin/main、無ければ手元の main）。読めなければ None。"""
+    r = core.git(root, "symbolic-ref", "-q", "refs/remotes/origin/HEAD")
+    if r.returncode == 0 and r.stdout.strip():
+        return r.stdout.strip()
+    for ref in ("refs/remotes/origin/main", "refs/heads/main"):
+        if core.git(root, "rev-parse", "--verify", "-q", ref).returncode == 0:
+            return ref
     return None
+
+
+def merged_base(root, tip):
+    """tip が既定のブランチの上に無い（own の commit がある）とき、その既定のブランチの ref。tip が既定のブランチの上にあるか、読めなければ None。"""
+    base = default_branch(root)
+    return base if base and core.git(root, "merge-base", "--is-ancestor", tip, base).returncode != 0 else None
 
 
 def own_files(root, start, tip):
     """この spec の commit が変えたファイル。起点から tip までの commit のうち、既定のブランチから届く commit（取り込んだ分、rebase で先に入った分）を除く。
     横のブランチを切って merge --no-ff で取り込んだ commit は既定のブランチから届かないので数える。tip が既定のブランチの上にあるときは除かない。
-    merge commit は、どの親とも中身が違うファイル（解決で書き換えたもの。--cc）だけを数える。親の片方をそのまま取り込んだ分は数えない。"""
-    base = default_branch(root)
-    exclude = []
-    if base and core.git(root, "merge-base", "--is-ancestor", tip, base).returncode != 0:
-        exclude = ["--not", base]
-    return sorted(set(core.git_lines(root, "log", "--cc", "--name-only", "--format=", f"{start}..{tip}", *exclude)))
+    merge commit は、git が自動でまとめた結果との差（--remerge-diff。解決で書き換えたもの。片方の親を採った解決も含み、衝突の無い自動マージは含まない）だけを数える。git 2.36 以上が要り、古い git は RuntimeError になる。"""
+    base = merged_base(root, tip)
+    return sorted(set(core.git_lines(root, "log", "--remerge-diff", "--name-only", "--format=", f"{start}..{tip}", *(["--not", base] if base else []))))
 
 
 def escape_errors(root, start, tip, allowed):
     """この spec の commit が起点（start）から tip までに変えたファイルごとに、逃げ道の文字列の件数を比べ、増えていれば ERROR。"""
     try:
         files = [f for f in own_files(root, start, tip) if not core.SPEC_DOCS.search(f) and not hits(allowed, f)]
-        blobs = read_blobs(root, [f"{tip}:{f}" for f in files] + [f"{start}:{f}" for f in files])
+        base = merged_base(root, tip)  # 既定のブランチが足した逃げ道は、この spec が足したものと数えない（衝突の解決で採ったときも）
+        blobs = read_blobs(root, [f"{tip}:{f}" for f in files] + [f"{start}:{f}" for f in files] + ([f"{base}:{f}" for f in files] if base else []))
     except (RuntimeError, ValueError, IndexError) as e:
         return [f"逃げ道の形を数えるために git でファイルを読めない（{e}）"]
     text = lambda b: (b or b"").decode("utf-8", errors="replace")  # noqa: E731
@@ -228,9 +236,10 @@ def escape_errors(root, start, tip, allowed):
         if blobs[f"{tip}:{f}"] is None:
             continue
         new, old = text(blobs[f"{tip}:{f}"]), text(blobs[f"{start}:{f}"])
-        old_lines = set(old.splitlines())
+        theirs = text(blobs[f"{base}:{f}"]) if base else ""
+        old_lines = set(old.splitlines()) | set(theirs.splitlines())
         for word, pattern in ESCAPES.items():
-            n0, n1 = len(pattern.findall(old)), len(pattern.findall(new))
+            n0, n1 = max(len(pattern.findall(old)), len(pattern.findall(theirs))), len(pattern.findall(new))
             if n1 <= n0:
                 continue
             rows = [(i, line) for i, line in enumerate(new.splitlines(), 1) if pattern.search(line)]
