@@ -79,7 +79,7 @@
 
 ## 影響範囲
 - 変える: plugins/spec-autopilot/scripts/autopilot.py（cmd_lint・cmd_approve。lock も読む lint_errors には足さない）
-- 変える: plugins/spec-autopilot/templates/spec.md、commands/autopilot.md、commands/spec.md、agents/fable-advisor.md、README.md
+- 変える: plugins/spec-autopilot/templates/spec.md、commands/autopilot.md、agents/fable-advisor.md、README.md
 - 変える: plugins/spec-autopilot/tests/test_min_fixtures.py・test_goal_loop.py などの見本の spec（人の作業の行を足す。確かめることは変えない）
 - 変える: plugins/spec-autopilot/commands/setup.md（2 回打つと無視の設定が重なる。前の spec の QA で見つかった軽い問題）
 - 新規: plugins/spec-autopilot/tests/test_human_work.py

@@ -43,6 +43,7 @@ QA_LINE = re.compile(r"^- QA(?: (B\d+))?:[ \t]*`([^`]+)`", re.M)
 QA_MD_LINE = re.compile(r"^- (B\d+):(.*)$", re.M)
 SATISFIED = re.compile(r"[ \t]*満たす(?:[ \t]+—[ \t]*\S.*)?[ \t]*")  # `- B<n>: 満たす` か `- B<n>: 満たす — <結果>`
 LAUNCH_LINE = re.compile(r"^- デプロイの起動:[ \t]*(.*?)[ \t]*$", re.M)
+HUMAN_LINE = re.compile(r"^- 人の作業:[ \t]*(?!なし[ \t]*(?:[（(][ \t\u3000]*[）)])?[ \t]*$)\S", re.M)
 VERIFY_LINE = re.compile(r"^- デプロイの確かめ:[ \t]*(.*?)[ \t]*$", re.M)
 
 
@@ -102,9 +103,16 @@ def old_format(text):
     return core.section(text, "物差し") is None
 
 
+def human_work_errors(text):
+    """人の作業の行が無い spec の ERROR。lint と approve だけが見る（承認済みで進行中の spec は止めない）。"""
+    if HUMAN_LINE.search(core.section(text, "自走の範囲") or ""):
+        return []
+    return ["`## 自走の範囲` に `- 人の作業: <人にしかできない作業と許可>` か `- 人の作業: なし（<理由>）` の行が無いか、中身か理由が空。QA の入口・ログイン・権限を試してから書く"]
+
+
 def cmd_lint(a):
     text = read_spec(a.dir)
-    errors = lint_errors(text)
+    errors = lint_errors(text) + human_work_errors(text)
     if errors:
         return fail(errors)
     print("OK: spec.md の節と物差しの行がそろっている")
@@ -130,7 +138,7 @@ def human_error(d):
 def cmd_approve(a):
     d = a.dir
     text = read_spec(d)
-    errors = lint_errors(text)
+    errors = lint_errors(text) + human_work_errors(text)
     if not errors and not (a.by or a.by_advisor):
         errors = ["承認は `--by human`（人の発言の後）か `--by-advisor`（advisor.md の `承認: 可`）で打つ"]
     if not errors:

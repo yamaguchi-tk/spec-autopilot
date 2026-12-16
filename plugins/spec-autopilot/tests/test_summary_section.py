@@ -17,7 +17,7 @@ NAMES = ("できあがるもの", "できないこと", "例")
 SUMMARY = {"できあがるもの": "要点の節が入った spec", "できないこと": "文の質の判定", "例": "空の行は lint が止める"}
 AGREE = "## 課題\n今は足せない。\n\n## 期待する動作\n- B1: 動作 B1\n\n## QA 方法\n- B1: 手順 B1\n\n## 先に決めること\n- なし（保存先も公開する名前も作らない）\n\n"
 RULER = "- R1: なし（目で見る）\n- 守る: tests/accept_r*.py\n- 逃げ道の許可: なし\n"
-SCOPE = "- 範囲: マージまで\n- QA の環境: 手元の一時の repo\n- QA の書き込み先: なし\n"
+SCOPE = "- 範囲: マージまで\n- QA の環境: 手元の一時の repo\n- QA の書き込み先: なし\n- 人の作業: なし（手元だけで確かめる）\n"
 
 
 def summary_lines(values=None):
@@ -87,7 +87,7 @@ def test_r2_a_summary_line_outside_the_summary_section_does_not_count(repo):
 
 def test_r3_lint_prints_the_three_summary_lines_and_the_scope_body_after_ok_without_comments(repo):
     scope = ("- 範囲: マージまで\n<!-- 一行コメントXYZ -->\n- QA の環境: 手元の一時の repo\n"
-             "<!-- 複数行の\nコメントPQR -->\n- QA の書き込み先: なし\n")
+             "<!-- 複数行の\nコメントPQR -->\n- QA の書き込み先: なし\n- 人の作業: なし（手元だけで確かめる）\n")
     d = make_spec(repo, text=good().replace("## 自走の範囲\n" + SCOPE, "## 自走の範囲\n" + scope))
     r = run(repo, "lint", str(d))
     assert r.returncode == 0, out(r)
@@ -109,8 +109,8 @@ def test_r4_template_has_the_summary_section_between_the_adr_line_and_the_purpos
     assert adr.start() < summary.start() < purpose.start()
     body = text[summary.end():purpose.start()]
     assert re.findall(r"^- ([^:\n]+):", re.sub(r"<!--.*?-->", "", body, flags=re.S), re.M) == list(NAMES)
-    # 雛形の 3 行を埋めた spec を lint が通す（名前が lint の求める名前と同じ）
-    filled = re.sub(r"^(- (?:%s):).*$" % "|".join(NAMES), r"\1 x", text, flags=re.M)
+    # 雛形の 3 行と人の作業を埋めた spec を lint が通す（名前が lint の求める名前と同じ）
+    filled = re.sub(r"^(- (?:%s):).*$" % "|".join((*NAMES, "人の作業")), r"\1 x", text, flags=re.M)
     d = make_spec(repo, text=filled)
     r = run(repo, "lint", str(d))
     assert r.returncode == 0, out(r)

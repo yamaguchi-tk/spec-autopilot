@@ -89,7 +89,7 @@ def goal_spec(scope=SCOPE_MERGE, behaviors=("B1", "B2"), qa_cmds=None, plain_qa=
         f"## 先に決めること\n{decisions}\n"
         "## 要件\n- R1: 要件 R1\n- R2: 要件 R2\n\n"
         f"## 物差し\n{ruler}\n"
-        f"## 自走の範囲\n- 範囲: {scope}\n{area}"
+        f"## 自走の範囲\n- 範囲: {scope}\n- 人の作業: なし（手元だけで確かめる）\n{area}"
     )
 
 
