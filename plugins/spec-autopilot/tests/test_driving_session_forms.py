@@ -103,3 +103,17 @@ def test_the_session_is_told_to_finish_only_when_it_will_be_stopped(repo):
     assert "通るまで終えない" in start_text(repo, SESSION)
     edit_state(d, session=None)
     assert "通るまで終えない" in start_text(repo, OTHER)
+
+
+def test_the_session_that_merges_a_done_spec_again_takes_over(repo):
+    d = green(repo)
+    edit_state(d, phase="done")
+    r = by(repo, OTHER, "merge", str(d))
+    assert (state(d)["phase"], state(d)["session"]) == ("merged", OTHER), out(r)
+
+
+def test_a_spec_whose_progress_cannot_be_read_is_still_shown_as_another_sessions(repo):
+    edit_state(approved(repo), green=[])
+    edit_state(approved(repo, name="2026-01-02-broken"), green=["x"])
+    text = start_text(repo, OTHER)
+    assert "状態を読めなかった" in text and text.count("別の会話が進めている") == 2
