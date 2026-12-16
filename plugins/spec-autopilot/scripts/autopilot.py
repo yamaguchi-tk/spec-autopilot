@@ -31,7 +31,8 @@ import core  # noqa: E402
 import ruler  # noqa: E402
 
 SECTIONS = ruler.AGREEMENT + ("要件", "物差し")
-BEHAVIOR = re.compile(r"^- (B\d+):[ \t]*\S", re.M)
+BEHAVIOR = re.compile(r"^- (B\d+):", re.M)
+FILLED = re.compile(r"^- (B\d+):[ \t]*\S", re.M)
 DECISION = re.compile(r"^- (?:D\d+:[ \t]*\S|なし（[^）\s][^）]*）)", re.M)
 OLD_FORMAT = "`## 物差し` の節が無い spec は 0.1.x の形。0.1.55 の tag で終えるか、新しい形で書き直す（plugin を v0.1.55 の tag から入れ直すと 0.1.x の spec を終えられる）"
 SUMMARY_NAMES = ("できあがるもの", "できないこと", "例")
@@ -74,16 +75,22 @@ def lint_errors(text):
         errors.append("`## 先に決めること` に `- D<n>: <決めたこと>` か `- なし（<理由>）` の行が無い")
     behaviors = list(dict.fromkeys(BEHAVIOR.findall(expected or "")))
     if expected is not None and not behaviors:
-        errors.append("`## 期待する動作` に `- B<n>: <動作>` の行が 1 つも無い（中身が空の行は数えない）")
+        errors.append("`## 期待する動作` に `- B<n>: <動作>` の行が 1 つも無い")
+    errors += [f"`## 期待する動作` の {b} の中身が空（`- {b}: <動作>` を 1 行で書く）" for b in behaviors if b not in FILLED.findall(expected)]
     if method is not None:
-        errors += [f"`## QA 方法` に {b} の行が無いか、中身が空（`- {b}: <確かめる方法>`）" for b in behaviors if b not in BEHAVIOR.findall(method)]
+        errors += [f"`## QA 方法` に {b} の行が無いか、中身が空（`- {b}: <確かめる方法>`）" for b in behaviors if b not in FILLED.findall(method)]
     if core.section(text, "物差し") is None:
         errors.append(OLD_FORMAT)
-    elif core.section(text, "要件") is not None:
-        rows = set(ruler.ROW_LINE.findall(core.section(text, "物差し")))
-        errors += [f"`## 物差し` に {rid} の行が無い（`- {rid}: \\`<受入テストのコマンド>\\`` か `- {rid}: なし（<理由>）`）"
-                   for rid in dict.fromkeys(ruler.ROW_LINE.findall(core.section(text, "要件"))) if rid not in rows]
+    else:
+        errors += row_errors(text)
     return errors
+
+
+def row_errors(text):
+    """物差しの行が無い要件の ERROR。要件は承認の後も書き換えるので、check も見る。"""
+    rows = set(ruler.ROW_LINE.findall(core.section(text, "物差し") or ""))
+    return [f"`## 物差し` に {rid} の行が無い（`- {rid}: \\`<受入テストのコマンド>\\`` か `- {rid}: なし（<理由>）`）"
+            for rid in dict.fromkeys(ruler.ROW_LINE.findall(core.section(text, "要件") or "")) if rid not in rows]
 
 
 def scope_of(text):
@@ -252,7 +259,7 @@ def check_errors(d, s, p):
     if err := ruler.agreement_error(d, s):
         return [err], None, False
     rec, commands = s.get("ruler"), {rid: cmd for rid, (cmd, _) in p["commands"].items()}
-    errors = []
+    errors = row_errors(read_spec(d))
     try:
         tip = core.head_of(root)
     except RuntimeError as e:

@@ -259,3 +259,75 @@ def test_low2_lint_names_a_qa_method_line_with_no_content(repo):
     d = put_spec(repo, goal_spec().replace("- B2: 手順 B2\n", "- B2:   \n"))
     r = run(repo, "lint", str(d))
     assert r.returncode == 1 and "B2" in out(r) and "QA 方法" in out(r), out(r)
+
+
+# ---- 再評価の指摘（high 2・mid 3・low 1） ----
+
+def test_re_high1_check_stops_when_an_own_commit_renames_a_guarded_file_out_of_the_glob(repo):
+    d = shared_locked(repo, lambda t: t + "work の受入テスト\n")
+    (repo / "old").mkdir()
+    git(repo, "mv", SHARED, "old/kept.py")
+    git(repo, "commit", "-q", "-m", "守るファイルを glob の外へ改名する")
+    r = finish(repo, d)
+    assert r.returncode == 1 and SHARED in out(r) and "消えた" in out(r), out(r)
+
+
+@pytest.mark.parametrize("line", ["- B2:\n", "- B2:\n  - 再起動しても残る\n"])
+def test_re_high2_lint_and_approve_name_an_empty_behavior_next_to_a_filled_one(repo, line):
+    d = put_spec(repo, goal_spec().replace("- B2: 動作 B2\n", line).replace("- B2: 手順 B2\n", ""))
+    say(d)
+    for args in (("lint", str(d)), ("approve", str(d), "--by", "human")):
+        r = run(repo, *args)
+        assert r.returncode == 1 and "B2" in out(r), out(r)
+
+
+def noqa_locked(repo, text=LINES):
+    """lib.py（20 行）のある main から work を切って lock した状態。"""
+    commit(repo, {"lib.py": text}, "main の lib.py")
+    git(repo, "checkout", "-q", "-b", "work")
+    return locked(repo, text=goal_spec())
+
+
+def test_re_mid1_an_own_noqa_is_not_hidden_by_one_on_a_default_branch_that_was_not_merged_in(repo):
+    d = noqa_locked(repo)
+    commit(repo, {"lib.py": LINES.replace("line 1\n", "line 1  # noqa\n", 1)}, "work が noqa を足す")
+    on_main(repo, lambda: commit(repo, {"lib.py": LINES + "main  # noqa\n"}, "main も noqa を足す（取り込まない）"))
+    r = finish(repo, d)
+    assert r.returncode == 1 and "lib.py:1" in out(r), out(r)
+
+
+def test_re_low1_noqa_before_the_lock_and_one_merged_in_from_main_are_both_counted_as_not_added(repo):
+    commit(repo, {"lib.py": LINES}, "main の lib.py")
+    git(repo, "checkout", "-q", "-b", "work")
+    own = LINES.replace("line 1\n", "line 1  # noqa\n", 1)
+    commit(repo, {"lib.py": own}, "lock の前の noqa")
+    d = locked(repo, text=goal_spec())
+    commit(repo, {"lib.py": own.replace("line 10\n", "line ten\n")}, "lock の後に別の行を変える")
+    on_main(repo, lambda: commit(repo, {"lib.py": LINES + "main  # noqa\n"}, "main が noqa を足す"))
+    merge_main(repo)
+    r = finish(repo, d)
+    assert r.returncode == 0, out(r)
+
+
+def test_re_low1_one_more_own_noqa_after_the_merge_is_still_refused(repo):
+    d = noqa_locked(repo)
+    on_main(repo, lambda: commit(repo, {"lib.py": LINES + "main  # noqa\n"}, "main が noqa を足す"))
+    merge_main(repo)
+    commit(repo, {"lib.py": LINES.replace("line 3\n", "line 3  # noqa\n") + "main  # noqa\n"}, "work も足す")
+    r = finish(repo, d)
+    assert r.returncode == 1 and "lib.py:3" in out(r), out(r)
+
+
+def test_re_mid2_check_names_a_requirement_added_after_the_lock_without_a_ruler_row(repo):
+    d = locked(repo, text=goal_spec())
+    rewrite(d, lambda t: t.replace("- R2: 要件 R2\n", "- R2: 要件 R2\n- R9: 要件 R9\n"))
+    r = finish(repo, d)
+    assert r.returncode == 1 and "R9" in out(r), out(r)
+
+
+def test_re_mid3_lock_on_a_merged_spec_runs_a_known_command_again_when_the_requirement_was_rewritten(repo):
+    d = merged_goal(repo)
+    rewrite(d, lambda t: t.replace("要件 R1", "次の PR の要件", 1))
+    commit(repo, {"tests/accept_r1_more.py": "print('前から通る')\n"}, "守るファイルを足す")
+    r = run(repo, "lock", str(d))
+    assert r.returncode == 1 and "HEAD で通った" in out(r), out(r)

@@ -18,6 +18,7 @@ import core
 AGREEMENT = ("要点", "目的", "課題", "期待する動作", "QA 方法", "先に決めること", "自走の範囲")
 CMD_LINE = re.compile(r"^- (R\d+):[ \t]*`([^`]+)`(?:[ \t]*（(前から通る)）)?")
 ROW_LINE = re.compile(r"^- (R\d+):", re.M)
+REQ_LINE = re.compile(r"^- (R\d+):[ \t]*(.*?)[ \t]*$", re.M)
 GUARD_LINE = re.compile(r"^- 守る:[ \t]*(\S.*?)[ \t]*$", re.M)
 ESCAPE_LINE = re.compile(r"^- 逃げ道の許可:[ \t]*(\S.*?)[ \t]*$", re.M)
 ESCAPE_GLOB = re.compile(r"([^\s、（）]+)（")
@@ -141,11 +142,13 @@ def lock(d, s, p):
     errors = [f"守る: {g} に当たるファイルが HEAD に 1 つも無い（受入テストを commit するか、glob を直す）" for g in p["guard"] if not any(hits([g], f) for f in tracked)]
     errors += [f"守るファイル {f} に commit していない変更がある。commit してから lock する" for f in dirty]
     known = set(((prev or {}).get("commands") or {}).values())
-    if prev and s["phase"] == "merged" and any(tracked.get(f) != h for f, h in prev["files"].items()):
-        known = set()  # 次の PR で、前の lock の守るファイルの中身を変えたときは、同じコマンドでも落ちることを確かめ直す
+    rows = dict(REQ_LINE.findall(core.section((d / "spec.md").read_text(encoding="utf-8"), "要件") or ""))
+    rewritten = s["phase"] == "merged" and prev and any(tracked.get(f) != h for f, h in prev["files"].items())
     before = core.snapshot(root)
     for rid, (cmd, prior) in p["commands"].items():
-        if prior or cmd in known:
+        # 次の PR では、前の lock の守るファイルの中身か要件の文を変えたら、同じコマンドでも落ちることを確かめ直す
+        again = rewritten or (s["phase"] == "merged" and prev and (prev.get("requirements") or {}).get(rid) != rows.get(rid))
+        if prior or (cmd in known and not again):
             continue
         code, _ = core.execute(cmd, root)
         if code is None:
@@ -157,7 +160,7 @@ def lock(d, s, p):
     if errors:
         return errors, None
     return [], {"at": time.time(), "sha": before[0], "section_sha256": p["sha256"], "commands": {r: c for r, (c, _) in p["commands"].items()},
-                "globs": p["guard"], "escape": p["escape"], "files": tracked}
+                "globs": p["guard"], "escape": p["escape"], "files": tracked, "requirements": rows}
 
 
 def agreement_sha(text):
@@ -208,26 +211,29 @@ def default_branch(root):
     return None
 
 
-def merged_base(root, tip):
-    """tip が既定のブランチの上に無い（own の commit がある）とき、その既定のブランチの ref。tip が既定のブランチの上にあるか、読めなければ None。"""
+def taken_in(root, rev):
+    """rev が取り込んでいる、既定のブランチの最後の commit。rev が既定のブランチの上にあれば rev 自身。既定のブランチか共通の祖先が無ければ None。"""
     base = default_branch(root)
-    return base if base and core.git(root, "merge-base", "--is-ancestor", tip, base).returncode != 0 else None
+    return (core.git(root, "merge-base", rev, base).stdout.strip() or None) if base else None
 
 
 def own_files(root, start, tip):
     """この spec の commit が変えたファイル。起点から tip までの commit のうち、既定のブランチから届く commit（取り込んだ分、rebase で先に入った分）を除く。
     横のブランチを切って merge --no-ff で取り込んだ commit は既定のブランチから届かないので数える。tip が既定のブランチの上にあるときは除かない。
-    merge commit は、git が自動でまとめた結果との差（--remerge-diff。解決で書き換えたもの。片方の親を採った解決も含み、衝突の無い自動マージは含まない）だけを数える。git 2.36 以上が要り、古い git は RuntimeError になる。"""
-    base = merged_base(root, tip)
-    return sorted(set(core.git_lines(root, "log", "--remerge-diff", "--name-only", "--format=", f"{start}..{tip}", *(["--not", base] if base else []))))
+    merge commit は、git が自動でまとめた結果との差（--remerge-diff。解決で書き換えたもの。片方の親を採った解決も含み、衝突の無い自動マージは含まない）だけを数える。改名は元と先の両方を数える。git 2.36 以上が要り、古い git は RuntimeError になる。"""
+    base = taken_in(root, tip)
+    exclude = ["--not", base] if base and base != core.git(root, "rev-parse", tip).stdout.strip() else []
+    return sorted(set(core.git_lines(root, "log", "--remerge-diff", "--no-renames", "--name-only", "--format=", f"{start}..{tip}", *exclude)))
 
 
 def escape_errors(root, start, tip, allowed):
     """この spec の commit が起点（start）から tip までに変えたファイルごとに、逃げ道の文字列の件数を比べ、増えていれば ERROR。"""
     try:
         files = [f for f in own_files(root, start, tip) if not core.SPEC_DOCS.search(f) and not hits(allowed, f)]
-        base = merged_base(root, tip)  # 既定のブランチが足した逃げ道は、この spec が足したものと数えない（衝突の解決で採ったときも）
-        blobs = read_blobs(root, [f"{tip}:{f}" for f in files] + [f"{start}:{f}" for f in files] + ([f"{base}:{f}" for f in files] if base else []))
+        was, now = taken_in(root, start), taken_in(root, tip)  # 起点の後に取り込んだ既定のブランチの分（was から now まで）が足した逃げ道は、この spec が足したものと数えない
+        if now == tip:  # 既定のブランチの上で作業している。取り込みと自分の commit を分けられないので、全部自分の分として数える
+            was = now = None
+        blobs = read_blobs(root, [f"{rev}:{f}" for rev in dict.fromkeys((tip, start, was, now)) if rev for f in files])
     except (RuntimeError, ValueError, IndexError) as e:
         return [f"逃げ道の形を数えるために git でファイルを読めない（{e}）"]
     text = lambda b: (b or b"").decode("utf-8", errors="replace")  # noqa: E731
@@ -236,10 +242,11 @@ def escape_errors(root, start, tip, allowed):
         if blobs[f"{tip}:{f}"] is None:
             continue
         new, old = text(blobs[f"{tip}:{f}"]), text(blobs[f"{start}:{f}"])
-        theirs = text(blobs[f"{base}:{f}"]) if base else ""
+        before, theirs = (text(blobs.get(f"{rev}:{f}")) for rev in (was, now))
         old_lines = set(old.splitlines()) | set(theirs.splitlines())
         for word, pattern in ESCAPES.items():
-            n0, n1 = max(len(pattern.findall(old)), len(pattern.findall(theirs))), len(pattern.findall(new))
+            n0 = len(pattern.findall(old)) + max(0, len(pattern.findall(theirs)) - len(pattern.findall(before)))
+            n1 = len(pattern.findall(new))
             if n1 <= n0:
                 continue
             rows = [(i, line) for i, line in enumerate(new.splitlines(), 1) if pattern.search(line)]
