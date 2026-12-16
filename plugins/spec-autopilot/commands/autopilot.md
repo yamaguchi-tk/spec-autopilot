@@ -46,4 +46,4 @@ autopilot-implementer に、「## 物差し」のコマンドが回すテスト�
 
 ## 7. 再開
 
-人に戻した後に返事を受けたら、合意の節が同じなら `CLI resume <dir>`（承認・lock・評価の記録を残して続きから進む）。合意の節を変えるなら、直して示し、承認し直す。状態は state.json が正本（SessionStart が今の状態を出す）。lock・評価・check・qa のどこまで済んだかはそこから続ける。
+人に戻した後に返事を受けたら、合意の節が同じなら `CLI resume <dir>`（承認・lock・評価の記録を残して続きから進む）。合意の節を変えるなら、直して示し、承認し直す。状態は state.json が正本（SessionStart が今の状態を出す）。lock・評価・check・qa のどこまで済んだかはそこから続ける。別の会話が進めていた spec を続けるときは、先に `CLI check <dir>`（マージ済みなら `CLI qa <dir>`）を打って引き継ぐ（打つまで Stop hook はこの会話を止めない）。

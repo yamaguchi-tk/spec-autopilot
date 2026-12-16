@@ -3,8 +3,8 @@ import json
 
 import pytest
 
-from test_driving_session import OTHER, by, stopped
-from test_min_fixtures import SESSION, approved, commit, edit_state, green, make_spec, out, repo, run  # repo は fixture
+from test_driving_session import OTHER, by, hook, start_text, stopped
+from test_min_fixtures import SESSION, approved, commit, edit_state, green, locked, make_spec, out, repo, run, say, state  # repo は fixture
 
 
 @pytest.mark.parametrize("session", [5, ["s1"], {"id": "s1"}, "", "../../etc"])
@@ -42,3 +42,64 @@ def test_the_session_is_recorded_when_the_command_starts(repo):
     commit(repo, {"tests/accept_r1.py": accept}, "state.json を写すテスト")
     by(repo, OTHER, "lock", str(d))
     assert json.loads(seen.read_text(encoding="utf-8"))["session"] == OTHER
+
+
+@pytest.mark.parametrize("args", [("approve", "--by", "human"), ("block", "--reason", "x")], ids=lambda a: a[0])
+def test_every_writing_command_takes_over(repo, args):
+    d = locked(repo)
+    say(d, session=OTHER)
+    r = by(repo, OTHER, args[0], str(d), *args[1:])
+    assert r.returncode == 0, out(r)
+    assert state(d)["session"] == OTHER
+
+
+def test_the_session_that_resumes_takes_over(repo):
+    d = locked(repo)
+    assert run(repo, "block", str(d), "--reason", "x").returncode == 0
+    say(d, offset=60, session=OTHER)
+    edit_state(d, blocked={"reason": "x", "at": (d / "spec.md").stat().st_mtime + 30})
+    r = by(repo, OTHER, "resume", str(d))
+    assert r.returncode == 0, out(r)
+    assert stopped(repo, OTHER) and hook(repo, "stop.py", SESSION) is None
+
+
+def test_the_session_that_reopens_a_done_spec_takes_over(repo):
+    d = locked(repo)
+    edit_state(d, phase="done")
+    say(d, session=OTHER)
+    r = by(repo, OTHER, "approve", str(d), "--by", "human")
+    assert (state(d)["phase"], state(d)["session"]) == ("building", OTHER), out(r)
+
+
+def test_a_refused_command_does_not_rewrite_a_done_spec(repo):
+    d = locked(repo)
+    edit_state(d, phase="done")
+    before = (d / "state.json").read_bytes()
+    assert by(repo, OTHER, "qa", str(d)).returncode == 1
+    assert (d / "state.json").read_bytes() == before
+
+
+def test_another_session_sees_how_far_the_spec_went(repo):
+    d = green(repo)
+    text = start_text(repo, OTHER)
+    assert "別の会話が進めている" in text and "lock=済、評価=済、check=通った" in text
+    assert run(repo, "merge", str(d)).returncode == 0
+    text = start_text(repo, OTHER)
+    assert "別の会話が進めている" in text and "マージ済み" in text
+    assert "別の会話が進めている" not in start_text(repo, SESSION)
+
+
+def test_the_spec_of_this_session_is_shown_first(repo):
+    for i in range(9):
+        edit_state(approved(repo, name=f"2026-01-01-other-{i}"), session=OTHER)
+    approved(repo, name="2026-02-02-mine")
+    text = start_text(repo, SESSION)
+    assert "2026-02-02-mine" in text and text.index("2026-02-02-mine") < text.index("2026-01-01-other-0")
+
+
+def test_the_session_is_told_to_finish_only_when_it_will_be_stopped(repo):
+    d = approved(repo)
+    assert "通るまで終えない" not in start_text(repo, OTHER)
+    assert "通るまで終えない" in start_text(repo, SESSION)
+    edit_state(d, session=None)
+    assert "通るまで終えない" in start_text(repo, OTHER)

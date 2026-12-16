@@ -705,10 +705,11 @@ def cmd_runs(a):
 
 
 def drive(d):
-    """命令を打った会話を、spec を進めている会話として state.json に残す（Stop hook はこの会話だけを止める）。同じ会話・使えない ID・state.json が無いときは書かない。"""
+    """命令を打った会話を、spec を進めている会話として state.json に残す（Stop hook はこの会話だけを止める）。同じ会話・使えない ID・state.json が無いとき・終わった spec には書かない。"""
     session = os.environ.get("CLAUDE_CODE_SESSION_ID")
     try:
-        if core.prompt_file(session) and (d / "state.json").is_file() and core.load_state(d).get("session") != session:
+        s = core.load_state(d)
+        if core.prompt_file(session) and s.get("phase") in ("building", "merged", "blocked") and s.get("session") != session:
             core.update(d, lambda s: s.update(session=session))
     except (OSError, ValueError) as e:
         print(f"NOTE: 進めている会話を state.json に書けなかった（{type(e).__name__}: {e}）")
@@ -739,7 +740,7 @@ def main(argv=None):
     except (OSError, ValueError) as e:
         return fail([f"{type(e).__name__}: {e}"])
     finally:
-        if a.cmd == "approve":  # 初めての承認は、state.json ができてから残す
+        if a.cmd == "approve":  # 初めての承認と、終わった spec の承認し直しは、承認の後に残す
             drive(a.dir)
 
 
