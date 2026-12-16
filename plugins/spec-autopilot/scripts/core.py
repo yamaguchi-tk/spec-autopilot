@@ -197,7 +197,7 @@ ONGOING = ("building", "merged", "blocked")
 
 
 def specs_file(session):
-    """会話ごとの、命令を打った spec のディレクトリの記録（1 行 1 つ。autopilot.py が書き、UserPromptSubmit hook が、会話の作業場所によらずに spec を見つけるために読む）。"""
+    """会話ごとの、命令を打った spec のディレクトリの記録（1 行に JSON の文字列 1 つ。autopilot.py が書き、UserPromptSubmit hook が、会話の作業場所によらずに spec を見つけるために読む）。"""
     f = prompt_file(session)
     return f and f.with_name(f"{session}.specs")
 

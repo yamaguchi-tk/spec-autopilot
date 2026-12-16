@@ -176,6 +176,7 @@ def cmd_approve(a):
     if errors:
         return fail(errors)
     by, root, sha = ("human" if a.by else "advisor"), core.repo_root(d), ruler.agreement_sha(text)
+    snap = {}
 
     def record(s):
         human = s.get("human_agreement_sha256")
@@ -185,14 +186,16 @@ def cmd_approve(a):
         for k in ("green", "blocked", "done_at"):
             s.pop(k, None)
         start_driving(s)
+        snap["previous"] = s.get("approved_at")
         s.update(phase="merged" if merged else "building", approved_at=time.time(), approved_by=by, agreement_sha256=sha, start=core.head_of(root), reviews=[])
         if a.by:  # 人が合意した事実は、advisor が承認し直しても残す（advisor が合意の節を変えて通る抜け道を塞ぐ）
             s["human_agreement_sha256"] = sha
+        snap["state"] = dict(s)
     try:
         core.update(d, record)
     except RuntimeError as e:
         return fail([str(e)])
-    core.log("approve", d, core.load_state(d), by=by)
+    core.log("approve", d, snap["state"], by=by, previous=snap["previous"])
     print(f"承認を記録した（{by}）。受入テストを commit したら `autopilot.py lock {d}` を打つ")
     return 0
 
@@ -643,7 +646,7 @@ def read_runs(root):
     if not f.exists():
         return None, 0
     rows, skipped = [], 0
-    for line in f.read_text(encoding="utf-8", errors="replace").splitlines():
+    for line in f.read_text(encoding="utf-8", errors="replace").split("\n"):
         if not line.strip():
             continue
         try:
@@ -691,10 +694,11 @@ def spec_report(rows):
 
 
 def spoken(rows):
-    """承認の後の人の発言の数。前の版で承認した分（approve の行が無い）は数が欠けるので、そう断る。"""
+    """承認の後の人の発言の数。前の版で承認した分（approve の行が無い。行が 1 つも無いものは、次の承認の行の previous でわかる）は数が欠けるので、そう断る。"""
     n = sum(r["kind"] == "prompt" for r in rows)
-    recorded = [any(r["kind"] == "approve" for r in rs) for rs in by_approval(rows).values()]
-    return str(n) if all(recorded) else f"{n} 以上" if n or any(recorded) else "記録なし"
+    recorded = {r["approved_at"] for r in rows if r["kind"] == "approve"}
+    approvals = {r["approved_at"] for r in rows} | {r["previous"] for r in rows if _num(r.get("previous"))}
+    return str(n) if approvals <= recorded else f"{n} 以上" if n or recorded else "記録なし"
 
 
 def budget_of(name, rows, root):
@@ -752,11 +756,12 @@ def remember(d):
     if not f:
         return
     try:
-        line = f"{Path(d).resolve()}\n"
-        if not f.is_file() or line not in f.read_text(encoding="utf-8").splitlines(keepends=True):
+        line = json.dumps(str(Path(d).resolve()))
+        text = f.read_text(encoding="utf-8", errors="replace") if f.exists() else ""
+        if line not in text.split("\n"):
             f.parent.mkdir(parents=True, exist_ok=True)
             with f.open("a", encoding="utf-8") as fh:
-                fh.write(line)
+                fh.write(("" if not text or text.endswith("\n") else "\n") + line + "\n")
     except (OSError, ValueError) as e:
         print(f"NOTE: 進めている spec の場所を残せなかった（{type(e).__name__}: {e}）。人の発言の数に入らない")
 

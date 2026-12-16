@@ -31,12 +31,13 @@ def by_human(prompt):
 def count(core, payload):
     """この会話が進めている、承認済みで終わっていない spec ごとに 1 行残す。state.json には書かない（Stop hook が、進展が無いかを中身で見る）。"""
     f = core.specs_file(payload["session_id"])
-    for line in dict.fromkeys(f.read_text(encoding="utf-8").splitlines()) if f.is_file() else ():
+    for line in dict.fromkeys(f.read_text(encoding="utf-8", errors="replace").split("\n")) if f.is_file() else ():
         try:
-            s = core.load_state(line)
+            d = json.loads(line)
+            s = core.load_state(d)
             if s.get("phase") in core.ONGOING and s.get("session") == payload["session_id"]:
-                core.log("prompt", line, s)
-        except Exception:  # noqa: BLE001（読めない spec が、ほかの spec を隠さない）
+                core.log("prompt", d, s)
+        except Exception:  # noqa: BLE001（空・壊れた行と、読めない spec が、ほかの spec を隠さない）
             continue
 
 

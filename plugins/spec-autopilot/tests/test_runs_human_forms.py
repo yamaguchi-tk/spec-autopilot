@@ -3,7 +3,9 @@ import os
 import subprocess
 from pathlib import Path
 
-from test_min_fixtures import SESSION, approved, locked, repo, run, runs, say, state  # repo は fixture
+import pytest
+
+from test_min_fixtures import SESSION, approve, approved, edit_state, locked, repo, run, runs, say, state  # repo は fixture
 from test_runs_human import OTHER, prompt
 from test_runs_report import BASE, add_spec, has, line_of, nm, report, row, write
 
@@ -79,3 +81,45 @@ def test_saying_something_before_any_command_is_not_an_error(repo):
     say(approved(repo))
     prompt(repo, session="never-ran-a-command")
     assert runs("prompt") == []
+
+
+def test_an_older_approval_that_left_no_row_is_not_hidden(repo):
+    """前の版で承認し、block もマージもしないまま、新しい版で承認し直した spec。前の承認の行は 1 つも無い。"""
+    d = approved(repo)
+    edit_state(d, approved_at=BASE)
+    (Path(os.environ["SPEC_AUTOPILOT_HOME"]) / "runs.jsonl").unlink()
+    assert approve(repo, d).returncode == 0
+    prompt(repo)
+    assert run(repo, "block", str(d), "--reason", "x").returncode == 0
+    assert "人の発言 1 以上" in line_of(report(repo), d.name)
+    assert approve(repo, d).returncode == 0  # 2 回目の承認し直しの後も、欠けは消えない
+    assert run(repo, "block", str(d), "--reason", "y").returncode == 0
+    assert "人の発言 1 以上" in line_of(report(repo), d.name)
+
+
+@pytest.mark.parametrize("name", ["改\n行", "u\u2028x", "x\x85y", " 空白 "])
+def test_a_path_with_line_breaks_is_remembered_once(repo, name):
+    d = approved(repo, name=name)
+    f = Path(os.environ["SPEC_AUTOPILOT_HOME"]) / "sessions" / f"{SESSION}.specs"
+    before = f.read_bytes()
+    run(repo, "check", str(d))
+    assert f.read_bytes() == before
+    prompt(repo)
+    log = (Path(os.environ["SPEC_AUTOPILOT_HOME"]) / "runs.jsonl").read_text(encoding="utf-8")  # runs() は splitlines で、この名前の行を割る
+    assert log.count('"kind": "prompt"') == 1
+
+
+def test_a_broken_record_of_the_specs_is_mended_by_the_next_command(repo):
+    d = approved(repo)
+    f = Path(os.environ["SPEC_AUTOPILOT_HOME"]) / "sessions" / f"{SESSION}.specs"
+    f.write_bytes(b"\xff\xfe")
+    run(repo, "check", str(d))
+    prompt(repo)
+    assert len(runs("prompt")) == 1
+
+
+def test_a_reason_with_a_line_separator_does_not_hide_the_block(repo):
+    d = approved(repo)
+    assert run(repo, "block", str(d), "--reason", "許可が\u2028要る").returncode == 0
+    text = report(repo)
+    assert "block 1" in line_of(text, d.name) and "飛ばした" not in text
