@@ -39,6 +39,14 @@ def background_running(payload):
     return isinstance(tasks, list) and any(isinstance(t, dict) and not (isinstance(t.get("status"), str) and t["status"] in DONE_STATUS) for t in tasks)
 
 
+def _content(d):
+    """state.json の中身。読み出せなければ None（同じ理由で読めない間は、進展が無いとみなす）。"""
+    try:
+        return (d / "state.json").read_bytes().hex()
+    except OSError:
+        return None
+
+
 def already_blocked(session, root, head, stale, unreadable):
     """このセッションを同じ理由で前に止めていたら True。違えば今の理由を記録して False。記録を読めない・書けないときも False（止める側に倒す）。"""
     prompt = core.prompt_file(session)
@@ -46,7 +54,7 @@ def already_blocked(session, root, head, stale, unreadable):
         return False
     f = prompt.with_name(f"{session}.stop.sha256")
     try:
-        specs = [(cmd, str(d), (d / "state.json").read_bytes().hex()) for cmd, d in [*stale, *(("unreadable", d) for d, _ in unreadable)]]
+        specs = [(cmd, str(d), _content(d)) for cmd, d in stale] + [(why, str(d), _content(d)) for d, why in unreadable]
         key = hashlib.sha256(json.dumps([str(root), head, specs]).encode("utf-8")).hexdigest()
         if f.is_file() and f.read_bytes() == key.encode("ascii"):
             return True
