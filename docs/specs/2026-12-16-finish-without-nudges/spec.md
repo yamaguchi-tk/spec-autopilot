@@ -55,23 +55,21 @@
 - デプロイの確かめ:
 
 ## 要件
-1 本目の PR の分（B1 と、前の spec の QA で見つかった断る文の 2 件〔R5・R6〕）。後の PR は B2 → B3 → B4 → B5 → B6 → B7 の順に、その都度ここを書き換える。
-用語: 逃げ道 = check が数える `# noqa`・skip などの文字列。起点 = 逃げ道の増減を比べる元の commit。
-- R1: 同じ PR で lock を打ち直したとき、check は、その PR の最初の lock の commit を起点に逃げ道を数え、許可に無い増加を ERROR にする。
-- R2: マージ済みの spec に次の PR の lock を打ったとき、check の起点はその lock の commit になり、前の PR で入った逃げ道を数えない。
-- R3: 打ち直しの後の `- 逃げ道の許可:` に書いたファイルの増加は、check の ERROR にならない。
-- R4: 起点の記録が無い、前の版で lock した進行中の spec では、打ち直しの前の lock の commit を起点として引き継ぐ。
-- R5: 前の lock と spec.md の最後の変更より新しい advisor.md の最後の行が `承認: 不可（人に聞く）` のとき、lock の打ち直しを断る文は、受入テストを直して見せ直すようには案内せず、人に戻る条件を確かめるよう案内する。
-- R6: advisor.md を UTF-8 として読めないとき、approve --by-advisor と lock の打ち直しは、advisor.md を読めないことを示して rc 1 で終わる。
+2 本目の PR の分（B2）。B1 は PR 489 で入った。後の PR は B3 → B4 → B5 → B6 → B7 の順に、その都度ここを書き換える。
+用語: 人の作業の行 = `## 自走の範囲` の `- 人の作業:`。中身は、人にしかできない作業と許可を並べた文か、`なし（<理由>）`。
+- R1: 人の作業の行が無い・中身が空・理由の無い `なし` のとき、approve は `--by human` でも `--by-advisor` でも rc 1 で終わり、書き方を示し、state.json を変えない。
+- R2: 同じとき、lint も rc 1 で終わり、同じ書き方を示す。
+- R3: 人の作業の行が無い、承認済みで進行中の spec では、lock・check・merge・qa が今までどおり通る。
+- R4: templates/spec.md に人の作業の行があり、commands/autopilot.md の 2 は、(a) 承認の前に QA の入口・ログイン・権限を、読むだけの操作と許された試験用の場所で試す、(b) 試せない操作（本番への書き込み・規則や権限のファイルの変更など）と人の作業を 1 回にまとめて頼む、(c) 拒否された操作は別の道で通さず、人の作業に書く、の 3 つを書く。
+- R5: agents/fable-advisor.md は、QA 方法に要る人の作業と許可が人の作業の行に漏れていないかと、人の作業があるのに人が引き受けた発言が依頼文に無ければ `承認: 不可（人に聞く）` にすることを書く。
 
 ## 物差し
-- R1: `python3 -m pytest plugins/spec-autopilot/tests/test_escape_start.py -q -k r1_`
-- R2: `python3 -m pytest plugins/spec-autopilot/tests/test_escape_start.py -q -k r2_`（前から通る）
-- R3: `python3 -m pytest plugins/spec-autopilot/tests/test_escape_start.py -q -k r3_`（前から通る）
-- R4: `python3 -m pytest plugins/spec-autopilot/tests/test_escape_start.py -q -k r4_`
-- R5: `python3 -m pytest plugins/spec-autopilot/tests/test_escape_start.py -q -k r5_`
-- R6: `python3 -m pytest plugins/spec-autopilot/tests/test_escape_start.py -q -k r6_`
-- 守る: plugins/spec-autopilot/tests/test_escape_start.py、.github/workflows/*
+- R1: `python3 -m pytest plugins/spec-autopilot/tests/test_human_work.py -q -k r1_`
+- R2: `python3 -m pytest plugins/spec-autopilot/tests/test_human_work.py -q -k r2_`
+- R3: `python3 -m pytest plugins/spec-autopilot/tests/test_human_work.py -q -k r3_`（前から通る）
+- R4: なし（文書の文言。評価役が読んで確かめる）
+- R5: なし（文書の文言。評価役が読んで確かめる）
+- 守る: plugins/spec-autopilot/tests/test_human_work.py、.github/workflows/*
 - 逃げ道の許可: なし
 
 ## 非目標
@@ -80,11 +78,12 @@
 - 直しの回数・時間・費用の上限
 
 ## 影響範囲
-- 変える: plugins/spec-autopilot/scripts/ruler.py:126（lock の記録）、:238（逃げ道の数え方の呼ばれ方。中身は変えない）
-- 変える: plugins/spec-autopilot/scripts/autopilot.py:273（check の起点）
-- 変える: plugins/spec-autopilot/scripts/core.py（advisor.md の読み方。R5・R6）
-- 新規: plugins/spec-autopilot/tests/test_escape_start.py、tests/test_relock_recovery.py（評価役の指摘の再現）
-- 後の PR で変える: scripts/autopilot.py（approve・qa の deploy_state・block・runs）、hooks/stop.py、hooks/user_prompt.py、agents/autopilot-reviewer.md、templates/spec.md、commands/autopilot.md、README.md、repo の CLAUDE.md の最後の項目（runs の判定）
+- 変える: plugins/spec-autopilot/scripts/autopilot.py（cmd_lint・cmd_approve。lock も読む lint_errors には足さない）
+- 変える: plugins/spec-autopilot/templates/spec.md、commands/autopilot.md、commands/spec.md、agents/fable-advisor.md、README.md
+- 変える: plugins/spec-autopilot/tests/test_min_fixtures.py・test_goal_loop.py などの見本の spec（人の作業の行を足す。確かめることは変えない）
+- 変える: plugins/spec-autopilot/commands/setup.md（2 回打つと無視の設定が重なる。前の spec の QA で見つかった軽い問題）
+- 新規: plugins/spec-autopilot/tests/test_human_work.py
+- 後の PR で変える: scripts/autopilot.py（qa の deploy_state・block・runs）、hooks/stop.py、hooks/user_prompt.py、agents/autopilot-reviewer.md、commands/autopilot.md、README.md、repo の CLAUDE.md の最後の項目（runs の判定）
 - 回帰テスト: python3 -m pytest plugins/spec-autopilot/tests/ -q -n auto --ignore=plugins/spec-autopilot/tests/test_runs_report_mutants.py
 
 ## 制約
