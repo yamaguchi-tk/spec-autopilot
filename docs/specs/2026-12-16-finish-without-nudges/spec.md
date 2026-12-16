@@ -59,7 +59,7 @@
 用語: 人の作業の行 = `## 自走の範囲` の `- 人の作業:`。中身は、人にしかできない作業と許可を並べた文か、`なし（<理由>）`。
 - R1: 人の作業の行が無い・中身が空・理由の無い `なし` のとき、approve は `--by human` でも `--by-advisor` でも rc 1 で終わり、書き方を示し、state.json を変えない。
 - R2: 同じとき、lint も rc 1 で終わり、同じ書き方を示す。
-- R3: 人の作業の行が無い、承認済みで進行中の spec では、lock・check・merge・qa が今までどおり通る。
+- R3: 人の作業の行が無い、承認済みで進行中の spec では、lock・check・merge・qa が今までどおり通り、合意の節を変えない承認し直しも通る。
 - R4: templates/spec.md に人の作業の行があり、commands/autopilot.md の 2 は、(a) 承認の前に QA の入口・ログイン・権限を、読むだけの操作と許された試験用の場所で試す、(b) 試せない操作（本番への書き込み・規則や権限のファイルの変更など）と人の作業を 1 回にまとめて頼む、(c) 拒否された操作は別の道で通さず、人の作業に書く、の 3 つを書く。
 - R5: agents/fable-advisor.md は、QA 方法に要る人の作業と許可が人の作業の行に漏れていないかと、人の作業があるのに人が引き受けた発言が依頼文に無ければ `承認: 不可（人に聞く）` にすることを書く。
 
@@ -82,7 +82,7 @@
 - 変える: plugins/spec-autopilot/templates/spec.md、commands/autopilot.md、agents/fable-advisor.md、README.md
 - 変える: plugins/spec-autopilot/tests/test_min_fixtures.py・test_goal_loop.py などの見本の spec（人の作業の行を足す。確かめることは変えない）
 - 変える: plugins/spec-autopilot/commands/setup.md（2 回打つと無視の設定が重なる。前の spec の QA で見つかった軽い問題）
-- 新規: plugins/spec-autopilot/tests/test_human_work.py
+- 新規: plugins/spec-autopilot/tests/test_human_work.py、tests/test_human_work_forms.py（評価役の指摘の再現）
 - 後の PR で変える: scripts/autopilot.py（qa の deploy_state・block・runs）、hooks/stop.py、hooks/user_prompt.py、agents/autopilot-reviewer.md、commands/autopilot.md、README.md、repo の CLAUDE.md の最後の項目（runs の判定）
 - 回帰テスト: python3 -m pytest plugins/spec-autopilot/tests/ -q -n auto --ignore=plugins/spec-autopilot/tests/test_runs_report_mutants.py
 
