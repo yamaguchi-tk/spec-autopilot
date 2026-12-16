@@ -264,15 +264,15 @@ def test_r4_lists_specs_until_n_budgeted_ones_are_found_and_stops_there(repo):
 
 # ---- R5 ----
 
-def test_r5_prints_the_defect_line_when_5_are_judged_and_3_are_over(repo):
+def test_r5_counts_the_specs_over_the_budget_without_calling_it_a_defect(repo):
     five(repo, [40, 40, 40, 10, 10])
     text = report(repo)
     assert "予算超え 3 / 5（判定できない 0）" in text
-    assert "`/autopilot` の欠陥として直す" in text
+    assert "欠陥として直す" not in text
     assert "まだ 5 本に届かない" not in text
 
 
-def test_r5_does_not_print_the_defect_line_when_2_of_5_are_over(repo):
+def test_r5_counts_2_of_5_over(repo):
     five(repo, [40, 40, 10, 10, 10])
     text = report(repo)
     assert "予算超え 2 / 5（判定できない 0）" in text
@@ -290,7 +290,7 @@ def test_r5_says_not_yet_when_4_are_judged_even_if_3_are_over(repo):
     assert "欠陥として直す" not in text
 
 
-def test_r5_prints_the_defect_line_only_for_first_5(repo):
+def test_r5_counts_only_the_first_3_when_asked(repo):
     five(repo, [40, 40, 40, 10, 10])
     text = report(repo, "--first", "3")
     assert "予算超え 3 / 3（判定できない 0）" in text

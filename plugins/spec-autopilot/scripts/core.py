@@ -198,8 +198,8 @@ def driven_by_other(s, session):
     return bool(prompt_file(s.get("session")) and prompt_file(session)) and s["session"] != session
 
 
-def scan_specs(root):
-    """root の docs/specs の下の ((承認済みで done でない spec〔phase=building、または merge の後 qa が通るまでの merged〕の (ディレクトリ, state)), (読めない state.json の (ディレクトリ, 理由)))。git が追跡している state.json（0.2.0 は git に入れない約束で、今進めていない spec の記録）は読まずに飛ばす。git ls-files が失敗したら追跡なしとして読む。"""
+def scan_specs(root, phases=("building", "merged")):
+    """root の docs/specs の下の ((承認済みで done でない spec〔phase=building、または merge の後 qa が通るまでの merged〕の (ディレクトリ, state)。phases で替えられる), (読めない state.json の (ディレクトリ, 理由)))。git が追跡している state.json（0.2.0 は git に入れない約束で、今進めていない spec の記録）は読まずに飛ばす。git ls-files が失敗したら追跡なしとして読む。"""
     try:
         tracked = set(git_lines(root, "ls-files", "--", "docs/specs/*/state.json"))
     except (OSError, RuntimeError):
@@ -213,7 +213,7 @@ def scan_specs(root):
         except (OSError, ValueError) as e:
             unreadable.append((f.parent, f"{type(e).__name__}: {e}"))
             continue
-        if s.get("phase") in ("building", "merged"):
+        if s.get("phase") in phases:
             found.append((f.parent, s))
     return found, unreadable
 

@@ -10,9 +10,9 @@
   autopilot.py qa <dir>                           マージの後、期待する動作の全部に qa.md の `- B<n>: 満たす` を求め、全部満たせば done を記録（「マージ・デプロイ・QA まで」はデプロイの workflow を先に待つ）
   autopilot.py block <dir> --reason <理由>        人に戻す
   autopilot.py resume <dir>                       block の後に人の返事があり、合意の節が同じなら、承認し直さずに block の前の段階へ戻す（承認・lock・評価・check の記録を残す）
-  autopilot.py runs [--first N]                   runs.jsonl から最初の N 本（既定 5）の分数・block・予算超えを数える（dir は取らない）
+  autopilot.py runs [--first N]                   runs.jsonl から最初の N 本（既定 5）の分数・予算超え・人に戻した回数と理由（block）・承認の後の人の発言の数を出す（dir は取らない）
 
-承認から先は state.json（spec のディレクトリ。git には入れない）が持つ。done・block・merged の行は runs.jsonl に版数・承認の時刻（approved_at）・承認からの分数つきで書く。
+承認から先は state.json（spec のディレクトリ。git には入れない）が持つ。approve・done・block・resume・merged と、承認の後の人の発言（prompt）の行は runs.jsonl に版数・承認の時刻（approved_at）・承認からの分数つきで書く。
 承認は合意の節の sha だけに結ぶ。要件・物差し・影響範囲などは承認の後に PR ごとに書き換えてよい。
 check は CI が pending なら「CI を待つ」と出して rc 3 で終わり、その HEAD の待ちを state.json の wait に記録する。
 `## 物差し` の節が無い spec（0.1.x で承認した spec）は、lint・approve・check が断る。
@@ -193,6 +193,7 @@ def cmd_approve(a):
         core.update(d, record)
     except RuntimeError as e:
         return fail([str(e)])
+    core.log("approve", d, core.load_state(d), by=by)
     print(f"承認を記録した（{by}）。受入テストを commit したら `autopilot.py lock {d}` を打つ")
     return 0
 
@@ -634,8 +635,11 @@ def git_root(cwd):
     return (Path(cwd) / r.stdout.strip()).resolve().parent
 
 
+COUNTED = ("done", "block", "resume", "approve", "prompt")
+
+
 def read_runs(root):
-    """(root かその下の repo・0.2 以上・approved_at ありの done・block の行, 飛ばした行の数)。runs.jsonl が無ければ (None, 0)。"""
+    """(root かその下の repo・0.2 以上・approved_at ありの COUNTED の行, 飛ばした行の数)。runs.jsonl が無ければ (None, 0)。"""
     f = core.home() / "runs.jsonl"
     if not f.exists():
         return None, 0
@@ -652,7 +656,7 @@ def read_runs(root):
             continue
         m = VERSION_HEAD.match(r["version"]) if isinstance(r.get("version"), str) else None
         repo = r.get("repo")
-        if not (m and (int(m[1]), int(m[2])) >= (0, 2) and r.get("kind") in ("done", "block") and isinstance(r.get("spec"), str)
+        if not (m and (int(m[1]), int(m[2])) >= (0, 2) and r.get("kind") in COUNTED and isinstance(r.get("spec"), str)
                 and isinstance(repo, str) and _num(r.get("approved_at")) and _num(r.get("active_min")) and _num(r.get("at"))):
             continue
         p = Path(repo)
@@ -661,14 +665,37 @@ def read_runs(root):
     return rows, skipped
 
 
-def spec_report(rows):
-    """1 本の spec の行から (最初の承認の時刻, 分数, block の行の理由の並び)。承認ごとに at の最も早い行の active_min だけを足す。"""
-    first = {}
+def worked_minutes(rows):
+    """1 回の承認の、承認から最初の done か block までの分数。人の返事で再開していたら、その後の最初の done か block まで延ばし、返事を待った分数を引く。done も block も無ければ None。"""
+    minutes, waited, running = None, 0, True
+    for r in sorted(rows, key=lambda r: r["at"]):
+        if r["kind"] == "resume":
+            waited += r["waited_min"] if _num(r.get("waited_min")) else 0
+            running = True
+        elif r["kind"] in ("done", "block") and running:
+            minutes, running = r["active_min"] - waited, False
+    return minutes
+
+
+def by_approval(rows):
+    found = {}
     for r in rows:
-        if r["approved_at"] not in first or r["at"] < first[r["approved_at"]]["at"]:
-            first[r["approved_at"]] = r
+        found.setdefault(r["approved_at"], []).append(r)
+    return found
+
+
+def spec_report(rows):
+    """1 本の spec の行から (最初の承認の時刻, 承認ごとの分数の和, block の行の理由の並び)。"""
+    approvals = {at: m for at, rs in by_approval(rows).items() if (m := worked_minutes(rs)) is not None}
     blocks = sorted((r for r in rows if r["kind"] == "block"), key=lambda r: r["at"])
-    return min(first), round(sum(r["active_min"] for r in first.values()), 1), [str(r.get("reason", "")).replace("\n", " ") for r in blocks]
+    return min(approvals), round(sum(approvals.values()), 1), [str(r.get("reason", "")).replace("\n", " ") for r in blocks]
+
+
+def spoken(rows):
+    """承認の後の人の発言の数。前の版で承認した分（approve の行が無い）は数が残っていないので、そう断る。"""
+    n = sum(r["kind"] == "prompt" for r in rows)
+    unknown = any(not any(r["kind"] == "approve" for r in rs) for rs in by_approval(rows).values())
+    return (f"{n} 以上" if n else "記録なし") if unknown else str(n)
 
 
 def budget_of(name, rows, root):
@@ -692,31 +719,31 @@ def cmd_runs(a):
     by_spec = {}
     for r in rows:
         by_spec.setdefault(r["spec"], []).append(r)
+    by_spec = {name: rs for name, rs in by_spec.items() if any(r["kind"] in ("done", "block") for r in rs)}
     reports = sorted(((*spec_report(rs), name, rs) for name, rs in by_spec.items()), key=lambda x: (x[0], x[3]))
     if skipped:
         print(f"JSON の object として読めない行を {skipped} 行飛ばした")
-    judged, unjudged, over, with_block = [], 0, 0, 0
+    judged, unjudged, over, with_block, blocks = [], 0, 0, 0, 0
     for _, minutes, reasons, name, rs in reports:
         if len(judged) >= a.first:
             break
         budget, state = budget_of(name, rs, root)
-        tail = f"block {len(reasons)}" + (f"（理由: {' / '.join(reasons)}）" if reasons else "")
+        tail = f"block {len(reasons)}" + (f"（理由: {' / '.join(reasons)}）" if reasons else "") + f"  人の発言 {spoken(rs)}"
         if state == "budget":
             is_over = minutes > budget
             judged.append(minutes)
             over += is_over
             with_block += bool(reasons)
+            blocks += len(reasons)
             print(f"{name}  {minutes:g} 分 / 予算 {budget} 分  {'予算超え' if is_over else '予算内'}  {tail}")
         else:
             unjudged += 1
             print(f"{name}  {minutes:g} 分  {'予算なし' if state == 'none' else 'spec を読めない'}  {tail}")
     print(f"分数の中央値（予算を判定できた spec）: {statistics.median(judged):g} 分" if judged else "分数の中央値（予算を判定できた spec）: なし")
-    print(f"block の行がある spec: {with_block} 本")
+    print(f"人に戻した回数（予算を判定できた spec）: block {blocks} 回（{with_block} 本）")
     print(f"予算超え {over} / {len(judged)}（判定できない {unjudged}）")
     if len(judged) < a.first:
         print(f"まだ {a.first} 本に届かない")
-    elif a.first == 5 and over >= 3:
-        print("`/autopilot` の欠陥として直す")
     return 0
 
 
