@@ -1,10 +1,11 @@
-"""R13: 範囲が「マージ・デプロイ・QA まで」の spec でマージを記録した後に `autopilot.py qa` を打つ。
+"""範囲が「マージ・デプロイ・QA まで」の spec でマージを記録した後に `autopilot.py qa` を打つ（期待する動作 B1 は qa.md の行とコマンドの両方で確かめる。判定の表は test_goal_loop.py の r9_）。
 `- デプロイの確かめ:` の workflow（`、` で区切る）のマージの commit での実行を `gh run list` で読み、失敗は workflow の名前と URL を ERROR に出して rc 1、未完了は「待つ」と出して rc 3。
-全部成功したら `## 物差し` の `- QA:` のコマンド（1 行に 1 本）を回し、0 以外のコマンドごとにコマンド・終了コード・出力の最後の 20 行を ERROR に出して rc 1、全部 0 なら done を記録して rc 0。
+全部成功したら `## 物差し` の `- QA B1:` のコマンド（1 行に 1 本）を回し、0 以外のコマンドごとにコマンド・終了コード・出力の最後の 20 行を ERROR に出して rc 1、全部 0 なら done を記録して rc 0。
 `- デプロイの起動:` が「なし（マージした commit で QA）」なら workflow を待たずに回す。gh は偽物（PATH の先頭）で返す。偽物は、マージの commit を `gh pr view` の mergeCommit の oid で、実行を `gh run list` の JSON（--commit・--workflow の絞り込みに応える）で返す。"""
 import json
 import os
 import sys
+import time
 from pathlib import Path
 
 import pytest
@@ -76,8 +77,10 @@ def set_runs(*rows):
 
 def qa_text(qa, deploy="deploy", launch="マージで自動（push の workflow）"):
     ruler = ("- R1: `python3 tests/accept_r1.py`\n- R2: なし（目で見る）\n- 守る: tests/accept_r*.py\n- 逃げ道の許可: なし\n"
-             + "".join(f"- QA: `{c}`\n" for c in qa))
-    return (f"# demo\n\n## 要点\n- できあがるもの: demo\n- できないこと: なし\n- 例: なし\n\n## 目的\n足す。\n\n## 要件\n- R1: 要件 R1\n- R2: 要件 R2\n\n## 物差し\n{ruler}\n"
+             + "".join(f"- QA B1: `{c}`\n" for c in qa))
+    return (f"# demo\n\n## 要点\n- できあがるもの: demo\n- できないこと: なし\n- 例: なし\n\n## 目的\n足す。\n\n## 課題\n今は足せない。\n\n"
+            "## 期待する動作\n- B1: 動作 B1\n\n## QA 方法\n- B1: 手順 B1\n\n## 先に決めること\n- なし（保存先も公開する名前も作らない）\n\n"
+            f"## 要件\n- R1: 要件 R1\n- R2: 要件 R2\n\n## 物差し\n{ruler}\n"
             f"## 自走の範囲\n- 範囲: {SCOPE}\n- デプロイの起動: {launch}\n- デプロイの確かめ: {deploy}\n")
 
 
@@ -98,6 +101,9 @@ def merged(repo, tmp_path, qa=None, **kw):
     d = green(repo, text=qa_text(qa, **kw), files=FILES)
     r = run(repo, "merge", str(d))
     assert r.returncode == 0, out(r)
+    (d / "qa.md").write_text("- B1: 満たす\n", encoding="utf-8")
+    later = time.time() + 100
+    os.utime(d / "qa.md", (later, later))
     return d, mark
 
 
@@ -200,11 +206,10 @@ def test_qa_refuses_before_a_merge_is_recorded_and_does_not_run_qa(qa_repo, tmp_
     assert ran(mark) == 0
 
 
-def test_qa_refuses_a_spec_whose_scope_is_merge_only_and_does_not_run_qa(qa_repo, tmp_path):
+def test_qa_refuses_a_spec_whose_scope_is_pr_only_and_does_not_run_qa(qa_repo, tmp_path):
     mark = tmp_path / "qa-marker"
-    d = green(qa_repo, text=qa_text([f"python3 qa_mark.py {mark}"]).replace(SCOPE, "マージまで"), files=FILES)
-    assert run(qa_repo, "merge", str(d)).returncode == 0
+    d = green(qa_repo, text=qa_text([f"python3 qa_mark.py {mark}"]).replace(SCOPE, "PR まで"), files=FILES)
     set_runs(("deploy", "completed", "success"))
     r = run(qa_repo, "qa", str(d))
-    assert r.returncode == 1 and "ERROR" in out(r) and "マージまで" in out(r)
+    assert r.returncode == 1 and "ERROR" in out(r) and "PR まで" in out(r)
     assert ran(mark) == 0

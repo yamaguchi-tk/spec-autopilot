@@ -14,7 +14,7 @@ def test_approve_by_human_records_the_approval_when_the_prompt_is_after_the_last
     r = approve(repo, d)
     s = state(d)
     assert r.returncode == 0, out(r)
-    assert s["phase"] == "building" and s["approved_by"] == "human" and s["approved_at"] > 0 and len(s["spec_sha256"]) == 64
+    assert s["phase"] == "building" and s["approved_by"] == "human" and s["approved_at"] > 0 and len(s["agreement_sha256"]) == 64 and s["human_agreement_sha256"] == s["agreement_sha256"]
 
 
 def test_approve_by_human_refuses_a_prompt_older_than_the_last_spec_change(repo):

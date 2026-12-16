@@ -1,4 +1,4 @@
-"""R6: `autopilot.py review <dir> --high <件数>` は評価役の 1 回の結果を記録する。high が 1 以上の記録が 2 回目で blocked。check は最後の commit より後の high 0 を求める。"""
+"""R6: `autopilot.py review <dir> --high <件数>` は評価役の 1 回の結果を記録する。high が 1 以上の記録が 2 回目でも blocked にしない（fable-advisor に相談する案内。test_goal_loop.py の r6_）。check は最後の commit より後の high 0 を求める。"""
 from test_min_fixtures import approved, commit, head, implemented, locked, make_spec, out, repo, reviewed, run, state  # noqa: F401（repo は fixture）
 
 
@@ -10,15 +10,15 @@ def test_review_with_high_0_records_a_finished_review_at_the_head(repo):
     assert s["phase"] == "building" and [(x["high"], x["head"]) for x in s["reviews"]] == [(0, head(repo))]
 
 
-def test_review_with_high_records_the_first_one_and_blocks_on_the_second_with_return_to_human(repo):
+def test_review_with_high_records_every_review_and_keeps_the_phase_building(repo):
     d = approved(repo)
     r = run(repo, "review", str(d), "--high", "2")
     assert r.returncode == 0 and state(d)["phase"] == "building" and len(state(d)["reviews"]) == 1
     commit(repo, {"impl.py": "x = 1\n"})
     r = run(repo, "review", str(d), "--high", "1")
-    assert "人に戻す" in out(r)
+    assert r.returncode == 0, out(r)
     s = state(d)
-    assert s["phase"] == "blocked" and len(s["reviews"]) == 2 and s["blocked"]["reason"]
+    assert s["phase"] == "building" and len(s["reviews"]) == 2 and "blocked" not in s
 
 
 def test_review_counts_high_records_only_not_the_clean_ones(repo):

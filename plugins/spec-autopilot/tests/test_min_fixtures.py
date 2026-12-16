@@ -38,7 +38,8 @@ def spec_text(scope="マージまで", escape="なし", rows=("R1", "R2"), ruler
         "- R1: `python3 tests/accept_r1.py`\n- R2: なし（目で見る）\n" + "".join(f"- {r}: なし（目で見る）\n" for r in rows if r not in ("R1", "R2"))
         + f"- 守る: tests/accept_r*.py\n- 逃げ道の許可: {escape}\n")
     summary = "- できあがるもの: demo\n- できないこと: なし\n- 例: なし\n"
-    return f"# demo\n\n## 要点\n{summary}\n## 目的\n足す。\n\n## 要件\n{reqs}\n## 物差し\n{body}\n## 自走の範囲\n- 範囲: {scope}\n"
+    agreement = "## 課題\n今は足せない。\n\n## 期待する動作\n- B1: 動作 B1\n\n## QA 方法\n- B1: 手順 B1\n\n## 先に決めること\n- なし（保存先も公開する名前も作らない）\n\n"
+    return f"# demo\n\n## 要点\n{summary}\n## 目的\n足す。\n\n{agreement}## 要件\n{reqs}\n## 物差し\n{body}\n## 自走の範囲\n- 範囲: {scope}\n"
 
 
 @pytest.fixture

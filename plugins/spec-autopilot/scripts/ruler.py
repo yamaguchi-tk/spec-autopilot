@@ -1,9 +1,10 @@
 #!/usr/bin/env python3
-"""物差し（受入テストと守るファイル）の読み書きと検査。docs/adr/2026-12-11-deterministic-ruler.md を最小版に移したもの。
+"""物差し（受入テストと守るファイル）の読み書きと検査と、承認に結ぶ合意の節の sha。docs/adr/2026-12-11-deterministic-ruler.md を最小版に移したもの。
 
 spec.md の `## 物差し` の節に、要件ごとの受入テストのコマンドと、実装役に書き換えさせない守るファイルの glob を書く。
 - lock: 受入テストが HEAD で落ちることと、glob に当たるファイルが commit 済みであることを確かめ、守るファイルの sha256 とコマンドを state.json の `ruler` に書く
-- guard_errors: lock の後に守るファイルが変わった・増えた・消えたことを見つける
+- guard_errors: lock の後に、この spec の commit か commit していない変更が、守るファイルを変えた・増やした・消したことを見つける（既定のブランチの取り込みだけで変わったものは数えない）
+- agreement_sha: 承認は合意の節（AGREEMENT）の sha だけに結ぶ。要件・物差し・影響範囲などは承認の後に変えてよい
 - escape_errors: lock の後に、テストを弱める文字列（skip や lint の抑止）が増えたことを見つける
 想定する脅威: 事故と手抜き（実装役が期待値を書き換える・skip や lint の抑止を足す・テストを先に落とさずに実装する）。state.json・spec.md を agent が意図して書き換える攻撃は考えない
 """
@@ -14,6 +15,7 @@ import time
 
 import core
 
+AGREEMENT = ("要点", "目的", "課題", "期待する動作", "QA 方法", "先に決めること", "自走の範囲")
 CMD_LINE = re.compile(r"^- (R\d+):[ \t]*`([^`]+)`(?:[ \t]*（(前から通る)）)?")
 ROW_LINE = re.compile(r"^- (R\d+):", re.M)
 GUARD_LINE = re.compile(r"^- 守る:[ \t]*(\S.*?)[ \t]*$", re.M)
@@ -99,32 +101,38 @@ def dirty_guard(root, globs):
 
 
 def guard_errors(root, rec):
-    """lock の後に守るファイルが変わった・増えた・消えたとき、パスと戻し方を返す。"""
+    """lock の後に守るファイルが変わった・増えた・消えたとき、パスと戻し方を返す。
+    この spec の commit（取り込みの衝突の解決を含む）か commit していない変更が変えたものだけを数える。既定のブランチの取り込みだけで変わったものは数えない。"""
     sha = rec["sha"]
     try:
         now, dirty = guard_files(root, rec["globs"]), dirty_guard(root, rec["globs"])
+        changed = [p for p in set(rec["files"]) | set(now) if now.get(p) != rec["files"].get(p)]
+        own = set(own_files(root, sha, "HEAD")) if changed else set()
     except (RuntimeError, OSError) as e:
         return [f"守るファイルを git で読めない（{e}）"]
     out = []
-    for path in sorted(set(rec["files"]) | set(now) | set(dirty)):
+    for path in sorted({p for p in changed if p in own} | set(dirty)):
         if path not in rec["files"]:
             out.append(f"守るファイル {path} が lock（{sha[:8]}）の後に増えた。戻す: git rm {path}")
         elif path not in now:
             out.append(f"守るファイル {path} が lock（{sha[:8]}）の後に消えた。戻す: git checkout {sha} -- {path}")
-        elif now[path] != rec["files"][path] or path in dirty:
+        else:
             out.append(f"守るファイル {path} が lock（{sha[:8]}）の後に変わった。戻す: git checkout {sha} -- {path}")
     return out
 
 
 def lock(d, s, p):
-    """(ERROR の一覧, 記録する ruler の dict か None)。state.json は書かない（呼び出し側が update の中で書く）。"""
-    if s.get("phase") != "building":
-        return [f"lock は承認した spec（building）だけに打つ（phase={s.get('phase')}）"], None
+    """(ERROR の一覧, 記録する ruler の dict か None)。state.json は書かない（呼び出し側が update の中で書く）。
+    building の最初の lock と、merged の spec への lock（次の PR の始まり）は、advisor の可が要らない。building で lock の記録がある spec の打ち直しは、前の lock と spec.md の最後の変更より新しい advisor の可が要る。"""
+    if s.get("phase") not in ("building", "merged"):
+        return [f"lock は承認した spec（building か merged）だけに打つ（phase={s.get('phase')}）"], None
     prev = s.get("ruler")
-    if prev and (s.get("approved_at") or 0) <= prev["at"]:
-        return ["物差しを変えるには spec を直して承認し直す（最後の lock の後に承認し直していないので、もう一度 lock しない）"], None
-    if s.get("spec_sha256") != spec_sha(d):
-        return ["spec.md が承認の後に変わった。承認していない物差しは lock しない（spec.md を承認の時点に戻すか、承認し直す）"], None
+    if err := agreement_error(d, s):
+        return [err], None
+    if prev and s["phase"] == "building":
+        since = (max(prev["at"], (d / "spec.md").stat().st_mtime), "前の lock と spec.md の最後の変更")
+        if err := core.advisor_error(d, since):
+            return [f"lock の打ち直しは fable-advisor の可が要る（{err}）。fable-advisor に受入テストの直しの差分を見せ、advisor.md に `承認: 可` を書かせてから打つ"], None
     root = core.repo_root(d)
     try:
         tracked, dirty = guard_files(root, p["guard"]), dirty_guard(root, p["guard"])
@@ -150,8 +158,17 @@ def lock(d, s, p):
                 "globs": p["guard"], "escape": p["escape"], "files": tracked}
 
 
-def spec_sha(d):
-    return hashlib.sha256((d / "spec.md").read_bytes()).hexdigest()
+def agreement_sha(text):
+    """合意の節だけの sha256（コメントを除き、節の名前も混ぜるので、節どうしの入れ替わりも区別する）。"""
+    body = "".join(f"## {n}\n{(core.section(text, n) or '').strip()}\n" for n in AGREEMENT)
+    return hashlib.sha256(body.encode("utf-8")).hexdigest()
+
+
+def agreement_error(d, s):
+    """承認の後に合意の節が変わっていれば、承認し直す案内。check・lock・merge・qa が同じ検査を当てる。"""
+    if s.get("agreement_sha256") != agreement_sha((d / "spec.md").read_text(encoding="utf-8")):
+        return f"合意の節が承認の後に変わった。承認し直す（`autopilot.py approve {d}`。人が承認した spec は `--by human` だけ）"
+    return None
 
 
 def tail(output):

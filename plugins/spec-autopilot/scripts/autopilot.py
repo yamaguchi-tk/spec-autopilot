@@ -1,19 +1,20 @@
 #!/usr/bin/env python3
-"""spec-autopilot 0.2.0 の機械。spec 1 枚の承認 → 受入テストの lock → 実装 → check → 評価 1 回 → マージ。出口は check（決定論）が決める。
+"""spec-autopilot 0.2.0 の機械。合意の節（要点・目的・課題・期待する動作・QA 方法・先に決めること・自走の範囲）の承認 → 受入テストの lock → 実装 → 評価 → check → マージ → QA。期待する動作が全部 QA で確かめられるまで、次の PR を続ける。出口は check（決定論）が決める。
 
-  autopilot.py lint <dir>                         spec.md の節（要点の 3 行を含む）と番号の検査。通ると要点と自走の範囲を表示（R1）
-  autopilot.py approve <dir> --by human|--by-advisor   承認を state.json に記録（R2）
-  autopilot.py lock <dir>                         受入テストが HEAD で落ちることを確かめ、守るファイルとコマンドを記録（R3）
-  autopilot.py check <dir>                        受入テスト・守るファイル・逃げ道・評価・CI を見て、全部満たせば HEAD の green を記録（R4）
-  autopilot.py review <dir> --high <件数>         評価役の 1 回の結果を記録。high が 1 以上の記録が 2 回目で blocked（R6）
-  autopilot.py merge <dir>                        範囲が「マージまで」か「マージ・デプロイ・QA まで」で、今の HEAD の green があればマージ（R7）
-  autopilot.py qa <dir>                           マージの後、デプロイの workflow を待ち（rc 3）、物差しの `- QA:` を回して done を記録（R13）
+  autopilot.py lint <dir>                         spec.md の節・番号（D・B）の検査。通ると要点と自走の範囲を表示
+  autopilot.py approve <dir> --by human|--by-advisor   承認と合意の節の sha を state.json に記録。人が承認した合意の節の変更は --by human だけ
+  autopilot.py lock <dir>                         受入テストが HEAD で落ちることを確かめ、守るファイルとコマンドを記録。lock の打ち直しは advisor の可が要る。merged の spec に打つと次の PR が始まる
+  autopilot.py check <dir>                        受入テスト・守るファイル・逃げ道・評価・CI を見て、全部満たせば HEAD の green を記録（範囲が「PR まで」なら done も）
+  autopilot.py review <dir> --high <件数>         評価役の 1 回の結果を記録。同じ PR で high が 2 回以上になったら fable-advisor に相談する案内を出す
+  autopilot.py merge <dir>                        範囲が「マージまで」か「マージ・デプロイ・QA まで」で、今の HEAD の green があればマージして phase を merged にする
+  autopilot.py qa <dir>                           マージの後、期待する動作の全部に qa.md の `- B<n>: 満たす` を求め、全部満たせば done を記録（「マージ・デプロイ・QA まで」はデプロイの workflow を先に待つ）
   autopilot.py block <dir> --reason <理由>        人に戻す
   autopilot.py runs [--first N]                   runs.jsonl から最初の N 本（既定 5）の分数・block・予算超えを数える（dir は取らない）
 
-承認から先は state.json（spec のディレクトリ。git には入れない）が持つ。done・block・merged の行は runs.jsonl に版数・承認の時刻（approved_at）・承認からの分数つきで書く（R12）。
-check は CI が pending なら「CI を待つ」と出して rc 3 で終わり、その HEAD の待ちを state.json の wait に記録する（R14）。
-`## 物差し` の節が無い spec（0.1.x で承認した spec）は、lint・approve・check が断る（R10）。
+承認から先は state.json（spec のディレクトリ。git には入れない）が持つ。done・block・merged の行は runs.jsonl に版数・承認の時刻（approved_at）・承認からの分数つきで書く。
+承認は合意の節の sha だけに結ぶ。要件・物差し・影響範囲などは承認の後に PR ごとに書き換えてよい。
+check は CI が pending なら「CI を待つ」と出して rc 3 で終わり、その HEAD の待ちを state.json の wait に記録する。
+`## 物差し` の節が無い spec（0.1.x で承認した spec）は、lint・approve・check が断る。
 """
 import argparse
 import json
@@ -29,14 +30,16 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import core  # noqa: E402
 import ruler  # noqa: E402
 
-SECTIONS = ("要点", "目的", "要件", "物差し", "自走の範囲")
+SECTIONS = ruler.AGREEMENT + ("要件", "物差し")
+BEHAVIOR = re.compile(r"^- (B\d+):", re.M)
+DECISION = re.compile(r"^- (?:D\d+:[ \t]*\S|なし（[^）\s][^）]*）)", re.M)
 OLD_FORMAT = "`## 物差し` の節が無い spec は 0.1.x の形。0.1.55 の tag で終えるか、新しい形で書き直す（plugin を v0.1.55 の tag から入れ直すと 0.1.x の spec を終えられる）"
-ADVISOR_OK = re.compile(r"^承認:[ \t]*可[ \t]*$", re.M)
 SUMMARY_NAMES = ("できあがるもの", "できないこと", "例")
 SCOPE_LINE = re.compile(r"^- 範囲:[ \t]*(\S.*?)[ \t]*$", re.M)
 MERGE_SCOPE = "マージまで"
 QA_SCOPE = "マージ・デプロイ・QA まで"
-QA_LINE = re.compile(r"^- QA:[ \t]*`([^`]+)`", re.M)
+QA_LINE = re.compile(r"^- QA(?: (B\d+))?:[ \t]*`([^`]+)`", re.M)
+SATISFIED = re.compile(r"^- (B\d+):[ \t]*満たす(?![ぁ-ん一-龠])", re.M)
 LAUNCH_LINE = re.compile(r"^- デプロイの起動:[ \t]*(.*?)[ \t]*$", re.M)
 VERIFY_LINE = re.compile(r"^- デプロイの確かめ:[ \t]*(.*?)[ \t]*$", re.M)
 
@@ -65,6 +68,14 @@ def lint_errors(text):
     found = summary_lines(text)
     if found is not None:
         errors += [f"`## 要点` に `- {n}: <中身>` の行が無いか、中身が空" for n in SUMMARY_NAMES if n not in found]
+    decisions, expected, method = (core.section(text, n) for n in ("先に決めること", "期待する動作", "QA 方法"))
+    if decisions is not None and not DECISION.search(decisions):
+        errors.append("`## 先に決めること` に `- D<n>: <決めたこと>` か `- なし（<理由>）` の行が無い")
+    behaviors = list(dict.fromkeys(BEHAVIOR.findall(expected or "")))
+    if expected is not None and not behaviors:
+        errors.append("`## 期待する動作` に `- B<n>: <動作>` の行が 1 つも無い")
+    if method is not None:
+        errors += [f"`## QA 方法` に {b} の行が無い（`- {b}: <確かめる方法>`）" for b in behaviors if b not in BEHAVIOR.findall(method)]
     if core.section(text, "物差し") is None:
         errors.append(OLD_FORMAT)
     elif core.section(text, "要件") is not None:
@@ -108,32 +119,31 @@ def human_error(d):
     return None
 
 
-def advisor_error(d):
-    f = d / "advisor.md"
-    if not f.is_file() or not ADVISOR_OK.search(f.read_text(encoding="utf-8")):
-        return "advisor.md に fable-advisor の `承認: 可` の行が無い"
-    if f.stat().st_mtime < (d / "spec.md").stat().st_mtime:
-        return "advisor.md が spec.md の最後の変更より古い。fable-advisor に見せ直す"
-    return None
-
-
 def cmd_approve(a):
     d = a.dir
-    errors = lint_errors(read_spec(d))
+    text = read_spec(d)
+    errors = lint_errors(text)
     if not errors and not (a.by or a.by_advisor):
         errors = ["承認は `--by human`（人の発言の後）か `--by-advisor`（advisor.md の `承認: 可`）で打つ"]
     if not errors:
-        e = human_error(d) if a.by else advisor_error(d)
+        e = human_error(d) if a.by else core.advisor_error(d)
         errors = [e] if e else []
     if errors:
         return fail(errors)
-    by, root = ("human" if a.by else "advisor"), core.repo_root(d)
+    by, root, sha = ("human" if a.by else "advisor"), core.repo_root(d), ruler.agreement_sha(text)
 
     def record(s):
+        if not a.by and s.get("human_agreement_sha256") not in (None, sha):
+            raise RuntimeError("人が承認した合意の節が変わった。advisor は承認できない。人に示して返事を受けてから `--by human` で打つ")
         for k in ("green", "blocked", "done_at"):
             s.pop(k, None)
-        s.update(phase="building", approved_at=time.time(), approved_by=by, spec_sha256=ruler.spec_sha(d), start=core.head_of(root), reviews=[])
-    core.update(d, record)
+        s.update(phase="building", approved_at=time.time(), approved_by=by, agreement_sha256=sha, start=core.head_of(root), reviews=[])
+        if a.by:  # 人が合意した事実は、advisor が承認し直しても残す（advisor が合意の節を変えて通る抜け道を塞ぐ）
+            s["human_agreement_sha256"] = sha
+    try:
+        core.update(d, record)
+    except RuntimeError as e:
+        return fail([str(e)])
     print(f"承認を記録した（{by}）。受入テストを commit したら `autopilot.py lock {d}` を打つ")
     return 0
 
@@ -151,7 +161,7 @@ def load_building(d, phases=("building",)):
 
 def cmd_lock(a):
     d = a.dir
-    s, errors = load_building(d)
+    s, errors = load_building(d, ("building", "merged"))
     p = ruler.parse(read_spec(d)) if not errors else None
     rec = None
     if not errors:
@@ -160,10 +170,13 @@ def cmd_lock(a):
         return fail(errors)
 
     def record(cur):
-        if cur.get("approved_at") != s.get("approved_at"):
-            raise RuntimeError("lock を回す間に承認が変わった。もう一度 lock する")
+        if cur.get("approved_at") != s.get("approved_at") or cur.get("phase") != s.get("phase"):
+            raise RuntimeError("lock を回す間に承認か phase が変わった。もう一度 lock する")
         cur["ruler"] = rec
         cur.pop("green", None)
+        if cur["phase"] == "merged":  # 次の PR の始まり。承認とマージの記録は残し、評価・待ちを空にする
+            cur.update(phase="building", reviews=[])
+            cur.pop("wait", None)
     try:
         core.update(d, record)
     except RuntimeError as e:
@@ -232,8 +245,8 @@ def stale_reply_errors(root, tip):
 def check_errors(d, s, p):
     """(ERROR の一覧, 回した HEAD, CI が pending か)。"""
     root = core.repo_root(d)
-    if s.get("spec_sha256") != ruler.spec_sha(d):
-        return [f"spec.md が承認の後に変わった。承認し直す（`autopilot.py approve {d}`）"], None, False
+    if err := ruler.agreement_error(d, s):
+        return [err], None, False
     rec, commands = s.get("ruler"), {rid: cmd for rid, (cmd, _) in p["commands"].items()}
     errors = []
     try:
@@ -243,13 +256,16 @@ def check_errors(d, s, p):
     if commands and not rec:
         errors.append(f"受入テストを commit してから `autopilot.py lock {d}` を打つ（物差しの lock が無い）")
     elif rec and rec.get("section_sha256") != p["sha256"]:
-        errors.append(f"物差しが lock の後に変わった。`autopilot.py lock {d}` を打ち直す（承認し直した後だけ打てる）")
+        errors.append(f"物差しが lock の後に変わった。fable-advisor の可を得て `autopilot.py lock {d}` を打ち直す")
     elif rec:
         errors += ruler.guard_errors(root, rec) or ruler.acceptance_errors(root, commands)
     start = (rec or {}).get("sha") or s.get("start") or tip
     errors += ruler.escape_errors(root, start, tip, p["escape"])
     if not any(r.get("high") == 0 and r.get("head") == tip for r in s.get("reviews") or []):
         errors.append(f"最後の commit（{tip[:8]}）より後に、評価役の high 0 の記録が無い。評価役を 1 回回し、`autopilot.py review {d} --high <件数>` を打つ")
+    highs = [r for r in s.get("reviews") or [] if (r.get("high") or 0) >= 1]
+    if len(highs) >= 2 and (err := core.advisor_error(d, (max(r.get("at") or 0 for r in highs), "最後の high の評価の記録"))):
+        errors.append(f"同じ PR で評価役が high を {len(highs)} 回見つけた。{err}。fable-advisor に直し方と受入テストを見せ、advisor.md に `承認: 可` を書かせる")
     ci, pending = ci_errors(root, tip)
     return errors + ci + stale_reply_errors(root, tip), tip, pending
 
@@ -261,7 +277,7 @@ def cmd_check(a):
     tip, pending = None, False
     if not errors:
         errors, tip, pending = check_errors(d, s, p)
-    qa_scope = scope_of(read_spec(d)) == QA_SCOPE
+    pr_only = scope_of(read_spec(d)) not in (MERGE_SCOPE, QA_SCOPE)
     first = {}
 
     def record(cur):
@@ -272,7 +288,7 @@ def cmd_check(a):
                 cur["wait"] = {"kind": "ci", "sha": tip, "at": time.time()}
             return
         cur["green"] = {"sha": tip, "at": time.time()}
-        if not cur.get("done_at") and not qa_scope:  # 「マージ・デプロイ・QA まで」の done は qa が記録する
+        if not cur.get("done_at") and pr_only:  # 「マージまで」「マージ・デプロイ・QA まで」の done は qa が記録する
             cur["done_at"] = first["at"] = time.time()
             first["state"] = dict(cur)
     if s is not None:
@@ -293,19 +309,18 @@ def cmd_review(a):
     s, errors = load_building(d)
     if errors:
         return fail(errors)
-    tip, blocked = core.head_of(core.repo_root(d)), {}
+    tip = core.head_of(core.repo_root(d))
 
     def record(cur):
         cur.setdefault("reviews", []).append({"high": a.high, "head": tip, "at": time.time()})
-        if sum(1 for r in cur["reviews"] if r["high"] >= 1) >= 2:
-            cur.update(phase="blocked", blocked={"reason": "評価役が high を 2 回見つけた", "at": time.time()})
-            blocked["state"] = dict(cur)
-    core.update(d, record)
-    if blocked:
-        core.log("block", d, blocked["state"], reason=blocked["state"]["blocked"]["reason"])
-        print("評価役が high を 2 回見つけた。state.json を blocked にした。人に戻す（何が high か、直した内容を伝える）")
-        return 1
-    print(f"評価の記録: high {a.high} 件（HEAD {tip[:8]}）" + ("" if a.high == 0 else "。直してから評価役をもう 1 回回す"))
+        return sum(1 for r in cur["reviews"] if r["high"] >= 1)
+    highs = core.update(d, record)
+    print(f"評価の記録: high {a.high} 件（HEAD {tip[:8]}）")
+    if a.high and highs >= 2:
+        print(f"同じ PR で high が {highs} 回になった。blocked にはしない。fable-advisor に、何が high で、どう直したか（受入テストを緩めていないか）を見せ、"
+              "advisor.md に `承認: 可` を書かせる。check は、最後の high より新しい可が無いと通らない。直して評価役をもう 1 回回す")
+    elif a.high:
+        print("直してから評価役をもう 1 回回す")
     return 0
 
 
@@ -338,17 +353,19 @@ def cmd_merge(a):
         return fail([str(e)])
     if s.get("phase") not in ("building", "done") or (s.get("green") or {}).get("sha") != tip:
         return fail([f"今の HEAD（{tip[:8]}）で check が通った記録が無い。`autopilot.py check {d}` を打つ"])
+    if err := ruler.agreement_error(d, s):
+        return fail([err])
     r = subprocess.run(["gh", "pr", "merge", "--merge", "--match-head-commit", tip], cwd=root, capture_output=True, text=True)
     if r.returncode != 0:
         return fail([f"`gh pr merge` が終了コード {r.returncode} で終わった: {' '.join((r.stdout + r.stderr).split())[-300:]}"])
     snap = {}
 
     def record(cur):
-        cur.update(phase="done" if scope == MERGE_SCOPE else "merged", merged={"sha": tip, "at": time.time()})
+        cur.update(phase="merged", merged={"sha": tip, "at": time.time()})
         snap["state"] = dict(cur)
     core.update(d, record)
     core.log("merged", d, snap["state"], sha=tip)
-    print(f"マージした（HEAD {tip[:8]}）" + ("" if scope == MERGE_SCOPE else f"。デプロイが終わったら `autopilot.py qa {d}` を打つ"))
+    print(f"マージした（HEAD {tip[:8]}）。期待する動作の QA を `autopilot.py qa {d}` で確かめる。残りがあれば次の PR の要件と受入テストを書いて `autopilot.py lock {d}`")
     return 0
 
 
@@ -386,49 +403,66 @@ def deploy_state(root, names):
     return errors, failed, waiting
 
 
+def qa_satisfied(d, merged_at):
+    """qa.md（今回のマージより新しいもの）の `- B<n>: 満たす` の B<n> の集合。"""
+    f = d / "qa.md"
+    if not f.is_file() or f.stat().st_mtime <= merged_at:
+        return set()
+    return set(SATISFIED.findall(f.read_text(encoding="utf-8")))
+
+
 def cmd_qa(a):
     d = a.dir
     text = read_spec(d)
     scope = scope_of(text)
-    if scope != QA_SCOPE:
-        return fail([f"自走の範囲が「{scope or '未記入'}」なので qa は打たない（「{QA_SCOPE}」の spec だけ）"])
+    if scope not in (MERGE_SCOPE, QA_SCOPE):
+        return fail([f"自走の範囲が「{scope or '未記入'}」なので qa は打たない（「{MERGE_SCOPE}」か「{QA_SCOPE}」の spec だけ）"])
     s = core.load_state(d)
     if s.get("phase") != "merged" or not s.get("merged"):
         return fail([f"マージの記録が無い（phase={s.get('phase')}）。`autopilot.py merge {d}` の後に打つ"])
-    commands = QA_LINE.findall(core.section(text, "物差し") or "")
-    if not commands:
-        return fail(["`## 物差し` に `- QA: \\`<コマンド>\\`` の行が無い"])
+    if err := ruler.agreement_error(d, s):
+        return fail([err])
+    commands = [(b or None, c) for b, c in QA_LINE.findall(core.section(text, "物差し") or "")]
+    behaviors = list(dict.fromkeys(BEHAVIOR.findall(core.section(text, "期待する動作") or "")))
     root, area = core.repo_root(d), core.section(text, "自走の範囲") or ""
     launch, verify = LAUNCH_LINE.search(area), VERIFY_LINE.search(area)
-    skip = launch is not None and launch.group(1).startswith("なし")
+    skip = scope == MERGE_SCOPE or (launch is not None and launch.group(1).startswith("なし"))
     names = [] if skip or not verify else [n.strip() for n in verify.group(1).split("、") if n.strip()]
-    errors, waiting = [], []
+    errors, waiting, failed = [], [], set()
     if names:
-        errors, failed, waiting = deploy_state(root, names)
-        errors += failed
+        errors, deploy_failed, waiting = deploy_state(root, names)
+        errors += deploy_failed
     if not errors and waiting:
         core.update(d, lambda cur: cur.__setitem__("wait", {"kind": "deploy", "sha": core.head_of(root), "at": time.time()}))
         print(f"デプロイを待つ: {'、'.join(waiting)} がマージの commit でまだ終わっていない。終わるのを待って、もう一度 `autopilot.py qa {d}` を打つ")
         return 3
     if not errors:
-        for cmd in commands:
+        for b, cmd in commands:
             code, output = core.execute(cmd, root)
             if code is None:
                 errors.append(f"QA `{cmd}` が起動できないか {int(core.limit())} 秒で終わらない")
             elif code != 0:
                 errors.append(f"QA `{cmd}` が終了コード {code} で終わった。出力の最後の {ruler.TAIL_LINES} 行:\n{ruler.tail(output)}")
+            if b and code != 0:
+                failed.add(b)
+        satisfied = qa_satisfied(d, s["merged"].get("at") or 0)
+        remaining = [b for b in behaviors if b in failed or b not in satisfied]
+        if remaining:
+            done = [b for b in behaviors if b not in remaining]
+            errors.append(f"期待する動作 {'・'.join(remaining)} がまだ QA で確かめられていない（`{d}/qa.md` の `- B<n>: 満たす` の行が無いか、QA のコマンドが落ちた。確かめられた動作: {'・'.join(done) or 'なし'}）。"
+                          f"次の PR に進む: 残りの要件と受入テストを書いて `autopilot.py lock {d}`")
     snap = {}
 
     def record(cur):
         cur.pop("wait", None)
         if not errors:
-            cur.update(phase="done", done_at=time.time(), qa={"at": time.time(), "commands": commands})
+            cur.update(phase="done", done_at=time.time(), qa={"at": time.time(), "commands": [c for _, c in commands]})
             snap["state"] = dict(cur)
     core.update(d, record)
     if errors:
         return fail(errors)
     core.log("done", d, snap["state"])
-    print(f"OK: デプロイの workflow と QA のコマンド {len(commands)} 本が通った。done を記録した")
+    print(f"OK: 期待する動作 {len(behaviors)} 件が全部 QA で確かめられた（QA のコマンド {len(commands)} 本）。done を記録した")
     return 0
 
 
