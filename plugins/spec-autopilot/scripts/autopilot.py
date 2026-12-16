@@ -43,6 +43,7 @@ QA_LINE = re.compile(r"^- QA(?: (B\d+))?:[ \t]*`([^`]+)`", re.M)
 QA_MD_LINE = re.compile(r"^- (B\d+):(.*)$", re.M)
 SATISFIED = re.compile(r"[ \t]*満たす(?:[ \t]+—[ \t]*\S.*)?[ \t]*")  # `- B<n>: 満たす` か `- B<n>: 満たす — <結果>`
 LAUNCH_LINE = re.compile(r"^- デプロイの起動:[ \t]*(.*?)[ \t]*$", re.M)
+DEPLOY_START_SEC = 600  # マージから、デプロイの workflow の実行が始まるまで待つ秒数
 HUMAN_LINE = re.compile(r"^- 人の作業:(.*)$", re.M)
 NONE_WITH_REASON = re.compile(r"[な無]し\s*[（(](.*)[）)]。?")
 PLACEHOLDER = re.compile(r"<[^<>]*>")
@@ -410,27 +411,52 @@ def gh_read(root, *args):
     return r.stdout, None
 
 
-def deploy_state(root, names, branch):
-    """branch（マージした PR の。マージの後に別のブランチへ移っても引ける）のマージの commit での workflow の実行。(ERROR の一覧, 失敗の一覧, 待つ workflow の一覧)。"""
+def deploy_runs(root, name, *where):
+    """workflow の実行の一覧（新しい順）。(行の一覧, ERROR の理由)。"""
+    text, why = gh_read(root, "run", "list", "--workflow", name, *where, "--json", "workflowName,status,conclusion,url,headSha")
+    if why:
+        return [], why
+    try:
+        return json.loads(text or "[]"), None
+    except ValueError:
+        return [], "`gh run list` の出力が JSON ではない"
+
+
+def deploy_state(root, names, merged):
+    """merged（state.json のマージの記録）の commit か、それを含み既定のブランチにある commit での workflow の実行。(ERROR の一覧, 失敗の一覧, 待つ workflow の一覧, 成功を認めた新しい commit の一覧)。"""
+    branch = merged.get("branch")  # マージの後に別のブランチへ移っても引けるように名指しする
     oid, why = gh_read(root, "pr", "view", *([branch] if branch else []), "--json", "mergeCommit", "--jq", ".mergeCommit.oid")
     if why or not (oid or "").strip():
-        return [why or "マージの commit を `gh pr view` で読めない（mergeCommit が空）"], [], []
-    sha, errors, failed, waiting = oid.strip(), [], [], []
+        return [why or "マージの commit を `gh pr view` で読めない（mergeCommit が空）"], [], [], []
+    sha, errors, failed, waiting, newer = oid.strip(), [], [], [], []
+    core.git(root, "fetch", "-q", "origin")  # 直しの PR のマージを手元の既定のブランチに写す。失敗しても、知らない commit は認めないだけ
+    default = ruler.default_branch(root)
+
+    def within(a, b):
+        return core.git(root, "merge-base", "--is-ancestor", a, b).returncode == 0
+
+    def accepted(commit):
+        return commit == sha or bool(commit and default) and within(sha, commit) and within(commit, default)
+
     for name in names:
-        text, why = gh_read(root, "run", "list", "--workflow", name, "--commit", sha, "--json", "workflowName,status,conclusion,url,headSha", "--limit", "5")
-        rows = []
-        if not why:
-            try:
-                rows = [r for r in json.loads(text or "[]") if r.get("headSha") in (None, sha)]
-            except ValueError:
-                why = "`gh run list` の出力が JSON ではない"
-        if why:
-            errors.append(f"{name}: {why}")
-        elif not rows or rows[0].get("status") != "completed":
+        own, why = deploy_runs(root, name, "--commit", sha, "--limit", "20")
+        recent, why2 = deploy_runs(root, name, "--limit", "100") if not why else ([], None)
+        if why or why2:
+            errors.append(f"{name}: {why or why2}")
+            continue
+        rows = [r for r in recent if r.get("headSha") != sha and accepted(r.get("headSha"))] + [r for r in own if r.get("headSha") in (None, sha)]
+        good = next((r for r in rows if r.get("status") == "completed" and r.get("conclusion") == "success"), None)
+        if good:
+            if good.get("headSha") not in (None, sha):
+                newer.append(f"{name} は、マージの commit を含む {good['headSha'][:8]} で成功した: {good.get('url')}")
+        elif any(r.get("status") != "completed" for r in rows) or not rows and time.time() - (merged.get("at") or 0) <= DEPLOY_START_SEC:
             waiting.append(name)
-        elif rows[0].get("conclusion") != "success":
-            failed.append(f"デプロイの workflow {name} が {rows[0].get('conclusion')} で終わった: {rows[0].get('url')}")
-    return errors, failed, waiting
+        elif rows:
+            failed.append(f"デプロイの workflow {name} が {rows[0].get('conclusion')} で終わった: {rows[0].get('url')}（直しの PR を既定のブランチへマージし、その commit の実行が成功すれば、qa を打ち直して進める）")
+        else:
+            failed.append(f"デプロイの workflow {name} の実行が、マージから {DEPLOY_START_SEC // 60} 分たっても始まっていない。workflow の起動の条件（on の branches・paths、名前、無効になっていないか）を見て、"
+                          "手で起動できるなら許可の範囲で起動して qa を打ち直し、人の操作が要るなら `autopilot.py block` で人に戻す")
+    return errors, failed, waiting, newer
 
 
 def qa_satisfied(d, merged_at):
@@ -463,11 +489,12 @@ def cmd_qa(a):
     names = [] if skip or not verify else [n.strip() for n in verify.group(1).split("、") if n.strip()]
     errors, waiting, failed = [], [], set()
     if names:
-        errors, deploy_failed, waiting = deploy_state(root, names, s["merged"].get("branch"))
+        errors, deploy_failed, waiting, newer = deploy_state(root, names, s["merged"])
         errors += deploy_failed
+        print("\n".join(newer), end="\n" if newer else "")
     if not errors and waiting:
         core.update(d, lambda cur: cur.__setitem__("wait", {"kind": "deploy", "sha": core.head_of(root), "at": time.time()}))
-        print(f"デプロイを待つ: {'、'.join(waiting)} がマージの commit でまだ終わっていない。終わるのを待って、もう一度 `autopilot.py qa {d}` を打つ")
+        print(f"デプロイを待つ: {'、'.join(waiting)} がマージの commit（か、それを含む既定のブランチの commit）でまだ終わっていない。終わるのを待って、もう一度 `autopilot.py qa {d}` を打つ")
         return 3
     if not errors:
         for b, cmd in commands:

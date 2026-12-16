@@ -79,7 +79,7 @@
 
 ## 影響範囲
 - 変える: plugins/spec-autopilot/scripts/autopilot.py（deploy_state・cmd_qa）
-- 変える: plugins/spec-autopilot/commands/autopilot.md、README.md
+- 変える: plugins/spec-autopilot/commands/autopilot.md
 - 同じ入力を読む別の実装・手本: plugins/spec-autopilot/scripts/ruler.py の default_branch（既定のブランチの ref）
 - 新規: plugins/spec-autopilot/tests/test_deploy_recovery.py
 - 後の PR で変える: scripts/autopilot.py（block・再開・runs）、hooks/stop.py、hooks/user_prompt.py、agents/autopilot-reviewer.md、commands/autopilot.md、README.md、repo の CLAUDE.md の最後の項目（runs の判定）
