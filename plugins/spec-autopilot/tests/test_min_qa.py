@@ -81,7 +81,7 @@ def qa_text(qa, deploy="deploy", launch="マージで自動（push の workflow�
     return (f"# demo\n\n## 要点\n- できあがるもの: demo\n- できないこと: なし\n- 例: なし\n\n## 目的\n足す。\n\n## 課題\n今は足せない。\n\n"
             "## 期待する動作\n- B1: 動作 B1\n\n## QA 方法\n- B1: 手順 B1\n\n## 先に決めること\n- なし（保存先も公開する名前も作らない）\n\n"
             f"## 要件\n- R1: 要件 R1\n- R2: 要件 R2\n\n## 物差し\n{ruler}\n"
-            f"## 自走の範囲\n- 範囲: {SCOPE}\n- デプロイの起動: {launch}\n- デプロイの確かめ: {deploy}\n")
+            f"## 自走の範囲\n- 範囲: {SCOPE}\n- 人の作業: なし（手元だけで確かめる）\n- デプロイの起動: {launch}\n- デプロイの確かめ: {deploy}\n")
 
 
 @pytest.fixture

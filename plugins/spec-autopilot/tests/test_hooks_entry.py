@@ -93,6 +93,10 @@ def test_setup_exclude_line_run_in_a_worktree_makes_git_ignore_state_json(repo):
     d.mkdir(parents=True)
     (d / "state.json").write_text("{}", encoding="utf-8")
     subprocess.run(["sh", "-c", line], cwd=wt, check=True)
+    exclude = wt / git(wt, "rev-parse", "--git-path", "info/exclude")
+    once = exclude.read_text(encoding="utf-8")
+    subprocess.run(["sh", "-c", line], cwd=wt, check=True)
+    assert exclude.read_text(encoding="utf-8") == once  # 2 回打っても行が重ならない
     r = subprocess.run(["git", "check-ignore", "-q", "docs/specs/x/state.json"], cwd=wt)
     assert r.returncode == 0
     assert "state.json" not in git(wt, "status", "--porcelain", "-uall")

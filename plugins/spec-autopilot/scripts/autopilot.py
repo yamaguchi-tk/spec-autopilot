@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """spec-autopilot 0.2.0 の機械。合意の節（要点・目的・課題・期待する動作・QA 方法・先に決めること・自走の範囲）の承認 → 受入テストの lock → 実装 → 評価 → check → マージ → QA。期待する動作が全部 QA で確かめられるまで、次の PR を続ける。出口は check（決定論）が決める。
 
-  autopilot.py lint <dir>                         spec.md の節・番号（D・B）の検査。通ると要点と自走の範囲を表示
+  autopilot.py lint <dir>                         spec.md の節・番号（D・B）・人の作業の行の検査。通ると要点と自走の範囲を表示
   autopilot.py approve <dir> --by human|--by-advisor   承認と合意の節の sha を state.json に記録。人が承認した合意の節の変更は --by human だけ
   autopilot.py lock <dir>                         受入テストが HEAD で落ちることを確かめ、守るファイルとコマンドを記録。lock の打ち直しは advisor の可が要る（不可なら所見に沿って直して見せ直す）。merged の spec に打つと次の PR が始まる
   autopilot.py check <dir>                        受入テスト・守るファイル・逃げ道・評価・CI を見て、全部満たせば HEAD の green を記録（範囲が「PR まで」なら done も）
@@ -43,6 +43,9 @@ QA_LINE = re.compile(r"^- QA(?: (B\d+))?:[ \t]*`([^`]+)`", re.M)
 QA_MD_LINE = re.compile(r"^- (B\d+):(.*)$", re.M)
 SATISFIED = re.compile(r"[ \t]*満たす(?:[ \t]+—[ \t]*\S.*)?[ \t]*")  # `- B<n>: 満たす` か `- B<n>: 満たす — <結果>`
 LAUNCH_LINE = re.compile(r"^- デプロイの起動:[ \t]*(.*?)[ \t]*$", re.M)
+HUMAN_LINE = re.compile(r"^- 人の作業:(.*)$", re.M)
+NONE_WITH_REASON = re.compile(r"[な無]し\s*[（(](.*)[）)]。?")
+PLACEHOLDER = re.compile(r"<[^<>]*>")
 VERIFY_LINE = re.compile(r"^- デプロイの確かめ:[ \t]*(.*?)[ \t]*$", re.M)
 
 
@@ -102,9 +105,21 @@ def old_format(text):
     return core.section(text, "物差し") is None
 
 
+def human_work_errors(text):
+    """人の作業の行が無い spec の ERROR。lint と、新しい合意を承認する approve だけが見る（lock・check・merge・qa と、合意を変えない承認し直しは止めない）。"""
+    m = HUMAN_LINE.search(core.section(text, "自走の範囲") or "")
+    value = re.sub(r"[*「」]", "", m.group(1)).strip(" \t\u3000`") if m else ""
+    if value.startswith(("なし", "無し")):  # 「なし」で始まる行は、理由の付いた形だけを通す
+        none = NONE_WITH_REASON.fullmatch(value)
+        value = none.group(1).strip() if none else ""
+    if re.search(r"\w", value) and not PLACEHOLDER.fullmatch(value):
+        return []
+    return ["`## 自走の範囲` に `- 人の作業: <人にしかできない作業と許可>` か `- 人の作業: なし（<理由>）` の行が無いか、中身か理由が空。QA の入口・ログイン・権限を試してから書く"]
+
+
 def cmd_lint(a):
     text = read_spec(a.dir)
-    errors = lint_errors(text)
+    errors = lint_errors(text) + human_work_errors(text)
     if errors:
         return fail(errors)
     print("OK: spec.md の節と物差しの行がそろっている")
@@ -131,6 +146,8 @@ def cmd_approve(a):
     d = a.dir
     text = read_spec(d)
     errors = lint_errors(text)
+    if core.load_state(d).get("agreement_sha256") != ruler.agreement_sha(text):  # 前の版で承認した合意のままの承認し直しには求めない
+        errors += human_work_errors(text)
     if not errors and not (a.by or a.by_advisor):
         errors = ["承認は `--by human`（人の発言の後）か `--by-advisor`（advisor.md の `承認: 可`）で打つ"]
     if not errors:
