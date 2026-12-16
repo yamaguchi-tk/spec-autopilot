@@ -55,21 +55,21 @@
 - デプロイの確かめ:
 
 ## 要件
-3 本目の PR の分（B3）。B1 は PR 489、B2 は PR 490 で入った。後の PR は B4 → B5 → B6 → B7 の順に、その都度ここを書き換える。
-用語: 認める commit = マージの commit 自身か、それを含み、既定のブランチにある commit。実行は、どちらの commit でも既定のブランチで回ったものだけを数え、PR・作業ブランチ・タグで回ったものは数えない（commit だけで選ぶと、別のブランチで回ったテストの成功をデプロイの成功と取り違えるため）。
-- R1: `- デプロイの確かめ:` の workflow ごとに、認める commit での成功した実行が 1 つでもあれば、マージの commit の実行が失敗・取り消しでも、実行が無くても、qa は QA へ進む。マージの commit より新しい commit の成功で進んだときは、その commit を表示する。
-- R2: 認める commit でないもの（マージの commit を含まない古い commit、既定のブランチに無い commit、手元の git に無い commit）の成功では進まない。
-- R3: 成功が無く、認める commit での実行が続いていれば rc 3 で待つ。続いている実行も無ければ、いちばん新しい失敗の workflow・結果・URL を出して rc 1 で終わる。直しのマージを origin から読めなかったときは、その理由も出す。
-- R4: 認める commit での実行が 1 つも無いとき、マージから 10 分までは rc 3 で待つ。10 分を過ぎたら rc 1 で終わり、実行が始まっていないことと、次にすること（workflow の起動の条件を見る、手で起動する、人の操作が要るなら block）を出す。
-- R5: commands/autopilot.md は、デプロイが失敗したときに、直しの PR をマージして qa を打ち直せば進むことを書く。
+4 本目の PR の分（B4）。B1 は PR 489、B2 は PR 490、B3 は PR 491 で入った。後の PR は B5 → B6 → B7 の順に、その都度ここを書き換える。
+用語: 人の返事 = block の後に、その会話で人が書いた発言。
+- R1: 人の返事があり、合意の節が承認のときと同じなら、`autopilot.py resume <dir>` は rc 0 で、block の前の段階（マージの後の block なら merged、ほかは building）に戻す。承認・lock・評価・check の記録は変えず、続けて check・merge・lock が打てる。前の版で block した記録でも同じに動く。block は、返事の後に打つこのコマンドを表示する。
+- R2: 人の返事が無い、その会話の記録が無い、合意の節が変わった、block されていない、のどれかなら、rc 1 で理由を出し、state.json を変えない。
+- R3: 再開の後は Stop hook が今までどおり止め、runs.jsonl に `resume` の行が 1 行（待った分数 `waited_min` つき）残る。
+- R4: agent の報告、終わりの通知、CI の通知、別の会話からの伝言、system-reminder だけの入力を、人の発言として記録しない。人が書いた文は、その中に通知の名前や system-reminder があっても記録する。`approve --by human` にも同じに効く。
+- R5: commands/autopilot.md は、人の返事の後に、合意が同じなら resume、合意の節を変えるなら承認し直すことを書く。
 
 ## 物差し
-- R1: `python3 -m pytest plugins/spec-autopilot/tests/test_deploy_recovery.py -q -k r1_`
-- R2: `python3 -m pytest plugins/spec-autopilot/tests/test_deploy_recovery.py -q -k r2_`（前から通る）
-- R3: `python3 -m pytest plugins/spec-autopilot/tests/test_deploy_recovery.py -q -k r3_`
-- R4: `python3 -m pytest plugins/spec-autopilot/tests/test_deploy_recovery.py -q -k r4_`
+- R1: `python3 -m pytest plugins/spec-autopilot/tests/test_resume.py -q -k r1_`
+- R2: `python3 -m pytest plugins/spec-autopilot/tests/test_resume.py -q -k r2_`
+- R3: `python3 -m pytest plugins/spec-autopilot/tests/test_resume.py -q -k r3_`
+- R4: `python3 -m pytest plugins/spec-autopilot/tests/test_resume.py -q -k r4_`
 - R5: なし（文書の文言。評価役が読んで確かめる）
-- 守る: plugins/spec-autopilot/tests/test_deploy_recovery.py、.github/workflows/*
+- 守る: plugins/spec-autopilot/tests/test_resume.py、.github/workflows/*
 - 逃げ道の許可: なし
 
 ## 非目標
@@ -78,12 +78,11 @@
 - 直しの回数・時間・費用の上限
 
 ## 影響範囲
-- 変える: plugins/spec-autopilot/scripts/autopilot.py（deploy_state・cmd_qa）
-- 変える: plugins/spec-autopilot/commands/autopilot.md
-- 同じ入力を読む別の実装: plugins/spec-autopilot/scripts/ruler.py の default_branch（手元の ref からの推測。実行の一覧と同じく GitHub に聞くので使わない）
-- 新規: plugins/spec-autopilot/tests/test_deploy_recovery.py、tests/test_deploy_recovery_runs.py（評価役の指摘の再現）
-- 変える: plugins/spec-autopilot/tests/test_min_qa.py・test_goal_loop.py（偽の gh が既定のブランチの問い合わせと --branch・--limit に応える）
-- 後の PR で変える: scripts/autopilot.py（block・再開・runs）、hooks/stop.py、hooks/user_prompt.py、agents/autopilot-reviewer.md、commands/autopilot.md、README.md、repo の CLAUDE.md の最後の項目（runs の判定）
+- 変える: plugins/spec-autopilot/scripts/autopilot.py（cmd_resume を足す。human_error・cmd_block・cmd_approve）
+- 変える: plugins/spec-autopilot/hooks/user_prompt.py（人の発言でない入力を記録しない）
+- 変える: plugins/spec-autopilot/commands/autopilot.md、README.md
+- 新規: plugins/spec-autopilot/tests/test_resume.py
+- 後の PR で変える: scripts/autopilot.py（runs）、hooks/stop.py、agents/autopilot-reviewer.md、commands/autopilot.md、README.md、repo の CLAUDE.md の最後の項目（runs の判定）
 - 回帰テスト: python3 -m pytest plugins/spec-autopilot/tests/ -q -n auto --ignore=plugins/spec-autopilot/tests/test_runs_report_mutants.py
 
 ## 制約
