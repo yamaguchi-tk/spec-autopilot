@@ -55,14 +55,18 @@
 - デプロイの確かめ:
 
 ## 要件
-6 本目の PR の分（B6）。B1 は PR 489、B2 は PR 490、B3 は PR 491、B4 は PR 492、B5 は PR 493 で入った。最後の PR は B7 で、その時にここを書き換える。
-- R1: 評価役（agents/autopilot-reviewer.md）は、会話で使える道具を引き継ぐ（道具を並べて絞らない）。外すのは、ファイルの編集の道具（Edit・Write・NotebookEdit）と agent の起動の道具（Agent）だけにする。
-- R2: 評価役の本文は、画面・Slack・社内文書などの道具で確かめてよいこと、書き込み先は今までどおり spec の「## 自走の範囲」の QA の書き込み先だけであること、外し切れない道具（MCP の、ファイルを編集する道具・会話を始める道具）も使わないことを書く。
+7 本目（最後）の PR の分（B7）。B1 は PR 489、B2 は PR 490、B3 は PR 491、B4 は PR 492、B5 は PR 493、B6 は PR 494 で入った。
+- R1: 承認の後（building・merged・blocked）に、その spec を進めている会話で人が発言すると、runs.jsonl に `prompt` の行が 1 行残る。文の中身は残さず、state.json も変えず、hook は何も出力しない。別の会話の発言、終わった spec、人の発言でない入力は数えない。承認は `approve` の行を残す。
+- R2: `autopilot.py runs` は、spec ごとに、人に戻った回数と理由（block の行）と、承認の後の人の発言の数（全部の承認の合計）を出す。承認の記録が前の版のものだけなら「記録なし」、一部だけなら「N 以上」と出す。
+- R3: 再開した spec の分数は、最後の区切り（done か block）までの分数から、人の返事を待った分数を引いた値にする。再開の無い spec の分数は今までどおり。
+- R4: 予算超えの本数は今までどおり出すが、「欠陥として直す」とは出さない。まとめの行に、block の回数の合計と本数を出す。
 
 ## 物差し
-- R1: `python3 -m pytest plugins/spec-autopilot/tests/test_reviewer_tools.py -q -k r1_`
-- R2: なし（文書の文言。評価役が読んで確かめる）
-- 守る: plugins/spec-autopilot/tests/test_reviewer_tools.py、.github/workflows/*
+- R1: `python3 -m pytest plugins/spec-autopilot/tests/test_runs_human.py -q -k r1_`
+- R2: `python3 -m pytest plugins/spec-autopilot/tests/test_runs_human.py -q -k r2_`
+- R3: `python3 -m pytest plugins/spec-autopilot/tests/test_runs_human.py -q -k r3_`
+- R4: `python3 -m pytest plugins/spec-autopilot/tests/test_runs_human.py -q -k r4_`
+- 守る: plugins/spec-autopilot/tests/test_runs_human.py、.github/workflows/*
 - 逃げ道の許可: なし
 
 ## 非目標
@@ -71,9 +75,11 @@
 - 直しの回数・時間・費用の上限
 
 ## 影響範囲
-- 変える: plugins/spec-autopilot/agents/autopilot-reviewer.md
-- 新規: plugins/spec-autopilot/tests/test_reviewer_tools.py
-- 後の PR で変える: scripts/autopilot.py（runs）、README.md、repo の CLAUDE.md の最後の項目（runs の判定）
+- 変える: plugins/spec-autopilot/scripts/autopilot.py（runs・approve）、scripts/core.py（scan_specs）
+- 変える: plugins/spec-autopilot/hooks/user_prompt.py
+- 変える: plugins/spec-autopilot/README.md、repo の CLAUDE.md の最後の項目（runs の判定）
+- 変える: plugins/spec-autopilot/tests/test_runs_report.py（「欠陥として直す」を確かめる分とまとめの行）
+- 新規: plugins/spec-autopilot/tests/test_runs_human.py
 - 回帰テスト: python3 -m pytest plugins/spec-autopilot/tests/ -q -n auto --ignore=plugins/spec-autopilot/tests/test_runs_report_mutants.py
 
 ## 制約
