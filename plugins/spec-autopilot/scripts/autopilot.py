@@ -10,9 +10,9 @@
   autopilot.py qa <dir>                           マージの後、期待する動作の全部に qa.md の `- B<n>: 満たす` を求め、全部満たせば done を記録（「マージ・デプロイ・QA まで」はデプロイの workflow を先に待つ）
   autopilot.py block <dir> --reason <理由>        人に戻す
   autopilot.py resume <dir>                       block の後に人の返事があり、合意の節が同じなら、承認し直さずに block の前の段階へ戻す（承認・lock・評価・check の記録を残す）
-  autopilot.py runs [--first N]                   runs.jsonl から最初の N 本（既定 5）の分数・block・予算超えを数える（dir は取らない）
+  autopilot.py runs [--first N]                   runs.jsonl から最初の N 本（既定 5）の分数・予算超え・人に戻した回数と理由（block）・承認の後の人の発言の数を出す（dir は取らない）
 
-承認から先は state.json（spec のディレクトリ。git には入れない）が持つ。done・block・merged の行は runs.jsonl に版数・承認の時刻（approved_at）・承認からの分数つきで書く。
+承認から先は state.json（spec のディレクトリ。git には入れない）が持つ。approve・done・block・resume・merged と、承認の後の人の発言（prompt）の行は runs.jsonl に版数・承認の時刻（approved_at）・承認からの分数つきで書く。
 承認は合意の節の sha だけに結ぶ。要件・物差し・影響範囲などは承認の後に PR ごとに書き換えてよい。
 check は CI が pending なら「CI を待つ」と出して rc 3 で終わり、その HEAD の待ちを state.json の wait に記録する。
 `## 物差し` の節が無い spec（0.1.x で承認した spec）は、lint・approve・check が断る。
@@ -37,7 +37,6 @@ BEHAVIOR = re.compile(r"^- (B\d+):", re.M)
 FILLED = re.compile(r"^- (B\d+):[ \t]*\S", re.M)
 DECISION = re.compile(r"^- (?:D\d+:[ \t]*\S|なし（[^）\s][^）]*）)", re.M)
 OLD_FORMAT = "`## 物差し` の節が無い spec は 0.1.x の形。0.1.55 の tag で終えるか、新しい形で書き直す（plugin を v0.1.55 の tag から入れ直すと 0.1.x の spec を終えられる）"
-ONGOING = ("building", "merged", "blocked")
 SUMMARY_NAMES = ("できあがるもの", "できないこと", "例")
 SCOPE_LINE = re.compile(r"^- 範囲:[ \t]*(\S.*?)[ \t]*$", re.M)
 MERGE_SCOPE = "マージまで"
@@ -159,7 +158,7 @@ def driver(s):
 
 def start_driving(s):
     """承認の前か終わった spec を進行中にする命令が、phase を変える直前に呼ぶ（進行中だった spec は、命令の始めの drive が残していて、途中で引き継いだ会話を上書きしない）。"""
-    if s.get("phase") not in ONGOING:
+    if s.get("phase") not in core.ONGOING:
         s["session"] = driver(s)
 
 
@@ -177,6 +176,7 @@ def cmd_approve(a):
     if errors:
         return fail(errors)
     by, root, sha = ("human" if a.by else "advisor"), core.repo_root(d), ruler.agreement_sha(text)
+    snap = {}
 
     def record(s):
         human = s.get("human_agreement_sha256")
@@ -186,13 +186,17 @@ def cmd_approve(a):
         for k in ("green", "blocked", "done_at"):
             s.pop(k, None)
         start_driving(s)
+        snap["previous"] = s.get("approved_at")
         s.update(phase="merged" if merged else "building", approved_at=time.time(), approved_by=by, agreement_sha256=sha, start=core.head_of(root), reviews=[])
         if a.by:  # 人が合意した事実は、advisor が承認し直しても残す（advisor が合意の節を変えて通る抜け道を塞ぐ）
             s["human_agreement_sha256"] = sha
+        snap["state"] = dict(s)
     try:
         core.update(d, record)
     except RuntimeError as e:
         return fail([str(e)])
+    core.log("approve", d, snap["state"], by=by, previous=snap["previous"],
+             counted=bool(core.specs_file(os.environ.get("CLAUDE_CODE_SESSION_ID"))))
     print(f"承認を記録した（{by}）。受入テストを commit したら `autopilot.py lock {d}` を打つ")
     return 0
 
@@ -377,16 +381,19 @@ def cmd_review(a):
 
 def cmd_block(a):
     d = a.dir
-    s = core.load_state(d)
-    if s.get("phase") not in ("building", "done", "merged"):
-        return fail([f"承認した spec に打つ（今は phase={s.get('phase')}）"])
     snap = {}
 
     def record(cur):
+        if cur.get("phase") not in ("building", "done", "merged"):
+            raise RuntimeError(f"承認した spec に打つ（今は phase={cur.get('phase')}）")
         start_driving(cur)
+        cur.pop("done_at", None)  # 終わった後に止めた spec は、再開の後にもう一度終わりを記録する
         cur.update(phase="blocked", blocked={"reason": a.reason, "at": time.time()})
         snap["state"] = dict(cur)
-    core.update(d, record)
+    try:
+        core.update(d, record)
+    except RuntimeError as e:
+        return fail([str(e)])
     core.log("block", d, snap["state"], reason=a.reason)
     print(f"blocked にした。人に戻す。返事を受けたら、合意の節が同じなら `autopilot.py resume {d}` で続きから進める（変えるなら承認し直す）")
     return 0
@@ -408,7 +415,8 @@ def cmd_resume(a):
     def record(cur):
         if cur.get("phase") != "blocked":
             raise RuntimeError("ほかの resume か承認が先に進めた")
-        cur.pop("blocked", None)
+        for k in ("blocked", "done_at"):  # done_at は、前の版の block が残していることがある
+            cur.pop(k, None)
         cur["phase"] = "merged" if blocked_after_merge(cur) else "building"
         snap["state"] = dict(cur)
     try:
@@ -443,6 +451,7 @@ def cmd_merge(a):
 
     def record(cur):
         start_driving(cur)
+        cur.pop("done_at", None)
         cur.update(phase="merged", merged={"sha": tip, "at": time.time(), "branch": branch})
         snap["state"] = dict(cur)
     core.update(d, record)
@@ -634,13 +643,16 @@ def git_root(cwd):
     return (Path(cwd) / r.stdout.strip()).resolve().parent
 
 
+COUNTED = ("done", "block", "resume", "merged", "approve", "prompt")
+
+
 def read_runs(root):
-    """(root かその下の repo・0.2 以上・approved_at ありの done・block の行, 飛ばした行の数)。runs.jsonl が無ければ (None, 0)。"""
+    """(root かその下の repo・0.2 以上・approved_at ありの COUNTED の行, 飛ばした行の数)。runs.jsonl が無ければ (None, 0)。"""
     f = core.home() / "runs.jsonl"
     if not f.exists():
         return None, 0
     rows, skipped = [], 0
-    for line in f.read_text(encoding="utf-8", errors="replace").splitlines():
+    for line in f.read_text(encoding="utf-8", errors="replace").split("\n"):
         if not line.strip():
             continue
         try:
@@ -652,7 +664,7 @@ def read_runs(root):
             continue
         m = VERSION_HEAD.match(r["version"]) if isinstance(r.get("version"), str) else None
         repo = r.get("repo")
-        if not (m and (int(m[1]), int(m[2])) >= (0, 2) and r.get("kind") in ("done", "block") and isinstance(r.get("spec"), str)
+        if not (m and (int(m[1]), int(m[2])) >= (0, 2) and r.get("kind") in COUNTED and isinstance(r.get("spec"), str)
                 and isinstance(repo, str) and _num(r.get("approved_at")) and _num(r.get("active_min")) and _num(r.get("at"))):
             continue
         p = Path(repo)
@@ -661,14 +673,42 @@ def read_runs(root):
     return rows, skipped
 
 
-def spec_report(rows):
-    """1 本の spec の行から (最初の承認の時刻, 分数, block の行の理由の並び)。承認ごとに at の最も早い行の active_min だけを足す。"""
-    first = {}
+def worked_minutes(rows):
+    """1 回の承認の、承認から最初の done か block までの分数。人の返事で再開していたら、再開からその後の最初の done か block までの分数も足す（返事を待った時間と、終わった後の空き時間は入らない）。done も block も無ければ None。"""
+    minutes, idle, end = None, 0, None  # end は、止まっている間の最後の区切りの分数（動いている間は None）
+    for r in sorted(rows, key=lambda r: r["at"]):
+        if r["kind"] == "resume":
+            idle += r["waited_min"] if _num(r.get("waited_min")) else 0
+            end = None
+        elif r["kind"] in ("done", "block"):
+            if end is None:
+                minutes = r["active_min"] - idle
+            else:
+                idle += r["active_min"] - end
+            end = r["active_min"]
+    return minutes
+
+
+def by_approval(rows):
+    found = {}
     for r in rows:
-        if r["approved_at"] not in first or r["at"] < first[r["approved_at"]]["at"]:
-            first[r["approved_at"]] = r
+        found.setdefault(r["approved_at"], []).append(r)
+    return found
+
+
+def spec_report(rows):
+    """1 本の spec の行から (最初の承認の時刻, 承認ごとの分数の和, block の行の理由の並び)。"""
+    approvals = {at: m for at, rs in by_approval(rows).items() if (m := worked_minutes(rs)) is not None}
     blocks = sorted((r for r in rows if r["kind"] == "block"), key=lambda r: r["at"])
-    return min(first), round(sum(r["active_min"] for r in first.values()), 1), [str(r.get("reason", "")).replace("\n", " ") for r in blocks]
+    return min(approvals), round(sum(approvals.values()), 1), [str(r.get("reason", "")).replace("\n", " ") for r in blocks]
+
+
+def spoken(rows):
+    """承認の後の人の発言の数。前の版で承認した分（approve の行が無い。行が 1 つも無いものは、次の承認の行の previous でわかる）と、会話の ID が無い環境で承認した分（counted が False）は数が欠けるので、そう断る。"""
+    n = sum(r["kind"] == "prompt" for r in rows)
+    recorded = {r["approved_at"] for r in rows if r["kind"] == "approve" and r.get("counted") is not False}
+    approvals = {r["approved_at"] for r in rows} | {r["previous"] for r in rows if _num(r.get("previous"))}
+    return str(n) if approvals <= recorded else f"{n} 以上" if n or recorded else "記録なし"
 
 
 def budget_of(name, rows, root):
@@ -692,39 +732,55 @@ def cmd_runs(a):
     by_spec = {}
     for r in rows:
         by_spec.setdefault(r["spec"], []).append(r)
+    by_spec = {name: rs for name, rs in by_spec.items() if any(r["kind"] in ("done", "block") for r in rs)}
     reports = sorted(((*spec_report(rs), name, rs) for name, rs in by_spec.items()), key=lambda x: (x[0], x[3]))
     if skipped:
         print(f"JSON の object として読めない行を {skipped} 行飛ばした")
-    judged, unjudged, over, with_block = [], 0, 0, 0
+    judged, unjudged, over, with_block, blocks = [], 0, 0, 0, 0
     for _, minutes, reasons, name, rs in reports:
         if len(judged) >= a.first:
             break
         budget, state = budget_of(name, rs, root)
-        tail = f"block {len(reasons)}" + (f"（理由: {' / '.join(reasons)}）" if reasons else "")
+        tail = f"block {len(reasons)}" + (f"（理由: {' / '.join(reasons)}）" if reasons else "") + f"  人の発言 {spoken(rs)}"
         if state == "budget":
             is_over = minutes > budget
             judged.append(minutes)
             over += is_over
             with_block += bool(reasons)
+            blocks += len(reasons)
             print(f"{name}  {minutes:g} 分 / 予算 {budget} 分  {'予算超え' if is_over else '予算内'}  {tail}")
         else:
             unjudged += 1
             print(f"{name}  {minutes:g} 分  {'予算なし' if state == 'none' else 'spec を読めない'}  {tail}")
     print(f"分数の中央値（予算を判定できた spec）: {statistics.median(judged):g} 分" if judged else "分数の中央値（予算を判定できた spec）: なし")
-    print(f"block の行がある spec: {with_block} 本")
+    print(f"人に戻した回数（予算を判定できた spec）: block {blocks} 回（{with_block} 本）")
     print(f"予算超え {over} / {len(judged)}（判定できない {unjudged}）")
     if len(judged) < a.first:
         print(f"まだ {a.first} 本に届かない")
-    elif a.first == 5 and over >= 3:
-        print("`/autopilot` の欠陥として直す")
     return 0
+
+
+def remember(d):
+    """この会話が命令を打った spec の場所を残す（人の発言の hook が読む）。"""
+    f = core.specs_file(os.environ.get("CLAUDE_CODE_SESSION_ID"))
+    if not f:
+        return
+    try:
+        line = json.dumps(str(Path(d).resolve()))
+        text = f.read_text(encoding="utf-8", errors="replace") if f.exists() else ""
+        if line not in text.split("\n"):
+            f.parent.mkdir(parents=True, exist_ok=True)
+            with f.open("a", encoding="utf-8") as fh:
+                fh.write(("" if not text or text.endswith("\n") else "\n") + line + "\n")
+    except (OSError, ValueError) as e:
+        print(f"NOTE: 進めている spec の場所を残せなかった（{type(e).__name__}: {e}）。人の発言の数に入らない")
 
 
 def drive(d):
     """進行中の spec に命令を打った会話を、進めている会話として state.json に残す（Stop hook はこの会話だけを止める）。同じ会話・使えない ID のときは書かない。"""
     try:
         s = core.load_state(d)
-        if s.get("phase") in ONGOING and s.get("session") != driver(s):
+        if s.get("phase") in core.ONGOING and s.get("session") != driver(s):
             core.update(d, lambda cur: cur.update(session=driver(cur)))
     except (OSError, ValueError) as e:
         print(f"NOTE: 進めている会話を state.json に書けなかった（{type(e).__name__}: {e}）")
@@ -749,6 +805,7 @@ def main(argv=None):
     p.set_defaults(fn=cmd_runs)
     a = ap.parse_args(argv)
     if a.cmd not in ("lint", "runs"):
+        remember(a.dir)
         drive(a.dir)
     try:
         return a.fn(a)

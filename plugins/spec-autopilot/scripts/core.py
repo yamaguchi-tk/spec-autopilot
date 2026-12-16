@@ -193,6 +193,15 @@ def prompt_file(session):
     return home() / "sessions" / f"{session}.prompt.json"
 
 
+ONGOING = ("building", "merged", "blocked")
+
+
+def specs_file(session):
+    """会話ごとの、命令を打った spec のディレクトリの記録（1 行に JSON の文字列 1 つ。autopilot.py が書き、UserPromptSubmit hook が、会話の作業場所によらずに spec を見つけるために読む）。"""
+    f = prompt_file(session)
+    return f and f.with_name(f"{session}.specs")
+
+
 def driven_by_other(s, session):
     """その spec を、別の会話が進めているか。どちらかの会話が分からなければ False（今までどおり止める側に倒す）。"""
     return bool(prompt_file(s.get("session")) and prompt_file(session)) and s["session"] != session

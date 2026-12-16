@@ -20,7 +20,7 @@
 
 人に戻した spec（`block`）は、人の返事の後に `resume` で続きから進みます。合意の節を変えたときだけ承認し直します。
 
-`state.json`・`qa.md`・`advisor.md` は git に入れません（`/spec-autopilot:setup`）。done・block・merged は `runs.jsonl`（`SPEC_AUTOPILOT_HOME`、既定 `~/.claude/spec-autopilot`）に残り、`autopilot.py runs` が数えます。費用・日数・PR の本数の上限はありません。
+`state.json`・`qa.md`・`advisor.md` は git に入れません（`/spec-autopilot:setup`）。承認・done・block・再開・マージと、承認の後に人が発言した時刻（文の中身は残さない）は `runs.jsonl`（`SPEC_AUTOPILOT_HOME`、既定 `~/.claude/spec-autopilot`）に残り、`autopilot.py runs` が、spec ごとの分数・人に戻した回数と理由・人の発言の数を出します。費用・日数・PR の本数の上限はありません。
 
 ## 更新の前に承認した spec
 
