@@ -106,9 +106,9 @@ def old_format(text):
 
 
 def human_work_errors(text):
-    """人の作業の行が無い spec の ERROR。lint と approve だけが見る（承認済みで進行中の spec は止めない）。"""
+    """人の作業の行が無い spec の ERROR。lint と、新しい合意を承認する approve だけが見る（lock・check・merge・qa と、合意を変えない承認し直しは止めない）。"""
     m = HUMAN_LINE.search(core.section(text, "自走の範囲") or "")
-    value = m.group(1).strip(" \t\u3000`") if m else ""
+    value = re.sub(r"[*「」]", "", m.group(1)).strip(" \t\u3000`") if m else ""
     if value.startswith(("なし", "無し")):  # 「なし」で始まる行は、理由の付いた形だけを通す
         none = NONE_WITH_REASON.fullmatch(value)
         value = none.group(1).strip() if none else ""

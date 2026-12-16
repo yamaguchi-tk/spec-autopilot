@@ -6,7 +6,7 @@ import pytest
 from test_human_work import approve_by, approved_by_the_previous_version, assert_told_how_to_write, with_line
 from test_min_fixtures import PLUGIN, git, make_spec, out, repo, run, state  # repo は fixture
 
-NO_REASON = ["なし。", "なし　", "なし（）。", "なし（", "無し", "無し（）", "`なし`", "-", "。", "なし 理由", "なし（。）",
+NO_REASON = ["なし。", "なし　", "なし（）。", "なし（", "無し", "無し（）", "`なし`", "-", "。", "なし 理由", "なし（。）", "**なし**", "「なし」", "**なし**（）",
              "<人にしかできない作業と許可>", "なし（<理由>）", "なし（<何を試したか>）"]
 WITH_REASON = ["なし（手元だけで動く）。", "なし(手元だけで動く)", "`なし（手元だけで動く）`", "無し（手元だけで動く）", "なし （入口は試した（読むだけ））", "ログインを 1 回", "表 `<id>` に 1 行書く許可"]
 
