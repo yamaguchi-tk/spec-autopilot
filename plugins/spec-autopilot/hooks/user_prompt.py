@@ -37,7 +37,7 @@ def count(core, payload):
             s = core.load_state(d)
             if s.get("phase") in core.ONGOING and not s.get("done_at") and s.get("session") == payload["session_id"]:
                 core.log("prompt", d, s)
-        except Exception:  # noqa: BLE001（空・壊れた行と、読めない spec が、ほかの spec を隠さない）
+        except (OSError, ValueError, TypeError, AttributeError, RuntimeError):  # 空・壊れた行と、読めない spec（深い入れ子は RecursionError）が、ほかの spec を隠さない
             continue
 
 
