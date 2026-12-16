@@ -60,7 +60,7 @@
 - R1: 人の返事があり、合意の節が承認のときと同じなら、`autopilot.py resume <dir>` は rc 0 で、block の前の段階（マージの後の block なら merged、ほかは building）に戻す。承認・lock・評価・check の記録は変えず、続けて check・merge・lock が打てる。前の版で block した記録でも同じに動く。block は、返事の後に打つこのコマンドを表示する。
 - R2: 人の返事が無い、その会話の記録が無い、合意の節が変わった、block されていない、のどれかなら、rc 1 で理由を出し、state.json を変えない。
 - R3: 再開の後は Stop hook が今までどおり止め、runs.jsonl に `resume` の行が 1 行（待った分数 `waited_min` つき）残る。
-- R4: agent の報告、終わりの通知、CI の通知、別の会話からの伝言、system-reminder だけの入力を、人の発言として記録しない。人が書いた文は、その中に通知の名前や system-reminder があっても記録する。`approve --by human` にも同じに効く。
+- R4: agent の報告、終わりの通知、CI の通知、別の会話からの伝言、別の会話の Claude が書いた最初の依頼文、system-reminder だけの入力を、人の発言として記録しない。人が書いた文は、その中に通知の名前や system-reminder があっても記録する。`approve --by human` にも同じに効く。
 - R5: commands/autopilot.md は、人の返事の後に、合意が同じなら resume、合意の節を変えるなら承認し直すことを書く。
 
 ## 物差し
@@ -81,7 +81,8 @@
 - 変える: plugins/spec-autopilot/scripts/autopilot.py（cmd_resume を足す。human_error・cmd_block・cmd_approve）
 - 変える: plugins/spec-autopilot/hooks/user_prompt.py（人の発言でない入力を記録しない）
 - 変える: plugins/spec-autopilot/commands/autopilot.md、README.md
-- 新規: plugins/spec-autopilot/tests/test_resume.py
+- 新規: plugins/spec-autopilot/tests/test_resume.py、tests/test_resume_forms.py（評価役の指摘の再現）
+- 変える: plugins/spec-autopilot/hooks/hooks.json（説明の文）
 - 後の PR で変える: scripts/autopilot.py（runs）、hooks/stop.py、agents/autopilot-reviewer.md、commands/autopilot.md、README.md、repo の CLAUDE.md の最後の項目（runs の判定）
 - 回帰テスト: python3 -m pytest plugins/spec-autopilot/tests/ -q -n auto --ignore=plugins/spec-autopilot/tests/test_runs_report_mutants.py
 

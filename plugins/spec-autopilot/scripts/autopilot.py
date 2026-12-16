@@ -383,16 +383,23 @@ def cmd_resume(a):
     s = core.load_state(d)
     if s.get("phase") != "blocked":
         return fail([f"block した spec に打つ（今は phase={s.get('phase')}）"])
-    at = (s.get("blocked") or {}).get("at") or 0
+    at = (s.get("blocked") or {}).get("at")
+    if not at:
+        return fail([f"block の時刻が記録に無く、その後の返事かを確かめられない。承認し直す（`autopilot.py approve {d}`）"])
     if err := ruler.agreement_error(d, s) or human_error(at, "block"):
         return fail([err])
     snap = {}
 
     def record(cur):
+        if cur.get("phase") != "blocked":
+            raise RuntimeError("ほかの resume か承認が先に進めた")
         cur.pop("blocked", None)
         cur["phase"] = "merged" if blocked_after_merge(cur) else "building"
         snap["state"] = dict(cur)
-    core.update(d, record)
+    try:
+        core.update(d, record)
+    except RuntimeError as e:
+        return fail([str(e)])
     core.log("resume", d, snap["state"], waited_min=round((time.time() - at) / 60, 1))
     print(f"再開した（phase={snap['state']['phase']}）。承認・lock・評価・check の記録は残っているので、続きから進める")
     return 0

@@ -12,13 +12,14 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
 
 REMINDER = re.compile(r"<system-reminder\b.*?</system-reminder[^>]*>", re.S)
-NOTICE = re.compile(r"Another Claude session sent a message|\[SYSTEM NOTIFICATION|<(?:agent-message|task-notification|ci-monitor-event|side-sessions-event|cross-session-message)\b")
+NOTICE = re.compile(r"<(agent-message|task-notification|ci-monitor-event|side-sessions-event|cross-session-message)\b.*</\1[^>]*>", re.S)  # 最後の終わりの印まで（中で印を真似ても外に出さない）
+BY_CLAUDE = re.compile(r"Another Claude session sent a message[^\n]*:\n|\[SYSTEM NOTIFICATION - NOT USER INPUT\]|(?:Background|Task) \(from the session that started this one\):")
 
 
 def by_human(prompt):
-    """system-reminder を除いた残りが、通知や agent の報告で始まらない文か。"""
+    """system-reminder と通知の固まりを除いても、文が残るか。別の会話の Claude が書いた依頼文や、説明の付いた伝言は、書き出しで見分けて全体を除く。"""
     text = REMINDER.sub("", prompt).strip() if isinstance(prompt, str) else ""
-    return bool(text) and not NOTICE.match(text)
+    return not BY_CLAUDE.match(text) and bool(NOTICE.sub("", text).strip())
 
 
 def main():
