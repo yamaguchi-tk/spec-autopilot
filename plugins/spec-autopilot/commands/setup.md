@@ -4,10 +4,10 @@ description: 利用する repo に、spec-autopilot 0.2.0 が要る設定を整�
 
 # /spec-autopilot:setup
 
-1. 利用する repo の root で、spec の記録（state.json とそのロックファイル）を git の追跡から外す。
+1. 利用する repo の root で、spec の記録（state.json とそのロックファイル、fable-advisor の advisor.md、QA の qa.md）を git の追跡から外す。qa.md が新しいかは更新時刻で見るので、commit しない。
 
 ```
-printf '%s\n' 'docs/specs/*/state.json' 'docs/specs/*/.state.json.*' >> "$(git rev-parse --git-path info/exclude)"
+printf '%s\n' 'docs/specs/*/state.json' 'docs/specs/*/.state.json.*' 'docs/specs/*/advisor.md' 'docs/specs/*/qa.md' >> "$(git rev-parse --git-path info/exclude)"
 ```
 
 2. PR の CI を読める状態か確かめる（`autopilot.py check` は `gh pr checks` が全部 pass のときだけ通り、`merge` は `gh pr merge` を打つ）。
