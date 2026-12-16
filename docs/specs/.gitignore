@@ -6,3 +6,5 @@
 */.await.json.*
 */.state.json.*
 */state.json.consent-broken-*
+*/advisor.md
+*/qa.md

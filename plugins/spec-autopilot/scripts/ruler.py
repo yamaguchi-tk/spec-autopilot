@@ -1,9 +1,10 @@
 #!/usr/bin/env python3
-"""物差し（受入テストと守るファイル）の読み書きと検査。docs/adr/2026-12-11-deterministic-ruler.md を最小版に移したもの。
+"""物差し（受入テストと守るファイル）の読み書きと検査と、承認に結ぶ合意の節の sha。docs/adr/2026-12-11-deterministic-ruler.md を最小版に移したもの。
 
 spec.md の `## 物差し` の節に、要件ごとの受入テストのコマンドと、実装役に書き換えさせない守るファイルの glob を書く。
 - lock: 受入テストが HEAD で落ちることと、glob に当たるファイルが commit 済みであることを確かめ、守るファイルの sha256 とコマンドを state.json の `ruler` に書く
-- guard_errors: lock の後に守るファイルが変わった・増えた・消えたことを見つける
+- guard_errors: lock の後に、この spec の commit か commit していない変更が、守るファイルを変えた・増やした・消したことを見つける（既定のブランチの取り込みだけで変わったものは数えない）
+- agreement_sha: 承認は合意の節（AGREEMENT）の sha だけに結ぶ。要件・物差し・影響範囲などは承認の後に変えてよい
 - escape_errors: lock の後に、テストを弱める文字列（skip や lint の抑止）が増えたことを見つける
 想定する脅威: 事故と手抜き（実装役が期待値を書き換える・skip や lint の抑止を足す・テストを先に落とさずに実装する）。state.json・spec.md を agent が意図して書き換える攻撃は考えない
 """
@@ -11,11 +12,14 @@ import hashlib
 import re
 import subprocess
 import time
+from collections import Counter
 
 import core
 
+AGREEMENT = ("要点", "目的", "課題", "期待する動作", "QA 方法", "先に決めること", "自走の範囲")
 CMD_LINE = re.compile(r"^- (R\d+):[ \t]*`([^`]+)`(?:[ \t]*（(前から通る)）)?")
 ROW_LINE = re.compile(r"^- (R\d+):", re.M)
+REQ_LINE = re.compile(r"^- (R\d+):[ \t]*(.*?)[ \t]*$", re.M)
 GUARD_LINE = re.compile(r"^- 守る:[ \t]*(\S.*?)[ \t]*$", re.M)
 ESCAPE_LINE = re.compile(r"^- 逃げ道の許可:[ \t]*(\S.*?)[ \t]*$", re.M)
 ESCAPE_GLOB = re.compile(r"([^\s、（）]+)（")
@@ -82,15 +86,15 @@ def read_blobs(root, names):
     return out
 
 
-def guard_files(root, globs):
-    """HEAD の中の、globs に当たるファイル → sha256。"""
+def guard_files(root, globs, rev="HEAD"):
+    """rev（commit か tree）の中の、globs に当たるファイル → sha256。"""
     paths = []
-    for entry in core.git_lines(root, "ls-tree", "-r", "HEAD"):
+    for entry in core.git_lines(root, "ls-tree", "-r", rev):
         meta, path = entry.split("\t", 1)
         if meta.split()[1] == "blob" and hits(globs, path):
             paths.append(path)
-    blobs = read_blobs(root, [f"HEAD:{p}" for p in paths])
-    return {p: hashlib.sha256(blobs[f"HEAD:{p}"] or b"").hexdigest() for p in paths}
+    blobs = read_blobs(root, [f"{rev}:{p}" for p in paths])
+    return {p: hashlib.sha256(blobs[f"{rev}:{p}"] or b"").hexdigest() for p in paths}
 
 
 def dirty_guard(root, globs):
@@ -99,59 +103,78 @@ def dirty_guard(root, globs):
 
 
 def guard_errors(root, rec):
-    """lock の後に守るファイルが変わった・増えた・消えたとき、パスと戻し方を返す。"""
+    """lock の後に守るファイルが変わった・増えた・消えたとき、パスと戻し方を返す。
+    履歴の形（merge・rebase・amend・reset）によらず中身で比べる。lock の時の中身に、その後に取り込んだ既定のブランチの変更を合わせた結果と同じものは、取り込みだけで変わったので数えない。"""
     sha = rec["sha"]
     try:
         now, dirty = guard_files(root, rec["globs"]), dirty_guard(root, rec["globs"])
+        changed = [p for p in set(rec["files"]) | set(now) if now.get(p) != rec["files"].get(p)]
+        want = guard_files(root, rec["globs"], expected_tree(root, sha, "HEAD")) if changed else {}
     except (RuntimeError, OSError) as e:
         return [f"守るファイルを git で読めない（{e}）"]
     out = []
-    for path in sorted(set(rec["files"]) | set(now) | set(dirty)):
+    for path in sorted({p for p in changed if now.get(p) != want.get(p)} | set(dirty)):
         if path not in rec["files"]:
             out.append(f"守るファイル {path} が lock（{sha[:8]}）の後に増えた。戻す: git rm {path}")
         elif path not in now:
             out.append(f"守るファイル {path} が lock（{sha[:8]}）の後に消えた。戻す: git checkout {sha} -- {path}")
-        elif now[path] != rec["files"][path] or path in dirty:
+        else:
             out.append(f"守るファイル {path} が lock（{sha[:8]}）の後に変わった。戻す: git checkout {sha} -- {path}")
     return out
 
 
 def lock(d, s, p):
-    """(ERROR の一覧, 記録する ruler の dict か None)。state.json は書かない（呼び出し側が update の中で書く）。"""
-    if s.get("phase") != "building":
-        return [f"lock は承認した spec（building）だけに打つ（phase={s.get('phase')}）"], None
+    """(ERROR の一覧, 記録する ruler の dict か None)。state.json は書かない（呼び出し側が update の中で書く）。
+    building の最初の lock と、merged の spec への lock（次の PR の始まり）は、advisor の可が要らない。building で lock の記録がある spec の打ち直しは、前の lock と spec.md の最後の変更より新しい advisor の可が要る。"""
+    if s.get("phase") not in ("building", "merged"):
+        return [f"lock は承認した spec（building か merged）だけに打つ（phase={s.get('phase')}）"], None
     prev = s.get("ruler")
-    if prev and (s.get("approved_at") or 0) <= prev["at"]:
-        return ["物差しを変えるには spec を直して承認し直す（最後の lock の後に承認し直していないので、もう一度 lock しない）"], None
-    if s.get("spec_sha256") != spec_sha(d):
-        return ["spec.md が承認の後に変わった。承認していない物差しは lock しない（spec.md を承認の時点に戻すか、承認し直す）"], None
+    if err := agreement_error(d, s):
+        return [err], None
+    if prev and s["phase"] == "building":
+        since = (max(prev["at"], (d / "spec.md").stat().st_mtime), "前の lock と spec.md の最後の変更")
+        if err := core.advisor_error(d, since):
+            return [f"lock の打ち直しは fable-advisor の可が要る（{err}）。fable-advisor に受入テストの直しの差分を見せ、advisor.md に `承認: 可` を書かせてから打つ"], None
     root = core.repo_root(d)
     try:
         tracked, dirty = guard_files(root, p["guard"]), dirty_guard(root, p["guard"])
     except (RuntimeError, OSError) as e:
         return [f"守るファイルを git で読めない（{e}）"], None
-    errors = [f"守る: {g} に当たるファイルが HEAD に 1 つも無い（受入テストを commit するか、glob を直して承認し直す）" for g in p["guard"] if not any(hits([g], f) for f in tracked)]
+    errors = [f"守る: {g} に当たるファイルが HEAD に 1 つも無い（受入テストを commit するか、glob を直す）" for g in p["guard"] if not any(hits([g], f) for f in tracked)]
     errors += [f"守るファイル {f} に commit していない変更がある。commit してから lock する" for f in dirty]
     known = set(((prev or {}).get("commands") or {}).values())
+    rows = dict(REQ_LINE.findall(core.section((d / "spec.md").read_text(encoding="utf-8"), "要件") or ""))
+    rewritten = s["phase"] == "merged" and prev and any(tracked.get(f) != h for f, h in prev["files"].items())
     before = core.snapshot(root)
     for rid, (cmd, prior) in p["commands"].items():
-        if prior or cmd in known:
+        # 次の PR では、前の lock の守るファイルの中身か要件の文を変えたら、同じコマンドでも落ちることを確かめ直す
+        again = rewritten or (s["phase"] == "merged" and prev and (prev.get("requirements") or {}).get(rid) != rows.get(rid))
+        if prior or (cmd in known and not again):
             continue
         code, _ = core.execute(cmd, root)
         if code is None:
             errors.append(f"{rid}: `{cmd}` が起動できないか {int(core.limit())} 秒で終わらない（lock は受入テストが HEAD で落ちることを確かめる）")
         elif code == 0:
-            errors.append(f"{rid}: `{cmd}` が HEAD で通った（終了コード 0）。受入テストは実装の前に落ちる形で commit する（前から通る挙動なら、物差しの行に `（前から通る）` を足して承認し直す）")
+            errors.append(f"{rid}: `{cmd}` が HEAD で通った（終了コード 0）。受入テストは実装の前に落ちる形で commit する（前から通る挙動なら、物差しの行に `（前から通る）` を足す）")
     if core.snapshot(root) != before:
         errors.append("コマンドを回す間に HEAD か commit していない tracked の変更が変わった。もう一度 lock する")
     if errors:
         return errors, None
     return [], {"at": time.time(), "sha": before[0], "section_sha256": p["sha256"], "commands": {r: c for r, (c, _) in p["commands"].items()},
-                "globs": p["guard"], "escape": p["escape"], "files": tracked}
+                "globs": p["guard"], "escape": p["escape"], "files": tracked, "requirements": rows}
 
 
-def spec_sha(d):
-    return hashlib.sha256((d / "spec.md").read_bytes()).hexdigest()
+def agreement_sha(text):
+    """合意の節だけの sha256（コメントを除き、節の名前も混ぜるので、節どうしの入れ替わりも区別する）。"""
+    body = "".join(f"## {n}\n{(core.section(text, n) or '').strip()}\n" for n in AGREEMENT)
+    return hashlib.sha256(body.encode("utf-8")).hexdigest()
+
+
+def agreement_error(d, s):
+    """承認の後に合意の節が変わっていれば、承認し直す案内。check・lock・merge・qa が同じ検査を当てる。"""
+    if s.get("agreement_sha256") != agreement_sha((d / "spec.md").read_text(encoding="utf-8")):
+        return f"合意の節が承認の後に変わった。承認し直す（`autopilot.py approve {d}`。人が承認した spec は `--by human` だけ）"
+    return None
 
 
 def tail(output):
@@ -179,44 +202,59 @@ def acceptance_errors(root, commands):
 
 
 def default_branch(root):
-    """既定のブランチの ref（origin/HEAD、無ければ main）。読めなければ None。"""
-    for args in (("symbolic-ref", "-q", "refs/remotes/origin/HEAD"), ("rev-parse", "--verify", "-q", "refs/heads/main")):
-        r = core.git(root, *args)
-        if r.returncode == 0 and r.stdout.strip():
-            return r.stdout.strip()
+    """既定のブランチの ref（origin/HEAD、無ければ origin/main、無ければ手元の main）。読めなければ None。"""
+    r = core.git(root, "symbolic-ref", "-q", "refs/remotes/origin/HEAD")
+    if r.returncode == 0 and r.stdout.strip():
+        return r.stdout.strip()
+    for ref in ("refs/remotes/origin/main", "refs/heads/main"):
+        if core.git(root, "rev-parse", "--verify", "-q", ref).returncode == 0:
+            return ref
     return None
 
 
-def own_files(root, start, tip):
-    """この spec の commit が変えたファイル。起点から tip までの commit のうち、既定のブランチから届く commit（取り込んだ分、rebase で先に入った分）を除く。
-    横のブランチを切って merge --no-ff で取り込んだ commit は既定のブランチから届かないので数える。tip が既定のブランチの上にあるときは除かない。
-    merge commit は、どの親とも中身が違うファイル（解決で書き換えたもの。--cc）だけを数える。親の片方をそのまま取り込んだ分は数えない。"""
+def taken_in(root, start, tip):
+    """start と tip が取り込んでいる、既定のブランチの最後の commit の組。tip が既定のブランチの上にある（取り込みと自分の commit を分けられない）か、読めなければ (None, None)。"""
+    for rev in (start, tip):
+        if core.git(root, "cat-file", "-e", f"{rev}^{{commit}}").returncode != 0:
+            raise RuntimeError(f"commit {rev} が無い")
     base = default_branch(root)
-    exclude = []
-    if base and core.git(root, "merge-base", "--is-ancestor", tip, base).returncode != 0:
-        exclude = ["--not", base]
-    return sorted(set(core.git_lines(root, "log", "--cc", "--name-only", "--format=", f"{start}..{tip}", *exclude)))
+    was, now = (core.git(root, "merge-base", rev, base).stdout.strip() if base else "" for rev in (start, tip))
+    return (was, now) if was and now and now != core.git(root, "rev-parse", tip).stdout.strip() else (None, None)
+
+
+def expected_tree(root, start, tip):
+    """start の中身に、その後 tip までに取り込んだ既定のブランチの変更だけを合わせた tree。衝突するファイルは衝突の印が入るので、どちらかを採った解決とも手で直した解決とも違う。
+    `git merge-tree --merge-base`（git 2.40 以上）を使い、古い git は RuntimeError になる。"""
+    was, now = taken_in(root, start, tip)
+    if was == now or core.git(root, "merge-base", "--is-ancestor", was, now).returncode != 0:  # 始点が終点の祖先でなければ、合わせると既定のブランチの変更の巻き戻しになる
+        return start
+    out = core.git_lines(root, "merge-tree", "--write-tree", f"--merge-base={was}", start, now)
+    if not out or not re.fullmatch(r"[0-9a-f]{40,64}", out[0]):
+        raise RuntimeError("git merge-tree の出力を読めない")
+    return out[0]
 
 
 def escape_errors(root, start, tip, allowed):
-    """この spec の commit が起点（start）から tip までに変えたファイルごとに、逃げ道の文字列の件数を比べ、増えていれば ERROR。"""
+    """起点（start）から tip までに中身が変わったファイルごとに、逃げ道の文字列の件数を比べ、増えていれば ERROR。取り込んだ既定のブランチが足した行は、この spec が足したものと数えない。"""
     try:
-        files = [f for f in own_files(root, start, tip) if not core.SPEC_DOCS.search(f) and not hits(allowed, f)]
-        blobs = read_blobs(root, [f"{tip}:{f}" for f in files] + [f"{start}:{f}" for f in files])
+        files = [f for f in core.git_lines(root, "diff", "--no-renames", "--name-only", start, tip) if not core.SPEC_DOCS.search(f) and not hits(allowed, f)]
+        was, now = taken_in(root, start, tip)
+        blobs = read_blobs(root, [f"{rev}:{f}" for rev in dict.fromkeys((tip, start, was, now)) if rev for f in files])
     except (RuntimeError, ValueError, IndexError) as e:
         return [f"逃げ道の形を数えるために git でファイルを読めない（{e}）"]
-    text = lambda b: (b or b"").decode("utf-8", errors="replace")  # noqa: E731
     out = []
     for f in files:
-        if blobs[f"{tip}:{f}"] is None:
+        blob = blobs[f"{tip}:{f}"]
+        if blob is None or (now and blob == blobs[f"{now}:{f}"]):
             continue
-        new, old = text(blobs[f"{tip}:{f}"]), text(blobs[f"{start}:{f}"])
-        old_lines = set(old.splitlines())
+        new, old, before, theirs = ((blobs.get(f"{rev}:{f}") or b"").decode("utf-8", errors="replace").splitlines() for rev in (tip, start, was, now))
         for word, pattern in ESCAPES.items():
-            n0, n1 = len(pattern.findall(old)), len(pattern.findall(new))
+            n, o, b, m = (Counter(line for line in lines for _ in pattern.findall(line)) for lines in (new, old, before, theirs))
+            added = n - o - (m - b)
+            n0 = sum(o.values()) - sum(((o - n) & (b - m)).values())  # 既定のブランチが消した行は起点から引く
+            n1 = sum(n.values()) - sum(((n - o) & (m - b)).values())
             if n1 <= n0:
                 continue
-            rows = [(i, line) for i, line in enumerate(new.splitlines(), 1) if pattern.search(line)]
-            line = next((i for i, row in rows if row not in old_lines), rows[0][0])
-            out.append(f"{f}:{line} に `{word}` が増えた（起点 {n0} 件 → {n1} 件）。外すか、spec の `- 逃げ道の許可:` に `{f}（<理由>）` を書いて承認を受ける")
+            line = next(i for i, row in enumerate(new, 1) if row in added)
+            out.append(f"{f}:{line} に `{word}` が増えた（起点 {n0} 件 → {n1} 件）。外すか、spec の `- 逃げ道の許可:` に `{f}（<理由>）` を書いて fable-advisor の可を得て lock を打ち直す")
     return out

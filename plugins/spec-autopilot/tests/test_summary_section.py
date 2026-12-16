@@ -3,15 +3,19 @@
 spec.md は tmp の repo にこのファイルで組み立てる（test_min_fixtures.py の spec_text は使わない）。
 守るファイル（tests/test_summary_section.py）に入る。
 """
-import hashlib
 import re
+import sys
 
 import pytest
 
 from test_min_fixtures import PLUGIN, head, make_spec, out, repo, run, say, state  # noqa: F401（repo は fixture）
 
+sys.path.insert(0, str(PLUGIN / "scripts"))
+import ruler
+
 NAMES = ("できあがるもの", "できないこと", "例")
 SUMMARY = {"できあがるもの": "要点の節が入った spec", "できないこと": "文の質の判定", "例": "空の行は lint が止める"}
+AGREE = "## 課題\n今は足せない。\n\n## 期待する動作\n- B1: 動作 B1\n\n## QA 方法\n- B1: 手順 B1\n\n## 先に決めること\n- なし（保存先も公開する名前も作らない）\n\n"
 RULER = "- R1: なし（目で見る）\n- 守る: tests/accept_r*.py\n- 逃げ道の許可: なし\n"
 SCOPE = "- 範囲: マージまで\n- QA の環境: 手元の一時の repo\n- QA の書き込み先: なし\n"
 
@@ -22,9 +26,9 @@ def summary_lines(values=None):
 
 
 def spec(summary="", scope=SCOPE, extra_before=""):
-    """summary は `## 要点` の節の中身（空文字なら節ごと無い）。節の順は ADR の行・要点・目的・要件・物差し・自走の範囲。"""
+    """summary は `## 要点` の節の中身（空文字なら節ごと無い）。節の順は ADR の行・要点・目的・合意のほかの節・要件・物差し・自走の範囲。"""
     head_part = "# demo\n\n- ADR: docs/adr/demo.md\n\n" + (f"## 要点\n{summary}\n" if summary else "")
-    return f"{head_part}## 目的\n足す。\n{extra_before}\n## 要件\n- R1: 要件 R1\n\n## 物差し\n{RULER}\n## 自走の範囲\n{scope}"
+    return f"{head_part}## 目的\n足す。\n{extra_before}\n{AGREE}## 要件\n- R1: 要件 R1\n\n## 物差し\n{RULER}\n## 自走の範囲\n{scope}"
 
 
 def good(values=None):
@@ -115,11 +119,10 @@ def test_r4_template_has_the_summary_section_between_the_adr_line_and_the_purpos
 
 def test_r5_check_does_not_stop_a_building_spec_for_a_missing_summary_section(repo):
     d = make_spec(repo, text=spec())
-    sha = hashlib.sha256((d / "spec.md").read_bytes()).hexdigest()
     tip = head(repo)
     (d / "state.json").write_text(
-        '{"phase": "building", "approved_at": 1.0, "approved_by": "human", "spec_sha256": "%s", "start": "%s", '
-        '"reviews": [{"high": 0, "head": "%s"}]}\n' % (sha, tip, tip), encoding="utf-8")
+        '{"phase": "building", "approved_at": 1.0, "approved_by": "human", "agreement_sha256": "%s", "start": "%s", '
+        '"reviews": [{"high": 0, "head": "%s"}]}\n' % (ruler.agreement_sha((d / "spec.md").read_text(encoding="utf-8")), tip, tip), encoding="utf-8")
     r = run(repo, "check", str(d))
     assert "要点" not in out(r), out(r)
     assert r.returncode == 0, out(r)

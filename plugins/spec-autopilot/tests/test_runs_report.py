@@ -11,7 +11,7 @@ import subprocess
 import time
 from pathlib import Path
 
-from test_min_fixtures import approved, edit_state, green, out, repo, run, runs, state  # noqa: F401（repo は fixture）
+from test_min_fixtures import approved, edit_state, green, out, repo, run, runs, spec_text, state  # noqa: F401（repo は fixture）
 
 WORDS = ["alpha", "bravo", "charlie", "delta", "echo", "foxtrot", "golf", "hotel"]
 BASE = 1_700_000_000.0
@@ -73,7 +73,7 @@ def five(root, minutes, budget="30"):
 # ---- R1 ----
 
 def test_r1_done_row_has_the_approved_at_of_state_json(repo):
-    d = green(repo)
+    d = green(repo, text=spec_text(scope="PR まで"))
     rows = runs("done")
     assert len(rows) == 1 and isinstance(rows[0]["approved_at"], float)
     assert rows[0]["approved_at"] == state(d)["approved_at"]
@@ -83,14 +83,6 @@ def test_r1_block_row_written_by_the_block_command_has_the_approved_at_of_state_
     d = approved(repo)
     edit_state(d, approved_at=time.time() - 600)
     assert run(repo, "block", str(d), "--reason", "R1 を満たす方法が無い").returncode == 0
-    rows = runs("block")
-    assert len(rows) == 1 and rows[0]["approved_at"] == state(d)["approved_at"]
-
-
-def test_r1_block_row_written_by_the_second_high_review_has_the_approved_at_of_state_json(repo):
-    d = approved(repo)
-    run(repo, "review", str(d), "--high", "1")
-    run(repo, "review", str(d), "--high", "3")
     rows = runs("block")
     assert len(rows) == 1 and rows[0]["approved_at"] == state(d)["approved_at"]
 

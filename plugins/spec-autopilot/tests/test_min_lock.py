@@ -1,5 +1,7 @@
 """R3: 承認の後の `autopilot.py lock` は、受入テストが HEAD で落ちることを確かめて、守るファイルとコマンドを記録するか、ERROR で rc 1。"""
 import hashlib
+import os
+import time
 
 from test_min_fixtures import ACCEPT, approve, approved, commit, edit_state, head, make_spec, out, repo, run, spec_text, state  # noqa: F401（repo は fixture）
 
@@ -71,22 +73,23 @@ def test_lock_refuses_a_spec_changed_after_approval(repo):
     assert "ruler" not in state(d)
 
 
-def test_second_lock_without_reapproval_is_refused_and_keeps_the_record(repo):
+def test_second_lock_without_an_advisor_ok_is_refused_and_keeps_the_record(repo):
     d = approved(repo)
     assert run(repo, "lock", str(d)).returncode == 0
     before = state(d)["ruler"]
     r = run(repo, "lock", str(d))
-    assert r.returncode == 1 and "承認し直" in out(r)
+    assert r.returncode == 1 and "fable-advisor" in out(r)
     assert state(d)["ruler"] == before
 
 
-def test_lock_after_reapproval_checks_only_the_new_commands(repo):
+def test_lock_after_an_advisor_ok_checks_only_the_new_commands(repo):
     d = approved(repo)
     assert run(repo, "lock", str(d)).returncode == 0
     commit(repo, {"impl.py": "x = 1\n", "tests/accept_r2.py": "import sys\nsys.exit(1)\n"})  # R1 は通るが、前の lock にあるので回し直さない
     (d / "spec.md").write_text(spec_text().replace("- R2: なし（目で見る）", "- R2: `python3 tests/accept_r2.py`"), encoding="utf-8")
-    edit_state(d, phase="blocked")
-    assert approve(repo, d).returncode == 0
+    (d / "advisor.md").write_text("承認: 可\n", encoding="utf-8")
+    later = time.time() + 100
+    os.utime(d / "advisor.md", (later, later))
     r = run(repo, "lock", str(d))
     assert r.returncode == 0, out(r)
     assert set(state(d)["ruler"]["commands"]) == {"R1", "R2"} and "tests/accept_r2.py" in state(d)["ruler"]["files"]

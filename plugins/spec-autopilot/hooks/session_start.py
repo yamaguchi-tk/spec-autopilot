@@ -9,7 +9,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
 
-ADVISE = "人に問うのは、人しか知らない事実・1 操作ごとの許可・目的を変える決定だけ。ほかは価値観で決めて進む。"
+ADVISE = "人に問うのは、人しか知らない事実・1 操作ごとの許可・目的を変える決定・後から直しにくいか影響が大きい設計だけ。ほかは価値観で決めて進む。"
 HEADER = f"spec-autopilot: 承認済みの spec がある。手順は {Path(__file__).resolve().parents[1]}/commands/autopilot.md。状態:"
 MAX_CHARS = 800
 OTHERS = "各 spec は `autopilot.py check <dir>` が通るまで終えない。"
@@ -17,7 +17,7 @@ OTHERS = "各 spec は `autopilot.py check <dir>` が通るまで終えない。
 
 def describe(d, s, head):
     if s.get("phase") == "merged":
-        return f"{d.name}: マージ済み。デプロイ後の QA が済むまで `autopilot.py qa {d}` を打つ"
+        return f"{d.name}: マージ済み。`autopilot.py qa {d}` を打つか、次の PR の要件と受入テストを書いて `autopilot.py lock {d}` を打つ"
     green = (s.get("green") or {}).get("sha")
     review = any(r.get("high") == 0 and r.get("head") == head for r in s.get("reviews") or [])
     return f"{d.name}: lock={'済' if s.get('ruler') else '未'}、評価={'済' if review else '未'}、check={'通った' if green == head else '未'}"

@@ -18,6 +18,7 @@ PLUGIN = Path(__file__).resolve().parents[1]
 RUN_SEC = 540
 RUN_ENV = "SPEC_AUTOPILOT_RUN_SEC"  # テストが上限を小さくする
 COMMENT = re.compile(r"<!--.*?-->", re.S)
+ADVISOR_OK = re.compile(r"^承認:[ \t]*可[ \t]*$", re.M)
 SPEC_DOCS = re.compile(r"^docs/(?:specs|adr)/|^\.autopilot-qa/")
 SESSION_ID = re.compile(r"[A-Za-z0-9][A-Za-z0-9_-]{0,127}")
 SHORT = 7
@@ -66,6 +67,18 @@ def section(text, name):
     rest = text[m.end():]
     nxt = re.search(r"^## ", rest, re.M)
     return rest[:nxt.start()] if nxt else rest
+
+
+def advisor_error(d, since=None):
+    """advisor.md に fable-advisor の `承認: 可` の行があり、since（時刻, 名前）より新しいかの検査。since の既定は spec.md の最後の変更。問題があれば理由、無ければ None。"""
+    d = Path(d)
+    when, what = since or ((d / "spec.md").stat().st_mtime, "spec.md の最後の変更")
+    f = d / "advisor.md"
+    if not f.is_file() or not ADVISOR_OK.search(f.read_text(encoding="utf-8")):
+        return "advisor.md に fable-advisor の `承認: 可` の行が無い"
+    if f.stat().st_mtime < when:
+        return f"advisor.md が{what}より古い。fable-advisor に見せ直す"
+    return None
 
 
 def limit():
