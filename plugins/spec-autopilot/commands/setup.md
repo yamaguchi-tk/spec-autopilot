@@ -18,4 +18,13 @@ gh auth status
 
 3. repo の CI（GitHub Actions など）が、PR で受入テストと同じ検査を回すことを確かめる。無ければ、先に作る（check は CI の結果を見る）。
 
+4. 利用者の CLAUDE.md が PR のマージを 1 操作ごとに確認させていると、承認した spec でも `merge` の前で止まりうる。止めたくなければ、次のような例外を CLAUDE.md に足す。足すかは本人が決める。AI は CLAUDE.md を書き換えない。
+
+```
+spec-autopilot（`/autopilot`）の次のタスクでは、PR のマージは 1 操作ごとの確認なしに実行してよい。
+- 人が承認した spec で、spec の `- 範囲:` にある PR のマージ
+- fable-advisor の `承認: 可` で承認した spec で、同じ範囲にある PR のマージ
+`terraform apply` など 1 操作ごとの確認が要る操作と、範囲の外の操作は、この例外に入れない。
+```
+
 承認と lock は spec ごとに `/autopilot` が行う。実装役の model（sonnet・high）と評価役の model（opus・high）は agent の定義に固定してあり、ここでは選ばない。

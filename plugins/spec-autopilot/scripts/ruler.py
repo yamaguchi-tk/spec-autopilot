@@ -134,7 +134,8 @@ def lock(d, s, p):
     if prev and s["phase"] == "building":
         since = (max(prev["at"], (d / "spec.md").stat().st_mtime), "前の lock と spec.md の最後の変更")
         if err := core.advisor_error(d, since):
-            return [f"lock の打ち直しは fable-advisor の可が要る（{err}）。fable-advisor に受入テストの直しの差分を見せ、advisor.md に `承認: 可` を書かせてから打つ"], None
+            return [f"lock の打ち直しは fable-advisor の可が要る（{err}）。advisor.md が `承認: 不可` なら、所見に沿って受入テストを直して見せ直す。"
+                    "無い・古いときは、fable-advisor に受入テストの直しの差分を見せ、advisor.md に `承認: 可` を書かせてから打つ"], None
     root = core.repo_root(d)
     try:
         tracked, dirty = guard_files(root, p["guard"]), dirty_guard(root, p["guard"])
