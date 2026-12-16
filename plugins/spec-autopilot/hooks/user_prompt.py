@@ -17,9 +17,12 @@ BY_CLAUDE = re.compile(r"Another Claude session sent a message[^\n]*:\n|\[SYSTEM
 
 
 def by_human(prompt):
-    """system-reminder と通知の固まりを除いても、文が残るか。別の会話の Claude が書いた依頼文や、説明の付いた伝言は、書き出しで見分けて全体を除く。"""
-    text = REMINDER.sub("", prompt).strip() if isinstance(prompt, str) else ""
-    return not BY_CLAUDE.match(text) and bool(NOTICE.sub("", text).strip())
+    """書き出しの system-reminder と通知の固まりを順に外しても、文が残るか（順に外すのは、通知の本文にある system-reminder の語に引きずられないため）。
+    別の会話の Claude が書いた依頼文や、説明の付いた伝言は、書き出しで見分けて全体を除く。"""
+    text = prompt.strip() if isinstance(prompt, str) else ""
+    while m := REMINDER.match(text) or NOTICE.match(text):
+        text = text[m.end():].strip()
+    return bool(text) and not BY_CLAUDE.match(text)
 
 
 def main():

@@ -383,7 +383,7 @@ def cmd_resume(a):
     s = core.load_state(d)
     if s.get("phase") != "blocked":
         return fail([f"block した spec に打つ（今は phase={s.get('phase')}）"])
-    at = (s.get("blocked") or {}).get("at")
+    at = s["blocked"].get("at") if isinstance(s.get("blocked"), dict) else None
     if not at:
         return fail([f"block の時刻が記録に無く、その後の返事かを確かめられない。承認し直す（`autopilot.py approve {d}`）"])
     if err := ruler.agreement_error(d, s) or human_error(at, "block"):
