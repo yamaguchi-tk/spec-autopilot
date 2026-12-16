@@ -55,21 +55,19 @@
 - デプロイの確かめ:
 
 ## 要件
-4 本目の PR の分（B4）。B1 は PR 489、B2 は PR 490、B3 は PR 491 で入った。後の PR は B5 → B6 → B7 の順に、その都度ここを書き換える。
-用語: 人の返事 = block の後に、その会話で人が書いた発言。
-- R1: 人の返事があり、合意の節が承認のときと同じなら、`autopilot.py resume <dir>` は rc 0 で、block の前の段階（マージの後の block なら merged、ほかは building）に戻す。承認・lock・評価・check の記録は変えず、続けて check・merge・lock が打てる。前の版で block した記録でも同じに動く。block は、返事の後に打つこのコマンドを表示する。
-- R2: 人の返事が無い、その会話の記録が無い、合意の節が変わった、block されていない、のどれかなら、rc 1 で理由を出し、state.json を変えない。
-- R3: 再開の後は Stop hook が今までどおり止め、runs.jsonl に `resume` の行が 1 行（待った分数 `waited_min` つき）残る。
-- R4: agent の報告、終わりの通知、CI の通知、別の会話からの伝言、別の会話の Claude が書いた最初の依頼文、system-reminder だけの入力を、人の発言として記録しない。人が書いた文は、その中に通知の名前や system-reminder があっても記録する。`approve --by human` にも同じに効く。
-- R5: commands/autopilot.md は、人の返事の後に、合意が同じなら resume、合意の節を変えるなら承認し直すことを書く。
+5 本目の PR の分（B5）。B1 は PR 489、B2 は PR 490、B3 は PR 491、B4 は PR 492 で入った。後の PR は B6 → B7 の順に、その都度ここを書き換える。
+用語: 進めている会話 = その spec に、`autopilot.py` の命令（読むだけの lint と runs を除く）を最後に打った会話（D6）。
+- R1: Stop hook は、進めている会話だけを止める。別の会話は、その spec を理由に止めず、何も出さない。spec が 2 つあれば、それぞれを進めている会話だけが、自分の spec のことだけで止まる。マージ済みで QA の前の spec も同じ。
+- R2: 別の会話が命令を打つと、その命令が失敗しても、進めている会話はそちらに替わり、前の会話は止まらなくなる。lint と runs、命令が始まる前に断られる引数の誤りでは替わらない。同じ会話が打ち直しても、会話の記録のために state.json の中身は変わらない。
+- R3: 会話の記録が無い spec（前の版で承認したもの）と、会話の ID が無い・使えない形の停止は、今までどおり止める。ID の無い・使えない形の環境で命令を打っても、会話の記録は変わらない。
+- R4: SessionStart hook は、別の会話が進めている spec を、今の状態とあわせて、そうと分かる文で出す。自分の会話の spec を先に並べる。自分の会話が進めているものと、会話の記録が無いものは、今までどおりに出す。
 
 ## 物差し
-- R1: `python3 -m pytest plugins/spec-autopilot/tests/test_resume.py -q -k r1_`
-- R2: `python3 -m pytest plugins/spec-autopilot/tests/test_resume.py -q -k r2_`
-- R3: `python3 -m pytest plugins/spec-autopilot/tests/test_resume.py -q -k r3_`
-- R4: `python3 -m pytest plugins/spec-autopilot/tests/test_resume.py -q -k r4_`
-- R5: なし（文書の文言。評価役が読んで確かめる）
-- 守る: plugins/spec-autopilot/tests/test_resume.py、.github/workflows/*
+- R1: `python3 -m pytest plugins/spec-autopilot/tests/test_driving_session.py -q -k r1_`
+- R2: `python3 -m pytest plugins/spec-autopilot/tests/test_driving_session.py -q -k r2_`
+- R3: `python3 -m pytest plugins/spec-autopilot/tests/test_driving_session.py -q -k r3_`
+- R4: `python3 -m pytest plugins/spec-autopilot/tests/test_driving_session.py -q -k r4_`
+- 守る: plugins/spec-autopilot/tests/test_driving_session.py、.github/workflows/*
 - 逃げ道の許可: なし
 
 ## 非目標
@@ -78,12 +76,12 @@
 - 直しの回数・時間・費用の上限
 
 ## 影響範囲
-- 変える: plugins/spec-autopilot/scripts/autopilot.py（cmd_resume を足す。human_error・cmd_block・cmd_approve）
-- 変える: plugins/spec-autopilot/hooks/user_prompt.py（人の発言でない入力を記録しない）
+- 変える: plugins/spec-autopilot/scripts/autopilot.py（main で、命令を打った会話を state.json に残す）、scripts/core.py（driven_by_other）
+- 変える: plugins/spec-autopilot/hooks/stop.py、hooks/session_start.py、hooks/hooks.json（説明の文）
 - 変える: plugins/spec-autopilot/commands/autopilot.md、README.md
-- 新規: plugins/spec-autopilot/tests/test_resume.py、tests/test_resume_forms.py（評価役の指摘の再現）
-- 変える: plugins/spec-autopilot/hooks/hooks.json（説明の文）
-- 後の PR で変える: scripts/autopilot.py（runs）、hooks/stop.py、agents/autopilot-reviewer.md、commands/autopilot.md、README.md、repo の CLAUDE.md の最後の項目（runs の判定）
+- 新規: plugins/spec-autopilot/tests/test_driving_session.py、tests/test_driving_session_forms.py（記録が壊れている・書けないとき）
+- 変える: plugins/spec-autopilot/tests/test_hooks_entry.py、tests/test_stop_idle_loop.py（「どの会話も止める」を確かめる 2 件に、会話の記録が無い spec の前提を足す）
+- 後の PR で変える: scripts/autopilot.py（runs）、agents/autopilot-reviewer.md、commands/autopilot.md、README.md、repo の CLAUDE.md の最後の項目（runs の判定）
 - 回帰テスト: python3 -m pytest plugins/spec-autopilot/tests/ -q -n auto --ignore=plugins/spec-autopilot/tests/test_runs_report_mutants.py
 
 ## 制約

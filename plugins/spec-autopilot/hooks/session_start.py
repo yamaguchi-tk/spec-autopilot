@@ -12,7 +12,8 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
 ADVISE = "人に問うのは、人しか知らない事実・1 操作ごとの許可・目的を変える決定・後から直しにくいか影響が大きい設計だけ。ほかは価値観で決めて進む。"
 HEADER = f"spec-autopilot: 承認済みの spec がある。手順は {Path(__file__).resolve().parents[1]}/commands/autopilot.md。状態:"
 MAX_CHARS = 800
-OTHERS = "各 spec は `autopilot.py check <dir>` が通るまで終えない。"
+OTHER = "（別の会話が進めている。人に頼まれて続けるときだけ命令を打つ。打つとこの会話が引き継ぐ）"
+OTHERS = "ほかの会話のもの以外は、`autopilot.py check <dir>` が通るまで終えない。"
 
 
 def describe(d, s, head):
@@ -39,14 +40,16 @@ def main():
         head = core.head_of(root)
         active, unreadable = core.scan_specs(root)
         rows = []
-        for d, s in active:
+        active = sorted(((core.driven_by_other(s, payload.get("session_id")), d, s) for d, s in active), key=lambda x: x[0])  # 長さで切れても残るよう、この会話の spec を先に出す
+        for other, d, s in active:
             try:
-                rows.append(describe(d, s, head))
+                row = describe(d, s, head)
             except Exception as e:  # noqa: BLE001（1 つの spec の読み違いで、ほかの spec を隠さない）
-                rows.append(f"{d.name}: {failed(e)}")
+                row = f"{d.name}: {failed(e)}"
+            rows.append(row + (OTHER if other else ""))
         rows += [f"{d.name}: state.json を読めなかった（{why}）" for d, why in unreadable]
         if rows:
-            text = "\n".join([ADVISE, HEADER, *rows, OTHERS])
+            text = "\n".join([ADVISE, HEADER, *rows] + ([OTHERS] if unreadable or not all(x[0] for x in active) else []))
     except Exception as e:  # noqa: BLE001（再開を止めない。読めなかったことは出力に残す）
         text = f"{ADVISE}\nspec-autopilot: {failed(e)}"
     text = text[:MAX_CHARS]

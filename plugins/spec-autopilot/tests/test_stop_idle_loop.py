@@ -75,7 +75,7 @@ def test_r2_another_unfinished_spec_blocks_once_more(repo):
 
 
 def test_r3_another_session_is_still_blocked_once(repo):
-    approved(repo)
+    edit_state(approved(repo), session=None)  # 進めている会話の記録が無い spec は、どの会話も止める
     stop(repo)
     assert blocks(stop(repo, session_id="s2"))
     assert blocks(stop(repo, session_id="s3", stop_hook_active=True))
