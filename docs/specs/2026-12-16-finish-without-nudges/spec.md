@@ -56,10 +56,10 @@
 
 ## 要件
 3 本目の PR の分（B3）。B1 は PR 489、B2 は PR 490 で入った。後の PR は B4 → B5 → B6 → B7 の順に、その都度ここを書き換える。
-用語: 認める commit = マージの commit 自身か、それを含み、既定のブランチにある commit。
+用語: 認める commit = マージの commit 自身か、それを含み、既定のブランチにある commit。実行は既定のブランチで回ったものだけを数え、PR や作業ブランチで回ったものは数えない（マージの後は PR の先頭の commit も既定のブランチに入るため）。
 - R1: `- デプロイの確かめ:` の workflow ごとに、認める commit での成功した実行が 1 つでもあれば、マージの commit の実行が失敗・取り消しでも、実行が無くても、qa は QA へ進む。マージの commit より新しい commit の成功で進んだときは、その commit を表示する。
 - R2: 認める commit でないもの（マージの commit を含まない古い commit、既定のブランチに無い commit、手元の git に無い commit）の成功では進まない。
-- R3: 成功が無く、認める commit での実行が続いていれば rc 3 で待つ。続いている実行も無ければ、いちばん新しい失敗の workflow・結果・URL を出して rc 1 で終わる。
+- R3: 成功が無く、認める commit での実行が続いていれば rc 3 で待つ。続いている実行も無ければ、いちばん新しい失敗の workflow・結果・URL を出して rc 1 で終わる。直しのマージを origin から読めなかったときは、その理由も出す。
 - R4: 認める commit での実行が 1 つも無いとき、マージから 10 分までは rc 3 で待つ。10 分を過ぎたら rc 1 で終わり、実行が始まっていないことと、次にすること（workflow の起動の条件を見る、手で起動する、人の操作が要るなら block）を出す。
 - R5: commands/autopilot.md は、デプロイが失敗したときに、直しの PR をマージして qa を打ち直せば進むことを書く。
 
@@ -81,7 +81,8 @@
 - 変える: plugins/spec-autopilot/scripts/autopilot.py（deploy_state・cmd_qa）
 - 変える: plugins/spec-autopilot/commands/autopilot.md
 - 同じ入力を読む別の実装・手本: plugins/spec-autopilot/scripts/ruler.py の default_branch（既定のブランチの ref）
-- 新規: plugins/spec-autopilot/tests/test_deploy_recovery.py
+- 新規: plugins/spec-autopilot/tests/test_deploy_recovery.py、tests/test_deploy_recovery_runs.py（評価役の指摘の再現）
+- 変える: plugins/spec-autopilot/tests/test_min_qa.py（偽の gh が --branch・--limit に応える）
 - 後の PR で変える: scripts/autopilot.py（block・再開・runs）、hooks/stop.py、hooks/user_prompt.py、agents/autopilot-reviewer.md、commands/autopilot.md、README.md、repo の CLAUDE.md の最後の項目（runs の判定）
 - 回帰テスト: python3 -m pytest plugins/spec-autopilot/tests/ -q -n auto --ignore=plugins/spec-autopilot/tests/test_runs_report_mutants.py
 

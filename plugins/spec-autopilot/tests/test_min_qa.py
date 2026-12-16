@@ -51,6 +51,9 @@ if args[:2] == ["run", "list"]:
     for key, field in (("--commit", "headSha"), ("--workflow", "workflowName")):
         if opt(key) is not None:
             rows = [r for r in rows if r[field] == opt(key)]
+    if opt("--branch") is not None:
+        rows = [r for r in rows if r.get("headBranch", "main") == opt("--branch")]
+    rows = rows[:int(opt("--limit") or 20)]
     if "--json" in args:
         print(json.dumps(rows))
     else:
