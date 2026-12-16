@@ -2,6 +2,7 @@
 """Stop hook。承認済みで done でない spec（phase=building）がある worktree で、今の HEAD の check の green が state.json に無ければ、check を打つよう block を返す。
 phase=merged（マージの後、期待する動作の全部が QA で確かめられるまで）の spec は、今の HEAD の待ちが無ければ、`autopilot.py qa` を打つか、次の PR の要件と受入テストを書いて `autopilot.py lock` を打つよう block を返す。
 
+別の会話が進めている spec（state.json の session〔autopilot.py の命令を最後に打った会話〕が、この会話と違う）では止めない。どちらかの会話が分からなければ止める。
 git が追跡している state.json は読まない（今進めていない spec の記録）。state.json の green の記録と、CI・デプロイの待ち（wait）の記録の HEAD の sha だけを読む（今の HEAD の待ちがあれば block しない）。受入テストも LLM も起動しない。人に戻すときは `autopilot.py block` で phase を blocked にする（hook は放す）。
 payload の background_tasks に終わっていない task（status が DONE_STATUS 以外の object）が 1 つでもあれば、spec を読まずに何も出さず放す（task が終われば main が起き、その後の停止で判定する）。
 同じセッションを同じ理由（打つコマンドと spec・HEAD・state.json の中身）で前に止めていたら、進展が無いので systemMessage で放す。記録を読めない・書けないときは止める。
@@ -85,6 +86,7 @@ def main():
             return 0
         root = core.repo_root(payload.get("cwd") or os.getcwd())
         active, unreadable = core.scan_specs(root)
+        active = [(d, s) for d, s in active if not core.driven_by_other(s, payload.get("session_id"))]
         if not active and not unreadable:
             return 0
         head = core.head_of(root)

@@ -193,6 +193,11 @@ def prompt_file(session):
     return home() / "sessions" / f"{session}.prompt.json"
 
 
+def driven_by_other(s, session):
+    """その spec を、別の会話が進めているか。どちらかの会話が分からなければ False（今までどおり止める側に倒す）。"""
+    return bool(prompt_file(s.get("session")) and prompt_file(session)) and s["session"] != session
+
+
 def scan_specs(root):
     """root の docs/specs の下の ((承認済みで done でない spec〔phase=building、または merge の後 qa が通るまでの merged〕の (ディレクトリ, state)), (読めない state.json の (ディレクトリ, 理由)))。git が追跡している state.json（0.2.0 は git に入れない約束で、今進めていない spec の記録）は読まずに飛ばす。git ls-files が失敗したら追跡なしとして読む。"""
     try:

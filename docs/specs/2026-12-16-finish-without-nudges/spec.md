@@ -76,10 +76,11 @@
 - 直しの回数・時間・費用の上限
 
 ## 影響範囲
-- 変える: plugins/spec-autopilot/scripts/autopilot.py（main で、命令を打った会話を state.json に残す）
+- 変える: plugins/spec-autopilot/scripts/autopilot.py（main で、命令を打った会話を state.json に残す）、scripts/core.py（driven_by_other）
 - 変える: plugins/spec-autopilot/hooks/stop.py、hooks/session_start.py、hooks/hooks.json（説明の文）
 - 変える: plugins/spec-autopilot/commands/autopilot.md、README.md
-- 新規: plugins/spec-autopilot/tests/test_driving_session.py
+- 新規: plugins/spec-autopilot/tests/test_driving_session.py、tests/test_driving_session_forms.py（記録が壊れている・書けないとき）
+- 変える: plugins/spec-autopilot/tests/test_hooks_entry.py、tests/test_stop_idle_loop.py（「どの会話も止める」を確かめる 2 件に、会話の記録が無い spec の前提を足す）
 - 後の PR で変える: scripts/autopilot.py（runs）、agents/autopilot-reviewer.md、commands/autopilot.md、README.md、repo の CLAUDE.md の最後の項目（runs の判定）
 - 回帰テスト: python3 -m pytest plugins/spec-autopilot/tests/ -q -n auto --ignore=plugins/spec-autopilot/tests/test_runs_report_mutants.py
 

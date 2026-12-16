@@ -5,7 +5,7 @@ import os
 import subprocess
 import time
 
-from test_min_fixtures import SESSION, USER_PROMPT, PLUGIN, approved, make_spec, out, repo, run, spec_text, state, commit, head  # noqa: F401（repo は fixture）
+from test_min_fixtures import SESSION, USER_PROMPT, PLUGIN, approved, edit_state, make_spec, out, repo, run, spec_text, state, commit, head  # noqa: F401（repo は fixture）
 import sys
 
 STOP_SH = PLUGIN / "hooks" / "stop.sh"
@@ -110,7 +110,7 @@ def test_stop_sh_releases_an_unreadable_state_json_path_from_the_second_stop(rep
 
 
 def test_stop_sh_keeps_the_record_of_each_session_when_two_sessions_alternate(repo):
-    approved(repo)
+    edit_state(approved(repo), session=None)  # 進めている会話の記録が無い spec は、どの会話も止める
     answers = [stop_sh(repo, payload_of(repo, session_id=s))[1] for s in ("s1", "s2", "s1", "s2")]
     assert ["decision" in a for a in answers] == [True, True, False, False]
     assert all("変わっていない" in a["systemMessage"] for a in answers[2:])

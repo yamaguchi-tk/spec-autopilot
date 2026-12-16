@@ -704,6 +704,16 @@ def cmd_runs(a):
     return 0
 
 
+def drive(d):
+    """命令を打った会話を、spec を進めている会話として state.json に残す（Stop hook はこの会話だけを止める）。同じ会話・使えない ID・state.json が無いときは書かない。"""
+    session = os.environ.get("CLAUDE_CODE_SESSION_ID")
+    try:
+        if core.prompt_file(session) and (d / "state.json").is_file() and core.load_state(d).get("session") != session:
+            core.update(d, lambda s: s.update(session=session))
+    except (OSError, ValueError) as e:
+        print(f"NOTE: 進めている会話を state.json に書けなかった（{type(e).__name__}: {e}）")
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser(prog="autopilot.py", description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = ap.add_subparsers(dest="cmd", required=True)
@@ -722,10 +732,15 @@ def main(argv=None):
     p.add_argument("--first", type=count, default=5)
     p.set_defaults(fn=cmd_runs)
     a = ap.parse_args(argv)
+    if a.cmd not in ("lint", "runs"):
+        drive(a.dir)
     try:
         return a.fn(a)
     except (OSError, ValueError) as e:
         return fail([f"{type(e).__name__}: {e}"])
+    finally:
+        if a.cmd == "approve":  # 初めての承認は、state.json ができてから残す
+            drive(a.dir)
 
 
 if __name__ == "__main__":
