@@ -46,6 +46,9 @@ if args[:2] == ["pr", "view"]:
     elif "mergeCommit" in jq:
         print(oid)
     sys.exit(0)
+if args[:2] == ["repo", "view"]:
+    print(read("default_branch", "main").strip())
+    sys.exit(int(read("repo.rc", "0")))
 if args[:2] == ["run", "list"]:
     rows = json.loads(read("runs.json", "[]"))
     for key, field in (("--commit", "headSha"), ("--workflow", "workflowName")):

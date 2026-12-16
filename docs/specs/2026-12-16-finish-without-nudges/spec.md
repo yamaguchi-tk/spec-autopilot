@@ -80,9 +80,9 @@
 ## 影響範囲
 - 変える: plugins/spec-autopilot/scripts/autopilot.py（deploy_state・cmd_qa）
 - 変える: plugins/spec-autopilot/commands/autopilot.md
-- 同じ入力を読む別の実装・手本: plugins/spec-autopilot/scripts/ruler.py の default_branch（既定のブランチの ref）
+- 同じ入力を読む別の実装: plugins/spec-autopilot/scripts/ruler.py の default_branch（手元の ref からの推測。実行の一覧と同じく GitHub に聞くので使わない）
 - 新規: plugins/spec-autopilot/tests/test_deploy_recovery.py、tests/test_deploy_recovery_runs.py（評価役の指摘の再現）
-- 変える: plugins/spec-autopilot/tests/test_min_qa.py（偽の gh が --branch・--limit に応える）
+- 変える: plugins/spec-autopilot/tests/test_min_qa.py・test_goal_loop.py（偽の gh が既定のブランチの問い合わせと --branch・--limit に応える）
 - 後の PR で変える: scripts/autopilot.py（block・再開・runs）、hooks/stop.py、hooks/user_prompt.py、agents/autopilot-reviewer.md、commands/autopilot.md、README.md、repo の CLAUDE.md の最後の項目（runs の判定）
 - 回帰テスト: python3 -m pytest plugins/spec-autopilot/tests/ -q -n auto --ignore=plugins/spec-autopilot/tests/test_runs_report_mutants.py
 

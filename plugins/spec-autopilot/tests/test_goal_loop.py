@@ -58,6 +58,9 @@ if args[:2] == ["pr", "view"]:
     if jq is not None and "mergeCommit" in jq:
         print(read("merge_oid").strip())
     sys.exit(0)
+if args[:2] == ["repo", "view"]:
+    print("main")
+    sys.exit(0)
 if args[:2] == ["run", "list"]:
     rows = json.loads(read("runs.json", "[]"))
     for key, field in (("--commit", "headSha"), ("--workflow", "workflowName")):

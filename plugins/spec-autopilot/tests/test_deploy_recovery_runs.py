@@ -100,14 +100,6 @@ def test_a_success_of_a_branch_cut_from_the_merge_commit_is_not_a_deploy(qa_repo
     assert r.returncode == rc and ran(mark) == 0 and state(d)["phase"] == "merged", out(r)
 
 
-def test_an_unknown_default_branch_is_told_with_how_to_fix_it(qa_repo, tmp_path):
-    d, mark, sha = deployed(qa_repo, tmp_path)
-    git(qa_repo, "branch", "-m", "main", "trunk")
-    runs_of(("completed", "success", sha, {"headBranch": "trunk"}))
-    r = qa(qa_repo, d)
-    assert r.returncode == 1 and ran(mark) == 0 and "git remote set-head origin -a" in out(r), out(r)
-
-
 @pytest.mark.parametrize("branch", ["v1.2.0", "develop"], ids=["タグ", "既定でないブランチ"])
 def test_a_deploy_outside_the_default_branch_is_told_not_to_be_counted(qa_repo, tmp_path, branch):
     d, mark, sha = deployed(qa_repo, tmp_path, minutes=11)
@@ -117,14 +109,26 @@ def test_a_deploy_outside_the_default_branch_is_told_not_to_be_counted(qa_repo, 
     assert "main で回った実行" in out(r) and "タグ" in out(r) and "二重" in out(r) and "block" in out(r), out(r)
 
 
-def test_the_merge_commit_is_read_again_when_the_fetch_tells_another_default_branch(qa_repo, tmp_path):
-    d, mark, sha = deployed(qa_repo, tmp_path, minutes=11)
-    bare = tmp_path / "origin.git"
-    subprocess.run(["git", "clone", "-q", "--bare", str(qa_repo), str(bare)], check=True)
-    git(bare, "branch", "develop", sha)
-    git(bare, "symbolic-ref", "HEAD", "refs/heads/develop")
-    git(qa_repo, "remote", "add", "origin", str(bare))
-    git(qa_repo, "config", "remote.origin.followRemoteHEAD", "create")  # git 2.48 以上の既定。fetch で origin/HEAD が入る
+def test_the_default_branch_is_asked_of_github_not_guessed_from_the_local_refs(qa_repo, tmp_path):
+    d, mark, sha = deployed(qa_repo, tmp_path)
+    (gh_dir() / "default_branch").write_text("develop\n", encoding="utf-8")
+    runs_of(("completed", "failure", sha, {"headBranch": "develop"}), ("completed", "success", sha, {}))
+    r = qa(qa_repo, d)
+    assert r.returncode == 1 and ran(mark) == 0 and "failure" in out(r), out(r)
     runs_of(("completed", "success", sha, {"headBranch": "develop"}))
     r = qa(qa_repo, d)
-    assert r.returncode == 0 and ran(mark) == 1, out(r)
+    assert r.returncode == 0 and ran(mark) == 1 and "を含む" not in out(r), out(r)
+
+
+def test_a_default_branch_that_cannot_be_read_stops_qa(qa_repo, tmp_path):
+    d, mark, sha = deployed(qa_repo, tmp_path)
+    (gh_dir() / "repo.rc").write_text("1", encoding="utf-8")
+    runs_of(("completed", "success", sha, {}))
+    r = qa(qa_repo, d)
+    assert r.returncode == 1 and ran(mark) == 0 and "gh repo view" in out(r), out(r)
+
+
+def test_the_command_in_the_message_quotes_a_workflow_name_with_a_space(qa_repo, tmp_path):
+    d, mark, sha = deployed(qa_repo, tmp_path, minutes=11, deploy="Deploy Prod")
+    runs_of()
+    assert "gh run list --workflow 'Deploy Prod'" in out(qa(qa_repo, d))
