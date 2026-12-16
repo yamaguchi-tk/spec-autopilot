@@ -28,7 +28,8 @@ def test_check_stops_when_a_high_is_recorded_after_a_high_0_at_the_same_head(rep
 
 
 @pytest.mark.parametrize("last", ["承認: 不可", "承認: 不可（直して見せ直す）", "承認: 不可（人に聞く）", "- `承認: 不可（人に聞く）`", "### 承認: 不可", "承認：不可", "**承認**: 不可",
-                                  "判定は 承認: 不可", "所見だけで終わる"])
+                                  "判定は 承認: 不可", "所見だけで終わる",
+                                  "承認: 不可\n> 承認: 可"])
 def test_a_copied_old_ok_does_not_pass_when_the_last_verdict_is_not_ok(repo, last):
     d = make_spec(repo, goal_spec())
     advisor(d, time.time() + 1000, verdict=f"前の advisor.md:\n承認: 可\n\n所見: 未解消\n{last}")
