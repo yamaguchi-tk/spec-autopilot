@@ -59,3 +59,13 @@ def test_an_unreadable_advisor_md_gets_one_next_step(repo):
     advisor_says(d, b"\xff\xfe\x80", 100)
     r = run(repo, "lock", str(d))
     assert r.returncode == 1 and "書き直させる" in out(r) and "無い・古いとき" not in out(r), out(r)
+
+
+def test_relock_refuses_when_the_branch_point_is_head_itself(repo):
+    d = locked(repo)
+    squash_and_drop_the_lock_commit(repo, d, {"impl.py": NOQA})
+    git(repo, "update-ref", "-d", "refs/remotes/origin/main")  # 手元の main の上で直に作業している
+    before = state(d)["ruler"]
+    r = relock(repo, d)
+    assert r.returncode == 1 and "分岐点" in out(r) and "ブランチを切" in out(r), out(r)
+    assert state(d)["ruler"] == before
