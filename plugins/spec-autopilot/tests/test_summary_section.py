@@ -11,7 +11,7 @@ import pytest
 from test_min_fixtures import PLUGIN, head, make_spec, out, repo, run, say, state  # noqa: F401（repo は fixture）
 
 sys.path.insert(0, str(PLUGIN / "scripts"))
-import ruler  # noqa: E402
+import ruler
 
 NAMES = ("できあがるもの", "できないこと", "例")
 SUMMARY = {"できあがるもの": "要点の節が入った spec", "できないこと": "文の質の判定", "例": "空の行は lint が止める"}

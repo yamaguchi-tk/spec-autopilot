@@ -9,9 +9,9 @@ import time
 
 import pytest
 
-from test_goal_loop import (ACCEPT_3, REL, advisor, bump, finish, goal_spec, merge_main, merged_goal, merged_qa, on_main, put_spec, raw_state, rewrite,
-                            spec_of, write_next_pr, write_qa)
-from test_min_fixtures import GIT, PLUGIN, approved, commit, edit_state, git, locked, make_spec, out, repo, reviewed, run, say, state
+from test_goal_loop import (ACCEPT_3, advisor, bump, finish, goal_spec, merge_main, merged_goal, merged_qa, on_main, put_spec, raw_state, rewrite,
+                            write_next_pr, write_qa)
+from test_min_fixtures import GIT, PLUGIN, approved, commit, edit_state, git, locked, out, repo, reviewed, run, say, state
 
 sys.path.insert(0, str(PLUGIN / "scripts"))
 import ruler
