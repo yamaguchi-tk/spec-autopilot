@@ -67,6 +67,7 @@ if args[:2] == ["run", "list"]:
     sys.exit(0)
 sys.exit(0)
 """.replace("PYTHON", sys.executable)
+QA_ALL = "- B1: 満たす\n- B2: 満たす\n"
 MERGE_OID = "0123456789abcdef0123456789abcdef01234567"
 
 
@@ -282,7 +283,7 @@ def test_r2_merge_does_not_ask_for_reapproval_when_only_other_sections_changed(r
 def test_r2_qa_does_not_ask_for_reapproval_when_only_other_sections_changed(repo, tmp_path):
     d, _ = merged_qa(repo, tmp_path)
     rewrite(d, NON_AGREEMENT["adr-line"])
-    write_qa(d, "- B2: 満たす\n", time.time() + 100)
+    write_qa(d, QA_ALL, time.time() + 100)
     r = run(repo, "qa", str(d))
     assert r.returncode == 0, out(r)
 
@@ -318,7 +319,7 @@ def test_r2_merge_asks_for_reapproval_when_an_agreement_section_changed(repo, na
 def test_r2_qa_asks_for_reapproval_when_an_agreement_section_changed(repo, tmp_path, name):
     d, mark = merged_qa(repo, tmp_path)
     rewrite(d, lambda t: bump(t, name))
-    write_qa(d, "- B2: 満たす\n", time.time() + 100)
+    write_qa(d, QA_ALL, time.time() + 100)
     r = run(repo, "qa", str(d))
     assert r.returncode == 1 and "承認し直" in out(r), out(r)
     assert state(d)["phase"] == "merged" and ran(mark) == 0
@@ -704,26 +705,57 @@ def qa_cmds(mark, **extra):
 
 def test_r9_qa_records_done_when_the_command_and_qa_md_cover_every_behavior(repo, tmp_path):
     d, mark = merged_qa(repo, tmp_path)
-    write_qa(d, "- B2: 満たす\n", time.time() + 100)
+    write_qa(d, QA_ALL, time.time() + 100)
     r = run(repo, "qa", str(d))
     assert r.returncode == 0, out(r)
     assert ran(mark) == 1
     assert state(d)["phase"] == "done" and len(runs("done")) == 1
 
 
-def test_r9_qa_with_every_behavior_covered_by_a_command_needs_no_qa_md(repo, tmp_path):
+def test_r9_qa_does_not_record_done_when_every_command_passes_but_there_is_no_qa_md(repo, tmp_path):
     mark = tmp_path / "qa-marker"
     d, _ = merged_qa(repo, tmp_path, qa_cmds=qa_cmds(mark, B2=f"python3 qa_ok.py {mark}"))
     r = run(repo, "qa", str(d))
+    assert r.returncode == 1 and "B1" in out(r) and "B2" in out(r) and "次の PR" in out(r), out(r)
+    assert state(d)["phase"] == "merged" and not runs("done")
+
+
+def test_r9_qa_records_done_from_qa_md_alone_when_no_behavior_has_a_command(repo, tmp_path):
+    d, _ = merged_qa(repo, tmp_path, qa_cmds={})
+    write_qa(d, QA_ALL, time.time() + 100)
+    r = run(repo, "qa", str(d))
     assert r.returncode == 0, out(r)
-    assert ran(mark) == 2
-    assert state(d)["phase"] == "done"
+    assert state(d)["phase"] == "done" and len(runs("done")) == 1
 
 
-def test_r9_qa_names_the_missing_behavior_and_points_to_the_next_pr_when_there_is_no_qa_md(repo, tmp_path):
+def test_r9_qa_names_a_behavior_whose_command_passes_but_qa_md_has_no_line_for_it(repo, tmp_path):
+    d, mark = merged_qa(repo, tmp_path)
+    write_qa(d, "- B2: 満たす\n", time.time() + 100)
+    r = run(repo, "qa", str(d))
+    assert r.returncode == 1 and "B1" in out(r) and "次の PR" in out(r), out(r)
+    assert state(d)["phase"] == "merged" and not runs("done")
+
+
+def test_r9_qa_names_a_behavior_whose_command_passes_but_qa_md_says_not_satisfied(repo, tmp_path):
+    d, _ = merged_qa(repo, tmp_path)
+    write_qa(d, "- B1: 満たさない（保存されない）\n- B2: 満たす\n", time.time() + 100)
+    r = run(repo, "qa", str(d))
+    assert r.returncode == 1 and "B1" in out(r), out(r)
+    assert state(d)["phase"] == "merged" and not runs("done")
+
+
+def test_r9_qa_names_a_behavior_whose_command_passes_but_qa_md_is_older_than_the_merge(repo, tmp_path):
+    d, _ = merged_qa(repo, tmp_path)
+    write_qa(d, QA_ALL, time.time() - 3600)
+    r = run(repo, "qa", str(d))
+    assert r.returncode == 1 and "B1" in out(r) and "B2" in out(r), out(r)
+    assert state(d)["phase"] == "merged" and not runs("done")
+
+
+def test_r9_qa_names_every_behavior_and_points_to_the_next_pr_when_there_is_no_qa_md(repo, tmp_path):
     d, _ = merged_qa(repo, tmp_path)
     r = run(repo, "qa", str(d))
-    assert r.returncode == 1 and "B2" in out(r) and "次の PR" in out(r), out(r)
+    assert r.returncode == 1 and "B1" in out(r) and "B2" in out(r) and "次の PR" in out(r), out(r)
     assert state(d)["phase"] == "merged" and not runs("done")
 
 
@@ -731,37 +763,29 @@ def test_r9_qa_names_every_remaining_number(repo, tmp_path):
     d, _ = merged_qa(repo, tmp_path, behaviors=("B1", "B2", "B3"))
     r = run(repo, "qa", str(d))
     assert r.returncode == 1, out(r)
-    assert "B2" in out(r) and "B3" in out(r) and "次の PR" in out(r), out(r)
+    assert "B1" in out(r) and "B2" in out(r) and "B3" in out(r) and "次の PR" in out(r), out(r)
     assert state(d)["phase"] == "merged"
 
 
-def test_r9_qa_with_one_of_two_remaining_behaviors_covered_names_only_what_is_left(repo, tmp_path):
+def test_r9_qa_names_the_one_behavior_left_when_the_others_are_in_qa_md(repo, tmp_path):
     d, _ = merged_qa(repo, tmp_path, behaviors=("B1", "B2", "B3"))
-    write_qa(d, "- B2: 満たす\n", time.time() + 100)
+    write_qa(d, QA_ALL, time.time() + 100)
     r = run(repo, "qa", str(d))
     assert r.returncode == 1 and "B3" in out(r) and "次の PR" in out(r), out(r)
     assert state(d)["phase"] == "merged" and not runs("done")
 
 
-def test_r9_qa_ignores_a_qa_md_older_than_the_merge(repo, tmp_path):
-    d, _ = merged_qa(repo, tmp_path)
-    write_qa(d, "- B2: 満たす\n", time.time() - 3600)
-    r = run(repo, "qa", str(d))
-    assert r.returncode == 1 and "B2" in out(r) and "次の PR" in out(r), out(r)
-    assert state(d)["phase"] == "merged"
-
-
 def test_r9_qa_does_not_count_a_line_that_says_the_behavior_is_not_satisfied(repo, tmp_path):
     d, _ = merged_qa(repo, tmp_path)
-    write_qa(d, "- B2: 満たさない（保存されない）\n", time.time() + 100)
+    write_qa(d, "- B1: 満たす\n- B2: 満たさない（保存されない）\n", time.time() + 100)
     r = run(repo, "qa", str(d))
-    assert r.returncode == 1 and "B2" in out(r), out(r)
+    assert r.returncode == 1 and "B1" in out(r) and "B2" in out(r), out(r)
     assert state(d)["phase"] == "merged"
 
 
-def test_r9_qa_judges_a_behavior_with_a_command_by_the_command_even_if_qa_md_says_satisfied(repo, tmp_path):
+def test_r9_qa_does_not_record_done_when_qa_md_says_satisfied_but_the_command_fails(repo, tmp_path):
     d, _ = merged_qa(repo, tmp_path, qa_cmds={"B1": "python3 qa_fail.py"})
-    write_qa(d, "- B1: 満たす\n- B2: 満たす\n", time.time() + 100)
+    write_qa(d, QA_ALL, time.time() + 100)
     r = run(repo, "qa", str(d))
     assert r.returncode == 1 and "qa_fail.py" in out(r), out(r)
     assert state(d)["phase"] == "merged" and not runs("done")
@@ -769,7 +793,7 @@ def test_r9_qa_judges_a_behavior_with_a_command_by_the_command_even_if_qa_md_say
 
 def test_r9_qa_still_runs_a_numberless_qa_command_and_a_failure_blocks_done(repo, tmp_path):
     d, _ = merged_qa(repo, tmp_path, plain_qa=("python3 qa_fail.py",))
-    write_qa(d, "- B2: 満たす\n", time.time() + 100)
+    write_qa(d, QA_ALL, time.time() + 100)
     r = run(repo, "qa", str(d))
     assert r.returncode == 1 and "qa_fail.py" in out(r) and "boom-qa" in out(r), out(r)
     assert state(d)["phase"] == "merged" and not runs("done")
@@ -778,7 +802,7 @@ def test_r9_qa_still_runs_a_numberless_qa_command_and_a_failure_blocks_done(repo
 def test_r9_qa_runs_a_numberless_qa_command_together_with_the_behavior_checks(repo, tmp_path):
     plain = tmp_path / "plain-marker"
     d, mark = merged_qa(repo, tmp_path, plain_qa=(f"python3 qa_ok.py {plain}",))
-    write_qa(d, "- B2: 満たす\n", time.time() + 100)
+    write_qa(d, QA_ALL, time.time() + 100)
     r = run(repo, "qa", str(d))
     assert r.returncode == 0, out(r)
     assert ran(plain) == 1 and ran(mark) == 1
@@ -791,7 +815,7 @@ def test_r10_qa_runs_for_a_merge_scope_spec_and_never_looks_at_the_deploy(deploy
     mark = tmp_path / "qa-marker"
     d = merged_goal(deploy_repo, scope=SCOPE_MERGE, qa_cmds=qa_cmds(mark), area=DEPLOY_AREA)
     set_runs(("deploy", "in_progress", ""))
-    write_qa(d, "- B2: 満たす\n", time.time() + 100)
+    write_qa(d, QA_ALL, time.time() + 100)
     r = run(deploy_repo, "qa", str(d))
     assert r.returncode == 0, out(r)
     assert state(d)["phase"] == "done" and ran(mark) == 1
@@ -801,7 +825,7 @@ def test_r10_qa_runs_for_a_merge_scope_spec_and_never_looks_at_the_deploy(deploy
 def test_r10_qa_for_a_merge_scope_spec_names_the_missing_behavior(repo, tmp_path):
     d = merged_goal(repo, scope=SCOPE_MERGE, qa_cmds=qa_cmds(tmp_path / "m"))
     r = run(repo, "qa", str(d))
-    assert r.returncode == 1 and "B2" in out(r), out(r)
+    assert r.returncode == 1 and "B1" in out(r) and "B2" in out(r), out(r)
     assert state(d)["phase"] == "merged"
 
 
@@ -809,7 +833,7 @@ def test_r10_qa_scope_still_waits_for_a_deploy_that_is_not_finished(deploy_repo,
     mark = tmp_path / "qa-marker"
     d = merged_goal(deploy_repo, scope=SCOPE_QA, qa_cmds=qa_cmds(mark), area=DEPLOY_AREA)
     set_runs(("deploy", "in_progress", ""))
-    write_qa(d, "- B2: 満たす\n", time.time() + 100)
+    write_qa(d, QA_ALL, time.time() + 100)
     r = run(deploy_repo, "qa", str(d))
     assert r.returncode == 3 and "デプロイを待つ" in out(r), out(r)
     assert ran(mark) == 0 and state(d)["phase"] == "merged"
@@ -820,7 +844,7 @@ def test_r10_qa_scope_still_reports_a_failed_deploy_with_its_url(deploy_repo, tm
     mark = tmp_path / "qa-marker"
     d = merged_goal(deploy_repo, scope=SCOPE_QA, qa_cmds=qa_cmds(mark), area=DEPLOY_AREA)
     set_runs(("deploy", "completed", "failure"))
-    write_qa(d, "- B2: 満たす\n", time.time() + 100)
+    write_qa(d, QA_ALL, time.time() + 100)
     r = run(deploy_repo, "qa", str(d))
     assert r.returncode == 1 and "https://example.test/runs/deploy" in out(r), out(r)
     assert ran(mark) == 0 and state(d)["phase"] == "merged"
@@ -830,7 +854,7 @@ def test_r10_qa_scope_records_done_after_the_deploy_succeeded(deploy_repo, tmp_p
     mark = tmp_path / "qa-marker"
     d = merged_goal(deploy_repo, scope=SCOPE_QA, qa_cmds=qa_cmds(mark), area=DEPLOY_AREA)
     set_runs(("deploy", "completed", "success"))
-    write_qa(d, "- B2: 満たす\n", time.time() + 100)
+    write_qa(d, QA_ALL, time.time() + 100)
     r = run(deploy_repo, "qa", str(d))
     assert r.returncode == 0, out(r)
     assert state(d)["phase"] == "done" and ran(mark) == 1
