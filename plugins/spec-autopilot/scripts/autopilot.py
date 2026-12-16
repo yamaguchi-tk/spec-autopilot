@@ -411,11 +411,14 @@ def gh_read(root, *args):
     return r.stdout, None
 
 
+def branch_name(ref):
+    return ref.removeprefix("refs/remotes/origin/").removeprefix("refs/heads/")
+
+
 def deploy_runs(root, name, default, *where):
     """既定のブランチで回った workflow の実行の一覧（新しい順）。(行の一覧, ERROR の理由)。
     commit だけで選ぶと、マージした PR の先頭や、マージの commit から切ったブランチで回ったテストの成功を、デプロイの成功と数える。fork の main からの PR も --branch を通るので、PR の実行は別に除く。"""
-    branch = default.removeprefix("refs/remotes/origin/").removeprefix("refs/heads/")
-    text, why = gh_read(root, "run", "list", "--workflow", name, "--branch", branch, *where, "--json", "workflowName,status,conclusion,url,headSha,event", "--limit", "100")
+    text, why = gh_read(root, "run", "list", "--workflow", name, "--branch", branch_name(default), *where, "--json", "workflowName,status,conclusion,url,headSha,event", "--limit", "100")
     if why:
         return [], why
     try:
@@ -434,13 +437,13 @@ def fetch(root):
     return why
 
 
-def newer_runs(root, name, sha, default):
-    """sha を含み既定のブランチにある、sha より新しい commit の実行。"""
+def containing_runs(root, name, sha, default):
+    """sha を含み既定のブランチにある commit（sha 自身も）の実行。"""
     rows, why = deploy_runs(root, name, default)
 
     def within(a, b):
         return core.git(root, "merge-base", "--is-ancestor", a, b).returncode == 0
-    return [r for r in rows if r.get("headSha") not in (None, sha) and within(sha, r["headSha"]) and within(r["headSha"], default)], why
+    return [r for r in rows if r.get("headSha") and within(sha, r["headSha"]) and within(r["headSha"], default)], why
 
 
 def succeeded(rows):
@@ -463,24 +466,25 @@ def deploy_state(root, names, merged):
             continue
         if not why:
             if unfetched is None:
-                unfetched, default = fetch(root), ruler.default_branch(root) or default  # 初めての fetch で、手元の main から origin/main に変わりうる
-            later, why = newer_runs(root, name, sha, default)
+                unfetched, default = fetch(root), ruler.default_branch(root)  # 初めての fetch で、手元の main から origin の既定のブランチに変わりうる
+            later, why = containing_runs(root, name, sha, default)
             rows = later + rows
         if why:
             errors.append(f"{name}: {why}")
         elif good := succeeded(rows):
-            newer.append(f"{name} は、マージの commit を含む {good['headSha'][:8]} で成功した: {good.get('url')}")
+            if good["headSha"] != sha:
+                newer.append(f"{name} は、マージの commit を含む {good['headSha'][:8]} で成功した: {good.get('url')}")
         elif any(r.get("status") != "completed" for r in rows) or not rows and time.time() - (merged.get("at") or 0) <= DEPLOY_START_SEC:
             waiting.append(name)
         else:
-            failed.append(deploy_failure(name, rows) + (f"。`git fetch origin` ができず、直しのマージを確かめられていない: {unfetched}" if unfetched else ""))
+            failed.append(deploy_failure(name, rows, branch_name(default)) + (f"。`git fetch origin` ができず、直しのマージを確かめられていない: {unfetched}" if unfetched else ""))
     return errors, failed, waiting, newer
 
 
-def deploy_failure(name, rows):
+def deploy_failure(name, rows, branch):
     if not rows:
-        return (f"デプロイの workflow {name} の実行が、マージから {DEPLOY_START_SEC // 60} 分たっても始まっていない（既定のブランチで回った実行だけを数える）。workflow の起動の条件（on の branches・paths、名前、無効になっていないか）を見て、"
-                "手で起動できるなら許可の範囲で起動して qa を打ち直し、人の操作が要るなら `autopilot.py block` で人に戻す")
+        return (f"デプロイの workflow {name} の実行が、マージから {DEPLOY_START_SEC // 60} 分たっても始まっていない（数えるのは {branch} で回った実行だけ）。先に `gh run list --workflow {name}` を見る。タグや別のブランチで回っていたら、起動し直さず（二重のデプロイになる）`autopilot.py block` で人に戻す。"
+                "どこでも回っていなければ、起動の条件（on の branches・paths、名前、無効になっていないか）を見て、手で起動できるなら許可の範囲で起動して qa を打ち直し、人の操作が要るなら block で人に戻す")
     row = next((r for r in rows if r.get("conclusion") != "skipped"), rows[0])
     return (f"デプロイの workflow {name} が {row.get('conclusion')} で終わった: {row.get('url')}（直しの PR を既定のブランチへマージし、そのデプロイが成功してから qa を打ち直す。"
             "マージ済みなら、実行が始まるのを待って打ち直す）")
