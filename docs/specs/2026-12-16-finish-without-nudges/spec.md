@@ -82,7 +82,8 @@
 ## 影響範囲
 - 変える: plugins/spec-autopilot/scripts/ruler.py:126（lock の記録）、:238（逃げ道の数え方の呼ばれ方。中身は変えない）
 - 変える: plugins/spec-autopilot/scripts/autopilot.py:273（check の起点）
-- 新規: plugins/spec-autopilot/tests/test_escape_start.py
+- 変える: plugins/spec-autopilot/scripts/core.py（advisor.md の読み方。R5・R6）
+- 新規: plugins/spec-autopilot/tests/test_escape_start.py、tests/test_relock_recovery.py（評価役の指摘の再現）
 - 後の PR で変える: scripts/autopilot.py（approve・qa の deploy_state・block・runs）、hooks/stop.py、hooks/user_prompt.py、agents/autopilot-reviewer.md、templates/spec.md、commands/autopilot.md、README.md、repo の CLAUDE.md の最後の項目（runs の判定）
 - 回帰テスト: python3 -m pytest plugins/spec-autopilot/tests/ -q -n auto --ignore=plugins/spec-autopilot/tests/test_runs_report_mutants.py
 

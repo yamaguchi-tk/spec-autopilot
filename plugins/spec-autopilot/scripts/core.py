@@ -83,14 +83,6 @@ def advisor_verdict(d):
     return lines[-1] if lines else ""
 
 
-def advisor_asks_human(d):
-    """advisor.md の判定が `承認: 不可（人に聞く）` か。"""
-    try:
-        return bool(ADVISOR_ASK.fullmatch(advisor_verdict(d)))
-    except (OSError, ValueError):
-        return False
-
-
 def advisor_error(d, since=None):
     """advisor.md の最後の行（空行を除く）が `承認: 可` で、since（時刻, 名前）より新しいかの検査。since の既定は spec.md の最後の変更。問題があれば理由、無ければ None。"""
     d = Path(d)
