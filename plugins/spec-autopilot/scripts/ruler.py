@@ -175,7 +175,7 @@ def lock(d, s, p):
         start = core.git(root, "merge-base", "HEAD", base).stdout.strip() if base else ""
         if start in ("", before[0]):  # HEAD 自身からでは、もう入っている逃げ道を数えられない
             return ["逃げ道を数える起点の commit が git に無く、既定のブランチ（origin/HEAD・origin/main・手元の main）との分岐点も引けない。"
-                    "`git fetch` するか、既定のブランチから作業のブランチを切ってから lock する"], None
+                    "`git fetch` するか、既定のブランチから作業のブランチを切って commit してから lock する"], None
     return [], {"at": time.time(), "sha": before[0], "escape_start": start, "section_sha256": p["sha256"], "commands": {r: c for r, (c, _) in p["commands"].items()},
                 "globs": p["guard"], "escape": p["escape"], "files": tracked, "requirements": rows}
 
