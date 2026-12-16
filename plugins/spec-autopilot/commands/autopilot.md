@@ -9,7 +9,7 @@ argument-hint: <やりたいこと>
 
 `CLI <sub> ...` は `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/autopilot.py" <sub> ...` をそのまま実行することを指す（シェル変数に入れない）。ユーザーの CLAUDE.md の安全規則（インフラ操作の 1 操作ごとの確認など）は、この本文より優先する。
 
-流れ: spec の承認 → 受入テストの lock → 実装 → 評価役 1 回 → check → マージ。出口は check（決定論）が決める。承認済みで未完了の spec がある間は、今の HEAD で check が通るまで Stop hook が turn を終えさせない。
+流れ: spec の承認 → 受入テストの lock → 実装 → 評価役 1 回 → check → マージ。出口は check（決定論）が決める。承認済みで未完了の spec がある間は、今の HEAD で check が通るまで Stop hook が turn を終えさせない（進展の無い 2 回目は放す）。
 
 ## 1. spec を作る
 

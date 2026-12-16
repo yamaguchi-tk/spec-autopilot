@@ -1,6 +1,6 @@
 # spec-autopilot
 
-要件を人と詰めて spec 1 枚を承認したら、受入テストを lock し、実装役 1 体が実装し、決定論の check と評価役 1 回で確かめて、PR（範囲が「マージまで」ならマージ）まで人に聞かずに進めるハーネスです。出口は LLM ではなく `autopilot.py check` が決め、承認済みで未完了の spec は、今の HEAD で check が通るまで Stop hook が turn を終えさせません。
+要件を人と詰めて spec 1 枚を承認したら、受入テストを lock し、実装役 1 体が実装し、決定論の check と評価役 1 回で確かめて、PR（範囲が「マージまで」ならマージ）まで人に聞かずに進めるハーネスです。出口は LLM ではなく `autopilot.py check` が決め、承認済みで未完了の spec は、今の HEAD で check が通るまで Stop hook が turn を終えさせません（commit も state.json も変わらないままの 2 回目は放します）。
 
 ## 使い方
 
