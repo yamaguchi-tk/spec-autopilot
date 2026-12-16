@@ -5,7 +5,7 @@ spec.md の `## 物差し` の節に、要件ごとの受入テストのコマ�
 - lock: 受入テストが HEAD で落ちることと、glob に当たるファイルが commit 済みであることを確かめ、守るファイルの sha256 とコマンドを state.json の `ruler` に書く
 - guard_errors: lock の後に、この spec の commit か commit していない変更が、守るファイルを変えた・増やした・消したことを見つける（既定のブランチの取り込みだけで変わったものは数えない）
 - agreement_sha: 承認は合意の節（AGREEMENT）の sha だけに結ぶ。要件・物差し・影響範囲などは承認の後に変えてよい
-- escape_errors: lock の後に、テストを弱める文字列（skip や lint の抑止）が増えたことを見つける
+- escape_errors: その PR の最初の lock の後に、テストを弱める文字列（skip や lint の抑止）が増えたことを見つける
 想定する脅威: 事故と手抜き（実装役が期待値を書き換える・skip や lint の抑止を足す・テストを先に落とさずに実装する）。state.json・spec.md を agent が意図して書き換える攻撃は考えない
 """
 import hashlib
@@ -134,6 +134,13 @@ def lock(d, s, p):
     if prev and s["phase"] == "building":
         since = (max(prev["at"], (d / "spec.md").stat().st_mtime), "前の lock と spec.md の最後の変更")
         if err := core.advisor_error(d, since):
+            f = d / "advisor.md"
+            try:
+                asks = bool(core.ADVISOR_ASK.fullmatch(core.advisor_verdict(d)))
+            except (OSError, ValueError):
+                return [f"lock の打ち直しは fable-advisor の可が要る。{err}"], None
+            if asks and f.stat().st_mtime >= since[0]:
+                return [f"lock の打ち直しは fable-advisor の可が要る（{err}）。advisor.md は `承認: 不可（人に聞く）`。所見を読み、commands/autopilot.md の 6 の、人に戻る条件に当たるかを確かめる"], None
             return [f"lock の打ち直しは fable-advisor の可が要る（{err}）。advisor.md が `承認: 不可` なら、所見に沿って受入テストを直して見せ直す。"
                     "無い・古いときは、fable-advisor に受入テストの直しの差分を見せ、advisor.md に `承認: 可` を書かせてから打つ"], None
     root = core.repo_root(d)
@@ -161,8 +168,21 @@ def lock(d, s, p):
         errors.append("コマンドを回す間に HEAD か commit していない tracked の変更が変わった。もう一度 lock する")
     if errors:
         return errors, None
-    return [], {"at": time.time(), "sha": before[0], "section_sha256": p["sha256"], "commands": {r: c for r, (c, _) in p["commands"].items()},
+    # 逃げ道を数える起点は、この PR の最初の lock の commit。打ち直しで進めると、その前に足した逃げ道が見えなくなる
+    start = escape_start(prev) if prev and s["phase"] == "building" else before[0]
+    if not has_commit(root, start):  # 履歴をまとめ直して消えた。今のブランチの全部を数える側に倒す
+        base = default_branch(root)
+        start = core.git(root, "merge-base", "HEAD", base).stdout.strip() if base else ""
+        if start in ("", before[0]):  # HEAD 自身からでは、もう入っている逃げ道を数えられない
+            return ["逃げ道を数える起点の commit が git に無く、既定のブランチ（origin/HEAD・origin/main・手元の main）との分岐点も引けない。"
+                    "`git fetch` するか、既定のブランチから作業のブランチを切って commit してから lock する"], None
+    return [], {"at": time.time(), "sha": before[0], "escape_start": start, "section_sha256": p["sha256"], "commands": {r: c for r, (c, _) in p["commands"].items()},
                 "globs": p["guard"], "escape": p["escape"], "files": tracked, "requirements": rows}
+
+
+def escape_start(rec):
+    """逃げ道を数える起点の commit。記録の無い前の版の lock では、その lock の commit。"""
+    return rec.get("escape_start") or rec["sha"]
 
 
 def agreement_sha(text):
@@ -202,6 +222,10 @@ def acceptance_errors(root, commands):
     return errors
 
 
+def has_commit(root, rev):
+    return core.git(root, "cat-file", "-e", f"{rev}^{{commit}}").returncode == 0
+
+
 def default_branch(root):
     """既定のブランチの ref（origin/HEAD、無ければ origin/main、無ければ手元の main）。読めなければ None。"""
     r = core.git(root, "symbolic-ref", "-q", "refs/remotes/origin/HEAD")
@@ -216,7 +240,7 @@ def default_branch(root):
 def taken_in(root, start, tip):
     """start と tip が取り込んでいる、既定のブランチの最後の commit の組。tip が既定のブランチの上にある（取り込みと自分の commit を分けられない）か、読めなければ (None, None)。"""
     for rev in (start, tip):
-        if core.git(root, "cat-file", "-e", f"{rev}^{{commit}}").returncode != 0:
+        if not has_commit(root, rev):
             raise RuntimeError(f"commit {rev} が無い")
     base = default_branch(root)
     was, now = (core.git(root, "merge-base", rev, base).stdout.strip() if base else "" for rev in (start, tip))
@@ -237,6 +261,8 @@ def expected_tree(root, start, tip):
 
 def escape_errors(root, start, tip, allowed):
     """起点（start）から tip までに中身が変わったファイルごとに、逃げ道の文字列の件数を比べ、増えていれば ERROR。取り込んだ既定のブランチが足した行は、この spec が足したものと数えない。"""
+    if not has_commit(root, start):
+        return [f"逃げ道を数える起点の commit（{start[:8]}）が git に無い（履歴をまとめ直した）。fable-advisor の可を得て lock を打ち直す（既定のブランチとの分岐点から数え直す）"]
     try:
         files = [f for f in core.git_lines(root, "diff", "--no-renames", "--name-only", start, tip) if not core.SPEC_DOCS.search(f) and not hits(allowed, f)]
         was, now = taken_in(root, start, tip)

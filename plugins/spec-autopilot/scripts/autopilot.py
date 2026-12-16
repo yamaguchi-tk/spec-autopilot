@@ -270,7 +270,7 @@ def check_errors(d, s, p):
         errors.append(f"物差しが lock の後に変わった。fable-advisor の可を得て `autopilot.py lock {d}` を打ち直す")
     elif rec:
         errors += ruler.guard_errors(root, rec) or ruler.acceptance_errors(root, commands)
-    start = (rec or {}).get("sha") or s.get("start") or tip
+    start = ruler.escape_start(rec) if rec else s.get("start") or tip
     errors += ruler.escape_errors(root, start, tip, p["escape"])
     if not core.review_passed(s, tip):
         errors.append(f"最後の commit（{tip[:8]}）より後に、評価役の high 0 の記録が無い（か、最後の記録が high 0 でない）。high があれば直して commit し、評価役を 1 回回し、`autopilot.py review {d} --high <件数>` を打つ")
