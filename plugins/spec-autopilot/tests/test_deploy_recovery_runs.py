@@ -120,9 +120,10 @@ def test_the_default_branch_is_asked_of_github_not_guessed_from_the_local_refs(q
     assert r.returncode == 0 and ran(mark) == 1 and "を含む" not in out(r), out(r)
 
 
-def test_a_default_branch_that_cannot_be_read_stops_qa(qa_repo, tmp_path):
+@pytest.mark.parametrize("file,text", [("repo.rc", "1"), ("default_branch", "")], ids=["失敗", "空"])
+def test_a_default_branch_that_cannot_be_read_stops_qa(qa_repo, tmp_path, file, text):
     d, mark, sha = deployed(qa_repo, tmp_path)
-    (gh_dir() / "repo.rc").write_text("1", encoding="utf-8")
+    (gh_dir() / file).write_text(text, encoding="utf-8")
     runs_of(("completed", "success", sha, {}))
     r = qa(qa_repo, d)
     assert r.returncode == 1 and ran(mark) == 0 and "gh repo view" in out(r), out(r)

@@ -434,15 +434,15 @@ def fetch(root):
     return why
 
 
-def containing_runs(root, name, sha, trunk):
-    """sha を含み既定のブランチにある commit（sha 自身も）の実行。"""
+def newer_runs(root, name, sha, trunk):
+    """sha を含み既定のブランチにある、sha より新しい commit の実行。"""
     rows, why = deploy_runs(root, name, trunk)
     remote = f"refs/remotes/origin/{trunk}"
     ref = remote if ruler.has_commit(root, remote) else f"refs/heads/{trunk}"
 
     def within(a, b):
         return core.git(root, "merge-base", "--is-ancestor", a, b).returncode == 0
-    return [r for r in rows if r.get("headSha") and within(sha, r["headSha"]) and within(r["headSha"], ref)], why
+    return [r for r in rows if r.get("headSha") not in (None, sha) and within(sha, r["headSha"]) and within(r["headSha"], ref)], why
 
 
 def succeeded(rows):
@@ -466,13 +466,12 @@ def deploy_state(root, names, merged):
             continue
         if not why:
             unfetched = fetch(root) if unfetched is None else unfetched
-            later, why = containing_runs(root, name, sha, trunk)
+            later, why = newer_runs(root, name, sha, trunk)
             rows = later + rows
         if why:
             errors.append(f"{name}: {why}")
         elif good := succeeded(rows):
-            if good["headSha"] != sha:
-                newer.append(f"{name} は、マージの commit を含む {good['headSha'][:8]} で成功した: {good.get('url')}")
+            newer.append(f"{name} は、マージの commit を含む {good['headSha'][:8]} で成功した: {good.get('url')}")
         elif any(r.get("status") != "completed" for r in rows) or not rows and time.time() - (merged.get("at") or 0) <= DEPLOY_START_SEC:
             waiting.append(name)
         else:
