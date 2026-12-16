@@ -18,8 +18,10 @@ OTHERS = "各 spec は `autopilot.py check <dir>` が通るまで終えない。
 def describe(d, s, head):
     if s.get("phase") == "merged":
         return f"{d.name}: マージ済み。`autopilot.py qa {d}` を打つか、次の PR の要件と受入テストを書いて `autopilot.py lock {d}` を打つ"
+    import core
+
     green = (s.get("green") or {}).get("sha")
-    review = any(r.get("high") == 0 and r.get("head") == head for r in s.get("reviews") or [])
+    review = core.review_passed(s, head)
     return f"{d.name}: lock={'済' if s.get('ruler') else '未'}、評価={'済' if review else '未'}、check={'通った' if green == head else '未'}"
 
 

@@ -3,9 +3,9 @@
 
   autopilot.py lint <dir>                         spec.md の節・番号（D・B）の検査。通ると要点と自走の範囲を表示
   autopilot.py approve <dir> --by human|--by-advisor   承認と合意の節の sha を state.json に記録。人が承認した合意の節の変更は --by human だけ
-  autopilot.py lock <dir>                         受入テストが HEAD で落ちることを確かめ、守るファイルとコマンドを記録。lock の打ち直しは advisor の可が要る。merged の spec に打つと次の PR が始まる
+  autopilot.py lock <dir>                         受入テストが HEAD で落ちることを確かめ、守るファイルとコマンドを記録。lock の打ち直しは advisor の可が要る（不可なら所見に沿って直して見せ直す）。merged の spec に打つと次の PR が始まる
   autopilot.py check <dir>                        受入テスト・守るファイル・逃げ道・評価・CI を見て、全部満たせば HEAD の green を記録（範囲が「PR まで」なら done も）
-  autopilot.py review <dir> --high <件数>         評価役の 1 回の結果を記録。同じ PR で high が 2 回以上になったら fable-advisor に相談する案内を出す
+  autopilot.py review <dir> --high <件数>         評価役の 1 回の結果を記録。同じ PR で high が 2 回以上になったら、設計を変えることと fable-advisor への相談を案内する
   autopilot.py merge <dir>                        範囲が「マージまで」か「マージ・デプロイ・QA まで」で、今の HEAD の green があればマージして phase を merged にする
   autopilot.py qa <dir>                           マージの後、期待する動作の全部に qa.md の `- B<n>: 満たす` を求め、全部満たせば done を記録（「マージ・デプロイ・QA まで」はデプロイの workflow を先に待つ）
   autopilot.py block <dir> --reason <理由>        人に戻す
@@ -272,11 +272,8 @@ def check_errors(d, s, p):
         errors += ruler.guard_errors(root, rec) or ruler.acceptance_errors(root, commands)
     start = (rec or {}).get("sha") or s.get("start") or tip
     errors += ruler.escape_errors(root, start, tip, p["escape"])
-    if not any(r.get("high") == 0 and r.get("head") == tip for r in s.get("reviews") or []):
-        errors.append(f"最後の commit（{tip[:8]}）より後に、評価役の high 0 の記録が無い。評価役を 1 回回し、`autopilot.py review {d} --high <件数>` を打つ")
-    highs = [r for r in s.get("reviews") or [] if (r.get("high") or 0) >= 1]
-    if len(highs) >= 2 and (err := core.advisor_error(d, (max(r.get("at") or 0 for r in highs), "最後の high の評価の記録"))):
-        errors.append(f"同じ PR で評価役が high を {len(highs)} 回見つけた。{err}。fable-advisor に直し方と受入テストを見せ、advisor.md に `承認: 可` を書かせる")
+    if not core.review_passed(s, tip):
+        errors.append(f"最後の commit（{tip[:8]}）より後に、評価役の high 0 の記録が無い（か、最後の記録が high 0 でない）。high があれば直して commit し、評価役を 1 回回し、`autopilot.py review {d} --high <件数>` を打つ")
     ci, pending = ci_errors(root, tip)
     return errors + ci + stale_reply_errors(root, tip), tip, pending
 
@@ -293,6 +290,8 @@ def cmd_check(a):
 
     def record(cur):
         cur.pop("wait", None)
+        if not errors and not core.review_passed(cur, tip):
+            errors.append("check の間に評価役の high が記録された。直してから評価と check を回し直す")
         if errors or pending:
             cur.pop("green", None)
             if pending and not errors:
@@ -324,12 +323,14 @@ def cmd_review(a):
 
     def record(cur):
         cur.setdefault("reviews", []).append({"high": a.high, "head": tip, "at": time.time()})
+        if a.high:
+            cur.pop("green", None)
         return sum(1 for r in cur["reviews"] if r["high"] >= 1)
     highs = core.update(d, record)
     print(f"評価の記録: high {a.high} 件（HEAD {tip[:8]}）")
     if a.high and highs >= 2:
-        print(f"同じ PR で high が {highs} 回になった。blocked にはしない。fable-advisor に、何が high で、どう直したか（受入テストを緩めていないか）を見せ、"
-              "advisor.md に `承認: 可` を書かせる。check は、最後の high より新しい可が無いと通らない。直して評価役をもう 1 回回す")
+        print(f"同じ PR で high が {highs} 回になった。blocked にはしない。同じ原因が続くなら、直し方ではなく設計を変える。"
+              "直し方に迷うなら fable-advisor に、何が high で、どう直したか（受入テストを緩めていないか）を見せて相談する。直して評価役をもう 1 回回す")
     elif a.high:
         print("直してから評価役をもう 1 回回す")
     return 0

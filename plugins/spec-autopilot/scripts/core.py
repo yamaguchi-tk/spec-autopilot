@@ -18,7 +18,7 @@ PLUGIN = Path(__file__).resolve().parents[1]
 RUN_SEC = 540
 RUN_ENV = "SPEC_AUTOPILOT_RUN_SEC"  # テストが上限を小さくする
 COMMENT = re.compile(r"<!--.*?-->", re.S)
-ADVISOR_OK = re.compile(r"^承認:[ \t]*可[ \t]*$", re.M)
+ADVISOR_OK = re.compile(r"[ \t*`-]*承認[:：][ \t]*可[ \t*`]*")
 SPEC_DOCS = re.compile(r"^docs/(?:specs|adr)/|^\.autopilot-qa/")
 SESSION_ID = re.compile(r"[A-Za-z0-9][A-Za-z0-9_-]{0,127}")
 SHORT = 7
@@ -69,13 +69,20 @@ def section(text, name):
     return rest[:nxt.start()] if nxt else rest
 
 
+def review_passed(s, head):
+    """head への最後の評価の記録が high 0 か。"""
+    highs = [r.get("high") for r in s.get("reviews") or [] if r.get("head") == head]
+    return highs[-1:] == [0]
+
+
 def advisor_error(d, since=None):
-    """advisor.md に fable-advisor の `承認: 可` の行があり、since（時刻, 名前）より新しいかの検査。since の既定は spec.md の最後の変更。問題があれば理由、無ければ None。"""
+    """advisor.md の最後の行（空行を除く）が `承認: 可` で、since（時刻, 名前）より新しいかの検査。since の既定は spec.md の最後の変更。問題があれば理由、無ければ None。"""
     d = Path(d)
     when, what = since or ((d / "spec.md").stat().st_mtime, "spec.md の最後の変更")
     f = d / "advisor.md"
-    if not f.is_file() or not ADVISOR_OK.search(f.read_text(encoding="utf-8")):
-        return "advisor.md に fable-advisor の `承認: 可` の行が無い"
+    lines = f.read_text(encoding="utf-8").strip().splitlines() if f.is_file() else []
+    if not lines or not ADVISOR_OK.fullmatch(lines[-1]):  # 前の判定を写した行を読まないように、最後の行だけを見る
+        return "advisor.md が無いか、最後の行が fable-advisor の `承認: 可` ではない"
     if f.stat().st_mtime < when:
         return f"advisor.md が{what}より古い。fable-advisor に見せ直す"
     return None

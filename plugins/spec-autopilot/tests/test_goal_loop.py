@@ -531,7 +531,7 @@ def test_r5_check_stops_on_an_uncommitted_new_guarded_file(repo):
     assert r.returncode == 1 and "tests/accept_r5.py" in out(r), out(r)
 
 
-# ---- R6: high が 2 回出ても blocked にせず、fable-advisor に相談する ----
+# ---- R6: high が 2 回出ても blocked にせず、fable-advisor に相談できると案内する（2 回の後の check は test_keep_going.py の r1_） ----
 
 def implemented_lock(repo):
     d = locked(repo, text=goal_spec())
@@ -567,39 +567,6 @@ def test_r6_a_third_high_still_does_not_block(repo):
     r = run(repo, "review", str(d), "--high", "1")
     assert r.returncode == 0 and "fable-advisor" in out(r), out(r)
     assert state(d)["phase"] == "building"
-
-
-def after_two_highs(repo):
-    """2 回 high の後、直して high 0 の評価を記録した状態。"""
-    d = two_highs(repo)
-    commit(repo, {"fix.py": "z = 3\n"}, "直す")
-    reviewed(repo, d)
-    return d
-
-
-def test_r6_check_stops_after_two_highs_when_there_is_no_advisor_ok(repo):
-    d = after_two_highs(repo)
-    r = run(repo, "check", str(d))
-    assert r.returncode == 1 and "advisor" in out(r), out(r)
-    assert "green" not in state(d)
-
-
-@pytest.mark.parametrize("case", ["older-than-the-last-high", "not-ok"])
-def test_r6_check_stops_after_two_highs_when_the_advisor_ok_is_old_or_not_ok(repo, case):
-    d = after_two_highs(repo)
-    if case == "older-than-the-last-high":
-        advisor(d, time.time() - 3600)
-    else:
-        advisor(d, time.time() + 1000, verdict="承認: 不可")
-    r = run(repo, "check", str(d))
-    assert r.returncode == 1 and "advisor" in out(r), out(r)
-
-
-def test_r6_check_passes_after_two_highs_with_an_advisor_ok_newer_than_the_last_high(repo):
-    d = after_two_highs(repo)
-    advisor(d, time.time() + 1000)
-    r = run(repo, "check", str(d))
-    assert r.returncode == 0, out(r)
 
 
 def test_r6_check_needs_no_advisor_after_a_single_high(repo):
