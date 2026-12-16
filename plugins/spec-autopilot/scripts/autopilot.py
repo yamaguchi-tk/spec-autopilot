@@ -9,6 +9,7 @@
   autopilot.py merge <dir>                        範囲が「マージまで」か「マージ・デプロイ・QA まで」で、今の HEAD の green があればマージして phase を merged にする
   autopilot.py qa <dir>                           マージの後、期待する動作の全部に qa.md の `- B<n>: 満たす` を求め、全部満たせば done を記録（「マージ・デプロイ・QA まで」はデプロイの workflow を先に待つ）
   autopilot.py block <dir> --reason <理由>        人に戻す
+  autopilot.py resume <dir>                       block の後に人の返事があり、合意の節が同じなら、承認し直さずに block の前の段階へ戻す（承認・lock・評価・check の記録を残す）
   autopilot.py runs [--first N]                   runs.jsonl から最初の N 本（既定 5）の分数・block・予算超えを数える（dir は取らない）
 
 承認から先は state.json（spec のディレクトリ。git には入れない）が持つ。done・block・merged の行は runs.jsonl に版数・承認の時刻（approved_at）・承認からの分数つきで書く。
@@ -130,18 +131,23 @@ def cmd_lint(a):
     return 0
 
 
-def human_error(d):
-    """UserPromptSubmit の記録の発言が、spec.md の最後の変更より後か。"""
+def human_error(after, what):
+    """UserPromptSubmit の記録の発言が、after の時刻（what で名指しする）より後か。"""
     f = core.prompt_file(os.environ.get("CLAUDE_CODE_SESSION_ID"))
     try:
         at = float(json.loads(f.read_text(encoding="utf-8"))["at"]) if f else None
     except (OSError, ValueError, KeyError, TypeError):
         at = None
     if at is None:
-        return "人の発言の記録が無い（CLAUDE_CODE_SESSION_ID の記録を読めない）。人に spec を示して返事を受けてから打つ"
-    if at <= (d / "spec.md").stat().st_mtime:
-        return "spec.md の最後の変更より後の人の発言が記録されていない。人に示して返事を受けてから打つ"
+        return "人の発言の記録が無い（CLAUDE_CODE_SESSION_ID の記録を読めない）。人に示して返事を受けてから打つ"
+    if at <= after:
+        return f"{what}より後の人の発言が記録されていない。人に示して返事を受けてから打つ（agent の報告や通知は、人の発言に数えない）"
     return None
+
+
+def blocked_after_merge(s):
+    """マージの後、次の PR の lock の前に block した記録か。"""
+    return bool(s.get("merged")) and (s.get("ruler") or {}).get("at", 0) <= s["merged"].get("at", 0)
 
 
 def cmd_approve(a):
@@ -153,7 +159,7 @@ def cmd_approve(a):
     if not errors and not (a.by or a.by_advisor):
         errors = ["承認は `--by human`（人の発言の後）か `--by-advisor`（advisor.md の `承認: 可`）で打つ"]
     if not errors:
-        e = human_error(d) if a.by else core.advisor_error(d)
+        e = human_error((d / "spec.md").stat().st_mtime, "spec.md の最後の変更") if a.by else core.advisor_error(d)
         errors = [e] if e else []
     if errors:
         return fail(errors)
@@ -163,7 +169,7 @@ def cmd_approve(a):
         human = s.get("human_agreement_sha256")
         if not a.by and (human not in (None, sha) or (human is None and s.get("approved_by") == "human")):
             raise RuntimeError("人が承認した合意の節が変わった（か、人が承認した記録に合意の節の sha が無い）。advisor は承認できない。人に示して返事を受けてから `--by human` で打つ")
-        merged = s.get("phase") in ("merged", "blocked") and s.get("merged") and (s.get("ruler") or {}).get("at", 0) <= s["merged"].get("at", 0)
+        merged = s.get("phase") in ("merged", "blocked") and blocked_after_merge(s)
         for k in ("green", "blocked", "done_at"):
             s.pop(k, None)
         s.update(phase="merged" if merged else "building", approved_at=time.time(), approved_by=by, agreement_sha256=sha, start=core.head_of(root), reviews=[])
@@ -367,7 +373,35 @@ def cmd_block(a):
         snap["state"] = dict(cur)
     core.update(d, record)
     core.log("block", d, snap["state"], reason=a.reason)
-    print("blocked にした。人に戻す")
+    print(f"blocked にした。人に戻す。返事を受けたら、合意の節が同じなら `autopilot.py resume {d}` で続きから進める（変えるなら承認し直す）")
+    return 0
+
+
+def cmd_resume(a):
+    """人の返事の後に、承認し直さず block の前の段階へ戻す。承認・lock・評価・check の記録は変えない。"""
+    d = a.dir
+    s = core.load_state(d)
+    if s.get("phase") != "blocked":
+        return fail([f"block した spec に打つ（今は phase={s.get('phase')}）"])
+    at = s["blocked"].get("at") if isinstance(s.get("blocked"), dict) else None
+    if not at:
+        return fail([f"block の時刻が記録に無く、その後の返事かを確かめられない。承認し直す（`autopilot.py approve {d}`）"])
+    if err := ruler.agreement_error(d, s) or human_error(at, "block"):
+        return fail([err])
+    snap = {}
+
+    def record(cur):
+        if cur.get("phase") != "blocked":
+            raise RuntimeError("ほかの resume か承認が先に進めた")
+        cur.pop("blocked", None)
+        cur["phase"] = "merged" if blocked_after_merge(cur) else "building"
+        snap["state"] = dict(cur)
+    try:
+        core.update(d, record)
+    except RuntimeError as e:
+        return fail([str(e)])
+    core.log("resume", d, snap["state"], waited_min=round((time.time() - at) / 60, 1))
+    print(f"再開した（phase={snap['state']['phase']}）。承認・lock・評価・check の記録は残っているので、続きから進める")
     return 0
 
 
@@ -673,7 +707,7 @@ def cmd_runs(a):
 def main(argv=None):
     ap = argparse.ArgumentParser(prog="autopilot.py", description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = ap.add_subparsers(dest="cmd", required=True)
-    for name, fn in (("lint", cmd_lint), ("approve", cmd_approve), ("lock", cmd_lock), ("check", cmd_check), ("review", cmd_review), ("merge", cmd_merge), ("qa", cmd_qa), ("block", cmd_block)):
+    for name, fn in (("lint", cmd_lint), ("approve", cmd_approve), ("lock", cmd_lock), ("check", cmd_check), ("review", cmd_review), ("merge", cmd_merge), ("qa", cmd_qa), ("block", cmd_block), ("resume", cmd_resume)):
         p = sub.add_parser(name)
         p.add_argument("dir", type=spec_dir)
         p.set_defaults(fn=fn)

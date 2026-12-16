@@ -1,5 +1,5 @@
 {
-  "description": "承認済みで done でない spec は、今の HEAD で check が通るまで turn を終えさせない（commit も state.json も変わらないままの 2 回目は放す）。人の発言の時刻を記録し、承認はその後だけ受ける。起動・再開の後は、続きのある spec の状態を文脈に入れる",
+  "description": "承認済みで done でない spec は、今の HEAD で check が通るまで turn を終えさせない（commit も state.json も変わらないままの 2 回目は放す）。人の発言の時刻を記録し、承認と再開はその後だけ受ける。起動・再開の後は、続きのある spec の状態を文脈に入れる",
   "hooks": {
     "UserPromptSubmit": [
       {
