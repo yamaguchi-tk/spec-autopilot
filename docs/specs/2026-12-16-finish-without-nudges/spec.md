@@ -56,9 +56,9 @@
 
 ## 要件
 7 本目（最後）の PR の分（B7）。B1 は PR 489、B2 は PR 490、B3 は PR 491、B4 は PR 492、B5 は PR 493、B6 は PR 494 で入った。
-- R1: 承認の後（building・merged・blocked）に、その spec を進めている会話で人が発言すると、runs.jsonl に `prompt` の行が 1 行残る。文の中身は残さず、state.json も変えず、hook は何も出力しない。別の会話の発言、終わった spec、人の発言でない入力は数えない。承認は `approve` の行を残す。
-- R2: `autopilot.py runs` は、spec ごとに、人に戻った回数と理由（block の行）と、承認の後の人の発言の数（全部の承認の合計）を出す。承認の記録が前の版のものだけなら「記録なし」、一部だけなら「N 以上」と出す。
-- R3: 再開した spec の分数は、最後の区切り（done か block）までの分数から、人の返事を待った分数を引いた値にする。再開の無い spec の分数は今までどおり。
+- R1: 承認の後（building・merged・blocked）に、その spec を進めている会話で人が発言すると、会話の作業場所によらず、runs.jsonl に `prompt` の行が 1 行残る。文の中身は残さず、state.json も変えず、hook は何も出力しない。別の会話の発言、終わった spec、人の発言でない入力は数えない。承認は `approve` の行を残す。
+- R2: `autopilot.py runs` は、spec ごとに、人に戻った回数と理由（block の行）と、承認の後の人の発言の数（全部の承認の合計）を出す。前の版での承認が混ざると、数が欠けるので「N 以上」と出す。前の版での承認だけで、発言の記録が 1 つも無ければ「記録なし」と出す。
+- R3: 再開した spec の分数は、最後の再開の後の最初の区切り（done か block。無ければ、その前の区切り）までの分数から、人の返事を待った分数を引いた値にする。終わった後の空き時間は入れない。再開の無い spec の分数は今までどおり。
 - R4: 予算超えの本数は今までどおり出すが、「欠陥として直す」とは出さない。まとめの行に、block の回数の合計と本数を出す。
 
 ## 物差し
@@ -75,11 +75,11 @@
 - 直しの回数・時間・費用の上限
 
 ## 影響範囲
-- 変える: plugins/spec-autopilot/scripts/autopilot.py（runs・approve）、scripts/core.py（scan_specs）
+- 変える: plugins/spec-autopilot/scripts/autopilot.py（runs・approve）、scripts/core.py（specs_file）
 - 変える: plugins/spec-autopilot/hooks/user_prompt.py
 - 変える: plugins/spec-autopilot/README.md、repo の CLAUDE.md の最後の項目（runs の判定）
 - 変える: plugins/spec-autopilot/tests/test_runs_report.py（「欠陥として直す」を確かめる分とまとめの行）
-- 新規: plugins/spec-autopilot/tests/test_runs_human.py
+- 新規: plugins/spec-autopilot/tests/test_runs_human.py、tests/test_runs_human_forms.py（評価役の指摘の再現）
 - 回帰テスト: python3 -m pytest plugins/spec-autopilot/tests/ -q -n auto --ignore=plugins/spec-autopilot/tests/test_runs_report_mutants.py
 
 ## 制約

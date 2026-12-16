@@ -37,7 +37,6 @@ BEHAVIOR = re.compile(r"^- (B\d+):", re.M)
 FILLED = re.compile(r"^- (B\d+):[ \t]*\S", re.M)
 DECISION = re.compile(r"^- (?:D\d+:[ \t]*\S|なし（[^）\s][^）]*）)", re.M)
 OLD_FORMAT = "`## 物差し` の節が無い spec は 0.1.x の形。0.1.55 の tag で終えるか、新しい形で書き直す（plugin を v0.1.55 の tag から入れ直すと 0.1.x の spec を終えられる）"
-ONGOING = ("building", "merged", "blocked")
 SUMMARY_NAMES = ("できあがるもの", "できないこと", "例")
 SCOPE_LINE = re.compile(r"^- 範囲:[ \t]*(\S.*?)[ \t]*$", re.M)
 MERGE_SCOPE = "マージまで"
@@ -159,7 +158,7 @@ def driver(s):
 
 def start_driving(s):
     """承認の前か終わった spec を進行中にする命令が、phase を変える直前に呼ぶ（進行中だった spec は、命令の始めの drive が残していて、途中で引き継いだ会話を上書きしない）。"""
-    if s.get("phase") not in ONGOING:
+    if s.get("phase") not in core.ONGOING:
         s["session"] = driver(s)
 
 
@@ -635,7 +634,7 @@ def git_root(cwd):
     return (Path(cwd) / r.stdout.strip()).resolve().parent
 
 
-COUNTED = ("done", "block", "resume", "approve", "prompt")
+COUNTED = ("done", "block", "resume", "merged", "approve", "prompt")
 
 
 def read_runs(root):
@@ -692,10 +691,10 @@ def spec_report(rows):
 
 
 def spoken(rows):
-    """承認の後の人の発言の数。前の版で承認した分（approve の行が無い）は数が残っていないので、そう断る。"""
+    """承認の後の人の発言の数。前の版で承認した分（approve の行が無い）は数が欠けるので、そう断る。"""
     n = sum(r["kind"] == "prompt" for r in rows)
-    unknown = any(not any(r["kind"] == "approve" for r in rs) for rs in by_approval(rows).values())
-    return (f"{n} 以上" if n else "記録なし") if unknown else str(n)
+    recorded = [any(r["kind"] == "approve" for r in rs) for rs in by_approval(rows).values()]
+    return str(n) if all(recorded) else f"{n} 以上" if n or any(recorded) else "記録なし"
 
 
 def budget_of(name, rows, root):
@@ -747,11 +746,26 @@ def cmd_runs(a):
     return 0
 
 
+def remember(d):
+    """この会話が命令を打った spec の場所を残す（人の発言の hook が読む）。"""
+    f = core.specs_file(os.environ.get("CLAUDE_CODE_SESSION_ID"))
+    if not f:
+        return
+    try:
+        line = f"{Path(d).resolve()}\n"
+        if not f.is_file() or line not in f.read_text(encoding="utf-8").splitlines(keepends=True):
+            f.parent.mkdir(parents=True, exist_ok=True)
+            with f.open("a", encoding="utf-8") as fh:
+                fh.write(line)
+    except (OSError, ValueError) as e:
+        print(f"NOTE: 進めている spec の場所を残せなかった（{type(e).__name__}: {e}）。人の発言の数に入らない")
+
+
 def drive(d):
     """進行中の spec に命令を打った会話を、進めている会話として state.json に残す（Stop hook はこの会話だけを止める）。同じ会話・使えない ID のときは書かない。"""
     try:
         s = core.load_state(d)
-        if s.get("phase") in ONGOING and s.get("session") != driver(s):
+        if s.get("phase") in core.ONGOING and s.get("session") != driver(s):
             core.update(d, lambda cur: cur.update(session=driver(cur)))
     except (OSError, ValueError) as e:
         print(f"NOTE: 進めている会話を state.json に書けなかった（{type(e).__name__}: {e}）")
@@ -776,6 +790,7 @@ def main(argv=None):
     p.set_defaults(fn=cmd_runs)
     a = ap.parse_args(argv)
     if a.cmd not in ("lint", "runs"):
+        remember(a.dir)
         drive(a.dir)
     try:
         return a.fn(a)
