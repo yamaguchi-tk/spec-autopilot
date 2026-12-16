@@ -704,18 +704,20 @@ def cmd_runs(a):
     return 0
 
 
-def drive(d):
-    """命令を打った会話を、spec を進めている会話として state.json に残す（Stop hook はこの会話だけを止める）。同じ会話・使えない ID・state.json が無いとき・終わった spec には書かない。進行中の spec なら True。"""
+def drive(d, seen=None):
+    """命令を打った会話を、spec を進めている会話として state.json に残す（Stop hook はこの会話だけを止める）。残っている会話を返す。
+    同じ会話・使えない ID・state.json が無いとき・終わった spec には書かない。seen（命令の始めに残っていた会話）を渡すと、命令の間に別の会話が引き継いだときも書かない。"""
     session = os.environ.get("CLAUDE_CODE_SESSION_ID")
+    now = None
     try:
         s = core.load_state(d)
-        if s.get("phase") not in ("building", "merged", "blocked"):
-            return False
-        if core.prompt_file(session) and s.get("session") != session:
+        now = s.get("session")
+        if core.prompt_file(session) and s.get("phase") in ("building", "merged", "blocked") and now != session and seen in (None, (now,)):
             core.update(d, lambda s: s.update(session=session))
+            now = session
     except (OSError, ValueError) as e:
         print(f"NOTE: 進めている会話を state.json に書けなかった（{type(e).__name__}: {e}）")
-    return True
+    return now
 
 
 def main(argv=None):
@@ -736,14 +738,15 @@ def main(argv=None):
     p.add_argument("--first", type=count, default=5)
     p.set_defaults(fn=cmd_runs)
     a = ap.parse_args(argv)
-    driven = a.cmd in ("lint", "runs") or drive(a.dir)
+    reads = a.cmd in ("lint", "runs")
+    seen = None if reads else (drive(a.dir),)
     try:
         return a.fn(a)
     except (OSError, ValueError) as e:
         return fail([f"{type(e).__name__}: {e}"])
     finally:
-        if not driven:  # 承認の前か終わった spec を、この命令が進行中にしたとき（進行中だった spec では、途中で引き継いだ会話の記録を戻さない）
-            drive(a.dir)
+        if not reads:  # 承認の前か終わった spec を、この命令が進行中にしたとき
+            drive(a.dir, seen)
 
 
 if __name__ == "__main__":

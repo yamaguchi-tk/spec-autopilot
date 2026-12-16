@@ -1,10 +1,13 @@
 """進めている会話の記録が壊れている・書けないとき。"""
 import json
+import shutil
+import sys
+from pathlib import Path
 
 import pytest
 
 from test_driving_session import OTHER, by, hook, start_text, stopped
-from test_min_fixtures import SESSION, approved, commit, edit_state, green, locked, make_spec, out, repo, run, say, state  # repo は fixture
+from test_min_fixtures import AUTOPILOT, SESSION, approved, commit, edit_state, green, locked, make_spec, out, repo, run, say, state  # repo は fixture
 
 
 @pytest.mark.parametrize("session", [5, ["s1"], {"id": "s1"}, "", "../../etc"])
@@ -35,7 +38,7 @@ def test_a_record_that_cannot_be_written_keeps_the_result_of_the_command(repo):
 
 
 def test_the_session_is_recorded_when_the_command_starts(repo):
-    """長い check の途中で別の会話が引き継いだら、check が終わっても戻さない。"""
+    """命令の終わりではなく、始めに残す。"""
     d = approved(repo)
     seen = repo / "seen.json"
     accept = f"import shutil\nshutil.copy({str(d / 'state.json')!r}, {str(seen)!r})\nraise SystemExit(1)\n"
@@ -117,3 +120,16 @@ def test_a_spec_whose_progress_cannot_be_read_is_still_shown_as_another_sessions
     edit_state(approved(repo, name="2026-01-02-broken"), green=["x"])
     text = start_text(repo, OTHER)
     assert "状態を読めなかった" in text and text.count("別の会話が進めている") == 2
+
+
+@pytest.mark.parametrize("phase", ["building", "done"])
+def test_a_long_command_does_not_take_the_spec_back(repo, phase):
+    """命令の間に別の会話が承認し直して引き継いだら、命令が終わっても戻さない（終わった spec に打った merge の途中で試す）。"""
+    d = green(repo)
+    say(d, session=OTHER)
+    edit_state(d, phase=phase)
+    gh = Path(shutil.which("gh"))
+    takeover = f"CLAUDE_CODE_SESSION_ID={OTHER} '{sys.executable}' '{AUTOPILOT}' approve '{d}' --by human"
+    gh.write_text(gh.read_text(encoding="utf-8").replace('"pr merge") exit', f'"pr merge") {takeover}; exit'), encoding="utf-8")
+    r = run(repo, "merge", str(d))
+    assert state(d)["session"] == OTHER, out(r)
