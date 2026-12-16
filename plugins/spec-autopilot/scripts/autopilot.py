@@ -381,16 +381,19 @@ def cmd_review(a):
 
 def cmd_block(a):
     d = a.dir
-    s = core.load_state(d)
-    if s.get("phase") not in ("building", "done", "merged"):
-        return fail([f"承認した spec に打つ（今は phase={s.get('phase')}）"])
     snap = {}
 
     def record(cur):
+        if cur.get("phase") not in ("building", "done", "merged"):
+            raise RuntimeError(f"承認した spec に打つ（今は phase={cur.get('phase')}）")
         start_driving(cur)
+        cur.pop("done_at", None)  # 終わった後に止めた spec は、再開の後にもう一度終わりを記録する
         cur.update(phase="blocked", blocked={"reason": a.reason, "at": time.time()})
         snap["state"] = dict(cur)
-    core.update(d, record)
+    try:
+        core.update(d, record)
+    except RuntimeError as e:
+        return fail([str(e)])
     core.log("block", d, snap["state"], reason=a.reason)
     print(f"blocked にした。人に戻す。返事を受けたら、合意の節が同じなら `autopilot.py resume {d}` で続きから進める（変えるなら承認し直す）")
     return 0

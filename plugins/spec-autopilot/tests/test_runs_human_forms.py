@@ -1,11 +1,13 @@
 """人の発言の数と分数（7 本目の PR の評価役の指摘の再現）。"""
 import os
 import subprocess
+import sys
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 import pytest
 
-from test_min_fixtures import SESSION, approve, approved, edit_state, locked, repo, run, runs, say, state  # repo は fixture
+from test_min_fixtures import SESSION, approve, approved, edit_state, green, locked, repo, run, runs, say, spec_text, state  # repo は fixture
 from test_runs_human import OTHER, prompt
 from test_runs_report import BASE, add_spec, has, line_of, nm, report, row, write
 
@@ -145,3 +147,41 @@ def test_an_approval_without_a_session_says_that_statements_are_not_recorded(rep
     assert r.returncode == 0, r.stdout + r.stderr
     run(repo, "block", str(d), "--reason", "x", env={"CLAUDE_CODE_SESSION_ID": ""})
     assert "人の発言 記録なし" in line_of(report(repo), d.name)
+
+
+def ended_pr(repo):
+    """範囲が「PR まで」で、check が通って終わった spec。"""
+    d = green(repo, text=spec_text(scope="PR まで"))
+    assert run(repo, "check", str(d)).returncode == 0 and len(runs("done")) == 1
+    return d
+
+
+def test_a_spec_up_to_the_pr_records_the_end_again_after_a_resume(repo):
+    """「PR まで」の spec が、終わった後に止まり、再開して、また終わる（本物の命令）。"""
+    d = ended_pr(repo)
+    assert run(repo, "block", str(d), "--reason", "x").returncode == 0
+    prompt(repo)  # 止まっている間の返事は数える
+    say(d, offset=60)
+    assert run(repo, "resume", str(d)).returncode == 0
+    prompt(repo)
+    assert len(runs("prompt")) == 2
+    assert run(repo, "check", str(d)).returncode == 0
+    assert [r["kind"] for r in runs() if r["kind"] in ("done", "block", "resume")] == ["done", "block", "resume", "done"]
+
+
+def test_statements_after_the_end_of_a_spec_up_to_the_pr_are_not_counted(repo):
+    ended_pr(repo)
+    prompt(repo)
+    assert runs("prompt") == []
+
+
+def test_blocks_at_the_same_time_leave_one_row(repo, monkeypatch):
+    """2 本の block が、どちらも止まる前の state を読んだ後に書く形。"""
+    d = locked(repo)
+    code = ("import sys, time; sys.path.insert(0, sys.argv[1]); import autopilot, core; load = core.load_state\n"
+            "def slow(d):\n    s = load(d); time.sleep(0.5); return s\n"
+            "core.load_state = slow; sys.exit(autopilot.main(['block', sys.argv[2], '--reason', 'x']))")
+    scripts = Path(__file__).resolve().parents[1] / "scripts"
+    with ThreadPoolExecutor(4) as pool:
+        rcs = list(pool.map(lambda _: subprocess.run([sys.executable, "-c", code, str(scripts), str(d)], cwd=repo, capture_output=True).returncode, range(4)))
+    assert sorted(rcs) == [0, 1, 1, 1] and len(runs("block")) == 1
