@@ -5,10 +5,10 @@ import sys
 import time
 
 from test_goal_loop import advisor, goal_spec, merged_qa, put_spec, raw_state, rewrite, write_qa
-from test_min_fixtures import PLUGIN, approved, git, make_spec, out, repo, run, say, state, stop_hook  # noqa: F401（repo は fixture）
+from test_min_fixtures import PLUGIN, approved, git, make_spec, out, repo, run, say, state, stop_hook
 
 sys.path.insert(0, str(PLUGIN / "scripts"))
-import ruler  # noqa: E402
+import ruler
 
 
 def newer_advisor(d):

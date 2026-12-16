@@ -138,7 +138,7 @@ def lock(d, s, p):
         tracked, dirty = guard_files(root, p["guard"]), dirty_guard(root, p["guard"])
     except (RuntimeError, OSError) as e:
         return [f"守るファイルを git で読めない（{e}）"], None
-    errors = [f"守る: {g} に当たるファイルが HEAD に 1 つも無い（受入テストを commit するか、glob を直して承認し直す）" for g in p["guard"] if not any(hits([g], f) for f in tracked)]
+    errors = [f"守る: {g} に当たるファイルが HEAD に 1 つも無い（受入テストを commit するか、glob を直す）" for g in p["guard"] if not any(hits([g], f) for f in tracked)]
     errors += [f"守るファイル {f} に commit していない変更がある。commit してから lock する" for f in dirty]
     known = set(((prev or {}).get("commands") or {}).values())
     before = core.snapshot(root)
@@ -149,7 +149,7 @@ def lock(d, s, p):
         if code is None:
             errors.append(f"{rid}: `{cmd}` が起動できないか {int(core.limit())} 秒で終わらない（lock は受入テストが HEAD で落ちることを確かめる）")
         elif code == 0:
-            errors.append(f"{rid}: `{cmd}` が HEAD で通った（終了コード 0）。受入テストは実装の前に落ちる形で commit する（前から通る挙動なら、物差しの行に `（前から通る）` を足して承認し直す）")
+            errors.append(f"{rid}: `{cmd}` が HEAD で通った（終了コード 0）。受入テストは実装の前に落ちる形で commit する（前から通る挙動なら、物差しの行に `（前から通る）` を足す）")
     if core.snapshot(root) != before:
         errors.append("コマンドを回す間に HEAD か commit していない tracked の変更が変わった。もう一度 lock する")
     if errors:
@@ -235,5 +235,5 @@ def escape_errors(root, start, tip, allowed):
                 continue
             rows = [(i, line) for i, line in enumerate(new.splitlines(), 1) if pattern.search(line)]
             line = next((i for i, row in rows if row not in old_lines), rows[0][0])
-            out.append(f"{f}:{line} に `{word}` が増えた（起点 {n0} 件 → {n1} 件）。外すか、spec の `- 逃げ道の許可:` に `{f}（<理由>）` を書いて承認を受ける")
+            out.append(f"{f}:{line} に `{word}` が増えた（起点 {n0} 件 → {n1} 件）。外すか、spec の `- 逃げ道の許可:` に `{f}（<理由>）` を書いて fable-advisor の可を得て lock を打ち直す")
     return out

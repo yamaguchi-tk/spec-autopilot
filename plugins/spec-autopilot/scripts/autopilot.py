@@ -355,13 +355,14 @@ def cmd_merge(a):
         return fail([f"今の HEAD（{tip[:8]}）で check が通った記録が無い。`autopilot.py check {d}` を打つ"])
     if err := ruler.agreement_error(d, s):
         return fail([err])
+    branch = core.git(root, "branch", "--show-current").stdout.strip()
     r = subprocess.run(["gh", "pr", "merge", "--merge", "--match-head-commit", tip], cwd=root, capture_output=True, text=True)
     if r.returncode != 0:
         return fail([f"`gh pr merge` が終了コード {r.returncode} で終わった: {' '.join((r.stdout + r.stderr).split())[-300:]}"])
     snap = {}
 
     def record(cur):
-        cur.update(phase="merged", merged={"sha": tip, "at": time.time()})
+        cur.update(phase="merged", merged={"sha": tip, "at": time.time(), "branch": branch})
         snap["state"] = dict(cur)
     core.update(d, record)
     core.log("merged", d, snap["state"], sha=tip)
@@ -380,9 +381,9 @@ def gh_read(root, *args):
     return r.stdout, None
 
 
-def deploy_state(root, names):
-    """マージの commit での workflow の実行。(ERROR の一覧, 失敗の一覧, 待つ workflow の一覧)。"""
-    oid, why = gh_read(root, "pr", "view", "--json", "mergeCommit", "--jq", ".mergeCommit.oid")
+def deploy_state(root, names, branch):
+    """branch（マージした PR の。マージの後に別のブランチへ移っても引ける）のマージの commit での workflow の実行。(ERROR の一覧, 失敗の一覧, 待つ workflow の一覧)。"""
+    oid, why = gh_read(root, "pr", "view", *([branch] if branch else []), "--json", "mergeCommit", "--jq", ".mergeCommit.oid")
     if why or not (oid or "").strip():
         return [why or "マージの commit を `gh pr view` で読めない（mergeCommit が空）"], [], []
     sha, errors, failed, waiting = oid.strip(), [], [], []
@@ -430,7 +431,7 @@ def cmd_qa(a):
     names = [] if skip or not verify else [n.strip() for n in verify.group(1).split("、") if n.strip()]
     errors, waiting, failed = [], [], set()
     if names:
-        errors, deploy_failed, waiting = deploy_state(root, names)
+        errors, deploy_failed, waiting = deploy_state(root, names, s["merged"].get("branch"))
         errors += deploy_failed
     if not errors and waiting:
         core.update(d, lambda cur: cur.__setitem__("wait", {"kind": "deploy", "sha": core.head_of(root), "at": time.time()}))
@@ -448,8 +449,7 @@ def cmd_qa(a):
         satisfied = qa_satisfied(d, s["merged"].get("at") or 0)
         remaining = [b for b in behaviors if b in failed or b not in satisfied]
         if remaining:
-            done = [b for b in behaviors if b not in remaining]
-            errors.append(f"期待する動作 {'・'.join(remaining)} がまだ QA で確かめられていない（`{d}/qa.md` の `- B<n>: 満たす` の行が無いか、QA のコマンドが落ちた。確かめられた動作: {'・'.join(done) or 'なし'}）。"
+            errors.append(f"期待する動作 {'・'.join(remaining)} がまだ QA で確かめられていない（`{d}/qa.md` の `- B<n>: 満たす` の行が無いか、QA のコマンドが落ちた）。"
                           f"次の PR に進む: 残りの要件と受入テストを書いて `autopilot.py lock {d}`")
     snap = {}
 

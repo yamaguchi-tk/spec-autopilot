@@ -406,7 +406,7 @@ def test_r4_relock_passes_with_a_newer_ok_and_needs_no_human_approval(repo):
     advisor(d, now + 300)
     r = run(repo, "lock", str(d))
     assert r.returncode == 0, out(r)
-    implemented(repo, d, {"impl2.py": "y = 2\n"})
+    implemented(repo, d, {"impl.py": "x = 1\n", "impl2.py": "y = 2\n"})
     reviewed(repo, d)
     r = run(repo, "check", str(d))
     assert r.returncode == 0, out(r)
@@ -779,7 +779,7 @@ def test_r9_qa_does_not_count_a_line_that_says_the_behavior_is_not_satisfied(rep
     d, _ = merged_qa(repo, tmp_path)
     write_qa(d, "- B1: 満たす\n- B2: 満たさない（保存されない）\n", time.time() + 100)
     r = run(repo, "qa", str(d))
-    assert r.returncode == 1 and "B1" in out(r) and "B2" in out(r), out(r)
+    assert r.returncode == 1 and "B2" in out(r), out(r)
     assert state(d)["phase"] == "merged"
 
 

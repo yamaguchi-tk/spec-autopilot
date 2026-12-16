@@ -10,7 +10,7 @@ from pathlib import Path
 
 import pytest
 
-from test_min_fixtures import gh_log, green, out, repo, run, runs, state, stop_hook  # noqa: F401（repo は fixture）
+from test_min_fixtures import git, gh_log, green, out, repo, run, runs, state, stop_hook  # noqa: F401（repo は fixture）
 
 SCOPE = "マージ・デプロイ・QA まで"
 MERGE_OID = "0123456789abcdef0123456789abcdef01234567"
@@ -213,3 +213,13 @@ def test_qa_refuses_a_spec_whose_scope_is_pr_only_and_does_not_run_qa(qa_repo, t
     r = run(qa_repo, "qa", str(d))
     assert r.returncode == 1 and "ERROR" in out(r) and "PR まで" in out(r)
     assert ran(mark) == 0
+
+
+def test_qa_asks_for_the_merged_branch_after_moving_to_a_new_branch(qa_repo, tmp_path):
+    git(qa_repo, "switch", "-q", "-c", "first-pr")
+    d, mark = merged(qa_repo, tmp_path)
+    git(qa_repo, "switch", "-q", "-c", "next-pr")  # 今のブランチには PR が無いので、名指ししないとマージの commit を読めない
+    set_runs(("deploy", "completed", "success"))
+    r = run(qa_repo, "qa", str(d))
+    assert r.returncode == 0 and ran(mark) == 1, out(r)
+    assert [x for x in gh_log() if "mergeCommit" in x] == ["pr view first-pr --json mergeCommit --jq .mergeCommit.oid"]
