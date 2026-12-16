@@ -19,6 +19,7 @@ def said(at, session=SESSION):
 
 def blocked(root, d):
     r = run(root, "block", str(d), "--reason", "範囲の外の許可が要る")
+    said(state(d)["blocked"]["at"] - 1)  # 最後の発言は block の前（見本の承認の発言は 2 秒先の時刻で記録される）
     assert r.returncode == 0 and state(d)["phase"] == "blocked", out(r)
     return r
 
@@ -72,7 +73,8 @@ def test_r1_a_spec_blocked_after_the_merge_goes_back_to_merged(repo):
     answered(d)
     assert resume(repo, d).returncode == 0
     assert state(d)["phase"] == "merged" and state(d)["merged"]
-    assert run(repo, "lock", str(d)).returncode == 1 and "phase" not in out(run(repo, "lock", str(d)))  # 次の PR の受入テストが無いだけ
+    r = run(repo, "lock", str(d))  # 承認し直さずに、次の PR を始められる
+    assert r.returncode == 0 and state(d)["phase"] == "building", out(r)
 
 
 @pytest.mark.parametrize("merged", [False, True])
@@ -97,8 +99,8 @@ def test_r1_blocking_twice_still_goes_back_to_the_phase_before_the_first_block(r
 def test_r2_no_resume_without_an_answer_after_the_block(repo):
     d = locked(repo)
     blocked(repo, d)
-    assert "発言" in refused(repo, d)  # 承認のときの発言は block より前
-    said(state(d)["blocked"]["at"] - 1)
+    assert "発言" in refused(repo, d)
+    said(state(d)["blocked"]["at"])
     assert "発言" in refused(repo, d)
 
 
