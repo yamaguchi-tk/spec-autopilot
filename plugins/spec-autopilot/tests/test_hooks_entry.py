@@ -96,3 +96,17 @@ def test_setup_exclude_line_run_in_a_worktree_makes_git_ignore_state_json(repo):
     r = subprocess.run(["git", "check-ignore", "-q", "docs/specs/x/state.json"], cwd=wt)
     assert r.returncode == 0
     assert "state.json" not in git(wt, "status", "--porcelain", "-uall")
+
+
+def test_stop_sh_releases_an_unreadable_state_json_path_from_the_second_stop(repo):
+    (make_spec(repo) / "state.json").mkdir()  # 中身を読み出せない形（権限が無いときも同じ OSError の道）
+    assert stop_sh(repo, payload_of(repo))[1]["decision"] == "block"
+    _, answer = stop_sh(repo, payload_of(repo))
+    assert "decision" not in answer and "変わっていない" in answer["systemMessage"]
+
+
+def test_stop_sh_keeps_the_record_of_each_session_when_two_sessions_alternate(repo):
+    approved(repo)
+    answers = [stop_sh(repo, payload_of(repo, session_id=s))[1] for s in ("s1", "s2", "s1", "s2")]
+    assert ["decision" in a for a in answers] == [True, True, False, False]
+    assert all("変わっていない" in a["systemMessage"] for a in answers[2:])

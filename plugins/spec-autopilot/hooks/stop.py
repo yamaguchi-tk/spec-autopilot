@@ -4,8 +4,10 @@ phase=merged（マージの後、デプロイ後の QA が通るまで）の spe
 
 git が追跡している state.json は読まない（今進めていない spec の記録）。state.json の green の記録と、CI・デプロイの待ち（wait）の記録の HEAD の sha だけを読む（今の HEAD の待ちがあれば block しない）。受入テストも LLM も起動しない。人に戻すときは `autopilot.py block` で phase を blocked にする（hook は放す）。
 payload の background_tasks に終わっていない task（status が DONE_STATUS 以外の object）が 1 つでもあれば、spec を読まずに何も出さず放す（task が終われば main が起き、その後の停止で判定する）。
+同じセッションを同じ理由（打つコマンドと spec・HEAD・state.json の中身）で前に止めていたら、進展が無いので systemMessage で放す。記録を読めない・書けないときは止める。
 読めない state.json と判定中の例外は、黙って終えさせず、その旨を reason に入れて block する（続行中〔stop_hook_active〕だけは systemMessage で放す）。
 """
+import hashlib
 import json
 import os
 import re
@@ -37,6 +39,32 @@ def background_running(payload):
     return isinstance(tasks, list) and any(isinstance(t, dict) and not (isinstance(t.get("status"), str) and t["status"] in DONE_STATUS) for t in tasks)
 
 
+def _content(d):
+    """state.json の中身。読み出せなければ None（同じ理由で読めない間は、進展が無いとみなす）。"""
+    try:
+        return (d / "state.json").read_bytes().hex()
+    except OSError:
+        return None
+
+
+def already_blocked(session, root, head, stale, unreadable):
+    """このセッションを同じ理由で前に止めていたら True。違えば今の理由を記録して False。記録を読めない・書けないときも False（止める側に倒す）。"""
+    prompt = core.prompt_file(session)
+    if prompt is None:
+        return False
+    f = prompt.with_name(f"{session}.stop.sha256")
+    try:
+        specs = [(cmd, str(d), _content(d)) for cmd, d in stale] + [(why, str(d), _content(d)) for d, why in unreadable]
+        key = hashlib.sha256(json.dumps([str(root), head, specs]).encode("utf-8")).hexdigest()
+        if f.is_file() and f.read_bytes() == key.encode("ascii"):
+            return True
+        f.parent.mkdir(parents=True, exist_ok=True)
+        f.write_text(key, encoding="ascii")
+    except OSError:
+        pass
+    return False
+
+
 def undecided(raw, e):
     why = f"spec-autopilot の Stop hook が判定を出せなかった（{type(e).__name__}: {e}）"
     if ACTIVE.search(raw):
@@ -60,8 +88,11 @@ def main():
             seen = [(s.get("wait") or {}).get("sha")] + ([(s.get("green") or {}).get("sha")] if s.get("phase") == "building" else [])
             if head not in seen:
                 stale.append(("qa" if s.get("phase") == "merged" else "check", d))
+        idle = bool(stale or unreadable) and already_blocked(payload.get("session_id"), root, head, stale, unreadable)
     except Exception as e:  # noqa: BLE001（判定が出なければ黙らず、その旨を返す）
         return undecided(raw, e)
+    if idle:
+        return emit({"systemMessage": "spec-autopilot: 未完了の spec があるが、前に止めた後に commit も state.json も変わっていないので放す"})
     if stale or unreadable:
         return emit({"decision": "block", "reason": reason(stale, unreadable)})
     return 0
