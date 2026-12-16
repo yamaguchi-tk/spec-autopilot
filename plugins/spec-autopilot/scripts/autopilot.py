@@ -37,6 +37,7 @@ BEHAVIOR = re.compile(r"^- (B\d+):", re.M)
 FILLED = re.compile(r"^- (B\d+):[ \t]*\S", re.M)
 DECISION = re.compile(r"^- (?:D\d+:[ \t]*\S|なし（[^）\s][^）]*）)", re.M)
 OLD_FORMAT = "`## 物差し` の節が無い spec は 0.1.x の形。0.1.55 の tag で終えるか、新しい形で書き直す（plugin を v0.1.55 の tag から入れ直すと 0.1.x の spec を終えられる）"
+ONGOING = ("building", "merged", "blocked")
 SUMMARY_NAMES = ("できあがるもの", "できないこと", "例")
 SCOPE_LINE = re.compile(r"^- 範囲:[ \t]*(\S.*?)[ \t]*$", re.M)
 MERGE_SCOPE = "マージまで"
@@ -150,6 +151,18 @@ def blocked_after_merge(s):
     return bool(s.get("merged")) and (s.get("ruler") or {}).get("at", 0) <= s["merged"].get("at", 0)
 
 
+def driver(s):
+    """この命令を打った会話。ID が無い・使えない形なら、今の記録のまま。"""
+    session = os.environ.get("CLAUDE_CODE_SESSION_ID")
+    return session if core.prompt_file(session) else s.get("session")
+
+
+def start_driving(s):
+    """承認の前か終わった spec を進行中にする命令が、phase を変える直前に呼ぶ（進行中だった spec は、命令の始めの drive が残していて、途中で引き継いだ会話を上書きしない）。"""
+    if s.get("phase") not in ONGOING:
+        s["session"] = driver(s)
+
+
 def cmd_approve(a):
     d = a.dir
     text = read_spec(d)
@@ -172,6 +185,7 @@ def cmd_approve(a):
         merged = s.get("phase") in ("merged", "blocked") and blocked_after_merge(s)
         for k in ("green", "blocked", "done_at"):
             s.pop(k, None)
+        start_driving(s)
         s.update(phase="merged" if merged else "building", approved_at=time.time(), approved_by=by, agreement_sha256=sha, start=core.head_of(root), reviews=[])
         if a.by:  # 人が合意した事実は、advisor が承認し直しても残す（advisor が合意の節を変えて通る抜け道を塞ぐ）
             s["human_agreement_sha256"] = sha
@@ -427,6 +441,7 @@ def cmd_merge(a):
     snap = {}
 
     def record(cur):
+        start_driving(cur)
         cur.update(phase="merged", merged={"sha": tip, "at": time.time(), "branch": branch})
         snap["state"] = dict(cur)
     core.update(d, record)
@@ -704,20 +719,14 @@ def cmd_runs(a):
     return 0
 
 
-def drive(d, seen=None):
-    """命令を打った会話を、spec を進めている会話として state.json に残す（Stop hook はこの会話だけを止める）。残っている会話を返す。
-    同じ会話・使えない ID・state.json が無いとき・終わった spec には書かない。seen（命令の始めに残っていた会話）を渡すと、命令の間に別の会話が引き継いだときも書かない。"""
-    session = os.environ.get("CLAUDE_CODE_SESSION_ID")
-    now = None
+def drive(d):
+    """進行中の spec に命令を打った会話を、進めている会話として state.json に残す（Stop hook はこの会話だけを止める）。同じ会話・使えない ID のときは書かない。"""
     try:
         s = core.load_state(d)
-        now = s.get("session")
-        if core.prompt_file(session) and s.get("phase") in ("building", "merged", "blocked") and now != session and seen in (None, (now,)):
-            core.update(d, lambda s: s.update(session=session))
-            now = session
+        if s.get("phase") in ONGOING and s.get("session") != driver(s):
+            core.update(d, lambda cur: cur.update(session=driver(cur)))
     except (OSError, ValueError) as e:
         print(f"NOTE: 進めている会話を state.json に書けなかった（{type(e).__name__}: {e}）")
-    return now
 
 
 def main(argv=None):
@@ -738,15 +747,12 @@ def main(argv=None):
     p.add_argument("--first", type=count, default=5)
     p.set_defaults(fn=cmd_runs)
     a = ap.parse_args(argv)
-    reads = a.cmd in ("lint", "runs")
-    seen = None if reads else (drive(a.dir),)
+    if a.cmd not in ("lint", "runs"):
+        drive(a.dir)
     try:
         return a.fn(a)
     except (OSError, ValueError) as e:
         return fail([f"{type(e).__name__}: {e}"])
-    finally:
-        if not reads:  # 承認の前か終わった spec を、この命令が進行中にしたとき
-            drive(a.dir, seen)
 
 
 if __name__ == "__main__":

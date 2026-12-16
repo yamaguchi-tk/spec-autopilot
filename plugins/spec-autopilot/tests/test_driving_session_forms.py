@@ -1,6 +1,8 @@
 """進めている会話の記録が壊れている・書けないとき。"""
 import json
+import os
 import shutil
+import subprocess
 import sys
 from pathlib import Path
 
@@ -34,7 +36,7 @@ def test_a_record_that_cannot_be_written_keeps_the_result_of_the_command(repo):
     (d / ".state.json.lock").unlink()
     (d / ".state.json.lock").mkdir()
     r = by(repo, OTHER, "lock", str(d))
-    assert r.returncode == 1 and "Traceback" not in out(r) and "進めている会話を state.json に書けなかった" in out(r)
+    assert r.returncode == 1 and "Traceback" not in out(r) and out(r).count("進めている会話を state.json に書けなかった") == 1
 
 
 def test_the_session_is_recorded_when_the_command_starts(repo):
@@ -124,7 +126,7 @@ def test_a_spec_whose_progress_cannot_be_read_is_still_shown_as_another_sessions
 
 @pytest.mark.parametrize("phase", ["building", "done"])
 def test_a_long_command_does_not_take_the_spec_back(repo, phase):
-    """命令の間に別の会話が承認し直して引き継いだら、命令が終わっても戻さない（終わった spec に打った merge の途中で試す）。"""
+    """命令の間に、もう片方の会話が承認し直して引き継いだら、命令が終わっても戻さない（終わった spec に打った merge の途中で試す）。"""
     d = green(repo)
     say(d, session=OTHER)
     edit_state(d, phase=phase)
@@ -133,3 +135,15 @@ def test_a_long_command_does_not_take_the_spec_back(repo, phase):
     gh.write_text(gh.read_text(encoding="utf-8").replace('"pr merge") exit', f'"pr merge") {takeover}; exit'), encoding="utf-8")
     r = run(repo, "merge", str(d))
     assert state(d)["session"] == OTHER, out(r)
+
+
+def test_a_long_check_of_a_done_spec_does_not_take_it_from_the_session_that_approves_it_again(repo):
+    """終わった spec に別の会話が check を打つ間に、元の会話が承認し直しても、check を打っただけの会話に替わらない。"""
+    d = locked(repo)
+    say(d)
+    edit_state(d, phase="done")
+    script = "import sys; sys.path.insert(0, sys.argv[1]); import os, subprocess, autopilot\n" \
+             "def slow(a):\n    subprocess.run([sys.executable, sys.argv[2], 'approve', sys.argv[3], '--by', 'human'], env={**os.environ, 'CLAUDE_CODE_SESSION_ID': 's1'}, check=True)\n    return 1\n" \
+             "autopilot.cmd_check = slow\nsys.exit(autopilot.main(['check', sys.argv[3]]))\n"
+    r = subprocess.run([sys.executable, "-c", script, str(AUTOPILOT.parent), str(AUTOPILOT), str(d)], cwd=repo, capture_output=True, text=True, env={**os.environ, "CLAUDE_CODE_SESSION_ID": OTHER})
+    assert (state(d)["phase"], state(d)["session"]) == ("building", SESSION), out(r)
