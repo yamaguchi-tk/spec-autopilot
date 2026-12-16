@@ -18,6 +18,8 @@
 5. **check**: 受入テスト・守るファイル・逃げ道・評価・CI を見て green を記録する
 6. **マージと QA**: 範囲が「マージまで」以上なら `merge`。マージの後に評価役が QA で `qa.md`（`- B<n>: 満たす`）を書き、`qa` が全部満たしたときだけ done にする。残りがあれば、次の PR の要件と受入テストを書いて `lock`
 
+人に戻した spec（`block`）は、人の返事の後に `resume` で続きから進みます。合意の節を変えたときだけ承認し直します。
+
 `state.json`・`qa.md`・`advisor.md` は git に入れません（`/spec-autopilot:setup`）。done・block・merged は `runs.jsonl`（`SPEC_AUTOPILOT_HOME`、既定 `~/.claude/spec-autopilot`）に残り、`autopilot.py runs` が数えます。費用・日数・PR の本数の上限はありません。
 
 ## 更新の前に承認した spec
