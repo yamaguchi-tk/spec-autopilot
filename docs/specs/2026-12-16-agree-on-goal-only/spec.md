@@ -54,7 +54,7 @@
 - R12: なし（文書の文言。評価役が読んで確かめる）
 - R13: なし（文書の文言。評価役が読んで確かめる）
 - 守る: plugins/spec-autopilot/tests/test_goal_loop.py、.github/workflows/*
-- 逃げ道の許可: なし
+- 逃げ道の許可: plugins/spec-autopilot/tests/test_review_fixes.py（`# noqa` の増加を見つける検査そのもののテストで、入力の文字列として書く。lint の抑止には使わない）
 
 ## 非目標
 - 親子の spec・進み具合の一覧・見回り役を戻すこと（spec は 1 本のまま、要件と物差しを PR ごとに書き換える。前の PR の分は git の履歴に残る）
