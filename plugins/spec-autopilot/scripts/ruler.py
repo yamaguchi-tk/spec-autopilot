@@ -223,10 +223,10 @@ def taken_in(root, start, tip):
 
 
 def expected_tree(root, start, tip):
-    """start の中身に、その後 tip までに取り込んだ既定のブランチの変更だけを合わせた tree。衝突するファイルは衝突の印が入り、どの解決とも一致しない。
+    """start の中身に、その後 tip までに取り込んだ既定のブランチの変更だけを合わせた tree。衝突するファイルは衝突の印が入るので、どちらかを採った解決とも手で直した解決とも違う。
     `git merge-tree --merge-base`（git 2.40 以上）を使い、古い git は RuntimeError になる。"""
     was, now = taken_in(root, start, tip)
-    if was == now:
+    if was == now or core.git(root, "merge-base", "--is-ancestor", was, now).returncode != 0:  # 始点が終点の祖先でなければ、合わせると既定のブランチの変更の巻き戻しになる
         return start
     out = core.git_lines(root, "merge-tree", "--write-tree", f"--merge-base={was}", start, now)
     if not out or not re.fullmatch(r"[0-9a-f]{40,64}", out[0]):
@@ -251,7 +251,8 @@ def escape_errors(root, start, tip, allowed):
         for word, pattern in ESCAPES.items():
             n, o, b, m = (Counter(line for line in lines for _ in pattern.findall(line)) for lines in (new, old, before, theirs))
             added = n - o - (m - b)
-            n0, n1 = sum(o.values()), sum(n.values()) - sum(((n - o) & (m - b)).values())
+            n0 = sum(o.values()) - sum(((o - n) & (b - m)).values())  # 既定のブランチが消した行は起点から引く
+            n1 = sum(n.values()) - sum(((n - o) & (m - b)).values())
             if n1 <= n0:
                 continue
             line = next(i for i, row in enumerate(new, 1) if row in added)

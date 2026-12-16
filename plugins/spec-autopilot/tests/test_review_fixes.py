@@ -2,6 +2,7 @@
 docs/specs/2026-12-16-agree-on-goal-only の実装の直しで、受入テスト（test_goal_loop.py）が数えない面。"""
 import json
 import os
+import shutil
 import subprocess
 import sys
 import time
@@ -406,3 +407,44 @@ def test_third_an_own_noqa_is_refused_when_the_one_from_main_was_dropped_in_the_
     commit(repo, {"lib.py": own.replace("line 1\n", "line 1  # noqa\n", 1)}, "work が noqa を足す")
     r = finish(repo, d)
     assert r.returncode == 1 and "lib.py:1" in out(r), out(r)
+
+
+# ---- 4 回目の評価の指摘 ----
+
+def test_fourth_check_stops_when_the_branch_was_rebuilt_on_an_older_default_branch_without_the_guarded_lines(repo):
+    """取り込みの始点が終点の祖先でないときは、main の変更の巻き戻しを「取り込み」と数えない。"""
+    commit(repo, {SHARED: LINES}, "main の共有の守るファイル")
+    git(repo, "branch", "older")
+    commit(repo, {SHARED: LINES + "main の新しい検査\n"}, "main が守るファイルに足す")
+    git(repo, "checkout", "-q", "-b", "work")
+    d = locked(repo, text=goal_spec())
+    files = {p: (repo / p).read_text(encoding="utf-8") for p in ("tests/accept_r1.py",)}
+    git(repo, "reset", "-q", "--hard", "older")
+    d.mkdir(parents=True, exist_ok=True)
+    (d / "spec.md").write_text(goal_spec(), encoding="utf-8")
+    commit(repo, files, "古い main の上に作り直す")
+    r = finish(repo, d)
+    assert r.returncode == 1 and SHARED in out(r), out(r)
+
+
+def test_fourth_an_own_noqa_is_refused_when_main_rewrote_a_line_that_already_had_one(repo):
+    old, new = LINES + "a = 1  # noqa\n", LINES + "a = 22  # noqa\n"
+    d = noqa_locked(repo, old)
+    on_main(repo, lambda: commit(repo, {"lib.py": new}, "main が noqa の行を書き換える"))
+    merge_main(repo)
+    commit(repo, {"lib.py": new.replace("line 1\n", "line 1  # noqa\n", 1)}, "work が noqa を足す")
+    r = finish(repo, d)
+    assert r.returncode == 1 and "lib.py:1" in out(r), out(r)
+
+
+def test_fourth_an_old_git_without_merge_base_option_stops_instead_of_passing(repo, tmp_path, monkeypatch):
+    d = shared_locked(repo, lambda t: t.replace("line 1\n", "line 1 (work)\n", 1))
+    on_main(repo, lambda: commit(repo, {SHARED: LINES.replace("line 20\n", "line 20 (main)\n")}, "main が末尾の近くを変える"))
+    merge_main(repo)
+    shim = tmp_path / "oldgit"
+    shim.mkdir()
+    (shim / "git").write_text(f'#!/bin/sh\nfor a in "$@"; do\n  case "$a" in --merge-base=*) echo "error: unknown option merge-base" >&2; exit 129;; esac\ndone\nexec {shutil.which("git")} "$@"\n', encoding="utf-8")
+    (shim / "git").chmod(0o755)
+    monkeypatch.setenv("PATH", f"{shim}{os.pathsep}{os.environ['PATH']}")
+    r = finish(repo, d)
+    assert r.returncode == 1 and "読めない" in out(r) and "green" not in state(d), out(r)
