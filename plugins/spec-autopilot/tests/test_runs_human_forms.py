@@ -7,7 +7,7 @@ from pathlib import Path
 
 import pytest
 
-from test_min_fixtures import SESSION, approve, approved, edit_state, green, locked, repo, run, runs, say, spec_text, state  # repo は fixture
+from test_min_fixtures import SESSION, approve, approved, edit_state, green, implemented, locked, repo, reviewed, run, runs, say, spec_text, state  # repo は fixture
 from test_runs_human import OTHER, prompt
 from test_runs_report import BASE, add_spec, has, line_of, nm, report, row, write
 
@@ -185,3 +185,66 @@ def test_blocks_at_the_same_time_leave_one_row(repo, monkeypatch):
     with ThreadPoolExecutor(4) as pool:
         rcs = list(pool.map(lambda _: subprocess.run([sys.executable, "-c", code, str(scripts), str(d)], cwd=repo, capture_output=True).returncode, range(4)))
     assert sorted(rcs) == [0, 1, 1, 1] and len(runs("block")) == 1
+
+
+def ok(repo, *args):
+    r = run(repo, *args)
+    assert r.returncode == 0, r.stdout + r.stderr
+
+
+def to_the_end(repo, d, scope, stage):
+    """stage（lock・merge・done のどこまで済んだか）から、その範囲の終わりまで本物の命令で進める。"""
+    if stage == "lock":
+        implemented(repo, d)
+        reviewed(repo, d)
+    if stage == "lock" or scope == "PR まで":
+        ok(repo, "check", str(d))
+    if scope == "マージまで":
+        if stage == "lock":
+            ok(repo, "merge", str(d))
+        (d / "qa.md").write_text("- B1: 満たす — ok\n", encoding="utf-8")
+        later = (d / "qa.md").stat().st_mtime + 60
+        os.utime(d / "qa.md", (later, later))
+        ok(repo, "qa", str(d))
+
+
+@pytest.mark.parametrize("scope, stage", [("PR まで", "lock"), ("PR まで", "done"), ("マージまで", "lock"), ("マージまで", "merge"), ("マージまで", "done")])
+def test_a_resumed_spec_records_its_end_and_counts_until_then(repo, scope, stage):
+    d = locked(repo, text=spec_text(scope=scope))
+    if stage == "merge":
+        implemented(repo, d)
+        reviewed(repo, d)
+        ok(repo, "check", str(d))
+        ok(repo, "merge", str(d))
+    elif stage == "done":
+        to_the_end(repo, d, scope, "lock")
+    ok(repo, "block", str(d), "--reason", "x")
+    say(d, offset=60)
+    ok(repo, "resume", str(d))
+    prompt(repo)
+    assert len(runs("prompt")) == 1
+    to_the_end(repo, d, scope, stage)
+    prompt(repo)
+    assert len(runs("prompt")) == 1
+    kinds = [r["kind"] for r in runs() if r["kind"] in ("done", "block", "resume")]
+    assert kinds == (["done"] if stage == "done" else []) + ["block", "resume", "done"]
+
+
+def test_statements_after_merging_an_ended_spec_again_are_counted(repo):
+    d = locked(repo)
+    to_the_end(repo, d, "マージまで", "lock")
+    ok(repo, "merge", str(d))
+    prompt(repo)
+    assert len(runs("prompt")) == 1
+
+
+def test_a_spec_blocked_after_its_end_by_an_older_version_records_the_end_again(repo):
+    """前の版の block は done_at を消さない。"""
+    d = ended_pr(repo)
+    done_at = state(d)["done_at"]
+    ok(repo, "block", str(d), "--reason", "x")
+    edit_state(d, done_at=done_at)
+    say(d, offset=60)
+    ok(repo, "resume", str(d))
+    ok(repo, "check", str(d))
+    assert len(runs("done")) == 2

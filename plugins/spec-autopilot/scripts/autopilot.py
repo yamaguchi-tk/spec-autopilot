@@ -415,7 +415,8 @@ def cmd_resume(a):
     def record(cur):
         if cur.get("phase") != "blocked":
             raise RuntimeError("ほかの resume か承認が先に進めた")
-        cur.pop("blocked", None)
+        for k in ("blocked", "done_at"):  # done_at は、前の版の block が残していることがある
+            cur.pop(k, None)
         cur["phase"] = "merged" if blocked_after_merge(cur) else "building"
         snap["state"] = dict(cur)
     try:
@@ -450,6 +451,7 @@ def cmd_merge(a):
 
     def record(cur):
         start_driving(cur)
+        cur.pop("done_at", None)
         cur.update(phase="merged", merged={"sha": tip, "at": time.time(), "branch": branch})
         snap["state"] = dict(cur)
     core.update(d, record)
