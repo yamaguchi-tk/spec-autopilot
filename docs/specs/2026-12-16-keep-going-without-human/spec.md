@@ -75,7 +75,7 @@ AI が決めてよいことで人を待たせず、人が決めることだけ�
 - 変える: plugins/spec-autopilot/scripts/ruler.py:137（lock の打ち直しを断る文）
 - 変える: plugins/spec-autopilot/commands/autopilot.md、commands/setup.md、agents/fable-advisor.md、README.md
 - 変える: plugins/spec-autopilot/tests/test_goal_loop.py の r6_（前の条件を固定しているテスト）
-- 変える: plugins/spec-autopilot/scripts/core.py（可は advisor.md の最後の `承認:` の行で読む。評価は今の HEAD の最後の記録で読む）、hooks/session_start.py（同じ読み方を使う）
+- 変える: plugins/spec-autopilot/scripts/core.py（可は advisor.md の最後の行で読む。評価は今の HEAD の最後の記録で読む）、hooks/session_start.py（同じ読み方を使う）
 - 新規: plugins/spec-autopilot/tests/test_last_verdict.py（PR の評価役が見つけた欠陥の再現）
 - 新規: plugins/spec-autopilot/tests/test_keep_going.py
 - 回帰テスト: python3 -m pytest plugins/spec-autopilot/tests/ -q -n auto --ignore=plugins/spec-autopilot/tests/test_runs_report_mutants.py

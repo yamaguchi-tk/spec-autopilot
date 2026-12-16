@@ -62,7 +62,7 @@ def test_approve_by_advisor_does_not_read_the_advice_checker_record(repo):
     d = make_spec(repo)
     (d / "advisor.md").write_text("判定: 反証なし\n", encoding="utf-8")  # 承認: 可 が無ければ、advice-checker の判定があっても通さない
     assert run(repo, "approve", str(d), "--by-advisor").returncode == 1
-    (d / "advisor.md").write_text("承認: 可\n判定: 反証あり\n", encoding="utf-8")  # 承認: 可 があれば、advice-checker の判定で止めない
+    (d / "advisor.md").write_text("判定: 反証あり\n承認: 可\n", encoding="utf-8")  # 最後の行が 承認: 可 なら、advice-checker の判定で止めない
     assert run(repo, "approve", str(d), "--by-advisor").returncode == 0
 
 

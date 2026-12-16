@@ -273,7 +273,7 @@ def check_errors(d, s, p):
     start = (rec or {}).get("sha") or s.get("start") or tip
     errors += ruler.escape_errors(root, start, tip, p["escape"])
     if not core.review_passed(s, tip):
-        errors.append(f"最後の commit（{tip[:8]}）より後に、評価役の high 0 の記録が無い。評価役を 1 回回し、`autopilot.py review {d} --high <件数>` を打つ")
+        errors.append(f"最後の commit（{tip[:8]}）より後に、評価役の high 0 の記録が無い（か、最後の記録が high 0 でない）。high があれば直して commit し、評価役を 1 回回し、`autopilot.py review {d} --high <件数>` を打つ")
     ci, pending = ci_errors(root, tip)
     return errors + ci + stale_reply_errors(root, tip), tip, pending
 
@@ -290,6 +290,8 @@ def cmd_check(a):
 
     def record(cur):
         cur.pop("wait", None)
+        if not errors and not core.review_passed(cur, tip):
+            errors.append("check の間に評価役の high が記録された。直してから評価と check を回し直す")
         if errors or pending:
             cur.pop("green", None)
             if pending and not errors:
