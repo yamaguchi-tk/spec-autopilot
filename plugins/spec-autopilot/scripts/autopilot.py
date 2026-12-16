@@ -195,7 +195,8 @@ def cmd_approve(a):
         core.update(d, record)
     except RuntimeError as e:
         return fail([str(e)])
-    core.log("approve", d, snap["state"], by=by, previous=snap["previous"])
+    core.log("approve", d, snap["state"], by=by, previous=snap["previous"],
+             counted=bool(core.specs_file(os.environ.get("CLAUDE_CODE_SESSION_ID"))))
     print(f"承認を記録した（{by}）。受入テストを commit したら `autopilot.py lock {d}` を打つ")
     return 0
 
@@ -668,14 +669,18 @@ def read_runs(root):
 
 
 def worked_minutes(rows):
-    """1 回の承認の、承認から最初の done か block までの分数。人の返事で再開していたら、その後の最初の done か block まで延ばし、返事を待った分数を引く。done も block も無ければ None。"""
-    minutes, waited, running = None, 0, True
+    """1 回の承認の、承認から最初の done か block までの分数。人の返事で再開していたら、再開からその後の最初の done か block までの分数も足す（返事を待った時間と、終わった後の空き時間は入らない）。done も block も無ければ None。"""
+    minutes, idle, end = None, 0, None  # end は、止まっている間の最後の区切りの分数（動いている間は None）
     for r in sorted(rows, key=lambda r: r["at"]):
         if r["kind"] == "resume":
-            waited += r["waited_min"] if _num(r.get("waited_min")) else 0
-            running = True
-        elif r["kind"] in ("done", "block") and running:
-            minutes, running = r["active_min"] - waited, False
+            idle += r["waited_min"] if _num(r.get("waited_min")) else 0
+            end = None
+        elif r["kind"] in ("done", "block"):
+            if end is None:
+                minutes = r["active_min"] - idle
+            else:
+                idle += r["active_min"] - end
+            end = r["active_min"]
     return minutes
 
 
@@ -694,9 +699,9 @@ def spec_report(rows):
 
 
 def spoken(rows):
-    """承認の後の人の発言の数。前の版で承認した分（approve の行が無い。行が 1 つも無いものは、次の承認の行の previous でわかる）は数が欠けるので、そう断る。"""
+    """承認の後の人の発言の数。前の版で承認した分（approve の行が無い。行が 1 つも無いものは、次の承認の行の previous でわかる）と、会話の ID が無い環境で承認した分（counted が False）は数が欠けるので、そう断る。"""
     n = sum(r["kind"] == "prompt" for r in rows)
-    recorded = {r["approved_at"] for r in rows if r["kind"] == "approve"}
+    recorded = {r["approved_at"] for r in rows if r["kind"] == "approve" and r.get("counted") is not False}
     approvals = {r["approved_at"] for r in rows} | {r["previous"] for r in rows if _num(r.get("previous"))}
     return str(n) if approvals <= recorded else f"{n} 以上" if n or recorded else "記録なし"
 

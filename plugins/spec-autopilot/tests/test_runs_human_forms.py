@@ -123,3 +123,25 @@ def test_a_reason_with_a_line_separator_does_not_hide_the_block(repo):
     assert run(repo, "block", str(d), "--reason", "許可が\u2028要る").returncode == 0
     text = report(repo)
     assert "block 1" in line_of(text, d.name) and "飛ばした" not in text
+
+
+def test_the_idle_time_between_done_and_a_later_block_is_not_counted(repo):
+    """done の後に止めて、再開して、また終わった spec（fable-advisor の指摘の再現）。動いていたのは 10 + 20 + 20 分。"""
+    add_spec(repo, nm(0), "200")
+    write(row(nm(0), "block", 10, BASE, repo, reason="x"), row(nm(0), "resume", 40, BASE, repo, waited_min=30), row(nm(0), "done", 60, BASE, repo),
+          row(nm(0), "block", 100, BASE, repo, reason="y"), row(nm(0), "resume", 130, BASE, repo, waited_min=30), row(nm(0), "done", 150, BASE, repo))
+    assert has(line_of(report(repo), nm(0)), nm(0), 50)
+
+
+def test_an_approval_without_a_session_says_that_statements_are_not_recorded(repo):
+    """会話の ID が無い環境（人の発言を数えられない）で、advisor の可で承認した spec。"""
+    d = approved(repo)
+    (d / "state.json").unlink()
+    (Path(os.environ["SPEC_AUTOPILOT_HOME"]) / "runs.jsonl").unlink()
+    (d / "advisor.md").write_text("承認: 可\n", encoding="utf-8")
+    later = (d / "spec.md").stat().st_mtime + 5
+    os.utime(d / "advisor.md", (later, later))
+    r = run(repo, "approve", str(d), "--by-advisor", env={"CLAUDE_CODE_SESSION_ID": ""})
+    assert r.returncode == 0, r.stdout + r.stderr
+    run(repo, "block", str(d), "--reason", "x", env={"CLAUDE_CODE_SESSION_ID": ""})
+    assert "人の発言 記録なし" in line_of(report(repo), d.name)
