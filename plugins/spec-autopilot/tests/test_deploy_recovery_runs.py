@@ -85,3 +85,24 @@ def test_a_skipped_run_does_not_hide_the_failure(qa_repo, tmp_path):
     runs_of(("completed", "skipped", newer(qa_repo), {}), ("completed", "failure", sha, {}))
     r = qa(qa_repo, d)
     assert r.returncode == 1 and "failure" in out(r) and "https://example.test/runs/1" in out(r), out(r)
+
+
+NEXT = {"headBranch": "next"}
+
+
+@pytest.mark.parametrize("rows,rc", [([("completed", "success", NEXT), ("completed", "failure", {})], 1), ([("completed", "success", NEXT), ("in_progress", "", {})], 3),
+                                     ([("completed", "failure", {}), ("completed", "success", NEXT)], 1), ([("completed", "success", NEXT)], 3)],
+                         ids=["main は失敗", "main は進行中", "main の失敗が新しい", "main の実行はまだ無い"])
+def test_a_success_of_a_branch_cut_from_the_merge_commit_is_not_a_deploy(qa_repo, tmp_path, rows, rc):
+    d, mark, sha = deployed(qa_repo, tmp_path)
+    runs_of(*[(s, c, sha, more) for s, c, more in rows])
+    r = qa(qa_repo, d)
+    assert r.returncode == rc and ran(mark) == 0 and state(d)["phase"] == "merged", out(r)
+
+
+def test_an_unknown_default_branch_is_told_with_how_to_fix_it(qa_repo, tmp_path):
+    d, mark, sha = deployed(qa_repo, tmp_path)
+    git(qa_repo, "branch", "-m", "main", "trunk")
+    runs_of(("completed", "success", sha, {"headBranch": "trunk"}))
+    r = qa(qa_repo, d)
+    assert r.returncode == 1 and ran(mark) == 0 and "git remote set-head origin -a" in out(r), out(r)
