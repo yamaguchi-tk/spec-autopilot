@@ -55,19 +55,14 @@
 - デプロイの確かめ:
 
 ## 要件
-5 本目の PR の分（B5）。B1 は PR 489、B2 は PR 490、B3 は PR 491、B4 は PR 492 で入った。後の PR は B6 → B7 の順に、その都度ここを書き換える。
-用語: 進めている会話 = その spec に、`autopilot.py` の命令（読むだけの lint と runs を除く）を最後に打った会話（D6）。
-- R1: Stop hook は、進めている会話だけを止める。別の会話は、その spec を理由に止めず、何も出さない。spec が 2 つあれば、それぞれを進めている会話だけが、自分の spec のことだけで止まる。マージ済みで QA の前の spec も同じ。
-- R2: 別の会話が命令を打つと、その命令が失敗しても、進めている会話はそちらに替わり、前の会話は止まらなくなる。lint と runs、命令が始まる前に断られる引数の誤りでは替わらない。同じ会話が打ち直しても、会話の記録のために state.json の中身は変わらない。
-- R3: 会話の記録が無い spec（前の版で承認したもの）と、会話の ID が無い・使えない形の停止は、今までどおり止める。ID の無い・使えない形の環境で命令を打っても、会話の記録は変わらない。
-- R4: SessionStart hook は、別の会話が進めている spec を、今の状態とあわせて、そうと分かる文で出す。自分の会話の spec を先に並べる。自分の会話が進めているものと、会話の記録が無いものは、今までどおりに出す。
+6 本目の PR の分（B6）。B1 は PR 489、B2 は PR 490、B3 は PR 491、B4 は PR 492、B5 は PR 493 で入った。最後の PR は B7 で、その時にここを書き換える。
+- R1: 評価役（agents/autopilot-reviewer.md）は、会話で使える道具を引き継ぐ（道具を並べて絞らない）。外すのは、ファイルの編集の道具（Edit・Write・NotebookEdit）と agent の起動の道具（Agent）だけにする。
+- R2: 評価役の本文は、画面・Slack・社内文書などの道具で確かめてよいこと、書き込み先は今までどおり spec の「## 自走の範囲」の QA の書き込み先だけであること、外し切れない道具（MCP の、ファイルを編集する道具・会話を始める道具）も使わないことを書く。
 
 ## 物差し
-- R1: `python3 -m pytest plugins/spec-autopilot/tests/test_driving_session.py -q -k r1_`
-- R2: `python3 -m pytest plugins/spec-autopilot/tests/test_driving_session.py -q -k r2_`
-- R3: `python3 -m pytest plugins/spec-autopilot/tests/test_driving_session.py -q -k r3_`
-- R4: `python3 -m pytest plugins/spec-autopilot/tests/test_driving_session.py -q -k r4_`
-- 守る: plugins/spec-autopilot/tests/test_driving_session.py、.github/workflows/*
+- R1: `python3 -m pytest plugins/spec-autopilot/tests/test_reviewer_tools.py -q -k r1_`
+- R2: なし（文書の文言。評価役が読んで確かめる）
+- 守る: plugins/spec-autopilot/tests/test_reviewer_tools.py、.github/workflows/*
 - 逃げ道の許可: なし
 
 ## 非目標
@@ -76,12 +71,9 @@
 - 直しの回数・時間・費用の上限
 
 ## 影響範囲
-- 変える: plugins/spec-autopilot/scripts/autopilot.py（main で、命令を打った会話を state.json に残す）、scripts/core.py（driven_by_other）
-- 変える: plugins/spec-autopilot/hooks/stop.py、hooks/session_start.py、hooks/hooks.json（説明の文）
-- 変える: plugins/spec-autopilot/commands/autopilot.md、README.md
-- 新規: plugins/spec-autopilot/tests/test_driving_session.py、tests/test_driving_session_forms.py（記録が壊れている・書けないとき）
-- 変える: plugins/spec-autopilot/tests/test_hooks_entry.py、tests/test_stop_idle_loop.py（「どの会話も止める」を確かめる 2 件に、会話の記録が無い spec の前提を足す）
-- 後の PR で変える: scripts/autopilot.py（runs）、agents/autopilot-reviewer.md、commands/autopilot.md、README.md、repo の CLAUDE.md の最後の項目（runs の判定）
+- 変える: plugins/spec-autopilot/agents/autopilot-reviewer.md
+- 新規: plugins/spec-autopilot/tests/test_reviewer_tools.py
+- 後の PR で変える: scripts/autopilot.py（runs）、README.md、repo の CLAUDE.md の最後の項目（runs の判定）
 - 回帰テスト: python3 -m pytest plugins/spec-autopilot/tests/ -q -n auto --ignore=plugins/spec-autopilot/tests/test_runs_report_mutants.py
 
 ## 制約
