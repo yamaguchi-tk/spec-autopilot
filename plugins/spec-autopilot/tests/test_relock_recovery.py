@@ -4,7 +4,7 @@ import subprocess
 import time
 
 from test_escape_start import NOQA, advisor_says, assert_stopped_by_noqa, check_after_review, relock
-from test_min_fixtures import commit, git, locked, out, repo, run, state  # noqa: F401（repo は fixture）
+from test_min_fixtures import commit, git, locked, out, repo, run, state  # repo は fixture
 
 
 def squash_and_drop_the_lock_commit(root, d, files):
