@@ -2,8 +2,6 @@
 docs/specs/2026-12-16-agree-on-goal-only の実装の直しで、受入テスト（test_goal_loop.py）が数えない面。"""
 import json
 import os
-import shutil
-import stat
 import subprocess
 import sys
 import time
@@ -12,7 +10,7 @@ import pytest
 
 from test_goal_loop import (ACCEPT_3, REL, advisor, bump, finish, goal_spec, merge_main, merged_goal, merged_qa, on_main, put_spec, raw_state, rewrite,
                             spec_of, write_next_pr, write_qa)
-from test_min_fixtures import PLUGIN, approved, commit, edit_state, git, locked, make_spec, out, repo, reviewed, run, say, state  # noqa: F401（repo は fixture）
+from test_min_fixtures import GIT, PLUGIN, approved, commit, edit_state, git, locked, make_spec, out, repo, reviewed, run, say, state  # noqa: F401（repo は fixture）
 
 sys.path.insert(0, str(PLUGIN / "scripts"))
 import ruler  # noqa: E402
@@ -46,7 +44,7 @@ def resolve(repo, side):
     git(repo, "commit", "-q", "-m", f"衝突を {side} で解決する")
 
 
-# ---- high-1・high-2: 取り込みの解決を own_files が見る ----
+# ---- high-1・high-2: 取り込みの解決 ----
 
 def test_high1_check_stops_when_a_conflict_resolved_with_theirs_dropped_the_locked_test(repo):
     d = shared_locked(repo, lambda t: t + "work の受入テスト\n")
@@ -81,20 +79,6 @@ def test_high2_check_passes_when_main_and_the_spec_changed_different_places_of_a
     assert "line 20 (main)" in (repo / SHARED).read_text(encoding="utf-8") and "line 1 (work)" in (repo / SHARED).read_text(encoding="utf-8")
     r = finish(repo, d)
     assert r.returncode == 0, out(r)
-
-
-def test_high1_an_old_git_without_remerge_diff_stops_with_an_unreadable_error_instead_of_passing(repo, tmp_path, monkeypatch):
-    d = shared_locked(repo, lambda t: t + "work の受入テスト\n")
-    conflicting_merge(repo)
-    resolve(repo, "theirs")
-    real = shutil.which("git")
-    shim = tmp_path / "oldgit"
-    shim.mkdir()
-    (shim / "git").write_text(f'#!/bin/sh\nfor a in "$@"; do\n  if [ "$a" = "--remerge-diff" ]; then echo "error: unknown option remerge-diff" >&2; exit 129; fi\ndone\nexec {real} "$@"\n', encoding="utf-8")
-    (shim / "git").chmod((shim / "git").stat().st_mode | stat.S_IXUSR)
-    monkeypatch.setenv("PATH", f"{shim}{os.pathsep}{os.environ['PATH']}")
-    r = finish(repo, d)
-    assert r.returncode == 1 and "読めない" in out(r) and "green" not in state(d), out(r)
 
 
 def test_high1_escape_check_does_not_stop_a_file_whose_noqa_came_only_from_the_default_branch(repo):
@@ -331,3 +315,94 @@ def test_re_mid3_lock_on_a_merged_spec_runs_a_known_command_again_when_the_requi
     commit(repo, {"tests/accept_r1_more.py": "print('前から通る')\n"}, "守るファイルを足す")
     r = run(repo, "lock", str(d))
     assert r.returncode == 1 and "HEAD で通った" in out(r), out(r)
+
+
+# ---- 3 回目の評価の指摘: 履歴の形によらず、守るファイルを中身で比べる ----
+
+def rebase_conflict(repo):
+    on_main(repo, lambda: commit(repo, {SHARED: LINES + "main の末尾\n"}, "main が末尾を変える"))
+    r = subprocess.run([*GIT, "rebase", "main"], cwd=repo, capture_output=True, text=True)
+    assert r.returncode != 0 and "CONFLICT" in r.stdout
+
+
+def rebase_take_main(repo):
+    rebase_conflict(repo)
+    git(repo, "checkout", "--ours", SHARED)
+    git(repo, "add", SHARED)
+    (repo / "kept.txt").write_text("x\n", encoding="utf-8")  # 空の commit にならないようにする
+    git(repo, "add", "kept.txt")
+    git(repo, "-c", "core.editor=true", "rebase", "--continue")
+
+
+def rebase_skip(repo):
+    rebase_conflict(repo)
+    git(repo, "rebase", "--skip")
+
+
+def amend(repo):
+    (repo / SHARED).write_text(LINES, encoding="utf-8")
+    git(repo, "add", SHARED)
+    git(repo, "commit", "-q", "--amend", "--allow-empty", "-m", "受入テストの変更を消す")
+
+
+def octopus(repo):
+    for name in ("s1", "s2"):
+        git(repo, "checkout", "-q", "-b", name, "work")
+        commit(repo, {f"{name}.py": "x = 1\n"}, name)
+    git(repo, "checkout", "-q", "work")
+    commit(repo, {"w.py": "x = 1\n"}, "work")
+    git(repo, "merge", "-q", "--no-ff", "--no-commit", "s1", "s2")
+    (repo / SHARED).write_text("bad\n", encoding="utf-8")
+    git(repo, "add", SHARED)
+    git(repo, "commit", "-q", "-m", "3 つの親の merge の中で手直しする")
+
+
+@pytest.mark.parametrize("change", [rebase_take_main, rebase_skip, amend, octopus])
+def test_third_check_stops_when_the_locked_test_is_gone_whatever_the_history_looks_like(repo, change):
+    d = shared_locked(repo, lambda t: t + "work の受入テスト\n")
+    change(repo)
+    r = finish(repo, d)
+    assert r.returncode == 1 and SHARED in out(r), out(r)
+
+
+def test_third_check_stops_when_the_commit_of_the_locked_test_was_reset(repo):
+    d = shared_locked(repo, lambda t: t + "work の受入テスト\n")
+    files = {p: (repo / p).read_text(encoding="utf-8") for p in ("tests/accept_r1.py",)}
+    git(repo, "reset", "-q", "--hard", "main")
+    d.mkdir(parents=True, exist_ok=True)
+    (d / "spec.md").write_text(goal_spec(), encoding="utf-8")
+    commit(repo, files, "受入テストの一部だけを戻す")
+    r = finish(repo, d)
+    assert r.returncode == 1 and SHARED in out(r), out(r)
+
+
+def test_third_check_passes_after_a_clean_rebase_that_combines_both_changes(repo):
+    d = shared_locked(repo, lambda t: t.replace("line 1\n", "line 1 (work)\n", 1))
+    on_main(repo, lambda: commit(repo, {SHARED: LINES.replace("line 20\n", "line 20 (main)\n")}, "main が末尾の近くを変える"))
+    git(repo, "rebase", "-q", "main")
+    r = finish(repo, d)
+    assert r.returncode == 0, out(r)
+
+
+def test_third_check_stops_when_the_locked_commit_can_no_longer_be_read(repo):
+    """lock の commit が git から消えていて、守るファイルも変わっていれば、比べられないまま通さない。"""
+    d = shared_locked(repo, lambda t: t + "work の受入テスト\n")
+    rec = state(d)["ruler"]
+    edit_state(d, ruler={**rec, "sha": "0" * 40})
+    commit(repo, {SHARED: "bad\n"}, "変える")
+    r = finish(repo, d)
+    assert r.returncode == 1 and "読めない" in out(r), out(r)
+
+
+def test_third_an_own_noqa_is_refused_when_the_one_from_main_was_dropped_in_the_resolution(repo):
+    d = noqa_locked(repo)
+    own = LINES + "work の行\n"
+    commit(repo, {"lib.py": own}, "work が末尾を変える")
+    on_main(repo, lambda: commit(repo, {"lib.py": LINES + "main  # noqa\n"}, "main が noqa を足す"))
+    assert try_merge(repo).returncode != 0
+    git(repo, "checkout", "--ours", "lib.py")
+    git(repo, "add", "lib.py")
+    git(repo, "commit", "-q", "-m", "work 側で解決する")
+    commit(repo, {"lib.py": own.replace("line 1\n", "line 1  # noqa\n", 1)}, "work が noqa を足す")
+    r = finish(repo, d)
+    assert r.returncode == 1 and "lib.py:1" in out(r), out(r)
