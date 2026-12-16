@@ -19,6 +19,7 @@ RUN_SEC = 540
 RUN_ENV = "SPEC_AUTOPILOT_RUN_SEC"  # テストが上限を小さくする
 COMMENT = re.compile(r"<!--.*?-->", re.S)
 ADVISOR_OK = re.compile(r"[ \t*`-]*承認[:：][ \t]*可[ \t*`]*")
+ADVISOR_ASK = re.compile(r"[ \t*`-]*承認[:：][ \t]*不可[（(]人に聞く[）)][ \t*`]*")
 SPEC_DOCS = re.compile(r"^docs/(?:specs|adr)/|^\.autopilot-qa/")
 SESSION_ID = re.compile(r"[A-Za-z0-9][A-Za-z0-9_-]{0,127}")
 SHORT = 7
@@ -75,13 +76,31 @@ def review_passed(s, head):
     return highs[-1:] == [0]
 
 
+def advisor_verdict(d):
+    """advisor.md の最後の行（空行を除く）。前の判定を写した行を読まないように、最後の行だけを見る。無い・空なら ""。読めなければ ValueError か OSError。"""
+    f = Path(d) / "advisor.md"
+    lines = f.read_text(encoding="utf-8").strip().splitlines() if f.is_file() else []
+    return lines[-1] if lines else ""
+
+
+def advisor_asks_human(d):
+    """advisor.md の判定が `承認: 不可（人に聞く）` か。"""
+    try:
+        return bool(ADVISOR_ASK.fullmatch(advisor_verdict(d)))
+    except (OSError, ValueError):
+        return False
+
+
 def advisor_error(d, since=None):
     """advisor.md の最後の行（空行を除く）が `承認: 可` で、since（時刻, 名前）より新しいかの検査。since の既定は spec.md の最後の変更。問題があれば理由、無ければ None。"""
     d = Path(d)
     when, what = since or ((d / "spec.md").stat().st_mtime, "spec.md の最後の変更")
     f = d / "advisor.md"
-    lines = f.read_text(encoding="utf-8").strip().splitlines() if f.is_file() else []
-    if not lines or not ADVISOR_OK.fullmatch(lines[-1]):  # 前の判定を写した行を読まないように、最後の行だけを見る
+    try:
+        verdict = advisor_verdict(d)
+    except (OSError, ValueError) as e:
+        return f"{f} を読めない（{type(e).__name__}）。fable-advisor に書き直させる"
+    if not ADVISOR_OK.fullmatch(verdict):
         return "advisor.md が無いか、最後の行が fable-advisor の `承認: 可` ではない"
     if f.stat().st_mtime < when:
         return f"advisor.md が{what}より古い。fable-advisor に見せ直す"

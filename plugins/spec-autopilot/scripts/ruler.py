@@ -134,6 +134,8 @@ def lock(d, s, p):
     if prev and s["phase"] == "building":
         since = (max(prev["at"], (d / "spec.md").stat().st_mtime), "前の lock と spec.md の最後の変更")
         if err := core.advisor_error(d, since):
+            if core.advisor_asks_human(d):
+                return [f"lock の打ち直しは fable-advisor の可が要る（{err}）。advisor.md は `承認: 不可（人に聞く）`。所見を読み、commands/autopilot.md の 6 の、人に戻る条件に当たるかを確かめる"], None
             return [f"lock の打ち直しは fable-advisor の可が要る（{err}）。advisor.md が `承認: 不可` なら、所見に沿って受入テストを直して見せ直す。"
                     "無い・古いときは、fable-advisor に受入テストの直しの差分を見せ、advisor.md に `承認: 可` を書かせてから打つ"], None
     root = core.repo_root(d)
@@ -161,8 +163,15 @@ def lock(d, s, p):
         errors.append("コマンドを回す間に HEAD か commit していない tracked の変更が変わった。もう一度 lock する")
     if errors:
         return errors, None
-    return [], {"at": time.time(), "sha": before[0], "section_sha256": p["sha256"], "commands": {r: c for r, (c, _) in p["commands"].items()},
+    # 逃げ道を数える起点は、この PR の最初の lock の commit。打ち直しで進めると、その前に足した逃げ道が見えなくなる
+    start = escape_start(prev) if prev and s["phase"] == "building" else before[0]
+    return [], {"at": time.time(), "sha": before[0], "escape_start": start, "section_sha256": p["sha256"], "commands": {r: c for r, (c, _) in p["commands"].items()},
                 "globs": p["guard"], "escape": p["escape"], "files": tracked, "requirements": rows}
+
+
+def escape_start(rec):
+    """逃げ道を数える起点の commit。記録の無い前の版の lock では、その lock の commit。"""
+    return rec.get("escape_start") or rec["sha"]
 
 
 def agreement_sha(text):
