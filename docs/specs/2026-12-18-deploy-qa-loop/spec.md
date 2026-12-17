@@ -65,8 +65,8 @@
 - 承認済みで進行中の spec の書き方の直し
 
 ## 影響範囲
-- 変える: plugins/spec-autopilot/commands/spec.md の 3、commands/autopilot.md の 1・5（上限 4,000 字に収めるため、足す分だけ削る）、agents/autopilot-reviewer.md の QA の節
-- 済み（PR 505）: plugins/spec-autopilot/scripts/autopilot.py、templates/spec.md
+- 変える: plugins/spec-autopilot/commands/spec.md の 3、commands/autopilot.md の 1・5（上限 4,000 字に収めるため、6・7 の補足を削る）、agents/autopilot-reviewer.md の QA の節
+- 済み（PR 505）: plugins/spec-autopilot/scripts/autopilot.py（デプロイの判定と lint）、templates/spec.md
 - 手本: plugins/spec-autopilot/tests/test_deploy_recovery.py:95-109、0.1 系の `docs/specs/2026-12-10-deploy-not-triggered`
 - 回帰テスト: python3 -m pytest plugins/spec-autopilot/tests/test_deploy_recovery.py plugins/spec-autopilot/tests/test_deploy_recovery_runs.py plugins/spec-autopilot/tests/test_min_qa.py plugins/spec-autopilot/tests/test_min_lint.py plugins/spec-autopilot/tests/test_min_approve.py plugins/spec-autopilot/tests/test_human_work.py plugins/spec-autopilot/tests/test_goal_loop.py plugins/spec-autopilot/tests/test_context_budget.py -q -n auto
 
