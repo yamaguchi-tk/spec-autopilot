@@ -33,8 +33,11 @@ def human(t, text="続けて"):
     return {"type": "user", "origin": {"kind": "human"}, "promptSource": "sdk", "message": text_message(text), "timestamp": iso(t)}
 
 
-def queued(t, written=None, origin=None):
-    """AI の作業中に送った発言。t は送った時刻（attachment の timestamp）、written は行が書かれた時刻。"""
+HUMAN = {"kind": "human"}
+
+
+def queued(t, written=None, origin=HUMAN):
+    """AI の作業中に送った発言（既定は人の印つき。origin=None で印なし）。t は送った時刻（attachment の timestamp）、written は行が書かれた時刻。"""
     attachment = {"type": "queued_command", "prompt": [{"type": "text", "text": "続けて"}], "timestamp": iso(t)}
     if origin is not None:
         attachment["origin"] = origin
@@ -228,7 +231,7 @@ NOT_HUMAN = {
     "tool-result": lambda t: {"type": "user", "message": {"role": "user", "content": [{"type": "tool_result", "tool_use_id": "t1", "content": "承認"}]}, "toolUseResult": {"stdout": "承認"}, "timestamp": iso(t)},
     "subagent-line-with-human-origin": lambda t: {**human(t), "isSidechain": True, "agentId": "a1b2"},
     "subagent-line": lambda t: {"type": "user", "isSidechain": True, "agentId": "a1b2", "message": text_message("承認して進めて"), "timestamp": iso(t)},
-    "queued-line-without-origin": lambda t: queued(t),
+    "queued-line-without-origin": lambda t: queued(t, origin=None),
     "queued-line-from-a-notification": lambda t: queued(t, origin={"kind": "task-notification"}),
     "other-attachment": lambda t: {"type": "attachment", "attachment": {"type": "hook_success", "timestamp": iso(t)}, "timestamp": iso(t)},
 }
