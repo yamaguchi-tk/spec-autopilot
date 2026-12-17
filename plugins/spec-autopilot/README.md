@@ -36,5 +36,5 @@
 - Fable を使えず fable-advisor の起動が model の利用不可で失敗したときは、同じ役を Opus（`model: opus`）で起動し、その可で承認と lock の打ち直しが通る。確認の質は変わりうる
 - 利用者の CLAUDE.md が PR のマージを 1 回ずつ確認させていると、承認した spec でもマージの前で止まりうる。足せる例外の文例は `/spec-autopilot:setup`。足すかは本人が決め、AI は CLAUDE.md を書き換えない
 - 想定する脅威は事故と手抜き。state.json・spec.md・advisor.md・qa.md を agent が意図して書き換える攻撃は考えない
-- `approve --by human` は、UserPromptSubmit hook の記録の時刻が spec.md の最後の変更より後かだけを見る。人に示して返事を受けてから打つ
+- `approve --by human` と `resume` は、会話の記録に、spec.md の最後の変更（resume は block）より後の人の普通の文があるかを見る。予約・agent の報告・スラッシュコマンドだけの返事・headless（`claude -p`。`--by-advisor` で）は数えない。Claude Code 2.1.204 以降
 - 字数の上限は `tests/context-budget.json`。設計の ADR は `docs/adr/2026-12-16-agree-on-goal-only.md`、`docs/adr/2026-12-16-keep-going-without-human.md`

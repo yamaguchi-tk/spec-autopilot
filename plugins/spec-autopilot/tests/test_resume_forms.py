@@ -31,7 +31,7 @@ HUMAN = {
 def test_what_another_claude_or_the_app_wrote_is_not_an_answer(repo, text):
     d = locked(repo)
     blocked(repo, d)
-    hook_prompt(repo, text)
+    hook_prompt(repo, text, human=False)
     assert "発言が記録されていない" in refused(repo, d)
 
 

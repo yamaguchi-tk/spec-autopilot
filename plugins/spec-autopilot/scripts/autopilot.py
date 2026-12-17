@@ -132,17 +132,26 @@ def cmd_lint(a):
 
 
 def human_error(after, what):
-    """UserPromptSubmit の記録の発言が、after の時刻（what で名指しする）より後か。"""
+    """会話の記録（hook が書いた記録の transcript_path）に、after の時刻（what で名指しする）より後の人の発言があるか。"""
     f = core.prompt_file(os.environ.get("CLAUDE_CODE_SESSION_ID"))
     try:
-        at = float(json.loads(f.read_text(encoding="utf-8"))["at"]) if f else None
+        path = json.loads(f.read_text(encoding="utf-8"))["transcript_path"] if f else None
     except (OSError, ValueError, KeyError, TypeError):
-        at = None
-    if at is None:
-        return "人の発言の記録が無い（CLAUDE_CODE_SESSION_ID の記録を読めない）。人に示して返事を受けてから打つ"
-    if at <= after:
-        return f"{what}より後の人の発言が記録されていない。人に示して返事を受けてから打つ（agent の報告や通知は、人の発言に数えない）"
-    return None
+        path = None
+    ask = "人に示して、普通の文で返事をもらってから打つ（スラッシュコマンドだけの返事と headless の入力は人の発言に数えない）"
+    if not isinstance(path, str) or not path:
+        return f"人の発言の記録が無い（会話の記録の場所が分からない。{f or 'CLAUDE_CODE_SESSION_ID'} の記録が無いか、transcript_path が無い）。{ask}"
+    read = []
+    for p in core.transcripts(path):
+        try:
+            if core.human_spoke_after(p, after):
+                return None
+            read.append(str(p))
+        except OSError:  # 移った会話では、記録した場所に無いことがある
+            continue
+    if not read:
+        return f"会話の記録 {path} を読めない。{ask}"
+    return f"{what}より後の人の発言が記録されていない（会話の記録 {'、'.join(read)} に無い）。{ask}。予約・agent の報告や通知も数えない。Claude Code 2.1.204 以降が要る"
 
 
 def blocked_after_merge(s):

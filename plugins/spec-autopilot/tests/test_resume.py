@@ -8,13 +8,11 @@ from pathlib import Path
 
 import pytest
 
-from test_min_fixtures import PLUGIN, SESSION, approved, edit_state, green, implemented, locked, out, repo, reviewed, run, runs, state, stop_hook  # repo は fixture
+from test_min_fixtures import PLUGIN, SESSION, approved, heard, hook_said, edit_state, green, implemented, locked, out, repo, reviewed, run, runs, state, stop_hook  # repo は fixture
 
 
 def said(at, session=SESSION):
-    f = Path(os.environ["SPEC_AUTOPILOT_HOME"]) / "sessions" / f"{session}.prompt.json"
-    f.parent.mkdir(parents=True, exist_ok=True)
-    f.write_text(json.dumps({"at": at, "session_id": session}) + "\n", encoding="utf-8")
+    heard(at, session)
 
 
 def blocked(root, d):
@@ -152,9 +150,8 @@ NOT_HUMAN = {
 HUMAN = ["承認して進めて", "この通知は何？ <task-notification> と出た", "<system-reminder>\n設定が変わった\n</system-reminder>\n進めて"]
 
 
-def hook_prompt(root, text):
-    r = subprocess.run([sys.executable, str(PLUGIN / "hooks" / "user_prompt.py")], input=json.dumps({"session_id": SESSION, "cwd": str(root), "prompt": text}),
-                       cwd=root, capture_output=True, text=True, env=dict(os.environ))
+def hook_prompt(root, text, human=True):
+    r = hook_said(root, text, human=human)
     assert r.returncode == 0 and not r.stdout, out(r)
 
 
@@ -162,7 +159,7 @@ def hook_prompt(root, text):
 def test_r4_a_notice_or_an_agent_message_is_not_an_answer(repo, text):
     d = locked(repo)
     blocked(repo, d)
-    hook_prompt(repo, text)
+    hook_prompt(repo, text, human=False)
     assert "発言" in refused(repo, d)
 
 
@@ -179,6 +176,25 @@ def test_r4_a_notice_does_not_approve_a_changed_agreement(repo):
     f = d / "spec.md"
     f.write_text(f.read_text(encoding="utf-8").replace("動作 B1", "動作 B1 を変えた"), encoding="utf-8")
     said(0)
-    hook_prompt(repo, NOT_HUMAN["agent の報告"])
+    hook_prompt(repo, NOT_HUMAN["agent の報告"], human=False)
     r = run(repo, "approve", str(d), "--by", "human")
     assert r.returncode == 1 and "発言" in out(r), out(r)
+
+
+def test_an_answer_of_only_an_emoji_still_passes(repo):
+    d = locked(repo)
+    blocked(repo, d)
+    heard(state(d)["blocked"]["at"] + 1, text="👍")
+    r = resume(repo, d)
+    assert r.returncode == 0, out(r)
+
+
+def test_the_refusal_names_every_transcript_it_read(repo):
+    d = locked(repo)
+    blocked(repo, d)
+    old = Path(os.environ["SPEC_AUTOPILOT_HOME"]) / "transcripts" / f"{SESSION}.jsonl"
+    other = old.parent.parent / "moved-to" / old.name
+    other.parent.mkdir()
+    other.write_text(old.read_text(encoding="utf-8"), encoding="utf-8")
+    text = refused(repo, d)
+    assert str(old) in text and str(other) in text

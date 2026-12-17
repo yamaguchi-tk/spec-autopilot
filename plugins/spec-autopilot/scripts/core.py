@@ -3,6 +3,7 @@
 state.json の書き方: spec のディレクトリの隣のロックファイルを排他で取り、その中で読み直し、変えた分だけを当てて、一時ファイルに書いてから置き換える（update）。
 """
 import fcntl
+import glob
 import json
 import os
 import re
@@ -12,6 +13,7 @@ import subprocess
 import tempfile
 import time
 from collections import Counter
+from datetime import datetime, timezone
 from pathlib import Path
 
 PLUGIN = Path(__file__).resolve().parents[1]
@@ -191,6 +193,61 @@ def prompt_file(session):
     if not isinstance(session, str) or not SESSION_ID.fullmatch(session):
         return None
     return home() / "sessions" / f"{session}.prompt.json"
+
+
+TIMESTAMP = re.compile(r"(\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d)(\.\d+)?Z")
+
+
+TAGGED = re.compile(r"<([a-z][\w-]*)>.*?</\1>", re.S)
+
+
+def has_words(content):
+    """発言の本文（文字列か、部品の list）に、コマンドやアプリが付けた `<タグ>…</タグ>` を除いても何か残るか（絵文字だけの返事も残る）。スラッシュコマンドと `!` のコマンドの行にも人の印が付くので、印だけでは決めない。コマンドに添えた文は残す。"""
+    parts = [content] if isinstance(content, str) else [p.get("text") for p in content if isinstance(p, dict)] if isinstance(content, list) else []
+    text = "\n".join(p for p in parts if isinstance(p, str))
+    return bool(TAGGED.sub("", re.sub(r"</?command-args>", "", text)).strip())
+
+
+def human_time(line):
+    """会話の記録の 1 行が人の書いた文（origin.kind が human の user 行か、作業中に送った queued_command）なら、その時刻（UNIX 秒）。違う行・読めない行は None。timestamp は UTC の文字列として読む。"""
+    if not isinstance(line, dict) or line.get("isMeta") or line.get("isSidechain") or line.get("isCompactSummary"):
+        return None
+    if line.get("type") == "attachment":
+        body = line.get("attachment")
+        if not isinstance(body, dict) or body.get("type") != "queued_command":
+            return None
+        content = body.get("prompt")
+    elif line.get("type") == "user" and isinstance(line.get("message"), dict):
+        body, content = line, line["message"].get("content")
+    else:
+        return None
+    origin, stamp = body.get("origin"), body.get("timestamp")
+    if not (isinstance(origin, dict) and origin.get("kind") == "human" and isinstance(stamp, str) and has_words(content)):
+        return None
+    m = TIMESTAMP.fullmatch(stamp)
+    try:
+        return datetime.strptime(m.group(1), "%Y-%m-%dT%H:%M:%S").replace(tzinfo=timezone.utc).timestamp() + float(m.group(2) or 0) if m else None
+    except ValueError:
+        return None
+
+
+def transcripts(recorded):
+    """hook が記録した場所の会話の記録と、その隣のフォルダにある同じ名前（会話の ID）の記録。会話が作業フォルダを移ると、Claude Code が記録を別のフォルダへ移し、古い記録が残ることもあるので、全部返す。"""
+    p = Path(recorded)
+    return [p, *(c for c in sorted(p.parent.parent.glob(f"*/{glob.escape(p.name)}")) if c != p)]
+
+
+def human_spoke_after(transcript, after):
+    """会話の記録（JSONL。数十 MB になりうるので 1 行ずつ読む）に、after より後の人の発言があるか。壊れた行は飛ばす。読めなければ OSError。"""
+    with open(transcript, encoding="utf-8", errors="replace") as fh:
+        for raw in fh:
+            try:
+                at = human_time(json.loads(raw))
+            except (ValueError, RecursionError):
+                continue
+            if at is not None and at > after:
+                return True
+    return False
 
 
 ONGOING = ("building", "merged", "blocked")
