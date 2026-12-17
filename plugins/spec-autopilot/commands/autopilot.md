@@ -1,5 +1,5 @@
 ---
-description: 人と合意するのは目的・課題・期待する動作・QA 方法・先に決めること・自走の範囲だけ。承認したら、受入テストの lock・実装・評価・check・マージ・QA を AI が回し、期待する動作が全部 QA で確かめられるまで PR を続ける。
+description: 人と合意するのは目的・課題・期待する動作・QA 方法・先に決めること・自走の範囲だけ。承認したら、受入テストの lock・実装・評価・check・マージ・QA を AI が回し、期待する動作が全部 QA で確かめられるまで PR を続ける。簡易な依頼は spec なしで進める。
 argument-hint: <やりたいこと>
 ---
 
@@ -9,11 +9,11 @@ argument-hint: <やりたいこと>
 
 `CLI <sub> ...` は `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/autopilot.py" <sub> ...` をそのまま実行することを指す（シェル変数に入れない）。ユーザーの CLAUDE.md の安全規則（インフラ操作の 1 操作ごとの確認など）は、この本文より優先する。
 
-流れ: まず人と合意し（合意の節: 要点・目的・課題・期待する動作 B<n>・QA 方法・先に決めること・自走の範囲）、残り（要件・物差し・設計・実装）は AI が決めて PR ごとに書き換える。承認 → 受入テストの lock → 実装 → 評価 → check → マージ → qa、の 1 周が 1 本の PR。期待する動作が全部 QA で確かめられるまで、次の PR へ進む。出口は check と qa（決定論）が決める。費用・日数・PR の本数では止まらない。止まるのは、ログイン切れ・自動許可の拒否・1 操作ごとの確認が要る操作と、下の 6。承認済みで done でない spec がある間は、Stop hook が、その spec に CLI の命令を最後に打った会話の turn を終えさせない（進展の無い 2 回目は放す）。別の会話が進めている spec には、引き継ぐとき以外、命令を打たない。
+流れ: まず人と合意し（合意の節: 要点・目的・課題・期待する動作 B<n>・QA 方法・先に決めること・自走の範囲）、残り（要件・物差し・設計・実装）は AI が決めて PR ごとに書き換える。承認 → 受入テストの lock → 実装 → 評価 → check → マージ → qa、の 1 周が 1 本の PR。期待する動作が全部 QA で確かめられるまで、次の PR へ進む。出口は check と qa が決める。費用・日数・PR の本数では止まらない。止まるのは、ログイン切れ・自動許可の拒否・1 操作ごとの確認が要る操作と、下の 6。承認済みで done でない spec がある間は、Stop hook が、その spec に CLI の命令を最後に打った会話の turn を終えさせない（進展の無い 2 回目は放す）。別の会話が進めている spec には、引き継ぐとき以外、命令を打たない。
 
 ## 1. spec を作る
 
-依頼に合意の節の中身がそろっていなければ、先に `/spec` の壁打ちをする。`docs/specs/<YYYY-MM-DD>-<slug>/spec.md` を `templates/spec.md` から作り、`CLI lint <dir>` が通るまで直す。state.json・advisor.md・qa.md は spec のディレクトリに置き、git に入れない（commit しない）。
+先に `/spec` の 0 で spec が要るかを見る。簡易な依頼は、手順を示して自走する（以下は使わない）。認証・権限・課金・本番のデータ・通す止めるの判定・後から直しにくいか影響が大きい設計に触れるもの、人か repo の決まりが spec を求めるもの、迷うものは spec を作る。合意の節の中身がそろっていなければ、`/spec` の壁打ちをする。`docs/specs/<YYYY-MM-DD>-<slug>/spec.md` を `templates/spec.md` から作り、`CLI lint <dir>` が通るまで直す。state.json・advisor.md・qa.md は spec のディレクトリに置き、commit しない。
 
 ## 2. 承認
 
@@ -25,13 +25,13 @@ argument-hint: <やりたいこと>
 
 ## 3. 受入テストと実装
 
-autopilot-implementer に、「## 物差し」のコマンドが回すテストだけを書かせて commit させ（実装は書かせない）、実装の前に落ちることを確かめて `CLI lock <dir>`。その後、実装を任せる（spec のディレクトリと範囲を渡す。model は渡さない）。lock の後、守るファイルと skip・`# noqa` などの逃げ道は変えられない。受入テストを直すときは、前の lock からの差分をファイルに書いて fable-advisor に渡し（要件・期待する動作を緩めていないかを見る）、`承認: 可` の後に `CLI lock <dir>` を打ち直す。`承認: 不可` なら、所見に沿って受入テストを直して見せ直す（回数の上限は無い。人に戻るのは 6 のときだけ）。前の所見が解消しているかを確かめるのは fable-advisor。
+autopilot-implementer に、「## 物差し」のコマンドが回すテストだけを書かせて commit させ（実装は書かせない）、実装の前に落ちることを確かめて `CLI lock <dir>`。その後、実装を任せる（spec のディレクトリと範囲を渡す。model は渡さない）。lock の後、守るファイルと skip・`# noqa` などの逃げ道は変えられない。受入テストを直すときは、前の lock からの差分をファイルに書いて fable-advisor に渡し（要件・期待する動作を緩めていないかを見る）、`承認: 可` の後に `CLI lock <dir>` を打ち直す。`承認: 不可` なら、所見に沿って直して見せ直す（回数の上限は無い）。
 
 ## 4. 評価・PR・check
 
 1. 実装が commit されたら push して PR を出す。本文に、AI が決めた設計とその理由を書く
-2. autopilot-reviewer を 1 回起動し、最後の行の `high: <件数>` を `CLI review <dir> --high <件数>` に渡す。high があれば実装役に直させて再評価する。同じ PR で high が 2 回になっても blocked にはならず、check も fable-advisor の可を求めない（最後の commit への high 0 の記録で足りる）。同じ原因の high が続くなら、直し方ではなく設計を変える。直し方に迷うときは fable-advisor に相談する
-3. `CLI check <dir>`。ERROR は要件の番号かパスが出るので、直して commit し、評価と check を回し直す。CI が pending なら rc 3 で終わるので、`gh pr checks --watch` で待って打ち直す
+2. autopilot-reviewer を 1 回起動し、最後の行の `high: <件数>` を `CLI review <dir> --high <件数>` に渡す。high があれば実装役に直させて再評価する。high が何回出ても blocked にはならず、check は最後の commit への high 0 の記録だけを見る。同じ原因の high が続くなら、直し方ではなく設計を変える。high が 2 回出て直し方に迷うときは fable-advisor に相談する
+3. `CLI check <dir>`。ERROR は直して commit し、評価と check を回し直す。CI が pending なら rc 3 なので、`gh pr checks --watch` で待って打ち直す
 4. 通ったら、範囲が「マージまで」か「マージ・デプロイ・QA まで」なら `CLI merge <dir>`。「PR まで」なら PR を示して終わる
 
 ## 5. マージの後
@@ -48,4 +48,4 @@ autopilot-implementer に、「## 物差し」のコマンドが回すテスト�
 
 ## 7. 再開
 
-人に戻した後に返事を受けたら、合意の節が同じなら `CLI resume <dir>`（承認・lock・評価の記録を残して続きから進む）。合意の節を変えるなら、直して示し、承認し直す。状態は state.json が正本（SessionStart が今の状態を出す）。lock・評価・check・qa のどこまで済んだかはそこから続ける。別の会話が進めていた spec を続けるときは、先に `CLI check <dir>`（マージ済みなら `CLI qa <dir>`）を打って引き継ぐ（打つまで Stop hook はこの会話を止めない）。
+人に戻した後に返事を受けたら、合意の節が同じなら `CLI resume <dir>`（記録を残して続きから進む）。合意の節を変えるなら、直して示し、承認し直す。状態は state.json が正本（SessionStart が今の状態を出す）。別の会話が進めていた spec を続けるときは、先に `CLI check <dir>`（マージ済みなら `CLI qa <dir>`）を打って引き継ぐ（打つまで Stop hook はこの会話を止めない）。
