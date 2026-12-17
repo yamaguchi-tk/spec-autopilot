@@ -3,6 +3,7 @@
 state.json の書き方: spec のディレクトリの隣のロックファイルを排他で取り、その中で読み直し、変えた分だけを当てて、一時ファイルに書いてから置き換える（update）。
 """
 import fcntl
+import glob
 import json
 import os
 import re
@@ -218,10 +219,10 @@ def human_time(line):
         return None
 
 
-def transcript_at(recorded):
-    """hook が記録した会話の記録の場所。会話が作業フォルダを移ると、Claude Code が記録を別のフォルダへ移すので、無ければ隣のフォルダから同じ名前（会話の ID）のものを探す。"""
+def transcripts(recorded):
+    """hook が記録した場所の会話の記録と、その隣のフォルダにある同じ名前（会話の ID）の記録。会話が作業フォルダを移ると、Claude Code が記録を別のフォルダへ移し、古い記録が残ることもあるので、全部返す。"""
     p = Path(recorded)
-    return p if p.exists() else next(p.parent.parent.glob(f"*/{p.name}"), p)
+    return [p, *(c for c in sorted(p.parent.parent.glob(f"*/{glob.escape(p.name)}")) if c != p)]
 
 
 def human_spoke_after(transcript, after):

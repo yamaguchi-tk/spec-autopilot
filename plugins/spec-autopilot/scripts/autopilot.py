@@ -141,13 +141,17 @@ def human_error(after, what):
     ask = "人に示して、普通の文で返事をもらってから打つ（スラッシュコマンドだけの返事と headless の入力は人の発言に数えない）"
     if not isinstance(path, str) or not path:
         return f"人の発言の記録が無い（会話の記録の場所が分からない。{f or 'CLAUDE_CODE_SESSION_ID'} の記録に transcript_path が無い）。{ask}"
-    path = core.transcript_at(path)
-    try:
-        if core.human_spoke_after(path, after):
-            return None
-    except OSError as e:
-        return f"会話の記録 {path} を読めない（{type(e).__name__}）。{ask}"
-    return f"{what}より後の人の発言が記録されていない（会話の記録 {path} に無い）。{ask}。予約・agent の報告や通知も数えない。Claude Code 2.1.204 以降が要る"
+    read = []
+    for p in core.transcripts(path):
+        try:
+            if core.human_spoke_after(p, after):
+                return None
+            read.append(str(p))
+        except OSError:  # 移った会話では、記録した場所に無いことがある
+            continue
+    if not read:
+        return f"会話の記録 {path} を読めない。{ask}"
+    return f"{what}より後の人の発言が記録されていない（会話の記録 {'、'.join(read)} に無い）。{ask}。予約・agent の報告や通知も数えない。Claude Code 2.1.204 以降が要る"
 
 
 def blocked_after_merge(s):
