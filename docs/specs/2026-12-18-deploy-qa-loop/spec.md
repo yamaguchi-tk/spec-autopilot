@@ -44,16 +44,18 @@
 - デプロイの確かめ:
 
 ## 要件
-1 本目の PR の分（B1・B2）。B3・B4 の手順の文は 2 本目で書く。
-- R1: マージの commit とその後の commit に workflow の実行が無く、マージから 10 分たち、マージの commit のほかの実行が全部終わっているとき、`qa` は、その workflow の、マージより前の既定のブランチの commit での最新の実行（skipped を除く）を見る。成功なら進んで「起動しなかった」と実行の URL を出し、成功以外で終わっていれば rc 1、終わっていなければ rc 3 にする。
-- R2: R1 の条件を満たす前と、マージの commit のほかの実行のうち push から続くもの（CI など）が終わって 5 分たつまでは、rc 3 で待つ（CI の後に起動するデプロイが一覧に載るのを待つ）。マージの commit のタグか別のブランチでその workflow が回っていれば、終わるまで rc 3、終わっていれば rc 1 にする。実行が 1 つも無い workflow は、今までどおり理由と次にすることを出して rc 1 にする。
-- R3: 範囲が「マージ・デプロイ・QA まで」のとき、`lint` と、新しい合意の `approve` は、`- デプロイの起動:` が無い・空・「なし」で始まる spec と、`- デプロイの確かめ:` が空か、`.yml`・`.yaml` で終わらない名前を含む spec を ERROR にし、直し方を出す。ほかの範囲の spec と、承認済みの合意での `approve`・`lock`・`check`・`merge`・`qa` は止めない。
+2 本目の PR の分（B3・B4）。B1・B2 は PR 505 で入った。
+- R1: `/spec` と `/autopilot` で草案を書くとき、マージでデプロイされ、デプロイした環境でしか確かめられない期待する動作があれば、手順は、範囲を「マージ・デプロイ・QA まで」にし、デプロイの 2 行を実際の workflow を見て書き、承認で理由と本番に届くことを示すよう書く。依頼か repo の決まりがマージを人に残すときは、それに従うよう書く。
+- R2: 範囲が「マージ・デプロイ・QA まで」のとき、手順は、デプロイの成功を `qa` で確かめてから QA 役を起動するよう書く（先に動かすと、前の版を確かめる）。
+- R3: QA で落ちた動作があるとき、手順は、直す前にログなどで原因を確かめ、落ちた入力・結果・原因を次の PR の本文に残すことと、同じ動作が続けて落ちたら設計を見直すことを書く。QA 役は、満たさない行に、入力・結果・再現の手順・原因の手がかりを書く。
+- R4: commands・agents の文書の字数は、今の上限（`tests/context-budget.json`）を上げずに収まる。
 
 ## 物差し
-- R1: `python3 -m pytest plugins/spec-autopilot/tests/test_deploy_not_started.py -q -k r1_`
-- R2: `python3 -m pytest plugins/spec-autopilot/tests/test_deploy_not_started.py -q -k r2_`
-- R3: `python3 -m pytest plugins/spec-autopilot/tests/test_deploy_lines.py -q`
-- 守る: plugins/spec-autopilot/tests/test_deploy_not_started.py、plugins/spec-autopilot/tests/test_deploy_lines.py、.github/workflows/*
+- R1: なし（手順書の文。草案を書かせて確かめる）
+- R2: なし（手順書の文。評価役が読んで確かめる）
+- R3: なし（手順書と評価役の指示の文。評価役が読んで確かめる）
+- R4: `python3 -m pytest plugins/spec-autopilot/tests/test_context_budget.py -q`（前から通る）
+- 守る: plugins/spec-autopilot/tests/test_context_budget.py、plugins/spec-autopilot/tests/context-budget.json、.github/workflows/*
 - 逃げ道の許可: なし
 
 ## 非目標
@@ -63,10 +65,8 @@
 - 承認済みで進行中の spec の書き方の直し
 
 ## 影響範囲
-- 変える: plugins/spec-autopilot/scripts/autopilot.py（deploy_state・deploy_failure・cmd_lint・cmd_approve）
-- 変える: plugins/spec-autopilot/templates/spec.md（デプロイの 2 行の説明）
-- 変える（2 本目）: plugins/spec-autopilot/commands/spec.md の 3、commands/autopilot.md の 5（今 3,996 字・上限 4,000 字なので、足す分だけ削る）、agents/autopilot-reviewer.md の QA の節
-- 同じ文書を変える別の作業: `docs/specs/2026-12-18-verify-facts-before-approval`（autopilot.md の 2 と autopilot-reviewer.md）。先に入った方を取り込む
+- 変える: plugins/spec-autopilot/commands/spec.md の 3、commands/autopilot.md の 1・5（上限 4,000 字に収めるため、足す分だけ削る）、agents/autopilot-reviewer.md の QA の節
+- 済み（PR 505）: plugins/spec-autopilot/scripts/autopilot.py、templates/spec.md
 - 手本: plugins/spec-autopilot/tests/test_deploy_recovery.py:95-109、0.1 系の `docs/specs/2026-12-10-deploy-not-triggered`
 - 回帰テスト: python3 -m pytest plugins/spec-autopilot/tests/test_deploy_recovery.py plugins/spec-autopilot/tests/test_deploy_recovery_runs.py plugins/spec-autopilot/tests/test_min_qa.py plugins/spec-autopilot/tests/test_min_lint.py plugins/spec-autopilot/tests/test_min_approve.py plugins/spec-autopilot/tests/test_human_work.py plugins/spec-autopilot/tests/test_goal_loop.py plugins/spec-autopilot/tests/test_context_budget.py -q -n auto
 
