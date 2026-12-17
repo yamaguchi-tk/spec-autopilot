@@ -7,6 +7,7 @@ import sys
 
 import pytest
 
+from test_goal_loop import DEPLOY_AREA
 from test_min_fixtures import SESSION, STOP, approved, edit_state, green, head, repo, spec_text  # noqa: F401（repo は fixture）
 
 DONE = ["completed", "failed", "killed", "stopped", "cancelled"]
@@ -33,7 +34,7 @@ def building_without_green(repo):
 
 
 def merged_without_wait(repo):
-    d = green(repo, text=spec_text(scope="マージ・デプロイ・QA まで"))
+    d = green(repo, text=spec_text(scope="マージ・デプロイ・QA まで") + DEPLOY_AREA)
     edit_state(d, phase="merged", merged={"sha": head(repo), "at": 1.0})
     return d
 

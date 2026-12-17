@@ -10,7 +10,7 @@ from pathlib import Path
 
 import pytest
 
-from test_min_fixtures import git, gh_log, green, out, repo, run, runs, state, stop_hook  # noqa: F401（repo は fixture）
+from test_min_fixtures import git, gh_log, green, out, repo, run, runs, state, stop_hook, written_in_the_old_way  # noqa: F401（repo は fixture）
 
 SCOPE = "マージ・デプロイ・QA まで"
 MERGE_OID = "0123456789abcdef0123456789abcdef01234567"
@@ -53,7 +53,7 @@ if args[:2] == ["run", "list"]:
     rows = json.loads(read("runs.json", "[]"))
     for key, field in (("--commit", "headSha"), ("--workflow", "workflowName")):
         if opt(key) is not None:
-            rows = [r for r in rows if r[field] == opt(key)]
+            rows = [r for r in rows if r[field] == opt(key).removesuffix(".yml").removesuffix(".yaml")]  # workflow はファイル名でも引ける
     if opt("--branch") is not None:
         rows = [r for r in rows if r.get("headBranch", "main") == opt("--branch")]
     rows = rows[:int(opt("--limit") or 20)]
@@ -81,13 +81,18 @@ def set_runs(*rows):
     (gh_dir() / "runs.json").write_text(json.dumps(data), encoding="utf-8")
 
 
+def as_file_names(deploy):
+    """deploy（`、` 区切りの workflow 名）を、lint が求めるファイル名（`.yml`）の書き方にする。"""
+    return "、".join(n if n.endswith((".yml", ".yaml")) else f"{n}.yml" for n in deploy.split("、") if n)
+
+
 def qa_text(qa, deploy="deploy", launch="マージで自動（push の workflow）"):
     ruler = ("- R1: `python3 tests/accept_r1.py`\n- R2: なし（目で見る）\n- 守る: tests/accept_r*.py\n- 逃げ道の許可: なし\n"
              + "".join(f"- QA B1: `{c}`\n" for c in qa))
     return (f"# demo\n\n## 要点\n- できあがるもの: demo\n- できないこと: なし\n- 例: なし\n\n## 目的\n足す。\n\n## 課題\n今は足せない。\n\n"
             "## 期待する動作\n- B1: 動作 B1\n\n## QA 方法\n- B1: 手順 B1\n\n## 先に決めること\n- なし（保存先も公開する名前も作らない）\n\n"
             f"## 要件\n- R1: 要件 R1\n- R2: 要件 R2\n\n## 物差し\n{ruler}\n"
-            f"## 自走の範囲\n- 範囲: {SCOPE}\n- 人の作業: なし（手元だけで確かめる）\n- デプロイの起動: {launch}\n- デプロイの確かめ: {deploy}\n")
+            f"## 自走の範囲\n- 範囲: {SCOPE}\n- 人の作業: なし（手元だけで確かめる）\n- デプロイの起動: {launch}\n- デプロイの確かめ: {as_file_names(deploy)}\n")
 
 
 @pytest.fixture
@@ -104,7 +109,11 @@ def merged(repo, tmp_path, qa=None, **kw):
     """green → merge（範囲は「マージ・デプロイ・QA まで」）。(spec のディレクトリ, QA が回ると足される印のファイル) を返す。"""
     mark = tmp_path / "qa-marker"
     qa = qa if qa is not None else [f"python3 qa_mark.py {mark}"]
-    d = green(repo, text=qa_text(qa, **kw), files=FILES)
+    old = kw.get("launch", "").startswith("なし")  # 新しい lint は「なし」の起動を承認しないので、承認と green の後に書き換える
+    good = {"launch": "マージで自動（push の workflow）", "deploy": "deploy"}
+    d = green(repo, text=qa_text(qa, **(kw | good if old else kw)), files=FILES)
+    if old:
+        written_in_the_old_way(d, "- デプロイの起動: マージで自動（push の workflow）\n- デプロイの確かめ: deploy.yml\n", f"- デプロイの起動: {kw['launch']}\n- デプロイの確かめ: {as_file_names(kw.get('deploy', 'deploy'))}\n")
     r = run(repo, "merge", str(d))
     assert r.returncode == 0, out(r)
     (d / "qa.md").write_text("- B1: 満たす\n", encoding="utf-8")

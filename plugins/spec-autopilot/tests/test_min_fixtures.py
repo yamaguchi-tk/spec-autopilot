@@ -179,6 +179,16 @@ def reviewed(root, d, high=0):
     assert r.returncode == 0, out(r)
 
 
+def written_in_the_old_way(d, old, new):
+    """承認・green の後に spec.md の old を new に書き換え、承認した合意の sha を今の spec に合わせる（新しい lint が承認を断る古い書き方で承認済みの spec を模す）。"""
+    sys.path.insert(0, str(PLUGIN / "scripts"))
+    import ruler
+    text = (d / "spec.md").read_text(encoding="utf-8").replace(old, new)
+    (d / "spec.md").write_text(text, encoding="utf-8")
+    sha = ruler.agreement_sha(text)
+    edit_state(d, agreement_sha256=sha, human_agreement_sha256=sha)
+
+
 def green(root, **kw):
     """lock → 実装の commit → 評価 high 0 → CI pass → check が green。spec のディレクトリを返す。"""
     d = locked(root, **kw)
