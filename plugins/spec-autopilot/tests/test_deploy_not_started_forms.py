@@ -97,6 +97,31 @@ def test_a_run_without_updated_at_counts_as_ended_long_ago(qa_repo, tmp_path):
     assert_went_on(qa(qa_repo, d), d, mark, urls[1])
 
 
+@pytest.mark.parametrize("event", ["schedule", "issue_comment"])
+def test_a_run_unrelated_to_the_push_that_just_ended_does_not_restart_the_wait(qa_repo, tmp_path, event):
+    """5 分ごとの schedule がある repo で、待ちが終わらなくなる。"""
+    d, mark, sha = deployed(qa_repo, tmp_path, minutes=600)
+    urls = set_rows(("watch", "completed", "success", sha), ("deploy", "completed", "success", before(qa_repo, 1)))
+    patch(0, updatedAt=ago(2), event=event)
+    assert_went_on(qa(qa_repo, d), d, mark, urls[1])
+
+
+def test_the_wait_for_a_deploy_on_a_tag_names_the_running_one(qa_repo, tmp_path):
+    d, mark, sha = deployed(qa_repo, tmp_path, minutes=30)
+    urls = set_rows(("deploy", "completed", "failure", sha), ("deploy", "in_progress", "", sha), ("deploy", "completed", "success", before(qa_repo, 1)))
+    patch(0, headBranch="v1.0.1")
+    patch(1, headBranch="v1.0.0")
+    waited(qa(qa_repo, d), mark, urls[1])
+
+
+def test_a_remote_not_named_origin_does_not_go_on_without_seeing_later_commits(qa_repo, tmp_path):
+    d, mark, sha = deployed(qa_repo, tmp_path, minutes=30)
+    git(qa_repo, "remote", "add", "github", str(tmp_path / "missing.git"))
+    set_rows(("deploy", "completed", "failure", "f" * 40), ("deploy", "completed", "success", before(qa_repo, 1)))
+    r = qa(qa_repo, d)
+    assert r.returncode == 1 and "git fetch origin" in out(r) and ran(mark) == 0 and NOT_STARTED not in out(r), out(r)
+
+
 def with_origin(root, url):
     git(root, "remote", "add", "origin", url)
 
@@ -149,7 +174,7 @@ def test_a_later_commit_run_costs_two_ancestor_checks_not_three(qa_repo, tmp_pat
     assert sum(1 for x in log.read_text(encoding="utf-8").splitlines() if "merge-base" in x) == 2
 
 
-@pytest.mark.parametrize("verify", ["deploy.yml, smoke.yml", "deploy.yml，smoke.yml", "deploy.yml,smoke.yml", "deploy.yml smoke.yml", "deploy.yml　smoke.yaml", "deploy.yml、smoke.yml smoke2.yml"])
+@pytest.mark.parametrize("verify", ["deploy.yml, smoke.yml", "deploy.yml，smoke.yml", "deploy.yml,smoke.yml", "deploy.yml smoke.yml", "deploy.yml　smoke.yaml", "deploy.yml、smoke.yml smoke2.yml", "deploy.yml・smoke.yml", "deploy.yml/smoke.yml"])
 def test_a_verify_line_separated_by_something_other_than_the_japanese_comma_is_refused(repo, verify):
     assert_told(run(repo, "lint", str(make(repo, text_with(verify=verify)))), VERIFY)
 

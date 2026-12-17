@@ -133,8 +133,8 @@ def deploy_line_errors(text):
     errors = []
     if launch is None or not launch.group(1) or launch.group(1).startswith("なし"):
         errors.append("`## 自走の範囲` の `- デプロイの起動:` が無い・空・「なし」で始まる。「マージ・デプロイ・QA まで」はデプロイを待つので、`- デプロイの起動: マージで自動（push の workflow）` か `手で起動する（workflow_dispatch）` のように書く。デプロイを待たずに確かめられるなら、範囲を「マージまで」にする")
-    if not names or not all(n.endswith((".yml", ".yaml")) and not re.search(r"[,，]|\.ya?ml\s+\S", n) for n in names):
-        errors.append("`## 自走の範囲` の `- デプロイの確かめ:` が空か、`.yml`・`.yaml` で終わらない名前や、`,`・空白で区切った名前を含む。workflow のファイル名（`deploy.yml` など。同じ表示名が 2 つあると読めない）を `、` だけで区切って書く")
+    if not names or not all(n.endswith((".yml", ".yaml")) and not re.search(r"[,，]|\.ya?ml.", n) for n in names):
+        errors.append("`## 自走の範囲` の `- デプロイの確かめ:` が空か、`.yml`・`.yaml` で終わらない名前や、`、` 以外で区切った名前を含む。workflow のファイル名（`deploy.yml` など。同じ表示名が 2 つあると読めない）を `、` だけで区切って書く")
     return errors
 
 
@@ -511,8 +511,8 @@ def deploy_runs(root, name, trunk, *where):
 
 
 def fetch(root):
-    """直しの PR のマージを手元に写す。できなかった理由（できたら空。origin が無ければ写すものも無いので空）を返す。"""
-    if core.git(root, "remote", "get-url", "origin").returncode:
+    """直しの PR のマージを手元に写す。できなかった理由（できたら空。remote が 1 つも無ければ写すものも無いので空）を返す。"""
+    if not core.git(root, "remote").stdout.strip():
         return ""
     try:
         r = subprocess.run(["git", "fetch", "-q", "origin"], cwd=root, capture_output=True, text=True, timeout=120, env={**os.environ, "GIT_TERMINAL_PROMPT": "0"})
@@ -536,8 +536,11 @@ def around_runs(root, name, sha, trunk, with_earlier):
 
 
 def settling(rows):
-    """マージの commit のほかの実行（rows）が、CHAINED_START_SEC より前に終わっていなければ、その実行の URL。updatedAt が無い行は、前に終わったものと扱う。"""
+    """マージの commit のほかの実行（rows）が、CHAINED_START_SEC より前に終わっていなければ、その実行の URL。updatedAt が無い行は、前に終わったものと扱う。
+    push から続く実行だけを見る（schedule などは何度も終わり、待ちが終わらなくなる）。"""
     for r in rows:
+        if r.get("event") not in ("push", "workflow_run"):
+            continue
         try:
             ended = datetime.fromisoformat(r["updatedAt"].replace("Z", "+00:00")).timestamp()
         except (KeyError, AttributeError, ValueError):
@@ -583,11 +586,11 @@ def deploy_state(root, names, merged):
             previous = next((r for r in earlier if r.get("conclusion") != "skipped"), None)
             tagged, why = deploy_runs(root, name, None, "--commit", sha)
             others, why = deploy_runs(root, None, None, "--commit", sha) if previous and not tagged and not why else ([], why)
-            running = next((r for r in others if r.get("status") != "completed"), None)
+            running = next((r for r in tagged or others if r.get("status") != "completed"), None)
             if why:
                 errors.append(f"{name}: {why}")
-            elif any(r.get("status") != "completed" for r in tagged):
-                waiting.append(f"{name} がマージの commit のタグか別のブランチで回っていて、まだ終わっていない: {tagged[0].get('url')}")
+            elif tagged and running:
+                waiting.append(f"{name} がマージの commit のタグか別のブランチで回っていて、まだ終わっていない: {running.get('url')}")
             elif tagged or not previous:
                 failed.append(deploy_failure(name, [], trunk) + (f"。{fetch_note(unfetched)}" if unfetched else ""))
             elif running or settling(others):
