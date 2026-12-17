@@ -284,6 +284,30 @@ def test_r4_a_transcript_location_that_cannot_be_read_is_refused_and_the_place_i
     assert str(directory) in case.refused()
 
 
+def moved(case, *lines, name=None):
+    """作業フォルダを移った会話。Claude Code は記録を別のフォルダへ移し、hook の記録は移る前の場所を指したまま。"""
+    old = case.transcript(*lines, hook_at=T - 100)
+    new = old.parent.parent / "transcripts-of-another-folder" / (name or old.name)
+    new.parent.mkdir()
+    old.rename(new)
+    return old
+
+
+def test_r4_a_transcript_moved_to_another_folder_with_the_session_is_found(case):
+    moved(case, human(T + 1))
+    case.passed()
+
+
+def test_r4_a_moved_transcript_without_a_human_line_after_the_time_is_refused(case):
+    moved(case, human(T - 1), scheduled(T + 60))
+    case.refused()
+
+
+def test_r4_a_transcript_of_another_session_is_not_read(case):
+    old = moved(case, human(T + 1), name="another-session.jsonl")
+    assert str(old) in case.refused()
+
+
 def test_r4_without_the_hook_record_it_is_refused(case):
     (Path(os.environ["SPEC_AUTOPILOT_HOME"]) / "sessions" / f"{SESSION}.prompt.json").unlink(missing_ok=True)
     case.refused()

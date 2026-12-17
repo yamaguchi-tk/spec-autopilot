@@ -42,7 +42,7 @@
 - R1: 会話の記録に、spec.md の最後の変更（approve）か block（resume）の時刻より後の人の発言の行が無いとき（同じ時刻も「無い」とする）、hook が書いた時刻が新しくても、`approve --by human` と `resume` は ERROR で終わり、state.json を変えない。
 - R2: 会話の記録に、その時刻より後の次の行があるとき、hook が書いた時刻によらず（hook の記録は会話の記録の場所を知るためだけに使う。行の `timestamp` は UTC の文字列として読む）、`approve --by human` と `resume` は通る: `origin.kind` が human の発言、作業中に送られた発言（`queued_command` の `origin.kind` が human。時刻は送った時刻）。
 - R3: `origin` が無い行（予約の文、アプリが自動で作る文、headless の入力、会話の要約）、`origin.kind` が human 以外の行、`isMeta` の行、道具の結果、子の agent の行は、人の発言に数えない。
-- R4: 会話の記録の場所が無い・読めないとき、`approve --by human` と `resume` は、読もうとした場所を示す ERROR で終わる。壊れた行は飛ばして、残りの行で判定する。
+- R4: 会話の記録の場所が無い・読めないとき、`approve --by human` と `resume` は、読もうとした場所を示す ERROR で終わる。壊れた行は飛ばして、残りの行で判定する。会話が作業フォルダを移って記録のファイルが移されたときは、移った先の同じ会話の記録（ファイル名が同じもの）を読む。ほかの会話の記録は読まない。
 - R5: `/autopilot` の手順書と README の説明が、新しい見分け方と食い違わない。
 
 ## 物差し

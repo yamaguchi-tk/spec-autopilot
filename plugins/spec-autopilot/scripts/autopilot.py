@@ -141,6 +141,7 @@ def human_error(after, what):
     ask = "人に示して、普通の文で返事をもらってから打つ（スラッシュコマンドだけの返事と headless の入力は人の発言に数えない）"
     if not isinstance(path, str) or not path:
         return f"人の発言の記録が無い（会話の記録の場所が分からない。{f or 'CLAUDE_CODE_SESSION_ID'} の記録に transcript_path が無い）。{ask}"
+    path = core.transcript_at(path)
     try:
         if core.human_spoke_after(path, after):
             return None

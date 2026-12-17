@@ -218,6 +218,12 @@ def human_time(line):
         return None
 
 
+def transcript_at(recorded):
+    """hook が記録した会話の記録の場所。会話が作業フォルダを移ると、Claude Code が記録を別のフォルダへ移すので、無ければ隣のフォルダから同じ名前（会話の ID）のものを探す。"""
+    p = Path(recorded)
+    return p if p.exists() else next(p.parent.parent.glob(f"*/{p.name}"), p)
+
+
 def human_spoke_after(transcript, after):
     """会話の記録（JSONL。数十 MB になりうるので 1 行ずつ読む）に、after より後の人の発言があるか。壊れた行は飛ばす。読めなければ OSError。"""
     with open(transcript, encoding="utf-8", errors="replace") as fh:
