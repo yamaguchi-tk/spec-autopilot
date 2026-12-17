@@ -1,4 +1,4 @@
-# 仕様が頼る外の事実を、承認の前に別の AI が確かめる
+# 仕様が頼る外の事実を、承認か次の PR の lock の前に、別の AI が確かめる
 
 - ADR: docs/adr/2026-12-18-verify-facts-before-approval.md
 
