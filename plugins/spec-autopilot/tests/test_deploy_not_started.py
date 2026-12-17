@@ -1,6 +1,6 @@
 """docs/specs/2026-12-18-deploy-qa-loop の R1・R2。マージで起動しなかったデプロイの workflow は、マージより前の既定のブランチの commit での最新の実行（skipped を除く）で決める。
 成功なら進んで「起動しなかった」と実行の URL を出し、成功以外で終わっていれば rc 1、終わっていなければ rc 3。マージから 10 分たつまでと、マージの commit のほかの実行が終わるまでは rc 3。実行が 1 つも無い workflow は今までどおり rc 1。
-「前の実行」に数えるのは、マージの commit を祖先に持つ commit の実行だけ（別のブランチの commit と、手元に無い commit は数えない）。"""
+「前の実行」に数えるのは、マージの commit の祖先の commit の実行だけ（別のブランチの commit と、手元に無い commit は数えない）。"""
 import json
 import time
 
@@ -27,12 +27,8 @@ def before(root, n):
 
 
 def on_another_branch(root):
-    """マージの commit を祖先に持たない、別のブランチの commit。main の先頭には戻しておく。"""
-    git(root, "switch", "-q", "-c", "other", "HEAD~1")
-    commit(root, {"other.txt": "別のブランチ\n"}, "別のブランチの commit")
-    sha = head(root)
-    git(root, "switch", "-q", "main")
-    return sha
+    """マージの commit を祖先に持たず、main にも無い commit。作業ツリーは動かさない（switch すると、追跡していない qa.md が別のブランチの commit に入って消える）。"""
+    return git(root, "commit-tree", "HEAD~1^{tree}", "-p", "HEAD~1", "-m", "別のブランチの commit")
 
 
 def qa(root, d):
