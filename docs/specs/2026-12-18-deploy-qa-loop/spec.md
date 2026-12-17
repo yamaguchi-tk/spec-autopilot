@@ -44,18 +44,16 @@
 - デプロイの確かめ:
 
 ## 要件
-2 本目の PR の分（B3・B4）。B1・B2 は PR 505 で入った。
-- R1: `/spec` と `/autopilot` で草案を書くとき、マージでデプロイされ、デプロイした環境でしか確かめられない期待する動作があれば、手順は、範囲を「マージ・デプロイ・QA まで」にし、デプロイの 2 行を実際の workflow を見て書き、承認で理由と本番に届くことを示すよう書く。依頼か repo の決まりがマージを人に残すときは、それに従うよう書く。
-- R2: 範囲が「マージ・デプロイ・QA まで」のとき、手順は、デプロイの成功を `qa` で確かめてから QA 役を起動するよう書く（先に動かすと、前の版を確かめる）。
-- R3: QA で落ちた動作があるとき、手順は、直す前にログなどで原因を確かめ、落ちた入力・結果・原因を次の PR の本文に残すことと、同じ動作が続けて落ちたら設計を見直すことを書く。QA 役は、満たさない行に、入力・結果・再現の手順・原因の手がかりを書く。
-- R4: commands・agents の文書の字数は、今の上限（`tests/context-budget.json`）を上げずに収まる。
+3 本目の PR の分（B1・B4 の残り。2 本目の評価で見つかった）。B1・B2 は PR 505、B3・B4 は PR 506 で入った。
+- R1: `qa` は、デプロイの成功の後、今回のマージの後に書かれた `qa.md` が無い（ファイルが無いか、マージより古い）とき、QA のコマンドを回さず、QA 役の起動を次の PR より先に案内して rc 1 にする。phase は merged のまま。
+- R2: 今回のマージの後の `qa.md` があり、満たさない動作が残るときは、今までどおり QA のコマンドを回し、残りの番号と次の PR を案内して rc 1 にする。
+- R3: `commands/autopilot.md` の 5 は、どの範囲でも、QA 役の起動の前に `qa` を打つ順番で書き、上限の字数に収まる。
 
 ## 物差し
-- R1: なし（手順書の文。草案を書かせて確かめる）
-- R2: なし（手順書の文。評価役が読んで確かめる）
-- R3: なし（手順書と評価役の指示の文。評価役が読んで確かめる）
-- R4: `python3 -m pytest plugins/spec-autopilot/tests/test_context_budget.py -q`（前から通る）
-- 守る: plugins/spec-autopilot/tests/test_context_budget.py、plugins/spec-autopilot/tests/context-budget.json、.github/workflows/*
+- R1: `python3 -m pytest plugins/spec-autopilot/tests/test_qa_before_reviewer.py -q -k asks_for_the_reviewer`
+- R2: `python3 -m pytest plugins/spec-autopilot/tests/test_qa_before_reviewer.py -q -k not_satisfied`（前から通る）
+- R3: `python3 -m pytest plugins/spec-autopilot/tests/test_context_budget.py -q`（前から通る）
+- 守る: plugins/spec-autopilot/tests/test_qa_before_reviewer.py、plugins/spec-autopilot/tests/test_context_budget.py、plugins/spec-autopilot/tests/context-budget.json、.github/workflows/*
 - 逃げ道の許可: なし
 
 ## 非目標
@@ -65,7 +63,7 @@
 - 承認済みで進行中の spec の書き方の直し
 
 ## 影響範囲
-- 変える: plugins/spec-autopilot/commands/spec.md の 3、commands/autopilot.md の 1・5（上限 4,000 字に収めるため、6・7 の補足を削る）、agents/autopilot-reviewer.md の QA の節
+- 変える: plugins/spec-autopilot/scripts/autopilot.py（cmd_qa・qa_satisfied）、plugins/spec-autopilot/commands/autopilot.md の 5 の 2
 - 済み（PR 505）: plugins/spec-autopilot/scripts/autopilot.py（デプロイの判定と lint）、templates/spec.md
 - 手本: plugins/spec-autopilot/tests/test_deploy_recovery.py:95-109、0.1 系の `docs/specs/2026-12-10-deploy-not-triggered`
 - 回帰テスト: python3 -m pytest plugins/spec-autopilot/tests/test_deploy_recovery.py plugins/spec-autopilot/tests/test_deploy_recovery_runs.py plugins/spec-autopilot/tests/test_min_qa.py plugins/spec-autopilot/tests/test_min_lint.py plugins/spec-autopilot/tests/test_min_approve.py plugins/spec-autopilot/tests/test_human_work.py plugins/spec-autopilot/tests/test_goal_loop.py plugins/spec-autopilot/tests/test_context_budget.py -q -n auto

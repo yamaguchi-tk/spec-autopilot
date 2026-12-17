@@ -621,13 +621,18 @@ def deploy_failure(name, rows, trunk):
             "マージ済みなら、実行が始まるのを待って打ち直す）")
 
 
+def qa_written(d, merged_at):
+    """QA 役が、今回のマージの後に qa.md を書いたか。"""
+    f = d / "qa.md"
+    return f.is_file() and f.stat().st_mtime > merged_at
+
+
 def qa_satisfied(d, merged_at):
     """qa.md（今回のマージより新しいもの）で、行が全部「満たす」（か「満たす — <結果>」）の B<n> の集合。同じ番号に別の行（満たさない・一部・写し残し）があれば数えない。"""
-    f = d / "qa.md"
-    if not f.is_file() or f.stat().st_mtime <= merged_at:
+    if not qa_written(d, merged_at):
         return set()
     rows = {}
-    for b, rest in QA_MD_LINE.findall(f.read_text(encoding="utf-8")):
+    for b, rest in QA_MD_LINE.findall((d / "qa.md").read_text(encoding="utf-8")):
         rows.setdefault(b, []).append(bool(SATISFIED.fullmatch(rest)))
     return {b for b, oks in rows.items() if all(oks)}
 
@@ -658,7 +663,10 @@ def cmd_qa(a):
         core.update(d, lambda cur: cur.__setitem__("wait", {"kind": "deploy", "sha": core.head_of(root), "at": time.time()}))
         print(f"デプロイを待つ: {'、'.join(waiting)}。終わるのを待って、もう一度 `autopilot.py qa {d}` を打つ")
         return 3
-    if not errors:
+    if not errors and not qa_written(d, s["merged"].get("at") or 0):  # QA のコマンドは書き込みうるので、QA 役の後にだけ回す
+        errors.append(f"今回のマージの後の `{d}/qa.md` が無く、期待する動作 {'・'.join(behaviors)} がまだ QA で確かめられていない。全部できたと見ているなら、QA 役（autopilot-reviewer を QA で）に書かせてから、もう一度 `autopilot.py qa {d}` を打つ（QA のコマンドはその後に回す）。"
+                      f"作り残しがあるなら、次の PR に進む: 残りの要件と受入テストを書いて `autopilot.py lock {d}`")
+    elif not errors:
         for b, cmd in commands:
             code, output = core.execute(cmd, root)
             if code is None:
