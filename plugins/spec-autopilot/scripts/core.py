@@ -12,6 +12,7 @@ import subprocess
 import tempfile
 import time
 from collections import Counter
+from datetime import datetime, timezone
 from pathlib import Path
 
 PLUGIN = Path(__file__).resolve().parents[1]
@@ -191,6 +192,43 @@ def prompt_file(session):
     if not isinstance(session, str) or not SESSION_ID.fullmatch(session):
         return None
     return home() / "sessions" / f"{session}.prompt.json"
+
+
+TIMESTAMP = re.compile(r"(\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d)(\.\d+)?Z")
+
+
+def human_time(line):
+    """会話の記録の 1 行が人の発言（origin.kind が human の user 行か、作業中に送った queued_command）なら、その時刻（UNIX 秒）。違う行・読めない行は None。timestamp は UTC の文字列として読む。"""
+    if not isinstance(line, dict) or line.get("isMeta") or line.get("isSidechain"):
+        return None
+    body = line
+    if line.get("type") == "attachment":
+        body = line.get("attachment")
+        if not isinstance(body, dict) or body.get("type") != "queued_command":
+            return None
+    elif line.get("type") != "user" or not isinstance(line.get("message"), dict):
+        return None
+    origin, stamp = body.get("origin"), body.get("timestamp")
+    if not (isinstance(origin, dict) and origin.get("kind") == "human" and isinstance(stamp, str)):
+        return None
+    m = TIMESTAMP.fullmatch(stamp)
+    try:
+        return datetime.strptime(m.group(1), "%Y-%m-%dT%H:%M:%S").replace(tzinfo=timezone.utc).timestamp() + float(m.group(2) or 0) if m else None
+    except ValueError:
+        return None
+
+
+def human_spoke_after(transcript, after):
+    """会話の記録（JSONL。数十 MB になりうるので 1 行ずつ読む）に、after より後の人の発言があるか。壊れた行は飛ばす。読めなければ OSError。"""
+    with open(transcript, encoding="utf-8", errors="replace") as fh:
+        for raw in fh:
+            try:
+                at = human_time(json.loads(raw))
+            except (ValueError, RecursionError):
+                continue
+            if at is not None and at > after:
+                return True
+    return False
 
 
 ONGOING = ("building", "merged", "blocked")

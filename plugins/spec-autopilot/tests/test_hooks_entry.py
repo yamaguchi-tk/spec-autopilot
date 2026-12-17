@@ -5,7 +5,7 @@ import os
 import subprocess
 import time
 
-from test_min_fixtures import SESSION, USER_PROMPT, PLUGIN, approved, edit_state, make_spec, out, repo, run, spec_text, state, commit, head  # noqa: F401（repo は fixture）
+from test_min_fixtures import SESSION, hook_said, USER_PROMPT, PLUGIN, approved, edit_state, make_spec, out, repo, run, spec_text, state, commit, head  # noqa: F401（repo は fixture）
 import sys
 
 STOP_SH = PLUGIN / "hooks" / "stop.sh"
@@ -55,7 +55,7 @@ def test_stop_sh_stays_silent_in_a_repo_with_no_spec(repo):
 
 
 def prompt_hook(session=SESSION):
-    subprocess.run([sys.executable, str(USER_PROMPT)], input=json.dumps({"session_id": session, "prompt": "進めて"}), capture_output=True, text=True, check=True, env=dict(os.environ))
+    hook_said(None, session=session)
 
 
 def test_approve_by_human_passes_after_user_prompt_hook_recorded_a_later_prompt(repo):

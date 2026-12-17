@@ -9,6 +9,7 @@ import re
 import subprocess
 import sys
 import time
+from datetime import datetime, timezone
 from pathlib import Path
 
 import pytest
@@ -109,11 +110,35 @@ def make_spec(root, text=None, name=NAME, accept=ACCEPT, files=None):
     return d
 
 
-def say(d, offset=2.0, session=SESSION):
-    """人の発言の記録（UserPromptSubmit の記録）を、spec.md の最後の変更から offset 秒後の時刻で書く。"""
-    f = Path(os.environ["SPEC_AUTOPILOT_HOME"]) / "sessions" / f"{session}.prompt.json"
+def stamp_of(at):
+    return datetime.fromtimestamp(at, timezone.utc).strftime("%Y-%m-%dT%H:%M:%S.%f")[:-3] + "Z"
+
+
+def heard(at, session=SESSION):
+    """人の発言を at の時刻で記録する。会話の記録（人の印の付いた 1 行だけの JSONL）を書き、それを指す UserPromptSubmit の記録を書く。"""
+    home = Path(os.environ["SPEC_AUTOPILOT_HOME"])
+    transcript = home / "transcripts" / f"{session}.jsonl"
+    transcript.parent.mkdir(parents=True, exist_ok=True)
+    transcript.write_text(json.dumps({"type": "user", "origin": {"kind": "human"}, "promptSource": "sdk", "message": {"role": "user", "content": "進めて"}, "timestamp": stamp_of(at)}) + "\n", encoding="utf-8")
+    f = home / "sessions" / f"{session}.prompt.json"
     f.parent.mkdir(parents=True, exist_ok=True)
-    f.write_text(json.dumps({"at": os.path.getmtime(d / "spec.md") + offset, "session_id": session}) + "\n", encoding="utf-8")
+    f.write_text(json.dumps({"at": at, "session_id": session, "transcript_path": str(transcript)}) + "\n", encoding="utf-8")
+
+
+def hook_said(root, text="進めて", session=SESSION, human=True):
+    """会話の記録に今の時刻の行（human なら人の印あり、でなければ通知などの印なし）を足し、UserPromptSubmit hook をその記録の場所つきで動かす。"""
+    transcript = Path(os.environ["SPEC_AUTOPILOT_HOME"]) / "transcripts" / f"{session}.jsonl"
+    transcript.parent.mkdir(parents=True, exist_ok=True)
+    line = {"type": "user", "promptSource": "sdk", "message": {"role": "user", "content": text}, "timestamp": stamp_of(time.time())}
+    with transcript.open("a", encoding="utf-8") as fh:
+        fh.write(json.dumps({**line, **({"origin": {"kind": "human"}} if human else {})}) + "\n")
+    payload = json.dumps({"session_id": session, **({"cwd": str(root)} if root else {}), "prompt": text, "transcript_path": str(transcript)})
+    return subprocess.run([sys.executable, str(USER_PROMPT)], input=payload, cwd=root, capture_output=True, text=True, env=dict(os.environ))
+
+
+def say(d, offset=2.0, session=SESSION):
+    """人の発言の記録を、spec.md の最後の変更から offset 秒後の時刻で書く。"""
+    heard(os.path.getmtime(d / "spec.md") + offset, session)
 
 
 def approve(root, d):

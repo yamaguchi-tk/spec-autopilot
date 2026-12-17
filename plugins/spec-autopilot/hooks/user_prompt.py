@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
-"""人の発言の時刻をセッションごとの記録（SPEC_AUTOPILOT_HOME/sessions/<id>.prompt.json）に書く UserPromptSubmit hook。
-`autopilot.py approve --by human` が、この時刻が spec.md の最後の変更より後かを、`resume` が block より後かを見る。記録できないときは何もしない（発言は止めない）。
+"""人の発言の時刻と会話の記録の場所（transcript_path）をセッションごとの記録（SPEC_AUTOPILOT_HOME/sessions/<id>.prompt.json）に書く UserPromptSubmit hook。
+`autopilot.py approve --by human` と `resume` は、この記録の場所の会話の記録を読み、人の印（origin.kind が human）のある発言が spec.md の最後の変更（approve）か block（resume）より後にあるかを見る（この記録の時刻は見ない。判定は会話の記録だけ）。
+記録できないときは何もしない（発言は止めない）。
 承認の後（building・merged・blocked）に、その spec を進めている会話で人が発言したら、runs.jsonl に `prompt` の行も残す（`autopilot.py runs` が、承認の後に人が何回話したかを数える。文の中身は残さない）。
-この hook は agent の報告や終わりの通知が届いたときも動くので、それらは記録しない（記録すると、人が返事をしていないのに承認・再開できる）。
+この hook は agent の報告や終わりの通知が届いたときも動くので、それらは記録しない。予約（CronCreate）の文は、hook への入力に印が無く見分けられないので記録に入りうる（`runs` の数に入る）が、承認・再開は会話の記録の人の印で見るので通らない。
 """
 import contextlib
 import io
