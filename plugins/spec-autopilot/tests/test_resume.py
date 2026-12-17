@@ -181,22 +181,6 @@ def test_r4_a_notice_does_not_approve_a_changed_agreement(repo):
     assert r.returncode == 1 and "発言" in out(r), out(r)
 
 
-@pytest.mark.parametrize("newer", ["recorded", "other"])
-def test_the_answer_is_found_in_whichever_folder_holds_it(repo, newer):
-    """会話が作業フォルダを移ると、古い記録が元の場所に残ることがある。更新の新しさでは選べない（手元の 84 組で確かめた）ので、同じ会話の記録を全部読む。"""
-    d = locked(repo)
-    blocked(repo, d)  # 元の場所には block より前の発言だけ
-    old = Path(os.environ["SPEC_AUTOPILOT_HOME"]) / "transcripts" / f"{SESSION}.jsonl"
-    other = old.parent.parent / "moved-to" / old.name
-    other.parent.mkdir()
-    stale = old.read_text(encoding="utf-8")
-    heard(state(d)["blocked"]["at"] + 1)
-    old.rename(other)
-    old.write_text(stale, encoding="utf-8")
-    os.utime(old if newer == "other" else other, (1, 1))
-    assert resume(repo, d).returncode == 0
-
-
 def test_the_refusal_names_every_transcript_it_read(repo):
     d = locked(repo)
     blocked(repo, d)

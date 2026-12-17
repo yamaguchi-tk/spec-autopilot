@@ -198,19 +198,31 @@ def prompt_file(session):
 TIMESTAMP = re.compile(r"(\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d)(\.\d+)?Z")
 
 
+TAGGED = re.compile(r"<([a-z][\w-]*)>.*?</\1>", re.S)
+
+
+def has_words(content):
+    """発言の本文（文字列か、部品の list）に、コマンドやアプリが付けた `<タグ>…</タグ>` を除いても文が残るか。スラッシュコマンドと `!` のコマンドの行にも人の印が付くので、印だけでは決めない。コマンドに添えた文は残す。"""
+    parts = [content] if isinstance(content, str) else [p.get("text") for p in content if isinstance(p, dict)] if isinstance(content, list) else []
+    text = "\n".join(p for p in parts if isinstance(p, str))
+    return bool(re.search(r"\w", TAGGED.sub("", re.sub(r"</?command-args>", "", text))))
+
+
 def human_time(line):
-    """会話の記録の 1 行が人の発言（origin.kind が human の user 行か、作業中に送った queued_command）なら、その時刻（UNIX 秒）。違う行・読めない行は None。timestamp は UTC の文字列として読む。"""
-    if not isinstance(line, dict) or line.get("isMeta") or line.get("isSidechain"):
+    """会話の記録の 1 行が人の書いた文（origin.kind が human の user 行か、作業中に送った queued_command）なら、その時刻（UNIX 秒）。違う行・読めない行は None。timestamp は UTC の文字列として読む。"""
+    if not isinstance(line, dict) or line.get("isMeta") or line.get("isSidechain") or line.get("isCompactSummary"):
         return None
-    body = line
     if line.get("type") == "attachment":
         body = line.get("attachment")
         if not isinstance(body, dict) or body.get("type") != "queued_command":
             return None
-    elif line.get("type") != "user" or not isinstance(line.get("message"), dict):
+        content = body.get("prompt")
+    elif line.get("type") == "user" and isinstance(line.get("message"), dict):
+        body, content = line, line["message"].get("content")
+    else:
         return None
     origin, stamp = body.get("origin"), body.get("timestamp")
-    if not (isinstance(origin, dict) and origin.get("kind") == "human" and isinstance(stamp, str)):
+    if not (isinstance(origin, dict) and origin.get("kind") == "human" and isinstance(stamp, str) and has_words(content)):
         return None
     m = TIMESTAMP.fullmatch(stamp)
     try:

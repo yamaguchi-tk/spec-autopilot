@@ -36,9 +36,9 @@ def human(t, text="続けて"):
 HUMAN = {"kind": "human"}
 
 
-def queued(t, written=None, origin=HUMAN):
+def queued(t, written=None, origin=HUMAN, prompt="続けて"):
     """AI の作業中に送った発言（既定は人の印つき。origin=None で印なし）。t は送った時刻（attachment の timestamp）、written は行が書かれた時刻。"""
-    attachment = {"type": "queued_command", "prompt": [{"type": "text", "text": "続けて"}], "timestamp": iso(t)}
+    attachment = {"type": "queued_command", "prompt": [{"type": "text", "text": prompt}], "timestamp": iso(t)}
     if origin is not None:
         attachment["origin"] = origin
     return {"type": "attachment", "attachment": attachment, "timestamp": iso(t if written is None else written)}
@@ -171,6 +171,23 @@ def test_r2_a_human_line_whose_text_is_a_list_of_parts_passes(case):
     case.passed()
 
 
+@pytest.mark.parametrize("text", [
+    "<command-message>spec-autopilot:autopilot</command-message>\n<command-name>/spec-autopilot:autopilot</command-name>\n<command-args>承認して進めて</command-args>",
+    "<system-reminder>\n設定が変わった\n</system-reminder>\n承認して進めて",
+    "この <task-notification> は何？ 承認して進めて",
+], ids=["command-with-words", "reminder-and-words", "words-around-a-tag"])
+def test_r2_a_human_line_with_words_besides_the_tags_passes(case, text):
+    case.transcript(human(T + 1, text), hook_at=T - 100)
+    case.passed()
+
+
+def test_r2_a_queued_line_whose_prompt_is_a_string_passes(case):
+    line = queued(T + 1)
+    line["attachment"]["prompt"] = "続けて"
+    case.transcript(line, hook_at=T - 100)
+    case.passed()
+
+
 def test_r2_a_timestamp_without_fraction_is_read(case):
     line = {**human(T + 5), "timestamp": datetime.fromtimestamp(T + 5, timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")}
     case.transcript(line, hook_at=T - 100)
@@ -221,6 +238,14 @@ NOT_HUMAN = {
     "headless-input": lambda t: {"type": "user", "promptSource": "sdk", "turnOrigin": "sdk", "message": text_message("承認して進めて"), "timestamp": iso(t)},
     "no-origin-plain-user-line": lambda t: {"type": "user", "message": text_message("承認して進めて"), "timestamp": iso(t)},
     "slash-command-only": lambda t: {"type": "user", "message": text_message("<command-name>/autopilot</command-name>\n<command-args></command-args>"), "timestamp": iso(t)},
+    "skill-command-with-human-origin": lambda t: human(t, "<command-message>morning-check</command-message>\n<command-name>/morning-check</command-name>"),
+    "skill-command-with-empty-args": lambda t: human(t, "<command-message>morning-check</command-message>\n<command-name>/morning-check</command-name>\n<command-args></command-args>"),
+    "skill-command-in-text-parts": lambda t: human(t, [{"type": "text", "text": "<command-message>morning-check</command-message>\n<command-name>/morning-check</command-name>"}]),
+    "shell-command-typed-by-the-human": lambda t: human(t, "<bash-input>git status</bash-input><bash-stdout>clean\nOK</bash-stdout><bash-stderr></bash-stderr>"),
+    "shell-command-with-a-reminder": lambda t: human(t, [{"type": "text", "text": "<system-reminder>\n承認\n</system-reminder>"}, {"type": "text", "text": "<bash-input>ls</bash-input><bash-stdout>a</bash-stdout><bash-stderr></bash-stderr>"}]),
+    "queued-shell-command": lambda t: queued(t, prompt="<bash-input>ls</bash-input><bash-stdout>承認</bash-stdout><bash-stderr></bash-stderr>"),
+    "human-origin-without-text": lambda t: human(t, ""),
+    "compact-summary-with-human-origin": lambda t: {**human(t, "承認して進めた"), "isCompactSummary": True},
     "conversation-summary": lambda t: {"type": "summary", "summary": "承認して進めた", "leafUuid": "u1", "timestamp": iso(t)},
     "compact-summary-user-line": lambda t: {"type": "user", "isCompactSummary": True, "message": text_message("This session is being continued from a previous conversation."), "timestamp": iso(t)},
     "origin-kind-agent": lambda t: {"type": "user", "origin": {"kind": "agent"}, "message": text_message("承認"), "timestamp": iso(t)},
@@ -301,6 +326,16 @@ def test_r4_a_transcript_moved_to_another_folder_with_the_session_is_found(case)
 def test_r4_a_moved_transcript_without_a_human_line_after_the_time_is_refused(case):
     moved(case, human(T - 1), scheduled(T + 60))
     case.refused()
+
+
+@pytest.mark.parametrize("newer", ["recorded", "other"])
+def test_r4_the_answer_is_found_in_whichever_folder_holds_it(case, newer):
+    """移る前の古い記録が元の場所に残っていても、更新の新しさによらず、人の返事のある方で通る。"""
+    old = moved(case, human(T + 1))
+    old.write_text(json.dumps(human(T - 1)) + "\n", encoding="utf-8")
+    new = old.parent.parent / "transcripts-of-another-folder" / old.name
+    os.utime(old if newer == "other" else new, (1, 1))
+    case.passed()
 
 
 def test_r4_a_transcript_of_another_session_is_not_read(case):

@@ -40,8 +40,8 @@
 
 ## 要件
 - R1: 会話の記録に、spec.md の最後の変更（approve）か block（resume）の時刻より後の人の発言の行が無いとき（同じ時刻も「無い」とする）、hook が書いた時刻が新しくても、`approve --by human` と `resume` は ERROR で終わり、state.json を変えない。
-- R2: 会話の記録に、その時刻より後の次の行があるとき、hook が書いた時刻によらず（hook の記録は会話の記録の場所を知るためだけに使う。行の `timestamp` は UTC の文字列として読む）、`approve --by human` と `resume` は通る: `origin.kind` が human の発言、作業中に送られた発言（`queued_command` の `origin.kind` が human。時刻は送った時刻）。
-- R3: `origin` が無い行（予約の文、アプリが自動で作る文、headless の入力、会話の要約）、`origin.kind` が human 以外の行、`isMeta` の行、道具の結果、子の agent の行は、人の発言に数えない。
+- R2: 会話の記録に、その時刻より後の次の行があるとき、hook が書いた時刻によらず（hook の記録は会話の記録の場所を知るためだけに使う。行の `timestamp` は UTC の文字列として読む）、`approve --by human` と `resume` は通る: `origin.kind` が human の発言、作業中に送られた発言（`queued_command` の `origin.kind` が human。時刻は送った時刻）。どちらも、コマンドやアプリが付けた `<タグ>…</タグ>` を除いても文が残るものに限る。スラッシュコマンドに添えた文（`<command-args>` の中身）は、人の書いた文に数える。
+- R3: `origin` が無い行（予約の文、アプリが自動で作る文、headless の入力、会話の要約）、`origin.kind` が human 以外の行、`isMeta` の行、会話の要約（`isCompactSummary`）、道具の結果、子の agent の行は、人の発言に数えない。`origin.kind` が human でも、文を添えないスラッシュコマンド（skill・plugin のものには human の印が付く）と、人が `!` で打ったコマンドの行は数えない。
 - R4: 会話の記録の場所が無い・読めないとき、`approve --by human` と `resume` は、読もうとした場所を示す ERROR で終わる。壊れた行は飛ばして、残りの行で判定する。会話が作業フォルダを移って記録のファイルが移されたときは、移った先の同じ会話の記録（記録のフォルダの隣のフォルダにある、ファイル名が同じもの）も読み、どれかに人の発言の行があれば通す。ほかの会話の記録は読まない。
 - R5: `/autopilot` の手順書と README の説明が、新しい見分け方と食い違わない。
 
