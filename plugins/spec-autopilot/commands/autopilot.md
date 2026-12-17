@@ -13,7 +13,7 @@ argument-hint: <やりたいこと>
 
 ## 1. spec を作る
 
-依頼に合意の節の中身がそろっていなければ、先に `/spec` の壁打ちをする。`docs/specs/<YYYY-MM-DD>-<slug>/spec.md` を `templates/spec.md` から作り、`CLI lint <dir>` が通るまで直す。state.json・advisor.md・qa.md は spec のディレクトリに置き、git に入れない（commit しない）。
+先に `/spec` の 0 の条件で spec が要るかを見る。要らない簡易な依頼は、手順を示して自走する（この先は使わない）。要るのに合意の節の中身がそろっていなければ、`/spec` の壁打ちをする。`docs/specs/<YYYY-MM-DD>-<slug>/spec.md` を `templates/spec.md` から作り、`CLI lint <dir>` が通るまで直す。state.json・advisor.md・qa.md は spec のディレクトリに置き、git に入れない（commit しない）。
 
 ## 2. 承認
 
@@ -25,12 +25,12 @@ argument-hint: <やりたいこと>
 
 ## 3. 受入テストと実装
 
-autopilot-implementer に、「## 物差し」のコマンドが回すテストだけを書かせて commit させ（実装は書かせない）、実装の前に落ちることを確かめて `CLI lock <dir>`。その後、実装を任せる（spec のディレクトリと範囲を渡す。model は渡さない）。lock の後、守るファイルと skip・`# noqa` などの逃げ道は変えられない。受入テストを直すときは、前の lock からの差分をファイルに書いて fable-advisor に渡し（要件・期待する動作を緩めていないかを見る）、`承認: 可` の後に `CLI lock <dir>` を打ち直す。`承認: 不可` なら、所見に沿って受入テストを直して見せ直す（回数の上限は無い。人に戻るのは 6 のときだけ）。前の所見が解消しているかを確かめるのは fable-advisor。
+autopilot-implementer に、「## 物差し」のコマンドが回すテストだけを書かせて commit させ（実装は書かせない）、実装の前に落ちることを確かめて `CLI lock <dir>`。その後、実装を任せる（spec のディレクトリと範囲を渡す。model は渡さない）。lock の後、守るファイルと skip・`# noqa` などの逃げ道は変えられない。受入テストを直すときは、前の lock からの差分をファイルに書いて fable-advisor に渡し（要件・期待する動作を緩めていないかを見る）、`承認: 可` の後に `CLI lock <dir>` を打ち直す。`承認: 不可` なら、所見に沿って受入テストを直して見せ直す（回数の上限は無い。人に戻るのは 6 のときだけ）。
 
 ## 4. 評価・PR・check
 
 1. 実装が commit されたら push して PR を出す。本文に、AI が決めた設計とその理由を書く
-2. autopilot-reviewer を 1 回起動し、最後の行の `high: <件数>` を `CLI review <dir> --high <件数>` に渡す。high があれば実装役に直させて再評価する。同じ PR で high が 2 回になっても blocked にはならず、check も fable-advisor の可を求めない（最後の commit への high 0 の記録で足りる）。同じ原因の high が続くなら、直し方ではなく設計を変える。直し方に迷うときは fable-advisor に相談する
+2. autopilot-reviewer を 1 回起動し、最後の行の `high: <件数>` を `CLI review <dir> --high <件数>` に渡す。high があれば実装役に直させて再評価する。high が何回出ても blocked にはならず、check は最後の commit への high 0 の記録だけを見る。同じ原因の high が続くなら、直し方ではなく設計を変える。直し方に迷うときは fable-advisor に相談する
 3. `CLI check <dir>`。ERROR は要件の番号かパスが出るので、直して commit し、評価と check を回し直す。CI が pending なら rc 3 で終わるので、`gh pr checks --watch` で待って打ち直す
 4. 通ったら、範囲が「マージまで」か「マージ・デプロイ・QA まで」なら `CLI merge <dir>`。「PR まで」なら PR を示して終わる
 
