@@ -9,7 +9,7 @@ import time
 
 import pytest
 
-from test_goal_loop import (ACCEPT_3, advisor, bump, finish, goal_spec, merge_main, merged_goal, merged_qa, on_main, put_spec, raw_state, rewrite,
+from test_goal_loop import (ACCEPT_3, DEPLOY_AREA, LAUNCH_NONE, deploy_repo, set_runs, advisor, bump, finish, goal_spec, merge_main, merged_goal, merged_qa, on_main, put_spec, raw_state, rewrite,
                             write_next_pr, write_qa)
 from test_min_fixtures import GIT, PLUGIN, approved, commit, edit_state, git, locked, out, repo, reviewed, run, say, state
 
@@ -145,12 +145,14 @@ def test_mid2_lock_names_a_requirement_added_after_approval_without_a_ruler_row(
 
 def merged_then_agreement_changed(repo, tmp_path):
     d, mark = merged_qa(repo, tmp_path)
-    rewrite(d, lambda t: bump(t, "目的"))
+    rewrite(d, lambda t: bump(t, "目的").replace(LAUNCH_NONE, DEPLOY_AREA))  # 新しい合意の承認は、デプロイを待つ書き方を求める
+    set_runs(("deploy", "completed", "success"))
     say(d)
     return d, mark
 
 
-def test_mid3_human_reapproval_after_the_merge_keeps_merged_and_qa_still_runs(repo, tmp_path):
+def test_mid3_human_reapproval_after_the_merge_keeps_merged_and_qa_still_runs(deploy_repo, tmp_path):
+    repo = deploy_repo
     d, mark = merged_then_agreement_changed(repo, tmp_path)
     assert run(repo, "approve", str(d), "--by", "human").returncode == 0
     assert state(d)["phase"] == "merged"

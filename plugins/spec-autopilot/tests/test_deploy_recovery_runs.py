@@ -130,6 +130,6 @@ def test_a_default_branch_that_cannot_be_read_stops_qa(qa_repo, tmp_path, file, 
 
 
 def test_the_command_in_the_message_quotes_a_workflow_name_with_a_space(qa_repo, tmp_path):
-    d, mark, sha = deployed(qa_repo, tmp_path, minutes=11, deploy="Deploy Prod")
+    d, mark, sha = deployed(qa_repo, tmp_path, minutes=11, deploy="Deploy Prod.yml")
     runs_of()
-    assert "gh run list --workflow 'Deploy Prod'" in out(qa(qa_repo, d))
+    assert "gh run list --workflow 'Deploy Prod.yml'" in out(qa(qa_repo, d))

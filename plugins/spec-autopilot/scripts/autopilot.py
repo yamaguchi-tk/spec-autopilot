@@ -1,13 +1,13 @@
 #!/usr/bin/env python3
 """spec-autopilot 0.2.0 の機械。合意の節（要点・目的・課題・期待する動作・QA 方法・先に決めること・自走の範囲）の承認 → 受入テストの lock → 実装 → 評価 → check → マージ → QA。期待する動作が全部 QA で確かめられるまで、次の PR を続ける。出口は check（決定論）が決める。
 
-  autopilot.py lint <dir>                         spec.md の節・番号（D・B）・人の作業の行の検査。通ると要点と自走の範囲を表示
+  autopilot.py lint <dir>                         spec.md の節・番号（D・B）・人の作業の行と、「マージ・デプロイ・QA まで」のデプロイの 2 行（起動は待つ書き方、確かめは workflow のファイル名）の検査。通ると要点と自走の範囲を表示
   autopilot.py approve <dir> --by human|--by-advisor   承認と合意の節の sha を state.json に記録。人が承認した合意の節の変更は --by human だけ
   autopilot.py lock <dir>                         受入テストが HEAD で落ちることを確かめ、守るファイルとコマンドを記録。lock の打ち直しは advisor の可が要る（不可なら所見に沿って直して見せ直す）。merged の spec に打つと次の PR が始まる
   autopilot.py check <dir>                        受入テスト・守るファイル・逃げ道・評価・CI を見て、全部満たせば HEAD の green を記録（範囲が「PR まで」なら done も）
   autopilot.py review <dir> --high <件数>         評価役の 1 回の結果を記録。同じ PR で high が 2 回以上になったら、設計を変えることと fable-advisor への相談を案内する
   autopilot.py merge <dir>                        範囲が「マージまで」か「マージ・デプロイ・QA まで」で、今の HEAD の green があればマージして phase を merged にする
-  autopilot.py qa <dir>                           マージの後、期待する動作の全部に qa.md の `- B<n>: 満たす` を求め、全部満たせば done を記録（「マージ・デプロイ・QA まで」はデプロイの workflow を先に待つ）
+  autopilot.py qa <dir>                           マージの後、期待する動作の全部に qa.md の `- B<n>: 満たす` を求め、全部満たせば done を記録（「マージ・デプロイ・QA まで」はデプロイの workflow を先に待つ。マージで起動しなかった workflow は、マージより前の最新の実行が成功なら進む）
   autopilot.py block <dir> --reason <理由>        人に戻す
   autopilot.py resume <dir>                       block の後に人の返事があり、合意の節が同じなら、承認し直さずに block の前の段階へ戻す（承認・lock・評価・check の記録を残す）
   autopilot.py runs [--first N]                   runs.jsonl から最初の N 本（既定 5）の分数・予算超え・人に戻した回数と理由（block）・承認の後の人の発言の数を出す（dir は取らない）
@@ -120,9 +120,25 @@ def human_work_errors(text):
     return ["`## 自走の範囲` に `- 人の作業: <人にしかできない作業と許可>` か `- 人の作業: なし（<理由>）` の行が無いか、中身か理由が空。QA の入口・ログイン・権限を試してから書く"]
 
 
+def deploy_line_errors(text):
+    """範囲が「マージ・デプロイ・QA まで」の spec の、デプロイの 2 行の ERROR。lint と、新しい合意を承認する approve だけが見る（human_work_errors と同じ）。
+    起動が「なし」だと失敗したデプロイを見ずに QA が回り、表示名は同じ名前の workflow が 2 つあると読めない。"""
+    if scope_of(text) != QA_SCOPE:
+        return []
+    area = core.section(text, "自走の範囲") or ""
+    launch, verify = LAUNCH_LINE.search(area), VERIFY_LINE.search(area)
+    names = [n.strip() for n in verify.group(1).split("、") if n.strip()] if verify else []
+    errors = []
+    if launch is None or not launch.group(1) or launch.group(1).startswith("なし"):
+        errors.append("`## 自走の範囲` の `- デプロイの起動:` が無い・空・「なし」で始まる。「マージ・デプロイ・QA まで」はデプロイを待つので、`- デプロイの起動: マージで自動（push の workflow）` か `手で起動する（workflow_dispatch）` のように書く。デプロイを待たずに確かめられるなら、範囲を「マージまで」にする")
+    if not names or not all(n.endswith((".yml", ".yaml")) for n in names):
+        errors.append("`## 自走の範囲` の `- デプロイの確かめ:` が空か、`.yml`・`.yaml` で終わらない名前を含む。workflow のファイル名（`deploy.yml` など。同じ表示名が 2 つあると読めない）を `、` で区切って書く")
+    return errors
+
+
 def cmd_lint(a):
     text = read_spec(a.dir)
-    errors = lint_errors(text) + human_work_errors(text)
+    errors = lint_errors(text) + human_work_errors(text) + deploy_line_errors(text)
     if errors:
         return fail(errors)
     print("OK: spec.md の節と物差しの行がそろっている")
@@ -176,7 +192,7 @@ def cmd_approve(a):
     text = read_spec(d)
     errors = lint_errors(text)
     if core.load_state(d).get("agreement_sha256") != ruler.agreement_sha(text):  # 前の版で承認した合意のままの承認し直しには求めない
-        errors += human_work_errors(text)
+        errors += human_work_errors(text) + deploy_line_errors(text)
     if not errors and not (a.by or a.by_advisor):
         errors = ["承認は `--by human`（人の発言の後）か `--by-advisor`（advisor.md の `承認: 可`）で打つ"]
     if not errors:
@@ -481,9 +497,9 @@ def gh_read(root, *args):
 
 
 def deploy_runs(root, name, trunk, *where):
-    """既定のブランチで回った workflow の実行の一覧（新しい順）。(行の一覧, ERROR の理由)。
+    """既定のブランチで回った workflow（name が None なら全部）の実行の一覧（新しい順）。(行の一覧, ERROR の理由)。
     commit だけで選ぶと、マージした PR の先頭や、マージの commit から切ったブランチで回ったテストの成功を、デプロイの成功と数える。fork の main からの PR も --branch を通るので、PR の実行は別に除く。"""
-    text, why = gh_read(root, "run", "list", "--workflow", name, "--branch", trunk, *where, "--json", "workflowName,status,conclusion,url,headSha,event", "--limit", "100")
+    text, why = gh_read(root, "run", "list", *(["--workflow", name] if name else []), "--branch", trunk, *where, "--json", "workflowName,status,conclusion,url,headSha,event", "--limit", "100")
     if why:
         return [], why
     try:
@@ -502,15 +518,16 @@ def fetch(root):
     return why
 
 
-def newer_runs(root, name, sha, trunk):
-    """sha を含み既定のブランチにある、sha より新しい commit の実行。"""
+def around_runs(root, name, sha, trunk):
+    """既定のブランチでの workflow の実行のうち、sha を含み sha より新しい commit のものと、sha の祖先の commit のもの（どちらも新しい順）。(新しい方, 古い方, ERROR の理由)。"""
     rows, why = deploy_runs(root, name, trunk)
     remote = f"refs/remotes/origin/{trunk}"
     ref = remote if ruler.has_commit(root, remote) else f"refs/heads/{trunk}"
 
     def within(a, b):
         return core.git(root, "merge-base", "--is-ancestor", a, b).returncode == 0
-    return [r for r in rows if r.get("headSha") not in (None, sha) and within(sha, r["headSha"]) and within(r["headSha"], ref)], why
+    rows = [r for r in rows if r.get("headSha") not in (None, sha)]
+    return [r for r in rows if within(sha, r["headSha"]) and within(r["headSha"], ref)], [r for r in rows if within(r["headSha"], sha)], why
 
 
 def succeeded(rows):
@@ -532,9 +549,10 @@ def deploy_state(root, names, merged):
         rows, why = deploy_runs(root, name, trunk, "--commit", sha)
         if not why and succeeded(rows):
             continue
+        earlier = []
         if not why:
             unfetched = fetch(root) if unfetched is None else unfetched
-            later, why = newer_runs(root, name, sha, trunk)
+            later, earlier, why = around_runs(root, name, sha, trunk)
             rows = later + rows
         if why:
             errors.append(f"{name}: {why}")
@@ -542,6 +560,16 @@ def deploy_state(root, names, merged):
             newer.append(f"{name} は、マージの commit を含む {good['headSha'][:8]} で成功した: {good.get('url')}")
         elif any(r.get("status") != "completed" for r in rows) or not rows and time.time() - (merged.get("at") or 0) <= DEPLOY_START_SEC:
             waiting.append(name)
+        elif not rows and (previous := next((r for r in earlier if r.get("conclusion") != "skipped"), None)):
+            others, why = deploy_runs(root, None, trunk, "--commit", sha)  # マージの commit のほかの実行が終わるまで待つ
+            if why:
+                errors.append(f"{name}: {why}")
+            elif any(r.get("status") != "completed" for r in others) or previous.get("status") != "completed":
+                waiting.append(name)
+            elif previous.get("conclusion") == "success":
+                newer.append(f"{name} は起動しなかった。前の実行が成功: {previous.get('url')}")
+            else:
+                failed.append(f"デプロイの workflow {name} はマージで起動せず、前の実行 {previous['headSha'][:8]} が {previous.get('conclusion')} で終わった: {previous.get('url')}（直しの PR を既定のブランチへマージし、そのデプロイが成功してから qa を打ち直す）")
         else:
             failed.append(deploy_failure(name, rows, trunk) + (f"。`git fetch origin` ができず、直しのマージを確かめられていない: {unfetched}" if unfetched else ""))
     return errors, failed, waiting, newer

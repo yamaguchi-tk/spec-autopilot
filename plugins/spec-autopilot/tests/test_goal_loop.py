@@ -14,14 +14,14 @@ from pathlib import Path
 
 import pytest
 
-from test_min_fixtures import NAME, PLUGIN, SESSION, approve, approved, commit, edit_state, gh_log, git, green, head, implemented, locked, make_spec, out, repo, reviewed, run, runs, say, state
+from test_min_fixtures import NAME, PLUGIN, SESSION, approve, approved, commit, edit_state, gh_log, git, green, head, implemented, locked, make_spec, out, repo, reviewed, run, runs, say, state, written_in_the_old_way
 
 SCOPE_PR = "PR まで"
 SCOPE_MERGE = "マージまで"
 SCOPE_QA = "マージ・デプロイ・QA まで"
 AGREEMENT = ("要点", "目的", "課題", "期待する動作", "QA 方法", "先に決めること", "自走の範囲")
 LAUNCH_NONE = "- デプロイの起動: なし（マージした commit で QA）\n"
-DEPLOY_AREA = "- デプロイの起動: マージで自動（push の workflow）\n- デプロイの確かめ: deploy\n"
+DEPLOY_AREA = "- デプロイの起動: マージで自動（push の workflow）\n- デプロイの確かめ: deploy.yml\n"
 REL = f"docs/specs/{NAME}/spec.md"
 FAIL_WITHOUT = "import pathlib, sys\nif not pathlib.Path('{}').exists():\n    print('missing {}')\n    sys.exit(1)\n"
 ACCEPT_2 = FAIL_WITHOUT.format("impl2.py", "impl2.py")
@@ -65,7 +65,7 @@ if args[:2] == ["run", "list"]:
     rows = json.loads(read("runs.json", "[]"))
     for key, field in (("--commit", "headSha"), ("--workflow", "workflowName")):
         if opt(key) is not None:
-            rows = [r for r in rows if r[field] == opt(key)]
+            rows = [r for r in rows if r[field] == opt(key).removesuffix(".yml").removesuffix(".yaml")]  # workflow はファイル名でも引ける
     print(json.dumps(rows))
     sys.exit(0)
 sys.exit(0)
@@ -155,7 +155,11 @@ def ran(mark):
 
 def merged_goal(repo, **kw):
     """green → merge。範囲は kw（既定は「マージまで」）。spec のディレクトリを返す。"""
-    d = green(repo, text=goal_spec(**kw), files=QA_FILES)
+    area = kw.get("area", "")
+    old = LAUNCH_NONE in area  # 新しい lint は「なし」の起動を承認しないので、承認と green の後に書き換える
+    d = green(repo, text=goal_spec(**(kw | {"area": area.replace(LAUNCH_NONE, DEPLOY_AREA)} if old else kw)), files=QA_FILES)
+    if old:
+        written_in_the_old_way(d, DEPLOY_AREA, LAUNCH_NONE)
     r = run(repo, "merge", str(d))
     assert r.returncode == 0, out(r)
     return d
@@ -594,7 +598,7 @@ def test_r7_merge_scope_check_and_merge_do_not_record_done_and_merge_sets_merged
 
 
 def test_r7_qa_scope_merge_sets_merged_and_records_no_done(repo):
-    d = green(repo, text=goal_spec(scope=SCOPE_QA, area=LAUNCH_NONE))
+    d = green(repo, text=goal_spec(scope=SCOPE_QA, area=DEPLOY_AREA))
     r = run(repo, "merge", str(d))
     assert r.returncode == 0, out(r)
     assert state(d)["phase"] == "merged"
