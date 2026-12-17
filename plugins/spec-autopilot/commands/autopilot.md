@@ -32,7 +32,7 @@ autopilot-implementer に、「## 物差し」のコマンドが回すテスト�
 1. 実装が commit されたら push して PR を出す。本文に、AI が決めた設計とその理由を書く
 2. autopilot-reviewer を 1 回起動し、最後の行の `high: <件数>` を `CLI review <dir> --high <件数>` に渡す。high があれば実装役に直させて再評価する。high が何回出ても blocked にはならず、check は最後の commit への high 0 の記録だけを見る。同じ原因の high が続くなら、直し方ではなく設計を変える。high が 2 回出て直し方に迷うときは fable-advisor に相談する
 3. `CLI check <dir>`。ERROR は直して commit し、評価と check を回し直す。CI が pending なら rc 3 なので、`gh pr checks --watch` で待って打ち直す
-4. 通ったら、範囲が「マージまで」か「マージ・デプロイ・QA まで」なら `CLI merge <dir>`。「PR まで」なら PR を示す
+4. 通ったら、範囲が「マージまで」か「マージ・デプロイ・QA まで」なら `CLI merge <dir>`。「PR まで」なら PR を示して終わる
 
 ## 5. マージの後
 
