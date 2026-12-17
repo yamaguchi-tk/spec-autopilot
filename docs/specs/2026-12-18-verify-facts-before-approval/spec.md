@@ -26,7 +26,7 @@
 
 ## 先に決めること
 - D1: 新しい agent は作らず、今ある評価役（autopilot-reviewer）の 3 つ目の役にする
-- D2: 起動するのは外の事実に頼る要件があるときだけで、承認の前に 1 回と、次の PR の要件を書くたびに lock の前に 1 回（影響が大きい: 費用。1 回 4〜22 分）。この repo の過去の間違い 2 件は、3 本目と 4 本目の PR の要件で入ったので、承認の前だけでは足りない。直した後の再確認は求めない
+- D2: 起動するのは外の事実に頼る要件があるときだけで、承認の前に 1 回と、次の PR の要件を書くたびに lock の前に 1 回（影響が大きい: 費用。1 回 4〜22 分）。この repo の過去の間違い 2 件のうち 1 件（人の発言の見分け）は、4 本目の PR の要件で初めて入ったので、承認の前だけでは足りない。直した後の再確認は求めない
 - D3: 確かめた記録が無くても、承認の命令は止めない（影響が大きい: 使い勝手。止まる回数を増やさない）
 - D4: 外の事実に頼るかは main が決める。気づかなければ起動されないことは、限界として受け入れる（影響が大きい: 使い勝手。機械で見分ける方法が無い）
 - D5: 実物の例は spec.md の影響範囲に置き、commit される（後から直しにくい: 公開 repo では外に出る）。値は伏せ、形と項目名だけを残す
@@ -57,8 +57,8 @@
 - 確かめた記録の機械の検査
 
 ## 影響範囲
-- 変える: plugins/spec-autopilot/agents/autopilot-reviewer.md（今 1,770 字・上限 4,000 字。description と、約 600 字の節を 1 つ足す。commands・agents・references の合計は、足した後で 13,627 字・上限 16,000 字）
-- 変える: plugins/spec-autopilot/commands/autopilot.md（今 4,000 字で、上限と同じ。「2. 承認」に約 200 字の 1 項と、「5.」の 3 に、次の PR の要件でも同じ確認を通すことを足す。削るのは、この文書のほかの行か agents/fable-advisor.md の出力の節と重なる次の所で、判定は変えない: 「流れ」の「期待する動作が全部 QA で確かめられるまで、次の PR へ進む」〔説明文と「5.」の 3 にある〕、「2.」の 2 つの不可が何を指すかの説明〔fable-advisor.md の出力の節にある〕、「2.」の「fable-advisor を使えず」「同じ役を」「ふだんは model を渡さない」〔失敗したときだけ渡す、と同じ〕、「6.」の「fable-advisor の `承認: 不可` だけでは戻らない」〔「2.」と「3.」に、直して見せ直すとある〕、「2.」の「要件・物差し・影響範囲は承認の後に直してよい」〔「流れ」の、残りは AI が PR ごとに書き換える、と同じ。その括弧に「影響範囲」を足す〕）
+- 変える: plugins/spec-autopilot/agents/autopilot-reviewer.md（今 1,770 字・上限 4,000 字。description と、約 600 字の節を 1 つ足す。commands・agents・references の合計は、足した後で 13,652 字・上限 16,000 字）
+- 変える: plugins/spec-autopilot/commands/autopilot.md（今 4,000 字で、上限と同じ。「2. 承認」に約 200 字の 1 項と、「5.」の 3 に、次の PR の要件でも同じ確認を通すことを足す。「5.」の 2 の「評価役を起動せず」は、前提の確認を飛ばすと読めるので「QA を起動せず」にする。削るのは、この文書のほかの行か agents/fable-advisor.md の出力の節と重なる次の所で、判定は変えない: 「流れ」の「期待する動作が全部 QA で確かめられるまで、次の PR へ進む」〔説明文と「5.」の 3 にある〕、「2.」の 2 つの不可が何を指すかの説明〔fable-advisor.md の出力の節にある〕、「2.」の「fable-advisor を使えず」「同じ役を」「ふだんは model を渡さない」〔失敗したときだけ渡す、と同じ〕、「6.」の「fable-advisor の `承認: 不可` だけでは戻らない」〔「2.」と「3.」に、直して見せ直すとある〕、「2.」の「要件・物差し・影響範囲は承認の後に直してよい」〔「流れ」の、残りは AI が PR ごとに書き換える、と同じ。その括弧に「影響範囲」を足す〕）
 - 変える: plugins/spec-autopilot/README.md（流れの 1 に、評価役が先に照らすことを足す。上限 2,879 字のまま、「lock」の「不可なら所見に沿って直して見せ直す」〔commands/autopilot.md の「3.」にある〕と `lint` の前の `autopilot.py` を削る）
 - 同じ役を参照する場所: plugins/spec-autopilot/agents/fable-advisor.md、commands/setup.md（役の数や回数を書いていないかを見る）
 - 回帰テスト: `python3 -m pytest plugins/spec-autopilot/tests/test_context_budget.py plugins/spec-autopilot/tests/test_reviewer_tools.py plugins/spec-autopilot/tests/test_min_layout.py plugins/spec-autopilot/tests/test_spec_autopilot_wiring.py -q`
