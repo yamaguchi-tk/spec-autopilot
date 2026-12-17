@@ -21,7 +21,7 @@
 - B2: `/autopilot` の手順で、外の事実に頼る仕様は承認に見せる前にこの確認を 1 回通り、違う・足りないが仕様に反映され、実物の例が仕様に残る。外の事実に頼らない仕様では起動しない
 
 ## QA 方法
-- B1: この repo の過去の仕様 `docs/specs/2026-12-16-finish-without-nudges/spec.md` を、間違えたままの 2 つの版（`9eae91b6`: PR の実行の成功をデプロイの成功と数える。`244391b9`: 別の会話の依頼文を人の発言と数える）で取り出し、マージした評価役の指示で 1 回ずつ起動する。2 件のうち 1 件以上で間違いを見つけ、事実ごとに 4 つの判定のどれかと根拠が返り、違う・足りないの指摘をコードか実物と照らして誤りが無く、仕様とコードが変わっていなければ満たす
+- B1: この repo の過去の仕様 `docs/specs/2026-12-16-finish-without-nudges/spec.md` を、間違えたままの 2 つの版（`9eae91b6`: PR の実行の成功をデプロイの成功と数える。`244391b9`: 別の会話の依頼文を人の発言と数える）で `git archive` で一時ディレクトリに書き出す。main が、版ごとに autopilot-reviewer を「前提の確認」で 1 回起動し、返った文をそのまま一時ディレクトリに保存する。渡すのは、その版の spec のディレクトリと、マージした評価役の指示の写しのパスだけにし、探す間違いの中身と今の repo のパスは渡さない。QA の役は、保存された文を読み、指摘を自分でコードか実物と照らし、書き出した版が変わっていないことを自分で確かめる。2 件のうち 1 件以上で間違いを見つけ、事実ごとに 4 つの判定のどれかと根拠が返り、違う・足りないの指摘をコードか実物と照らして誤りが無く、仕様とコードが変わっていなければ満たす
 - B2: 手順書と評価役の指示を読み、起動の条件・渡すもの・結果の扱いが書かれていて、互いに食い違わないことを確かめる
 
 ## 先に決めること
@@ -58,7 +58,7 @@
 
 ## 影響範囲
 - 変える: plugins/spec-autopilot/agents/autopilot-reviewer.md（今 1,770 字・上限 4,000 字。description と、約 600 字の節を 1 つ足す。commands・agents・references の合計は今 12,082 字・上限 16,000 字）
-- 変える: plugins/spec-autopilot/commands/autopilot.md（今 3,996 字・上限 4,000 字。「2. 承認」に約 180 字の 1 項を足し、同じ文書の重なる説明を同じだけ削る。下書きでは 3,994 字）
+- 変える: plugins/spec-autopilot/commands/autopilot.md（今 3,996 字・上限 4,000 字。「2. 承認」に約 180 字の 1 項を足す。削るのは、この文書のほかの行か agents/fable-advisor.md の出力の節と重なる次の 5 か所で、判定は変えない: 「1.」の「（commit しない）」、「2.」の 2 つの不可が何を指すかの説明、「2.」の「ふだんは model を渡さない」、「4.」の 2 の「check も fable-advisor の可を求めない」〔「最後の commit への high 0 の記録で足りる」が同じことを言う〕）
 - 同じ役を参照する場所: plugins/spec-autopilot/agents/fable-advisor.md、commands/setup.md、README.md（役の数や回数を書いていないかを見る）
 - 回帰テスト: `python3 -m pytest plugins/spec-autopilot/tests/test_context_budget.py plugins/spec-autopilot/tests/test_reviewer_tools.py plugins/spec-autopilot/tests/test_min_layout.py plugins/spec-autopilot/tests/test_spec_autopilot_wiring.py -q`
 
