@@ -58,7 +58,7 @@
 
 ## 影響範囲
 - 変える: plugins/spec-autopilot/agents/autopilot-reviewer.md（今 1,770 字・上限 4,000 字。description と、約 600 字の節を 1 つ足す。commands・agents・references の合計は今 12,082 字・上限 16,000 字）
-- 変える: plugins/spec-autopilot/commands/autopilot.md（今 3,996 字・上限 4,000 字。「2. 承認」に約 180 字の 1 項を足す。削るのは、この文書のほかの行か agents/fable-advisor.md の出力の節と重なる次の 5 か所で、判定は変えない: 「1.」の「（commit しない）」、「2.」の 2 つの不可が何を指すかの説明、「2.」の「ふだんは model を渡さない」、「4.」の 2 の「check も fable-advisor の可を求めない」〔「最後の commit への high 0 の記録で足りる」が同じことを言う〕）
+- 変える: plugins/spec-autopilot/commands/autopilot.md（今 3,996 字・上限 4,000 字。「2. 承認」に約 180 字の 1 項を足す。削るのは、この文書のほかの行か agents/fable-advisor.md の出力の節と重なる次の所で、判定は変えない: 「1.」の「（commit しない）」、「2.」の 2 つの不可が何を指すかの説明、「2.」の「fable-advisor を使えず」「同じ役を」「ふだんは model を渡さない」、「4.」の 2 の「check も fable-advisor の可を求めない」〔「最後の commit への high 0 の記録で足りる」が同じことを言う〕）
 - 同じ役を参照する場所: plugins/spec-autopilot/agents/fable-advisor.md、commands/setup.md、README.md（役の数や回数を書いていないかを見る）
 - 回帰テスト: `python3 -m pytest plugins/spec-autopilot/tests/test_context_budget.py plugins/spec-autopilot/tests/test_reviewer_tools.py plugins/spec-autopilot/tests/test_min_layout.py plugins/spec-autopilot/tests/test_spec_autopilot_wiring.py -q`
 
