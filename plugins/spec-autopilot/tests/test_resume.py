@@ -181,6 +181,14 @@ def test_r4_a_notice_does_not_approve_a_changed_agreement(repo):
     assert r.returncode == 1 and "発言" in out(r), out(r)
 
 
+def test_an_answer_of_only_an_emoji_still_passes(repo):
+    d = locked(repo)
+    blocked(repo, d)
+    heard(state(d)["blocked"]["at"] + 1, text="👍")
+    r = resume(repo, d)
+    assert r.returncode == 0, out(r)
+
+
 def test_the_refusal_names_every_transcript_it_read(repo):
     d = locked(repo)
     blocked(repo, d)

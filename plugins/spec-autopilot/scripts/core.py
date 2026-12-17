@@ -202,10 +202,10 @@ TAGGED = re.compile(r"<([a-z][\w-]*)>.*?</\1>", re.S)
 
 
 def has_words(content):
-    """発言の本文（文字列か、部品の list）に、コマンドやアプリが付けた `<タグ>…</タグ>` を除いても文が残るか。スラッシュコマンドと `!` のコマンドの行にも人の印が付くので、印だけでは決めない。コマンドに添えた文は残す。"""
+    """発言の本文（文字列か、部品の list）に、コマンドやアプリが付けた `<タグ>…</タグ>` を除いても何か残るか（絵文字だけの返事も残る）。スラッシュコマンドと `!` のコマンドの行にも人の印が付くので、印だけでは決めない。コマンドに添えた文は残す。"""
     parts = [content] if isinstance(content, str) else [p.get("text") for p in content if isinstance(p, dict)] if isinstance(content, list) else []
     text = "\n".join(p for p in parts if isinstance(p, str))
-    return bool(re.search(r"\w", TAGGED.sub("", re.sub(r"</?command-args>", "", text))))
+    return bool(TAGGED.sub("", re.sub(r"</?command-args>", "", text)).strip())
 
 
 def human_time(line):

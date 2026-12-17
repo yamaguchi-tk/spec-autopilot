@@ -114,12 +114,12 @@ def stamp_of(at):
     return datetime.fromtimestamp(at, timezone.utc).strftime("%Y-%m-%dT%H:%M:%S.%f")[:-3] + "Z"
 
 
-def heard(at, session=SESSION):
+def heard(at, session=SESSION, text="進めて"):
     """人の発言を at の時刻で記録する。会話の記録（人の印の付いた 1 行だけの JSONL）を書き、それを指す UserPromptSubmit の記録を書く。"""
     home = Path(os.environ["SPEC_AUTOPILOT_HOME"])
     transcript = home / "transcripts" / f"{session}.jsonl"
     transcript.parent.mkdir(parents=True, exist_ok=True)
-    transcript.write_text(json.dumps({"type": "user", "origin": {"kind": "human"}, "promptSource": "sdk", "message": {"role": "user", "content": "進めて"}, "timestamp": stamp_of(at)}) + "\n", encoding="utf-8")
+    transcript.write_text(json.dumps({"type": "user", "origin": {"kind": "human"}, "promptSource": "sdk", "message": {"role": "user", "content": text}, "timestamp": stamp_of(at)}) + "\n", encoding="utf-8")
     f = home / "sessions" / f"{session}.prompt.json"
     f.parent.mkdir(parents=True, exist_ok=True)
     f.write_text(json.dumps({"at": at, "session_id": session, "transcript_path": str(transcript)}) + "\n", encoding="utf-8")
