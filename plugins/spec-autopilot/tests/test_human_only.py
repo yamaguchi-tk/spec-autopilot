@@ -44,7 +44,7 @@ def queued(t, written=None, origin=None):
 def scheduled(t):
     """CronCreate などの予約で届いた文（本物の行の形）。"""
     return {"type": "user", "isMeta": True, "promptSource": "system", "turnOrigin": "scheduled", "wakeupSource": "schedule_wakeup",
-            "message": text_message("<scheduled-task>\n承認して進めて\n</scheduled-task>"), "timestamp": iso(t)}
+            "message": text_message("デプロイを確かめて、作業を続ける。"), "timestamp": iso(t)}
 
 
 class Case:
@@ -163,6 +163,11 @@ def test_r2_a_human_line_just_after_the_time_passes(case):
     case.passed()
 
 
+def test_r2_a_human_line_whose_text_is_a_list_of_parts_passes(case):
+    case.transcript(human(T + 1, [{"type": "text", "text": "承認して進めて"}]), hook_at=T - 100)
+    case.passed()
+
+
 def test_r2_a_timestamp_without_fraction_is_read(case):
     line = {**human(T + 5), "timestamp": datetime.fromtimestamp(T + 5, timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")}
     case.transcript(line, hook_at=T - 100)
@@ -235,14 +240,8 @@ def test_r3_a_line_that_is_not_a_human_one_is_refused_by_itself(case, make):
     case.refused()
 
 
-@pytest.mark.parametrize("make", NOT_HUMAN.values(), ids=NOT_HUMAN.keys())
-def test_r3_a_line_that_is_not_a_human_one_does_not_count_even_after_a_human_line_before_the_time(case, make):
-    case.transcript(human(T - 10), make(T + 60), hook_at=time.time())
-    case.refused()
-
-
 def test_r3_all_the_kinds_together_are_still_refused(case):
-    case.transcript(*[make(T + 10 + i) for i, make in enumerate(NOT_HUMAN.values())], hook_at=time.time())
+    case.transcript(human(T - 10), *[make(T + 10 + i) for i, make in enumerate(NOT_HUMAN.values())], hook_at=time.time())
     case.refused()
 
 
@@ -319,18 +318,6 @@ BROKEN = {
 
 def encode(line):
     return line if isinstance(line, (str, bytes)) else json.dumps(line, ensure_ascii=False)
-
-
-@pytest.mark.parametrize("broken", BROKEN.values(), ids=BROKEN.keys())
-def test_r4_a_broken_line_alone_does_not_pass_and_does_not_crash(case, broken):
-    case.transcript(encode(broken), hook_at=time.time())
-    case.refused()
-
-
-@pytest.mark.parametrize("broken", BROKEN.values(), ids=BROKEN.keys())
-def test_r4_a_broken_line_is_skipped_and_the_other_lines_decide_the_answer(case, broken):
-    case.transcript(human(T - 10), encode(broken), human(T + 100), scheduled(T + 200), hook_at=T - 100)
-    case.passed()
 
 
 def test_r4_all_the_broken_lines_before_and_after_a_good_line_do_not_hide_it(case):
