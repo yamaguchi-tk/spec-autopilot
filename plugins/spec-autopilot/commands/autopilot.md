@@ -13,7 +13,7 @@ argument-hint: <やりたいこと>
 
 ## 1. spec を作る
 
-先に `/spec` の 0 で spec が要るかを見る。簡易な依頼は、手順を示して自走する（この先は使わない）。認証・権限・課金・本番のデータ・通す止めるの判定・後から直しにくい設計に触れるものと、迷うものは spec を作る。合意の節の中身がそろっていなければ、`/spec` の壁打ちをする。`docs/specs/<YYYY-MM-DD>-<slug>/spec.md` を `templates/spec.md` から作り、`CLI lint <dir>` が通るまで直す。state.json・advisor.md・qa.md は spec のディレクトリに置き、commit しない。
+先に `/spec` の 0 で spec が要るかを見る。簡易な依頼は、手順を示して自走する（以下は使わない）。認証・権限・課金・本番のデータ・通す止めるの判定・後から直しにくいか影響が大きい設計に触れるもの、人か repo の決まりが spec を求めるもの、迷うものは spec を作る。合意の節の中身がそろっていなければ、`/spec` の壁打ちをする。`docs/specs/<YYYY-MM-DD>-<slug>/spec.md` を `templates/spec.md` から作り、`CLI lint <dir>` が通るまで直す。state.json・advisor.md・qa.md は spec のディレクトリに置き、commit しない。
 
 ## 2. 承認
 
@@ -31,8 +31,8 @@ autopilot-implementer に、「## 物差し」のコマンドが回すテスト�
 
 1. 実装が commit されたら push して PR を出す。本文に、AI が決めた設計とその理由を書く
 2. autopilot-reviewer を 1 回起動し、最後の行の `high: <件数>` を `CLI review <dir> --high <件数>` に渡す。high があれば実装役に直させて再評価する。high が何回出ても blocked にはならず、check は最後の commit への high 0 の記録だけを見る。同じ原因の high が続くなら、直し方ではなく設計を変える。high が 2 回出て直し方に迷うときは fable-advisor に相談する
-3. `CLI check <dir>`。ERROR は要件の番号かパスが出るので、直して commit し、評価と check を回し直す。CI が pending なら rc 3 で終わるので、`gh pr checks --watch` で待って打ち直す
-4. 通ったら、範囲が「マージまで」か「マージ・デプロイ・QA まで」なら `CLI merge <dir>`。「PR まで」なら PR を示して終わる
+3. `CLI check <dir>`。ERROR は直して commit し、評価と check を回し直す。CI が pending なら rc 3 なので、`gh pr checks --watch` で待って打ち直す
+4. 通ったら、範囲が「マージまで」か「マージ・デプロイ・QA まで」なら `CLI merge <dir>`。「PR まで」なら PR を示す
 
 ## 5. マージの後
 
@@ -48,4 +48,4 @@ autopilot-implementer に、「## 物差し」のコマンドが回すテスト�
 
 ## 7. 再開
 
-人に戻した後に返事を受けたら、合意の節が同じなら `CLI resume <dir>`（承認・lock・評価の記録を残して続きから進む）。合意の節を変えるなら、直して示し、承認し直す。状態は state.json が正本（SessionStart が今の状態を出す）。別の会話が進めていた spec を続けるときは、先に `CLI check <dir>`（マージ済みなら `CLI qa <dir>`）を打って引き継ぐ（打つまで Stop hook はこの会話を止めない）。
+人に戻した後に返事を受けたら、合意の節が同じなら `CLI resume <dir>`（記録を残して続きから進む）。合意の節を変えるなら、直して示し、承認し直す。状態は state.json が正本（SessionStart が今の状態を出す）。別の会話が進めていた spec を続けるときは、先に `CLI check <dir>`（マージ済みなら `CLI qa <dir>`）を打って引き継ぐ（打つまで Stop hook はこの会話を止めない）。
