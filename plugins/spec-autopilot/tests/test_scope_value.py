@@ -12,7 +12,7 @@ from test_deploy_lines import approve_by, not_approved
 import ruler
 
 VALUES = ("PR まで", "マージまで", "マージ・デプロイ・QA まで")
-GOOD = {"PR まで": "PR まで", "マージまで": "マージまで", "マージ・デプロイ・QA まで": SCOPE, "行末の空白": "マージまで  ", "行末のタブ": "PR まで\t"}
+GOOD = {"PR まで": "PR まで", "マージまで": "マージまで", "マージ・デプロイ・QA まで": SCOPE, "行末の空白": "マージまで  ", "行末のタブ": "PR まで\t", "2 行で最初が決まった値": "マージまで\n- 範囲: PRまで"}
 OUTSIDE = "\n## 補足\n- 範囲: PR まで\n"
 BAD = {
     "行が無い": "",
@@ -22,6 +22,8 @@ BAD = {
     "太字": "- 範囲: **マージまで**\n",
     "バッククォート": "- 範囲: `マージまで`\n",
     "節の外にだけある": "",
+    "2 行で最初が説明付き": f"- 範囲: {SCOPE}（説明）\n- 範囲: PR まで\n",
+    "行末の全角空白": "- 範囲: マージまで\u3000\n",
 }
 
 
@@ -43,7 +45,7 @@ def make(repo, text):
 def assert_scope_told(r):
     """ERROR で、範囲の行を名指しし、3 つの値を出す（文言の細部には依存しない）。"""
     o = out(r)
-    assert r.returncode == 1 and "ERROR" in o and "範囲" in o and all(v in o for v in VALUES) and "Traceback" not in o, o
+    assert r.returncode == 1 and "ERROR" in o and "範囲" in o and all(v in o for v in VALUES) and "別の行" in o and "Traceback" not in o, o
 
 
 def has_scope_error(r):
@@ -124,4 +126,11 @@ def test_r3_lock_check_merge_and_qa_are_not_stopped_by_the_scope_error(qa_repo, 
     (d / "qa.md").write_text("- B1: 満たす\n", encoding="utf-8")
     os.utime(d / "qa.md", (later, later))
     r = run(qa_repo, "qa", str(d))
-    assert not has_scope_error(r) and "Traceback" not in out(r), out(r)
+    assert r.returncode == 1 and "範囲" in out(r) and not has_scope_error(r) and "Traceback" not in out(r), out(r)  # 範囲を理由に断る
+
+
+def test_r1_the_error_shows_the_value_it_read_so_an_invisible_character_can_be_seen(repo):
+    """行末の全角空白のような見えない文字で外れた値は、読んだ値をエスケープして出す。"""
+    r = run(repo, "lint", str(make(repo, bad_text("行末の全角空白"))))
+    assert_scope_told(r)
+    assert "\\u3000" in out(r), out(r)
