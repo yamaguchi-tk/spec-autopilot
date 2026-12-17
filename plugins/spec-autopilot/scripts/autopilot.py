@@ -125,9 +125,11 @@ def human_work_errors(text):
 def scope_value_errors(text):
     """範囲の行が無い・空・3 つの値のどれとも完全に一致しない spec の ERROR。lint と、新しい合意を承認する approve だけが見る（deploy_line_errors と同じ）。
     check・merge・qa は完全一致で比べ、外れた値を「PR まで」と同じに扱うので、人が広い範囲を許したつもりでも PR で止まる。"""
-    if scope_of(text) in ("PR まで", MERGE_SCOPE, QA_SCOPE):
+    value = scope_of(text)
+    if value in ("PR まで", MERGE_SCOPE, QA_SCOPE):
         return []
-    return [f"`## 自走の範囲` の `- 範囲:` の行が無い・空・決まった値と一致しない。「PR まで」「{MERGE_SCOPE}」「{QA_SCOPE}」のどれかだけを書く（説明は別の行に書く。説明を付けると、check・merge・qa は「PR まで」と同じに扱う）"]
+    read = "行が無いか空" if value is None else "「" + "".join(c if c.isprintable() else c.encode("unicode_escape").decode() for c in value) + "」"  # 全角空白など見えない文字だけをエスケープする
+    return [f"`## 自走の範囲` の `- 範囲:` の行が無い・空・決まった値と一致しない（読んだ値: {read}）。「PR まで」「{MERGE_SCOPE}」「{QA_SCOPE}」のどれかだけを書く（説明は別の行に書く。説明を付けると、check・merge・qa は「PR まで」と同じに扱う）"]
 
 
 def deploy_line_errors(text):
