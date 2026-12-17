@@ -9,9 +9,9 @@ from datetime import datetime, timedelta, timezone
 import pytest
 
 from test_deploy_lines import VERIFY, approve_by, assert_told, make, text_with
-from test_deploy_recovery import deployed, newer  # noqa: F401
-from test_min_fixtures import git, out, repo, run, state  # noqa: F401（repo は fixture）
-from test_min_qa import gh_dir, qa_repo, ran  # noqa: F401（qa_repo は fixture）
+from test_deploy_recovery import deployed, newer
+from test_min_fixtures import git, out, repo, run, state
+from test_min_qa import gh_dir, qa_repo, ran
 from test_deploy_not_started import NOT_STARTED, assert_went_on, before, qa, set_rows
 
 
