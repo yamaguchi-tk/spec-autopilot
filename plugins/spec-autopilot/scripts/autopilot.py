@@ -122,6 +122,14 @@ def human_work_errors(text):
     return ["`## 自走の範囲` に `- 人の作業: <人にしかできない作業と許可>` か `- 人の作業: なし（<理由>）` の行が無いか、中身か理由が空。QA の入口・ログイン・権限を試してから書く"]
 
 
+def scope_value_errors(text):
+    """範囲の行が無い・空・3 つの値のどれとも完全に一致しない spec の ERROR。lint と、新しい合意を承認する approve だけが見る（deploy_line_errors と同じ）。
+    check・merge・qa は完全一致で比べ、外れた値を「PR まで」と同じに扱うので、人が広い範囲を許したつもりでも PR で止まる。"""
+    if scope_of(text) in ("PR まで", MERGE_SCOPE, QA_SCOPE):
+        return []
+    return [f"`## 自走の範囲` の `- 範囲:` の行が無い・空・決まった値と一致しない。「PR まで」「{MERGE_SCOPE}」「{QA_SCOPE}」のどれかだけを書く（説明は別の行に書く。説明を付けると、check・merge・qa は「PR まで」と同じに扱う）"]
+
+
 def deploy_line_errors(text):
     """範囲が「マージ・デプロイ・QA まで」の spec の、デプロイの 2 行の ERROR。lint と、新しい合意を承認する approve だけが見る（human_work_errors と同じ）。
     起動が「なし」だと失敗したデプロイを見ずに QA が回り、表示名は同じ名前の workflow が 2 つあると読めない。"""
@@ -140,7 +148,7 @@ def deploy_line_errors(text):
 
 def cmd_lint(a):
     text = read_spec(a.dir)
-    errors = lint_errors(text) + human_work_errors(text) + deploy_line_errors(text)
+    errors = lint_errors(text) + human_work_errors(text) + scope_value_errors(text) + deploy_line_errors(text)
     if errors:
         return fail(errors)
     print("OK: spec.md の節と物差しの行がそろっている")
@@ -194,7 +202,7 @@ def cmd_approve(a):
     text = read_spec(d)
     errors = lint_errors(text)
     if core.load_state(d).get("agreement_sha256") != ruler.agreement_sha(text):  # 前の版で承認した合意のままの承認し直しには求めない
-        errors += human_work_errors(text) + deploy_line_errors(text)
+        errors += human_work_errors(text) + scope_value_errors(text) + deploy_line_errors(text)
     if not errors and not (a.by or a.by_advisor):
         errors = ["承認は `--by human`（人の発言の後）か `--by-advisor`（advisor.md の `承認: 可`）で打つ"]
     if not errors:
