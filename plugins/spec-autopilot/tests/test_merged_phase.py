@@ -6,6 +6,7 @@ import subprocess
 import sys
 
 from test_min_fixtures import PLUGIN, edit_state, green, head, repo, spec_text  # noqa: F401（repo は fixture）
+from test_goal_loop import DEPLOY_AREA
 from test_hooks_entry import payload_of, stop_sh
 
 SCOPE = "マージ・デプロイ・QA まで"
@@ -14,7 +15,7 @@ SESSION_START = PLUGIN / "hooks" / "session_start.py"
 
 def merged(repo, wait=None):
     """wait は待ちの sha（"head" なら今の HEAD。green の中で HEAD が進むので、呼ぶ側では引けない）。"""
-    d = green(repo, text=spec_text(scope=SCOPE))
+    d = green(repo, text=spec_text(scope=SCOPE) + DEPLOY_AREA)
     extra = {"wait": {"kind": "deploy", "sha": head(repo) if wait == "head" else wait, "at": 1.0}} if wait else {}
     edit_state(d, phase="merged", merged={"sha": head(repo), "at": 1.0}, **extra)
     return d
