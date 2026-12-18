@@ -30,13 +30,13 @@ def by_human(prompt):
 
 
 def count(core, payload):
-    """この会話が進めている、承認済みで終わっていない spec ごとに 1 行残す（「PR まで」の spec は、終わっても phase が building のままなので done_at で見る）。state.json には書かない（Stop hook が、進展が無いかを中身で見る）。"""
+    """この会話が進めている、承認済みで終わっていない spec ごとに 1 行残す（「PR まで」の spec は、終わっても phase が building のままなので、Stop hook と同じ core.done_as_approved で除く）。state.json には書かない（Stop hook が、進展が無いかを中身で見る）。"""
     f = core.specs_file(payload["session_id"])
     for line in dict.fromkeys(f.read_text(encoding="utf-8", errors="replace").split("\n")) if f.is_file() else ():
         try:
             d = json.loads(line)
             s = core.load_state(d)
-            if s.get("phase") in core.ONGOING and not s.get("done_at") and s.get("session") == payload["session_id"]:
+            if s.get("phase") in core.ONGOING and not core.done_as_approved(d, s) and s.get("session") == payload["session_id"]:
                 core.log("prompt", d, s)
         except (OSError, ValueError, TypeError, AttributeError, RuntimeError):  # 空・壊れた行と、読めない spec（深い入れ子は RecursionError）が、ほかの spec を隠さない
             continue
