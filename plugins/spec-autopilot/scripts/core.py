@@ -265,7 +265,7 @@ def driven_by_other(s, session):
 
 
 def scan_specs(root):
-    """root の docs/specs の下の ((承認済みで done でない spec〔phase=building、または merge の後 qa が通るまでの merged〕の (ディレクトリ, state)), (読めない state.json の (ディレクトリ, 理由)))。git が追跡している state.json（0.2.0 は git に入れない約束で、今進めていない spec の記録）は読まずに飛ばす。git ls-files が失敗したら追跡なしとして読む。"""
+    """root の docs/specs の下の ((承認済みで done でない spec〔phase=building、または merge の後 qa が通るまでの merged。「PR まで」で check が done_at を記録した spec は、phase が building のままでも除く〕の (ディレクトリ, state)), (読めない state.json の (ディレクトリ, 理由)))。git が追跡している state.json（0.2.0 は git に入れない約束で、今進めていない spec の記録）は読まずに飛ばす。git ls-files が失敗したら追跡なしとして読む。"""
     try:
         tracked = set(git_lines(root, "ls-files", "--", "docs/specs/*/state.json"))
     except (OSError, RuntimeError):
@@ -279,7 +279,7 @@ def scan_specs(root):
         except (OSError, ValueError) as e:
             unreadable.append((f.parent, f"{type(e).__name__}: {e}"))
             continue
-        if s.get("phase") in ("building", "merged"):
+        if s.get("phase") in ("building", "merged") and not s.get("done_at"):
             found.append((f.parent, s))
     return found, unreadable
 
