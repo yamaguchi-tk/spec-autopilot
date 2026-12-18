@@ -264,14 +264,14 @@ def driven_by_other(s, session):
     return bool(prompt_file(s.get("session")) and prompt_file(session)) and s["session"] != session
 
 
-def _done_as_approved(d, s):
+def done_as_approved(d, s):
     """check が done_at を記録し、その後に合意の節（範囲を含む）が変わっていない spec か。変わっていれば、check が承認し直しを案内するので対象に残す。spec.md を読めなければ対象に残す。"""
     if not s.get("done_at"):
         return False
     import ruler  # ruler が core を import するので、ここで読む
 
     try:
-        return ruler.agreement_error(d, s) is None
+        return ruler.agreement_error(Path(d), s) is None
     except (OSError, ValueError):
         return False
 
@@ -291,7 +291,7 @@ def scan_specs(root):
         except (OSError, ValueError) as e:
             unreadable.append((f.parent, f"{type(e).__name__}: {e}"))
             continue
-        if s.get("phase") in ("building", "merged") and not _done_as_approved(f.parent, s):
+        if s.get("phase") in ("building", "merged") and not done_as_approved(f.parent, s):
             found.append((f.parent, s))
     return found, unreadable
 
