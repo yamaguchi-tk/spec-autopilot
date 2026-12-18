@@ -284,11 +284,6 @@ def scan_specs(root):
     return found, unreadable
 
 
-def active_specs(root):
-    """承認済みで done でない spec の (ディレクトリ, state)。読めない state.json は含めない（Stop hook は scan_specs で別に止める）。"""
-    return scan_specs(root)[0]
-
-
 class Unreadable(Exception):
     """git で判定に要るものを読めない（PR の head が手元に無いなど）。止める判定にはせず、読めなかったことを断る。"""
 
