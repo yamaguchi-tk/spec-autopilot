@@ -11,3 +11,15 @@ def test_done_spec_whose_scope_was_widened_without_reapproval_is_still_covered(r
     _, answer = stop_hook(repo)
     assert answer and answer["decision"] == "block" and "autopilot.py check" in answer["reason"] and str(d) in answer["reason"]
     assert d.name in session_start(repo)
+
+
+def test_prompts_are_counted_for_a_done_spec_whose_scope_was_widened_without_reapproval(repo):
+    from test_min_fixtures import hook_said, runs
+
+    d = done_pr_only(repo)
+    assert hook_said(repo).returncode == 0
+    assert not [r for r in runs("prompt") if d.name in r["spec"]]  # done のままなら数えない
+    spec = d / "spec.md"
+    spec.write_text(spec.read_text(encoding="utf-8").replace("- 範囲: PR まで", "- 範囲: マージまで"), encoding="utf-8")
+    assert hook_said(repo).returncode == 0
+    assert [r for r in runs("prompt") if d.name in r["spec"]]
