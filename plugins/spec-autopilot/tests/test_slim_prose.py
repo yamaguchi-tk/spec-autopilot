@@ -11,10 +11,6 @@ EACH_SLACK = 100
 TOTAL_SLACK = 300
 
 
-def _slack(name):
-    return TOTAL_SLACK if name == TOTAL_KEY else EACH_SLACK
-
-
 def _load():
     return counts(), json.loads(LIMITS.read_text(encoding="utf-8"))
 
