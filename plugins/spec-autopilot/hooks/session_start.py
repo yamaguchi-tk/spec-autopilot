@@ -9,7 +9,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
 
-ADVISE = "人に問うのは、人しか知らない事実・1 操作ごとの許可・目的を変える決定・後から直しにくいか影響が大きい設計だけ。ほかは価値観で決めて進む。"
+ADVISE = "人に問うのは、人しか知らない事実・1 操作ごとの許可・目的を変える決定・技術選定とやり直すと高くつく設計（迷ったら人）だけ。ほかの設計は D に書いて fable-advisor の承認で決め、そのほかは価値観で決めて進む。"
 HEADER = f"spec-autopilot: 承認済みの spec がある。手順は {Path(__file__).resolve().parents[1]}/commands/autopilot.md。状態:"
 MAX_CHARS = 800
 OTHER = "（別の会話が進めている。人に頼まれて続けるときだけ命令を打つ。打つとこの会話が引き継ぐ）"
