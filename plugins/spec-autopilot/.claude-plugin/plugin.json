@@ -1,6 +1,6 @@
 {
   "name": "spec-autopilot",
-  "version": "0.2.15",
+  "version": "0.2.16",
   "description": "要件を人と詰めて spec 1 枚を承認したら（人が同意した調査の報告への「やって」も承認に数える）、受入テストを lock し、実装役 1 体の実装を決定論の check と評価役 1 回で確かめて、PR（範囲が「マージまで」ならマージ）まで人に聞かずに進める /autopilot。出口は check が決め、今の HEAD で通るまで Stop hook が終えさせない。人に戻るのは、要件を満たす方法が無いときと、技術選定・やり直すと高くつく設計を決めるときだけ。",
   "author": {
     "name": "yamaguchi-tk"
