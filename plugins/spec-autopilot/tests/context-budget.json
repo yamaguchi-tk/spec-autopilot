@@ -1,13 +1,13 @@
 {
   "CLAUDE.md": 4650,
-  "plugins/spec-autopilot/README.md": 2200,
+  "plugins/spec-autopilot/README.md": 2300,
   "plugins/spec-autopilot/agents/autopilot-implementer.md": 1700,
   "plugins/spec-autopilot/agents/autopilot-reviewer.md": 2450,
-  "plugins/spec-autopilot/agents/fable-advisor.md": 1900,
-  "plugins/spec-autopilot/commands/autopilot.md": 3700,
+  "plugins/spec-autopilot/agents/fable-advisor.md": 2050,
+  "plugins/spec-autopilot/commands/autopilot.md": 4000,
   "plugins/spec-autopilot/commands/setup.md": 1300,
-  "plugins/spec-autopilot/commands/spec.md": 2750,
-  "plugins/spec-autopilot/templates/spec.md": 1500,
-  "SessionStart hook (ADVISE + HEADER + OTHERS)": 200,
-  "commands・agents・references の md の合計": 13700
+  "plugins/spec-autopilot/commands/spec.md": 2900,
+  "plugins/spec-autopilot/templates/spec.md": 1550,
+  "SessionStart hook (ADVISE + HEADER + OTHERS)": 250,
+  "commands・agents・references の md の合計": 14300
 }
