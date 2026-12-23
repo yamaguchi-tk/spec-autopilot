@@ -24,3 +24,5 @@
 ## 0.2 系から更新するとき
 
 承認・lock・check などの命令、`state.json`、hook、`/spec`、`/spec-autopilot:setup` は無くなりました。0.2 系の spec は続けられません。進行中の spec を終えてから更新してください。戻すときは、marketplace の追加し直しで ref に tag `v0.2.16` を指定して入れ直し、走っているセッションで `/reload-plugins` を回します。理由は [ADR](../../docs/adr/2026-12-23-minimal-autopilot.md) にあります。
+
+0.1 系の夜の見回り役（launchd のジョブ）を入れていたら、1 回だけ `launchctl bootout gui/$(id -u)/com.spec-autopilot.watch` で外し、`~/Library/LaunchAgents/com.spec-autopilot.watch.plist` を消します。
