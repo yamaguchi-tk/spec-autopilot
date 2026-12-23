@@ -1,9 +1,8 @@
 """文書の字数の上限（tests/context-budget.json）と、CLAUDE.md の「## 原則」の節。
 
-対象は、root の CLAUDE.md、plugins/spec-autopilot/ の下で git が追う .md、SessionStart の hook が全セッションに入れる文。
+対象は、root の CLAUDE.md と、plugins/spec-autopilot/ の下で git が追う .md。
 字数は Python の文字数。上限を上げるときは、同じ PR で JSON を書き換え、PR 本文に理由を書く。
 """
-import importlib.util
 import json
 import re
 import subprocess
@@ -12,9 +11,8 @@ from pathlib import Path
 PLUGIN = Path(__file__).resolve().parents[1]
 REPO = PLUGIN.parents[1]
 LIMITS = PLUGIN / "tests" / "context-budget.json"
-HOOK_KEY = "SessionStart hook (ADVISE + HEADER + OTHERS)"
 TOTAL_KEY = "commands・agents・references の md の合計"
-BUDGETED = re.compile(r"^plugins/spec-autopilot/(?:commands|agents|references)/")  # 1 本 4,000 字・合計 16,000 字・SessionStart 800 字の対象（上限は JSON）
+BUDGETED = re.compile(r"^plugins/spec-autopilot/(?:commands|agents|references)/")  # 1 本 4,000 字・合計 8,000 字の対象（上限は JSON）
 
 
 def _tracked_docs():
@@ -23,16 +21,8 @@ def _tracked_docs():
     return sorted(p for p in out.split("\0") if p)
 
 
-def _hook_text():
-    spec = importlib.util.spec_from_file_location("session_start_for_budget", PLUGIN / "hooks" / "session_start.py")
-    mod = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(mod)
-    return (mod.ADVISE + mod.HEADER + mod.OTHERS).replace(str(PLUGIN), "<plugin>")
-
-
 def counts():
     result = {p: len((REPO / p).read_text(encoding="utf-8")) for p in _tracked_docs()}
-    result[HOOK_KEY] = len(_hook_text())
     result[TOTAL_KEY] = sum(n for p, n in result.items() if BUDGETED.match(p))
     return result
 
@@ -56,10 +46,10 @@ def test_limits_json_and_targets_have_the_same_names():
     assert not problems, "対象と上限のキーが合わない:\n" + "\n".join(problems)
 
 
-def test_command_agent_and_reference_limits_are_4000_each_16000_in_total_and_800_for_the_hook():
+def test_command_agent_and_reference_limits_are_4000_each_and_8000_in_total():
     limits = json.loads(LIMITS.read_text(encoding="utf-8"))
     each = [n for p, n in limits.items() if BUDGETED.match(p)]
-    assert each and max(each) <= 4000 and limits[TOTAL_KEY] <= 16000 and limits[HOOK_KEY] <= 800
+    assert each and max(each) <= 4000 and limits[TOTAL_KEY] <= 8000
     assert set(counts()) - set(limits) == set() and not [p for p in _tracked_docs() if BUDGETED.match(p) and p not in limits]
 
 
@@ -69,10 +59,6 @@ def test_over_limit_message_names_the_file_chars_and_limit():
 
 def test_name_diff_names_both_a_new_file_and_a_stale_key():
     assert name_diff({"new.md": 1, "kept.md": 1}, {"kept.md": 1, "gone.md": 1}) == ["上限が無い: new.md", "今は無い: gone.md"]
-
-
-def test_hook_text_is_counted_without_the_install_path():
-    assert str(PLUGIN) not in _hook_text() and "<plugin>" in _hook_text()
 
 
 def test_claude_md_opens_with_a_principles_section_of_at_most_five_lines():

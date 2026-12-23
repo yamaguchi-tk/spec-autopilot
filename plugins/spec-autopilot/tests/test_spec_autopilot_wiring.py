@@ -46,15 +46,6 @@ def test_referenced_files_exist(command):
     assert not missing, f"{command.name} が指す実在しないファイル: {missing}"
 
 
-def test_hooks_json_points_to_existing_scripts():
-    hooks = _load(PLUGIN / "hooks" / "hooks.json")["hooks"]
-    commands = [h["command"] for groups in hooks.values() for g in groups for h in g["hooks"]]
-    assert commands, "hooks.json に hook が無い"
-    for command in commands:
-        for rel in re.findall(r"\$\{CLAUDE_PLUGIN_ROOT\}/([^\"\s]+)", command):
-            assert (PLUGIN / rel).is_file(), f"hooks.json が指す {rel} が無い"
-
-
 def test_version_is_raised_past_0_2_6():
     """範囲: plugin.json の版数が前の版（0.2.4）を超えたことを確かめる
     想定する脅威: 事故（版数の上げ忘れ・下げ間違い）だけ

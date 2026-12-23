@@ -14,13 +14,9 @@ permissions:
   contents: read
 
 jobs:
-  spec-autopilot:
+  test:
     runs-on: ubuntu-latest
-    timeout-minutes: 30
-    strategy:
-      fail-fast: false
-      matrix:
-        shard: [1, 2, 3, 4]
+    timeout-minutes: 5
     steps:
       - uses: actions/checkout@v7
 
@@ -32,19 +28,4 @@ jobs:
         run: python3 -m pip install pytest==9.1.1 pytest-xdist==3.8.0 execnet==2.1.2
 
       - name: Run spec-autopilot plugin tests
-        env:
-          SPEC_AUTOPILOT_TEST_SHARD: ${{ matrix.shard }}/4
         run: python3 -m pytest plugins/spec-autopilot/tests/ -q -n auto
-
-  python-lower-bound:
-    runs-on: ubuntu-24.04
-    timeout-minutes: 5
-    steps:
-      - uses: actions/checkout@v7
-
-      - uses: actions/setup-python@v7
-        with:
-          python-version: "3.9"
-
-      - name: Compile scripts and hooks with the lowest supported Python
-        run: python3 -m compileall -q plugins/spec-autopilot/scripts plugins/spec-autopilot/hooks

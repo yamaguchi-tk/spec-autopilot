@@ -1,7 +1,7 @@
 {
   "name": "spec-autopilot",
   "metadata": {
-    "description": "要件を 1 つの spec で 1 回合意したら、実装・確認・PR（マージ）まで人に聞かずに進める Claude Code の plugin"
+    "description": "始めに投入文を合意し、マージの前に評価役が本物を動かして確かめる Claude Code の plugin"
   },
   "owner": {
     "name": "yamaguchi-tk",
@@ -10,7 +10,7 @@
   "plugins": [
     {
       "name": "spec-autopilot",
-      "description": "要件を人と詰めて spec 1 枚を承認したら（人が同意した調査の報告への「やって」も承認に数える）、受入テストを lock し、実装役 1 体の実装を決定論の check と評価役 1 回で確かめて、PR（範囲が「マージまで」ならマージ）まで人に聞かずに進める /autopilot。出口は check が決め、今の HEAD で通るまで Stop hook が終えさせない。人に戻るのは、要件を満たす方法が無いときと、技術選定・やり直すと高くつく設計を決めるときだけ。",
+      "description": "依頼の原文に、狭めた点・目的・終わりの条件・許可を足した投入文を作って人と合意し、実装からマージまで進める /autopilot と、マージの前に、経緯を知らずに本物を動かして終わりの条件を確かめる評価役。",
       "source": "./plugins/spec-autopilot",
       "category": "development"
     }

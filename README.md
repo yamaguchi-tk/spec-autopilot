@@ -1,6 +1,6 @@
 # spec-autopilot
 
-spec-autopilot は、Claude Code の plugin です。要件を人と壁打ちで詰め、要件・作り方・QA の方向性・制約・予算を 1 つの spec で 1 回合意したら、TDD 実装 → レビュー → QA → PR 作成まで、人に聞かずに進めます（`/autopilot`）。人が同意した調査の報告も承認に数えます。人に戻るのは、合意した要件を満たす方法が無いときと、技術選定・やり直すと高くつく設計を決めるときだけです。1 本の PR で終わり、戻せる簡易な依頼は、spec を作らず、手順を示して PR まで進めます。
+spec-autopilot は、Claude Code の plugin です。始めに、依頼の原文に狭めた点・目的・終わりの条件・許可を足した 1 ページの投入文を人と合意し、そこから実装・評価・PR（許可があればマージ）まで進めます（`/autopilot`）。マージの前に、作った経緯を知らない評価役が、本物を動かして終わりの条件を確かめます。
 
 使い方・前提と制限は [plugins/spec-autopilot/README.md](plugins/spec-autopilot/README.md) にあります。設計の判断は [docs/adr/](docs/adr/) にあります。
 
