@@ -11,7 +11,7 @@ argument-hint: <やりたいこと>
 
 ## 1. 投入文を作る
 
-依頼が次の種類なら、先にその playbook を 1 本読み、投入文に名前を書く（どれでもなければ読まない）。混ざる依頼は PR を種類ごとに分ける。
+依頼が次の種類なら、先にその playbook を 1 本読む（どれでもなければ読まない）。混ざる依頼は PR を種類ごとに分ける。
 
 - 挙動を変えずに構造を直す: `${CLAUDE_PLUGIN_ROOT}/references/refactor.md`
 - 既にある資源を Terraform に取り込む: `${CLAUDE_PLUGIN_ROOT}/references/import.md`

@@ -1,10 +1,10 @@
 {
   "CLAUDE.md": 2650,
   "plugins/spec-autopilot/README.md": 1350,
-  "plugins/spec-autopilot/agents/autopilot-reviewer.md": 1450,
+  "plugins/spec-autopilot/agents/autopilot-reviewer.md": 1500,
   "plugins/spec-autopilot/commands/autopilot.md": 2300,
   "plugins/spec-autopilot/references/iac.md": 700,
   "plugins/spec-autopilot/references/import.md": 850,
   "plugins/spec-autopilot/references/refactor.md": 550,
-  "commands・agents・references の md の合計": 5800
+  "commands・agents・references の md の合計": 5850
 }
