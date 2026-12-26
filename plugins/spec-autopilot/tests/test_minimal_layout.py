@@ -12,13 +12,16 @@ REPO = PLUGIN.parents[1]
 WORKFLOW = REPO / ".github" / "workflows" / "test.yml"
 LIMITS = PLUGIN / "tests" / "context-budget.json"
 
+# 依頼の種類ごとの playbook。足すときはここに名前を書く
+PLAYBOOKS = ["iac", "import", "refactor"]
+
 PLUGIN_FILES = {
     ".claude-plugin/plugin.json",
     ".gitignore",
     "README.md",
     "commands/autopilot.md",
     "agents/autopilot-reviewer.md",
-}
+} | {f"references/{name}.md" for name in PLAYBOOKS}
 
 TOTAL_KEY = "commands・agents・references の md の合計"
 BUDGET_DOCS = [
@@ -26,7 +29,7 @@ BUDGET_DOCS = [
     "plugins/spec-autopilot/README.md",
     "plugins/spec-autopilot/agents/autopilot-reviewer.md",
     "plugins/spec-autopilot/commands/autopilot.md",
-]
+] + [f"plugins/spec-autopilot/references/{name}.md" for name in PLAYBOOKS]
 BUDGET_KEYS = set(BUDGET_DOCS) | {TOTAL_KEY}
 EACH_CAP = 4000
 TOTAL_CAP = 8000
@@ -62,7 +65,7 @@ def _job_blocks(text):
     return jobs
 
 
-def test_plugin_files_are_exactly_the_five_outside_tests():
+def test_plugin_files_are_exactly_the_listed_ones_outside_tests():
     out = subprocess.run(["git", "ls-files", "-z", "--", "plugins/spec-autopilot/"],
                          cwd=REPO, capture_output=True, text=True, check=True).stdout
     prefix = "plugins/spec-autopilot/"
@@ -70,6 +73,28 @@ def test_plugin_files_are_exactly_the_five_outside_tests():
     outside_tests = {p for p in tracked if not p.startswith("tests/")}
     assert outside_tests == PLUGIN_FILES, (
         f"足りない: {sorted(PLUGIN_FILES - outside_tests)} / 余分: {sorted(outside_tests - PLUGIN_FILES)}")
+
+
+def test_command_and_reviewer_both_point_at_every_playbook():
+    """作る側と評価役の両方が、置いてある playbook を過不足なく名指しする。"""
+    command = (PLUGIN / "commands" / "autopilot.md").read_text(encoding="utf-8")
+    pointed = re.findall(r"\$\{CLAUDE_PLUGIN_ROOT\}/references/([a-z-]+)\.md", command)
+    assert sorted(pointed) == sorted(PLAYBOOKS), f"command が指す playbook: {pointed}"
+    reviewer = (PLUGIN / "agents" / "autopilot-reviewer.md").read_text(encoding="utf-8")
+    m = re.search(r"\$\{CLAUDE_PLUGIN_ROOT\}/references/<([a-z・-]+)>\.md", reviewer)
+    assert m and sorted(m.group(1).split("・")) == sorted(PLAYBOOKS), "評価役が指す playbook が違う"
+
+
+def test_each_kind_is_named_in_the_same_words_in_all_three_places():
+    """種類の言い方が、本文の索引・playbook の見出し・評価役で一致する（ずれると、1 つの依頼が 2 本に当たる）。"""
+    command = (PLUGIN / "commands" / "autopilot.md").read_text(encoding="utf-8")
+    reviewer = (PLUGIN / "agents" / "autopilot-reviewer.md").read_text(encoding="utf-8")
+    kinds = dict(re.findall(r"^- (.+): `\$\{CLAUDE_PLUGIN_ROOT\}/references/([a-z-]+)\.md`$", command, re.M))
+    assert sorted(kinds.values()) == sorted(PLAYBOOKS)
+    for kind, name in kinds.items():
+        title = (PLUGIN / "references" / f"{name}.md").read_text(encoding="utf-8").splitlines()[0]
+        assert title.endswith(f": {kind}"), f"{name}.md の見出しが索引と違う: {title}"
+        assert f"{kind}（{name}）" in reviewer, f"評価役の {name} の種類が索引と違う: {kind}"
 
 
 def test_ci_job_is_a_single_test_job_running_all_plugin_tests():
@@ -86,7 +111,7 @@ def test_ci_job_is_a_single_test_job_running_all_plugin_tests():
     assert re.search(r"^  push:\s*\n\s+branches:\s*\[\s*main\s*\]", head, re.M), "main への push で起動する"
 
 
-def test_budget_names_are_exactly_the_five_documents():
+def test_budget_names_are_exactly_the_listed_documents():
     limits = json.loads(LIMITS.read_text(encoding="utf-8"))
     assert set(limits) == BUDGET_KEYS, (
         f"足りない: {sorted(BUDGET_KEYS - set(limits))} / 余分: {sorted(set(limits) - BUDGET_KEYS)}")
