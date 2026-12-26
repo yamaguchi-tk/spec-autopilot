@@ -3,8 +3,8 @@
   "plugins/spec-autopilot/README.md": 1350,
   "plugins/spec-autopilot/agents/autopilot-reviewer.md": 1600,
   "plugins/spec-autopilot/commands/autopilot.md": 2400,
-  "plugins/spec-autopilot/references/iac.md": 750,
+  "plugins/spec-autopilot/references/iac.md": 800,
   "plugins/spec-autopilot/references/import.md": 900,
   "plugins/spec-autopilot/references/refactor.md": 600,
-  "commands・agents・references の md の合計": 6150
+  "commands・agents・references の md の合計": 6200
 }
