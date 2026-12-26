@@ -4,7 +4,7 @@
 
 - 必ず守らせる規則だけをコード（テスト・hook）にし、それも観測した失敗があるときだけ足す。散文の規則は守られないので、増やさない。改善案は、足す案より先に、止めても結果が変わらない仕組みを外す案を検討する
 - 念押し（強い言い回し）は書かず、範囲・閾値ははっきり書く
-- plugin は、入口の投入文（`commands/autopilot.md`）と出口の評価役（`agents/autopilot-reviewer.md`）だけで保つ。命令・状態の記録・hook・役を足す案は、下の「進め方」の観測した失敗と、足した版と足さない版の比較があるときだけ出す
+- plugin は、入口の投入文（`commands/autopilot.md`）と出口の評価役（`agents/autopilot-reviewer.md`）、両方が読む種類ごとの playbook（`references/`）だけで保つ。命令・状態の記録・hook・役を足す案は、下の「進め方」の観測した失敗と、足した版と足さない版の比較があるときだけ出す
 - 文書の字数は `plugins/spec-autopilot/tests/context-budget.json` の上限をテストが守らせる。上限を上げるときは、PR 本文に理由を書く
 
 ## 開発ルール
