@@ -85,6 +85,18 @@ def test_command_and_reviewer_both_point_at_every_playbook():
     assert m and sorted(m.group(1).split("・")) == sorted(PLAYBOOKS), "評価役が指す playbook が違う"
 
 
+def test_each_kind_is_named_in_the_same_words_in_all_three_places():
+    """種類の言い方が、本文の索引・playbook の見出し・評価役で一致する（ずれると、1 つの依頼が 2 本に当たる）。"""
+    command = (PLUGIN / "commands" / "autopilot.md").read_text(encoding="utf-8")
+    reviewer = (PLUGIN / "agents" / "autopilot-reviewer.md").read_text(encoding="utf-8")
+    kinds = dict(re.findall(r"^- (.+): `\$\{CLAUDE_PLUGIN_ROOT\}/references/([a-z-]+)\.md`$", command, re.M))
+    assert sorted(kinds.values()) == sorted(PLAYBOOKS)
+    for kind, name in kinds.items():
+        title = (PLUGIN / "references" / f"{name}.md").read_text(encoding="utf-8").splitlines()[0]
+        assert title.endswith(f": {kind}"), f"{name}.md の見出しが索引と違う: {title}"
+        assert f"{kind}（{name}）" in reviewer, f"評価役の {name} の種類が索引と違う: {kind}"
+
+
 def test_ci_job_is_a_single_test_job_running_all_plugin_tests():
     text = WORKFLOW.read_text(encoding="utf-8")
     jobs = _job_blocks(text)
