@@ -1,6 +1,6 @@
 {
   "name": "spec-autopilot",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "description": "依頼の原文に、狭めた点・目的・終わりの条件・許可を足した投入文を作って人と合意し、実装からマージまで進める /autopilot と、マージの前に、経緯を知らずに本物を動かして終わりの条件を確かめる評価役。",
   "author": {
     "name": "yamaguchi-tk"
