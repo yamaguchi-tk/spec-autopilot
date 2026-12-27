@@ -1,6 +1,6 @@
 {
   "name": "spec-autopilot",
-  "version": "0.4.0",
+  "version": "0.5.0",
   "description": "依頼を、計画への合意を待たずに実装から PR（許可があればマージ）まで進める /autopilot と、マージの前に、経緯を知らずに本物を動かして依頼を満たすかを確かめる評価役。",
   "author": {
     "name": "yamaguchi-tk"
