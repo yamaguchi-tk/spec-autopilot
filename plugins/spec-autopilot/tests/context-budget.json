@@ -5,6 +5,6 @@
   "plugins/spec-autopilot/commands/autopilot.md": 2100,
   "plugins/spec-autopilot/references/iac.md": 800,
   "plugins/spec-autopilot/references/import.md": 950,
-  "plugins/spec-autopilot/references/refactor.md": 600,
-  "commands・agents・references の md の合計": 6000
+  "plugins/spec-autopilot/references/refactor.md": 650,
+  "commands・agents・references の md の合計": 6050
 }
